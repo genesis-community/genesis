@@ -87,7 +87,9 @@ sub env {
 
 sub preload {
 	my $self = shift;
+	# An export is every credential under the base, and is handed none.
 	my ($out,$rc,$err) = run({
+			on_success => 'conceal', on_failure => 'reveal',
 			env => $self->env(),
 			redact_env => 1,
 			stderr => 0
@@ -134,6 +136,7 @@ sub get {
 sub data {
 	my ($self,$path) = @_;
 	my ($out,$rc,$err) = run({
+			output => 'conceal',
 			env => $self->env(),
 			redact_env => 1,
 			stderr => 0
@@ -233,7 +236,10 @@ sub set {
 		);
 	}
 	unshift @args, "-n", $self->_full_path($path), "-t", $type;
+	# credhub is handed the value and can echo it, so both outcomes are
+	# concealed.
 	my ($out,$rc, $err) =run({
+			output => 'conceal',
 			env => $self->env(),
 			redact_env => 1,
 			stderr => 0
@@ -242,11 +248,11 @@ sub set {
 	);
 	return ($out, $rc, $err) if wantarray;
 
-	# credhub can echo the value it was given, so neither stream is shown.
 	bail(
+		Genesis::failure_detail('conceal', $out, $err),
 		"Could not create the Credhub %s value for path #c{%s}: credhub exited %d (%s)",
 		$type eq 'value' ? 'secret' : $type,
-		$path, $rc, Genesis::failure_summary($out, $err)
+		$path, $rc, Genesis::failure_kind($out, $err)
 	) if $rc;
 	my $result = read_json_from($out, $rc, $err);
 	# Cache the value credhub returned, except when it's redacted.
@@ -273,7 +279,9 @@ sub paths {
 		push(@filter, '-n', $self->_full_path($filter));
 	}
 
+	# A listing gives names, and is handed no credential.
 	my ($paths, $rc, $err) = read_json_from(run({
+			output => 'reveal',
 			env => $self->env(),
 			redact_env => 1,
 			stderr => 0,
@@ -283,9 +291,10 @@ sub paths {
 	if ($rc) {
 		$err = decolorize($err) =~ s/\AWARNING: Two different login methods were detected.*?\n\n\n//sr =~ s/^\s+|\s+\z//gr;
 		bail(
+			Genesis::failure_detail('reveal', $err),
 			"Could not list CredHub paths under #c{%s}: credhub exited %d (%s)",
 			defined($filter) ? $filter : $self->{base},
-			$rc, Genesis::failure_summary($err)
+			$rc, Genesis::failure_kind($err)
 		) unless $err =~ /^No credentials exist which match/;
 		return ();
 	}
@@ -301,7 +310,9 @@ sub keys {
 
 sub delete {
 	my ($self,$name) = @_;
+	# A deletion names a credential, and is handed none.
 	return run({
+			output => 'reveal',
 			env => $self->env(),
 			redact_env => 1,
 			stderr => 0
@@ -313,6 +324,7 @@ sub delete {
 sub delete_all {
 	my ($self,$path) = @_;
 	return run({
+			output => 'reveal',
 			env => $self->env(),
 			redact_env => 1,
 			stderr => 0
@@ -330,9 +342,10 @@ sub query {
 	push @args, '-d', {redact => delete($params{_data})}
 		if defined $params{_data};
 	# TODO: extract uri-encoded query params out of %params
-	# The API's reply can be any credential, so it stays out of the trace,
-	# and a failure reports the exit status and known kinds of failure only.
+	# The API's reply can be any credential, and so can the data sent, so
+	# both outcomes are concealed.
 	my ($out, $rc, $err) = run({
+			output => 'conceal',
 			env => $self->env(),
 			redact_env => 1,
 			stderr => 0
@@ -340,8 +353,9 @@ sub query {
 		'credhub', 'curl', '--path', "$path", @args
 	);
 	bail(
+		Genesis::failure_detail('conceal', $out, $err),
 		"CredHub request to #C{%s} failed: credhub exited %d (%s)",
-		$path, $rc, Genesis::failure_summary($out, $err)
+		$path, $rc, Genesis::failure_kind($out, $err)
 	) if $rc;
 	return scalar(read_json_from($out, 0, ''));
 }
@@ -385,7 +399,10 @@ sub execute {
 	my ($self,$cmd,@args) = @_;
 	# The arguments come from the operator and can carry a credential, so
 	# only flags and credhub's own command names stay in view.
+	# What the operator asked for can be any credential, so where it is
+	# captured it is concealed.
 	return run({
+			output => 'conceal',
 			env => $self->env(),
 			interactive => 1,
 			redact_env => 1,

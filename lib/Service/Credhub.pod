@@ -574,8 +574,9 @@ when an unsupported type string is given.
 Dies with C<"Could not create the Credhub %s value for path %s: credhub
 exited %d (%s)"> in scalar context when C<credhub set> exits non-zero. The
 placeholders are the type (or C<"secret"> for type C<value>), the path, the
-exit status, and the C<Genesis::failure_summary> of what credhub printed.
-credhub can echo the value it was given, so neither stream is shown.
+exit status, and the C<Genesis::failure_kind> of what credhub printed.
+credhub is handed the value and can echo it, so both outcomes are declared
+C<conceal>, and what it printed is the error's concealed detail.
 
 B<Examples:>
 
@@ -646,7 +647,9 @@ B<Errors:>
 Dies with C<"Could not list CredHub paths under %s: credhub exited %d (%s)">
 if the C<credhub find> command fails for a reason other than no matching
 credentials. The placeholders are the filter or base path, the exit code,
-and C<Genesis::failure_summary> of credhub's stderr.
+and C<Genesis::failure_kind> of credhub's stderr. A listing gives names
+and is handed no credential, so it is declared C<reveal>, and credhub's
+stderr is the error's detail.
 
 B<Examples:>
 
@@ -781,8 +784,10 @@ B<Returns:> A hash reference containing the parsed JSON response body.
 B<Errors:>
 
 Dies with C<"CredHub request to %s failed: credhub exited %d (%s)"> when
-C<credhub curl> exits non-zero. The reply and stderr are never shown, and
-the last placeholder is the C<Genesis::failure_summary> of them.
+C<credhub curl> exits non-zero. The reply can be any credential, and so
+can the data sent, so the request is declared C<conceal>. The last
+placeholder is the C<Genesis::failure_kind> of the reply and stderr, which
+are the error's concealed detail.
 
 B<Examples:>
 

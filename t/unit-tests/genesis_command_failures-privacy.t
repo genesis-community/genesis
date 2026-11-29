@@ -1,10 +1,11 @@
 #!/usr/bin/env perl
 # A failed command's stdout and stderr can quote whatever credential it
-# was handling, so the errors Genesis raises from a failed safe, credhub,
-# or bosh call name the exit code and the kinds of failure the streams
-# matched, never the streams themselves.  The fake commands below print a
-# marker on both streams and fail, and the marker must not reach the
-# error, the terminal, or the trace.
+# was handling, so the message of an error Genesis raises from a failed
+# safe, credhub, or bosh call names the exit code and the kinds of failure
+# the streams matched, never the streams themselves.  The fake commands
+# below print a marker on both streams and fail.  The marker must not reach
+# the message, and it is the error's detail, declared by the method that
+# built the command.
 use strict;
 use warnings;
 
@@ -38,16 +39,6 @@ $ENV{FAKE_VALUE} = $marker;
 
 sub vault { bless({url => 'https://10.0.0.5', name => 'fake'}, 'Service::Vault') }
 
-sub refused(&) {
-	my ($code) = @_;
-	my $died;
-	my ($log, $stderr, $stdout) = capture_trace { eval { $code->(); 1 } or $died = "$@" };
-	# Carp::Always in the test helper adds a backtrace with arguments, which
-	# production runs leave out; the message is the first line.
-	my ($msg) = grep {/\S/} split /\n/, $died // '';
-	return ($msg // '', "$log$stderr$stdout");
-}
-
 # The listing is handed no secret, so its error output is declared reveal
 # (D198).  The message keeps to the exit code and the kind, and what safe
 # said is the error's detail, logged as any entry is.
@@ -63,11 +54,16 @@ subtest 'listing vault auth methods' => sub {
 	is($error->data_for('detail_exposure'), 'reveal', 'declared reveal, the listing being handed no secret');
 };
 
+# A listing of names is handed no credential either, and is declared reveal.
 subtest 'listing credhub paths' => sub {
 	my $credhub = Service::Credhub->new('fake', '/fake/', 'https://10.0.0.6:8844', 'admin', 'not-under-test-here', 'ca');
-	my ($msg, $seen) = refused { $credhub->paths };
+	my $error;
+	capture_trace { eval { $credhub->paths; 1 } or $error = $@ };
+	my ($msg) = grep {/\S/} split /\n/, "$error";
 	like($msg, qr/Could not list CredHub paths under .*credhub exited 2 \(permission denied\)/, 'names the exit code and kind');
-	unlike("$msg$seen", qr/\Q$marker\E/, 'and nothing the command printed');
+	unlike($msg, qr/\Q$marker\E/, 'and its message holds nothing the command printed');
+	like($error->detail, qr/err: \Q$marker\E/, 'which is its detail');
+	is($error->data_for('detail_exposure'), 'reveal', 'declared reveal, the listing being handed no credential');
 };
 
 subtest 'a failed secret command' => sub {

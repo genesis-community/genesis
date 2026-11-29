@@ -307,7 +307,7 @@ subtest 'Phase 2: from_bosh() factory' => sub {
 		);
 
 		no warnings 'redefine';
-		local *Service::Credhub::bail = sub { die @_ > 1 ? sprintf($_[0], @_[1..$#_]) : $_[0] };
+		local *Service::Credhub::bail = sub { my @a = grep {ref($_) ne 'HASH'} @_; die @a > 1 ? sprintf($a[0], @a[1..$#a]) : $a[0] }; # option hashes come first, as bail takes them
 		use warnings 'redefine';
 
 		throws_ok { Service::Credhub->from_bosh($mock_bosh) }
@@ -349,7 +349,7 @@ subtest 'Phase 2: from_bosh() factory' => sub {
 		);
 
 		no warnings 'redefine';
-		local *Service::Credhub::bail = sub { die @_ > 1 ? sprintf($_[0], @_[1..$#_]) : $_[0] };
+		local *Service::Credhub::bail = sub { my @a = grep {ref($_) ne 'HASH'} @_; die @a > 1 ? sprintf($a[0], @a[1..$#a]) : $a[0] }; # option hashes come first, as bail takes them
 		use warnings 'redefine';
 
 		throws_ok { Service::Credhub->from_bosh($mock_bosh) }
@@ -480,7 +480,7 @@ subtest 'Phase 2: from_bosh() factory' => sub {
 		);
 
 		no warnings 'redefine';
-		local *Service::Credhub::bail = sub { die @_ > 1 ? sprintf($_[0], @_[1..$#_]) : $_[0] };
+		local *Service::Credhub::bail = sub { my @a = grep {ref($_) ne 'HASH'} @_; die @a > 1 ? sprintf($a[0], @a[1..$#a]) : $a[0] }; # option hashes come first, as bail takes them
 		use warnings 'redefine';
 
 		throws_ok { Service::Credhub->from_bosh($mock_bosh) }
@@ -842,7 +842,7 @@ subtest 'Phase 4: Write operations — set()' => sub {
 		my $ch = make_credhub();
 
 		no warnings 'redefine';
-		local *Service::Credhub::bail = sub { die @_ > 1 ? sprintf($_[0], @_[1..$#_]) : $_[0] };
+		local *Service::Credhub::bail = sub { my @a = grep {ref($_) ne 'HASH'} @_; die @a > 1 ? sprintf($a[0], @a[1..$#a]) : $a[0] }; # option hashes come first, as bail takes them
 		local *Service::Credhub::run = $mock_set_run;
 		use warnings 'redefine';
 
@@ -855,7 +855,7 @@ subtest 'Phase 4: Write operations — set()' => sub {
 		my $ch = make_credhub();
 
 		no warnings 'redefine';
-		local *Service::Credhub::bail = sub { die @_ > 1 ? sprintf($_[0], @_[1..$#_]) : $_[0] };
+		local *Service::Credhub::bail = sub { my @a = grep {ref($_) ne 'HASH'} @_; die @a > 1 ? sprintf($a[0], @a[1..$#a]) : $a[0] }; # option hashes come first, as bail takes them
 		local *Service::Credhub::run = $mock_set_run;
 		use warnings 'redefine';
 
@@ -934,7 +934,7 @@ subtest 'Phase 4: Write operations — set()' => sub {
 		my $ch = make_credhub();
 
 		no warnings 'redefine';
-		local *Service::Credhub::bail = sub { die @_ > 1 ? sprintf($_[0], @_[1..$#_]) : $_[0] };
+		local *Service::Credhub::bail = sub { my @a = grep {ref($_) ne 'HASH'} @_; die @a > 1 ? sprintf($a[0], @a[1..$#a]) : $a[0] }; # option hashes come first, as bail takes them
 		local *Service::Credhub::run = $mock_set_run;
 		use warnings 'redefine';
 
@@ -980,7 +980,7 @@ subtest 'Phase 4: Write operations — set()' => sub {
 		my $ch = make_credhub();
 
 		no warnings 'redefine';
-		local *Service::Credhub::bail = sub { die @_ > 1 ? sprintf($_[0], @_[1..$#_]) : $_[0] };
+		local *Service::Credhub::bail = sub { my @a = grep {ref($_) ne 'HASH'} @_; die @a > 1 ? sprintf($a[0], @a[1..$#a]) : $a[0] }; # option hashes come first, as bail takes them
 		local *Service::Credhub::run = $mock_set_run;
 		use warnings 'redefine';
 
@@ -997,7 +997,7 @@ subtest 'Phase 4: Write operations — set()' => sub {
 		my $ch = make_credhub();
 
 		no warnings 'redefine';
-		local *Service::Credhub::bail = sub { die @_ > 1 ? sprintf($_[0], @_[1..$#_]) : $_[0] };
+		local *Service::Credhub::bail = sub { my @a = grep {ref($_) ne 'HASH'} @_; die @a > 1 ? sprintf($a[0], @a[1..$#a]) : $a[0] }; # option hashes come first, as bail takes them
 		local *Service::Credhub::run = $mock_set_run;
 		use warnings 'redefine';
 
@@ -1014,7 +1014,7 @@ subtest 'Phase 4: Write operations — set()' => sub {
 		my $ch = make_credhub();
 
 		no warnings 'redefine';
-		local *Service::Credhub::bail = sub { die @_ > 1 ? sprintf($_[0], @_[1..$#_]) : $_[0] };
+		local *Service::Credhub::bail = sub { my @a = grep {ref($_) ne 'HASH'} @_; die @a > 1 ? sprintf($a[0], @a[1..$#a]) : $a[0] }; # option hashes come first, as bail takes them
 		local *Service::Credhub::run = $mock_set_run;
 		use warnings 'redefine';
 
@@ -1033,7 +1033,7 @@ subtest 'Phase 4: Write operations — set()' => sub {
 		my $ch = make_credhub();
 
 		no warnings 'redefine';
-		local *Service::Credhub::bail = sub { die @_ > 1 ? sprintf($_[0], @_[1..$#_]) : $_[0] };
+		local *Service::Credhub::bail = sub { my @a = grep {ref($_) ne 'HASH'} @_; die @a > 1 ? sprintf($a[0], @a[1..$#a]) : $a[0] }; # option hashes come first, as bail takes them
 		local *Service::Credhub::run = $mock_set_run;
 		use warnings 'redefine';
 
@@ -1050,7 +1050,7 @@ subtest 'Phase 4: Write operations — set()' => sub {
 		my $ch = make_credhub();
 
 		no warnings 'redefine';
-		local *Service::Credhub::bail = sub { die @_ > 1 ? sprintf($_[0], @_[1..$#_]) : $_[0] };
+		local *Service::Credhub::bail = sub { my @a = grep {ref($_) ne 'HASH'} @_; die @a > 1 ? sprintf($a[0], @a[1..$#a]) : $a[0] }; # option hashes come first, as bail takes them
 		local *Service::Credhub::run = $mock_set_run;
 		use warnings 'redefine';
 
@@ -1084,7 +1084,7 @@ subtest 'Phase 4: Write operations — set()' => sub {
 		my $ch = make_credhub();
 
 		no warnings 'redefine';
-		local *Service::Credhub::bail = sub { die @_ > 1 ? sprintf($_[0], @_[1..$#_]) : $_[0] };
+		local *Service::Credhub::bail = sub { my @a = grep {ref($_) ne 'HASH'} @_; die @a > 1 ? sprintf($a[0], @a[1..$#a]) : $a[0] }; # option hashes come first, as bail takes them
 		local *Service::Credhub::run = $mock_set_run;
 		use warnings 'redefine';
 
@@ -1113,7 +1113,7 @@ subtest 'Phase 4: Write operations — set()' => sub {
 		my $ch = make_credhub();
 
 		no warnings 'redefine';
-		local *Service::Credhub::bail = sub { die @_ > 1 ? sprintf($_[0], @_[1..$#_]) : $_[0] };
+		local *Service::Credhub::bail = sub { my @a = grep {ref($_) ne 'HASH'} @_; die @a > 1 ? sprintf($a[0], @a[1..$#a]) : $a[0] }; # option hashes come first, as bail takes them
 		local *Service::Credhub::run = $mock_set_run;
 		use warnings 'redefine';
 
@@ -1142,7 +1142,7 @@ subtest 'Phase 4: Write operations — set()' => sub {
 		my $ch = make_credhub();
 
 		no warnings 'redefine';
-		local *Service::Credhub::bail = sub { die @_ > 1 ? sprintf($_[0], @_[1..$#_]) : $_[0] };
+		local *Service::Credhub::bail = sub { my @a = grep {ref($_) ne 'HASH'} @_; die @a > 1 ? sprintf($a[0], @a[1..$#a]) : $a[0] }; # option hashes come first, as bail takes them
 		local *Service::Credhub::run = $mock_set_run;
 		use warnings 'redefine';
 
@@ -1168,7 +1168,7 @@ subtest 'Phase 4: Write operations — set()' => sub {
 		my $ch = make_credhub();
 
 		no warnings 'redefine';
-		local *Service::Credhub::bail = sub { die @_ > 1 ? sprintf($_[0], @_[1..$#_]) : $_[0] };
+		local *Service::Credhub::bail = sub { my @a = grep {ref($_) ne 'HASH'} @_; die @a > 1 ? sprintf($a[0], @a[1..$#a]) : $a[0] }; # option hashes come first, as bail takes them
 		local *Service::Credhub::run = $mock_set_run;
 		use warnings 'redefine';
 
@@ -1182,7 +1182,7 @@ subtest 'Phase 4: Write operations — set()' => sub {
 		my $ch = make_credhub();
 
 		no warnings 'redefine';
-		local *Service::Credhub::bail = sub { die @_ > 1 ? sprintf($_[0], @_[1..$#_]) : $_[0] };
+		local *Service::Credhub::bail = sub { my @a = grep {ref($_) ne 'HASH'} @_; die @a > 1 ? sprintf($a[0], @a[1..$#a]) : $a[0] }; # option hashes come first, as bail takes them
 		local *Service::Credhub::run = $mock_set_run;
 		use warnings 'redefine';
 
@@ -1214,7 +1214,7 @@ subtest 'Phase 4: Write operations — set()' => sub {
 		local *Service::Credhub::run = sub {
 			return ('stdout-output', 42, 'set failed');
 		};
-		local *Service::Credhub::bail = sub { die @_ > 1 ? sprintf($_[0], @_[1..$#_]) : $_[0] };
+		local *Service::Credhub::bail = sub { my @a = grep {ref($_) ne 'HASH'} @_; die @a > 1 ? sprintf($a[0], @a[1..$#a]) : $a[0] }; # option hashes come first, as bail takes them
 		use warnings 'redefine';
 
 		throws_ok { scalar $ch->set('db/pass', 'val') }
@@ -1391,7 +1391,7 @@ subtest 'Phase 5: List/Delete/Query/Execute' => sub {
 		local *Service::Credhub::run = sub {
 			return ('', 1, 'connection refused');
 		};
-		local *Service::Credhub::bail = sub { die @_ > 1 ? sprintf($_[0], @_[1..$#_]) : $_[0] };
+		local *Service::Credhub::bail = sub { my @a = grep {ref($_) ne 'HASH'} @_; die @a > 1 ? sprintf($a[0], @a[1..$#a]) : $a[0] }; # option hashes come first, as bail takes them
 		use warnings 'redefine';
 
 		throws_ok { $ch->paths() }
