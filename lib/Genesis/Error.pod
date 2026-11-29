@@ -366,7 +366,8 @@ whose error output was declared C<conceal>.
 The error as a string, its L</sentence> and its L</rendered> block never
 hold it, so nothing that interpolates the error, stores it or sends it on
 receives the words. C<Genesis::show_error_detail> is what shows it: on the
-console, and not in a log file.
+console, and in a log file only where the raise declared it C<reveal>,
+which is kept beside it as the C<detail_exposure> of L</data>.
 
 B<Returns:> The detail, or C<undef> where the raise gave none.
 

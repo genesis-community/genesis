@@ -858,6 +858,13 @@ as a string never holds it. When the failure is reported, by this C<bail>
 outside an C<eval> or by L</uncaught>, L</show_error_detail> prints it
 after the message: on the console, and not in a log file.
 
+=item C<detail_exposure>
+
+How the method that built the failed command declares its error output:
+C<conceal>, which is what a detail is unless told, or C<reveal>, for a
+command handed no secret, whose detail is then written to the log files as
+any entry is. L</failure_detail> makes both options at once.
+
 =item C<offset>
 
 Stack-frame offset used when reporting the call site. Defaults to 0.
@@ -971,13 +978,14 @@ B<Examples:>
     show_error_detail($@);
 
 Shows what a failed command itself said, for an error that carries it as
-its detail. A command's own words can quote a secret, so where its error
-output was declared C<conceal> they are kept out of the failure's message
-and travel with the error. This logs them as a private entry at the error
-level: the console gets them, terminal or pipeline, and under C<--quiet>
-too; a log file gets a note of their size; and registered credentials are
-scrubbed from them as from any entry. C<GENESIS_TRACE_SECRETS> writes them
-to the log files as well.
+its detail. This logs them at the error level, so the console gets them,
+terminal or pipeline, and under C<--quiet> too, with registered credentials
+scrubbed as from any entry.
+
+A command's own words can quote a secret, so unless the detail was declared
+C<reveal> it is a private entry: a log file gets a note of its size, and
+C<GENESIS_TRACE_SECRETS> writes it there as well. A detail declared
+C<reveal> is an ordinary entry, and the log files get it.
 
 C<bail> calls it when it reports a failure and exits, and L</uncaught> does
 for an error nothing caught. A caller that catches an error and reports it
@@ -1006,6 +1014,47 @@ B<Examples:>
         error("Could not store the credentials: %s", $error);
         show_error_detail($error);
     }
+
+=head2 failure_detail
+
+    bail(failure_detail('conceal', $out, $err),
+        "Could not write %s: safe exited %d (%s)", $path, $rc, failure_kind($out, $err));
+
+Makes the options that give a C<bail> a failed command's own words as its
+detail, for the method that built the command. The message keeps the kind
+of failure, and the words follow it when the failure is reported.
+
+B<Parameters:>
+
+=over 4
+
+=item C<$exposure>
+
+How the method declares the command's error output: C<conceal> where what
+it prints on failing can quote a secret it was handed, and C<reveal> where
+it was handed none.
+
+=item C<@streams>
+
+What the command printed, its output and its stderr in the order they are
+to be read. Undefined and blank ones are skipped.
+
+=back
+
+B<Returns:> A hashref of C<detail>, the streams trimmed and joined by
+newlines, and C<detail_exposure>. An empty hashref where nothing was
+printed, so it can always be given to C<bail>.
+
+B<Errors:> Calls C<bug> where C<$exposure> is neither C<reveal> nor
+C<conceal>.
+
+B<Examples:>
+
+    failure_detail('reveal', '', "tar: unexpected end of file\n");
+    # {detail => 'tar: unexpected end of file', detail_exposure => 'reveal'}
+
+    failure_detail('conceal', undef, '');
+    # {}
 
 =head2 bug
 

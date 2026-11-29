@@ -96,6 +96,57 @@ subtest 'reporting an error shows its detail on the console and not in a log' =>
 	like($log, qr/safe said: \Q$said\E/, 'GENESIS_TRACE_SECRETS puts the detail in the log file as well');
 };
 
+# A method that builds a command knows whether what it prints on failing can
+# quote a secret, and says so with the detail.  Revealed, the detail is an
+# ordinary entry and the log files get it; concealed, which is what a detail
+# is unless told, it is the console's alone.
+subtest 'a detail declared reveal is logged, and one declared conceal is not' => sub {
+	my $said = fake_secret('exposure');
+	for my $case (['reveal', 1], ['conceal', 0], [undef, 0]) {
+		my ($exposure, $logged) = @$case;
+		my $error;
+		capture_trace {
+			eval { bail({detail => "tar said: $said", detail_exposure => $exposure}, "Could not unpack"); 1 } or $error = $@;
+		};
+		my ($log, $stderr) = capture_trace { Genesis::show_error_detail($error) };
+		my $named = $exposure // 'nothing';
+		like($stderr, qr/tar said: \Q$said\E/, "declared $named, the console gets the detail");
+		if ($logged) {
+			like($log, qr/tar said: \Q$said\E/, "declared $named, the log file gets it too");
+		} else {
+			unlike($log, qr/\Q$said\E/, "declared $named, the log file does not");
+		}
+	}
+
+	my $outer;
+	capture_trace {
+		eval { bail({detail => "tar said: $said", detail_exposure => 'reveal'}, "inner"); 1 };
+		my $inner = $@;
+		eval { bail("outer: %s", $inner); 1 } or $outer = $@;
+	};
+	my ($log) = capture_trace { Genesis::show_error_detail($outer) };
+	like($log, qr/\Q$said\E/, 'an error handed on keeps how its detail was declared');
+};
+
+subtest 'failure_detail makes the options a bail carries the words with' => sub {
+	is_deeply(Genesis::failure_detail('conceal', "out line\n", "err line\n\n"),
+		{detail => "out line\nerr line", detail_exposure => 'conceal'},
+		'the streams, trimmed and joined, with how they were declared');
+	is_deeply(Genesis::failure_detail('reveal', undef, "only stderr\n"),
+		{detail => 'only stderr', detail_exposure => 'reveal'}, 'a stream that is not there is skipped');
+	is_deeply(Genesis::failure_detail('conceal', undef, "  \n"), {}, 'nothing printed means no detail');
+	my $died;
+	capture_trace { eval { Genesis::failure_detail('public', 'x'); 1 } or $died = "$@" };
+	like($died // '', qr/reveal.*conceal/s, 'an exposure that is neither is a bug');
+
+	my $error;
+	capture_trace {
+		eval { bail(Genesis::failure_detail('conceal', '', "safe: denied\n"), "Could not write %s", 'x'); 1 } or $error = $@;
+	};
+	is("$error", 'Could not write x', 'used as bail\'s options it leaves the message alone');
+	is($error->detail, 'safe: denied', 'and gives the error its detail');
+};
+
 # bail outside an eval reports and exits, and an error nothing caught leaves
 # through the die handler, so each is asked of a process of its own.
 subtest 'a failure reported to the operator ends with its detail' => sub {

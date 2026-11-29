@@ -419,14 +419,17 @@ sub bail {
 	# What a failed command itself said, where that may quote a secret, is
 	# given as detail and kept out of the message.  It stays with the error,
 	# and with one that carries this one on.
-	my $detail = delete($options->{detail}) // ($carried ? $carried->detail : undef);
+	my $exposure = delete($options->{detail_exposure});
+	my $detail   = delete($options->{detail});
+	($detail, $exposure) = ($carried->detail, $carried->data_for('detail_exposure'))
+		if !defined($detail) && $carried;
 
 	# It goes into this message as it was written, so its colours are made
 	# once, with this message's, and it is wrapped once with it.
 	my $msg = fix_wrap(map {raised($_) ? $_->msg : $_} @_)."\n";
 	my $error = Genesis::Error->new(
 		state => $state // 'error', exitcode => $rc, msg => $msg =~ s/\s+\z//r,
-		(defined($detail) ? (data => {detail => $detail}) : ()));
+		(defined($detail) ? (data => {detail => $detail, detail_exposure => $exposure // 'conceal'}) : ()));
 
 	# Make sure there's a stderr log running and its level is at least fatal
 	logger->configure_log(level => "FATAL") unless (logger->is_logging("FATAL"));
@@ -455,15 +458,31 @@ sub bail {
 
 # show_error_detail - show what a failed command said, on the console alone {{{
 #
-# An error's detail is what the command printed, which can quote a secret.
-# It is logged as a private entry at the error level: the console gets it,
-# under --quiet too, and a log file gets a note of its size.
+# An error's detail is what the command printed.  It is logged at the error
+# level, so the console gets it under --quiet too.  Unless the method that
+# built the command declared its error output `reveal`, the detail can quote
+# a secret and is a private entry: a log file gets a note of its size.
 sub show_error_detail {
 	my ($error) = @_;
 	my $detail = raised($error) ? $error->detail : undef;
 	return unless defined($detail) && $detail =~ /\S/;
-	logger->error({private => 1, raw => 1, offset => 1}, "%s", $detail =~ s/\s+\z//r);
+	my $private = ($error->data_for('detail_exposure') // 'conceal') eq 'reveal' ? 0 : 1;
+	logger->error({private => $private, raw => 1, offset => 1}, "%s", $detail =~ s/\s+\z//r);
 	return 1;
+}
+
+# }}}
+# failure_detail - the bail options that carry a failed command's words {{{
+#
+# For the method that built the command: what it printed, trimmed and
+# joined, with how that method declares its error output.
+sub failure_detail {
+	my ($exposure, @streams) = @_;
+	bug("failure_detail was given the exposure '%s', and it takes 'reveal' or 'conceal'", $exposure // 'undef')
+		unless defined($exposure) && $exposure =~ /\A(?:reveal|conceal)\z/;
+	my @said = map {s/\s+\z//r} grep {defined && /\S/} @streams;
+	return {} unless @said;
+	return {detail => join("\n", @said), detail_exposure => $exposure};
 }
 
 # }}}
