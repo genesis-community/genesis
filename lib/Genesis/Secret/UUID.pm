@@ -147,6 +147,14 @@ sub _get_safe_command_for_add    {shift->__get_safe_command_for_generate('add',@
 sub _get_safe_command_for_rotate {shift->__get_safe_command_for_generate('rotate',@_)}
 
 # }}}
+# exposure_for - safe set is handed the UUID and echoes it {{{
+sub exposure_for {
+	my ($self, $action) = @_;
+	return $self->SUPER::exposure_for($action) if $action eq 'remove';
+	return (output => 'conceal');
+}
+
+# }}}
 # }}}
 
 1;

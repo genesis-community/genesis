@@ -580,6 +580,11 @@ B<Errors:>
 
 Raised when no Vault connection is available.
 
+=item C<"Failed to save data to #C{%s:%s} in vault">
+
+Raised by L<Service::Vault/prompt_set>, which runs the prompt, when
+C<safe> fails.
+
 =back
 
 B<Examples:>
@@ -638,6 +643,11 @@ B<Errors:>
 =item C<"No vault selected!">
 
 Raised when no Vault connection is available.
+
+=item C<"Could not write #C{%s:%s} to vault at #M{%s}: safe exited %d (%s)">
+
+Raised by L<Service::Vault/set_from_file>, which writes the block, when
+C<safe> fails. What C<safe> printed is the error's concealed detail.
 
 =back
 

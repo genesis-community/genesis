@@ -75,6 +75,17 @@ sub _get_safe_command_for_add    {shift->__get_safe_command_for_generate('add', 
 sub _get_safe_command_for_rotate {shift->__get_safe_command_for_generate('rotate', @_)}
 
 # }}}
+# exposure_for - safe set is handed the operator's value and echoes it {{{
+#
+# For the set that follows a multiline prompt, which is captured.  A prompt
+# run on the terminal captures nothing, and needs no declaration.
+sub exposure_for {
+	my ($self, $action) = @_;
+	return $self->SUPER::exposure_for($action) if $action eq 'remove';
+	return (output => 'conceal');
+}
+
+# }}}
 # _description - return label and features to build describe output {{{
 sub _description {
 	my ($self) = @_;

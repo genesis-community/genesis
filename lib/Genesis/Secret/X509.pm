@@ -343,7 +343,7 @@ sub _validate_value {
 						my $signer_path = $self->get('signed_by');
 						my $signer_full_path = $root_path . $signer_path unless $signer_path =~ /^\//;
 						$signer_full_path =~ s/^\///;
-						my ($safe_out,$rc) = $self->plan->env->vault->query('x509','validate','--signed-by', $signer_full_path, $root_path.$self->path);
+						my ($safe_out,$rc) = $self->plan->env->vault->x509_validate($root_path.$self->path, signed_by => $signer_full_path);
 						$signed = $rc == 0 && $safe_out =~ qr/$self->path checks out/;
 					} else {
 						$signed = $out =~ /: OK$/;
@@ -447,6 +447,14 @@ sub _get_safe_command_for_rotate {
 }
 
 # }}}
+# exposure_for - issuing and renewing report the path, and can quote the certificate on failing {{{
+sub exposure_for {
+	my ($self, $action) = @_;
+	return $self->SUPER::exposure_for($action) if $action eq 'remove';
+	return (on_success => 'reveal', on_failure => 'conceal');
+}
+
+# }}}
 # process_command_output - process the command output to alter it for output
 sub process_command_output {
 	my ($self, $action, $out, $rc, $err) = @_;
@@ -486,12 +494,11 @@ sub _import_from_credhub {
 	) unless $self->get('is_ca');
 
 	# Generate the serial and crl that credhub doesn't provide
-	my @cmd = (qw(x509 renew), $self->full_path);
-	if (my $signed_by = $self->get('signed_by')) {
-		$signed_by = $self->base_path.$signed_by unless $signed_by =~ /^\//;
-		push(@cmd, '--signed-by', $signed_by);
-	}
-	my ($out, $rc, $err) = $self->plan->store->service->query(@cmd);
+	my $signed_by = $self->get('signed_by');
+	$signed_by = $self->base_path.$signed_by if $signed_by && $signed_by !~ /^\//;
+	my ($out, $rc, $err) = $self->plan->store->service->x509_renew(
+		$self->full_path, ($signed_by ? (signed_by => $signed_by) : ())
+	);
 	# safe's own messages can quote the certificate, so they are described.
 	return ('error', $rc
 		? sprintf("safe x509 renew exited %d (%s)", $rc, Genesis::failure_summary($out, $err))

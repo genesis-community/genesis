@@ -324,14 +324,16 @@ sub generate_secrets {
 
 			if (@command) {
 				$self->notify(@update_args, 'notify', msg=> "\nsaving user input ... ", nonl => 1) if ! $interactive;
-				my ($out,$rc) = $self->store->service->query({interactive => $interactive}, @command);
+				my ($out,$rc) = $self->store->service->query(
+					{interactive => $interactive, $secret->exposure_for('add')}, @command
+				);
 				$self->notify(@update_args, 'notify', msg=> "\nsaving user input ... ", nonl => 1) if $interactive;
 				$self->notify(@update_args, 'done-item', result => ($rc ? 'error': 'ok'));
 				last if $rc;
 			}
 		} else {
 			my ($out, $rc, $err) = $secret->process_command_output(
-				'add', $self->store->service->query(@command)
+				'add', $self->store->service->query({$secret->exposure_for('add')}, @command)
 			);
 			if (($out && $out =~ /refusing to .* as it is already present/) ||
 					($err && $err =~ /refusing to .* as it is already present/) ||
@@ -472,13 +474,17 @@ sub regenerate_secrets {
 			}
 			if (@command) {
 				$self->notify(@update_args, 'notify', msg=> "\nsaving user input ... ", nonl => 1) if ! $interactive;
-				my ($out,$rc) = $secret->process_command_output('rotate', $self->store->service->query({interactive => $interactive}, @command));
+				my ($out,$rc) = $secret->process_command_output('rotate', $self->store->service->query(
+					{interactive => $interactive, $secret->exposure_for('rotate')}, @command
+				));
 				$self->notify(@update_args, 'notify', msg=> "\nsaving user input ... ", nonl => 1) if $interactive;
 				$self->notify(@update_args, 'done-item', result => ($rc ? 'error': 'ok'));
 				last if $rc;
 			}
 		} else {
-			my ($out, $rc, $err) = $secret->process_command_output('rotate', $self->store->service->query(@command));
+			my ($out, $rc, $err) = $secret->process_command_output('rotate', $self->store->service->query(
+				{$secret->exposure_for('rotate')}, @command
+			));
 			if (($out && $out =~ /refusing to .* as it is already present/) ||
 					($err && $err =~ /refusing to .* as it is already present/) ||
 					($out && $out =~ /refusing to .* as the following keys would be clobbered:/) ||
@@ -1320,15 +1326,16 @@ sub _remove_secrets {
 			$out = "" if $out eq "Credential successfully deleted";
 		} elsif (!ref($secret)) {
 			# Raw vault path string
-			@command = ('delete', $self->store->base.$secret);
-			($out, $rc) = $self->store->service->query(@command);
+			($out, $rc) = $self->store->service->delete_path($self->store->base.$secret);
 		} elsif (ref($secret) =~ /^Genesis::Secret(::|$)/) {
 			@command = $secret->get_safe_command_for('remove', %opts);
 			my $cmd_interactive = $secret->is_command_interactive('remove', %opts);
 			bug (
 				"Interactive removal of secrets is not yet supported"
 			) if $cmd_interactive;
-			($out, $rc, $err) = $secret->process_command_output('remove', $self->store->service->query(@command));
+			($out, $rc, $err) = $secret->process_command_output('remove', $self->store->service->query(
+				{$secret->exposure_for('remove')}, @command
+			));
 			$secret->reset;
 		} else {
 			bug "Unknown secret type for removal";

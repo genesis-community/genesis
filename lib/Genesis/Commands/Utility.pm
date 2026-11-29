@@ -111,9 +111,7 @@ sub secret_line_prompt_handler {
 	$secret = $secrets_base.$secret unless $secret =~ /^\//;
 	my ($path, $key) = split /:/, $secret;
 	print "\n";
-	$vault->query(
-		{ interactive => 1, onfailure => "Failed to save data to #C{$secret} in vault" },
-		'prompt', $prompt, '--', ($opts{echo} ? "ask" : "set"), $path, $key);
+	$vault->prompt_set($prompt, $path, $key, echo => $opts{echo});
 }
 sub secret_block_prompt_handler {
 	my ($prompt,%opts) = @_;
@@ -129,10 +127,7 @@ sub secret_block_prompt_handler {
 	$secret = $secrets_base.$secret unless $secret =~ /^\//;
 	my ($path, $key) = split /:/, $secret;
 	print "\n";
-	$vault->query(
-		{ onfailure => "Failed to save data to #C{$secret} in vault" },
-		'set', $path, sprintf('%s@%s', $key, $file)
-	);
+	$vault->set_from_file($path, $key, $file);
 }
 
 our $prompt_handlers = {

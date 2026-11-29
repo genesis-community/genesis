@@ -236,6 +236,15 @@ sub get_safe_command_for {
 	}
 }
 
+# exposure_for - what the command for an action may expose, as run() is told it
+#
+# The type that assembles a command declares it.  A command that has safe
+# generate the secret, or remove it, is handed no secret and prints none.
+sub exposure_for {
+	my ($self, $action) = @_;
+	return (output => 'reveal');
+}
+
 sub process_command_output {
 	my ($self, $action, $out, $rc, $err) = @_;
 	$out =~ s/^\s*// if $out;
