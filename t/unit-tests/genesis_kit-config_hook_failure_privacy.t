@@ -1,9 +1,10 @@
 #!/usr/bin/env perl
 # The cloud-config, cpi-config, and runtime-config hooks build configs that
 # hold IaaS and director credentials, and the messages a kit writes when
-# one fails, or the exception it dies with, can quote them.  The logger
-# gets a fixed kind of failure and which config it was, and the kit's own
-# words go only to a terminal, as private detail.
+# one fails, or the exception it dies with, can quote them.  The error and
+# the log file get a fixed kind of failure and which config it was, and the
+# kit's own words go to the console as private detail, whether that is a
+# terminal or a pipeline's build log.
 use strict;
 use warnings;
 
@@ -55,10 +56,12 @@ package FakeEnv {
 	sub name { 'fake-env' }
 }
 
-my $note = qr/<\d+ bytes of detail withheld because this output is not a terminal>/;
+my $off_terminal = qr/withheld because this output is not a terminal/;
 
+# capture_trace sends stdout and stderr to files, so every run here is off a
+# terminal.
 sub run_module_hook {
-	my ($hook, $tty, %opts) = @_;
+	my ($hook, %opts) = @_;
 	my $level = delete($opts{level}) // 'INFO';
 	my $value = fake_secret("hook-$hook");
 	no warnings qw/redefine once/;
@@ -67,7 +70,6 @@ sub run_module_hook {
 	local *Genesis::Kit::name = sub { "fake" };
 	local *Genesis::Kit::version = sub { "1.0.0" };
 	local *Genesis::Kit::path = sub { my $p = $_[1]; $p ? "$dir/kit/$p" : "$dir/kit" };
-	local *Genesis::Log::_is_terminal = sub { $tty ? 1 : 0 };
 	local %ENV = (%ENV,
 		GENESIS_LIB => "$ENV{GENESIS_TOPDIR}/lib",
 		GENESIS_ROOT => "$dir/root",
@@ -86,58 +88,47 @@ sub run_module_hook {
 
 for my $hook (qw/cloud-config cpi-config runtime-config/) {
 	subtest "a $hook hook that dies is described by its kind of failure" => sub {
-		my $r = run_module_hook($hook, 0);
+		my $r = run_module_hook($hook);
 		isnt($r->{error}, '', 'the hook still fails');
 		like($r->{error}, qr/\Q$hook\E/, 'the error names the config hook');
 		like($r->{error}, qr/no known kind of failure/, 'and gives its kind of failure');
 		unlike($r->{error}, qr/\Q$r->{value}\E/, 'without the kit\'s words');
 		unlike($r->{log}, qr/\Q$r->{value}\E/, 'the trace does not get them');
-		unlike($r->{stderr}, qr/\Q$r->{value}\E/, 'nor does a redirected stderr');
-		like($r->{stderr}, $note, 'which gets a note that detail was withheld');
 	};
 
-	subtest "a $hook hook that dies shows why on a terminal" => sub {
-		my $r = run_module_hook($hook, 1);
-		like($r->{stderr}, qr/could not read the api key \Q$r->{value}\E/, 'the terminal shows the kit\'s words');
-		unlike($r->{log}, qr/\Q$r->{value}\E/, 'and the trace still does not');
+	subtest "a $hook hook that dies shows why on the console, off a terminal" => sub {
+		my $r = run_module_hook($hook);
+		like($r->{stderr}, qr/could not read the api key \Q$r->{value}\E/, 'a redirected stderr gets the kit\'s words');
+		unlike($r->{stderr}, $off_terminal, 'with no note in their place');
+		unlike($r->{log}, qr/\Q$r->{value}\E/, 'and the trace does not');
 
-		$r = run_module_hook($hook, 1, level => 'ERROR');
+		$r = run_module_hook($hook, level => 'ERROR');
 		like($r->{stderr}, qr/could not read the api key \Q$r->{value}\E/, 'and so does one under --quiet');
 	};
 
 	for my $step (qw/init completed results/) {
 		subtest "a $hook hook that dies in its $step step is described by its kind" => sub {
 			local $ENV{FAKE_DIE_IN} = $step;
-			my $r = run_module_hook($hook, 0);
+			my $r = run_module_hook($hook);
 			like($r->{error}, qr/Could not synthesize a config with the \S*\Q$hook\E\S* hook/, 'the hook fails with the fixed message');
-			unlike($r->{error}.$r->{log}.$r->{stderr}, qr/\Q$r->{value}\E/,
-				'and neither the error, the trace, nor a redirected stderr gets the kit\'s words');
-			like($r->{stderr}, $note, 'which gets a note that detail was withheld');
-
-			$r = run_module_hook($hook, 1);
-			like($r->{stderr}, qr/could not read the api key \Q$r->{value}\E/, 'a terminal shows the kit\'s words');
-			unlike($r->{error}.$r->{log}, qr/\Q$r->{value}\E/, 'and the error and the trace still do not');
+			unlike($r->{error}.$r->{log}, qr/\Q$r->{value}\E/,
+				'and neither the error nor the trace gets the kit\'s words');
+			like($r->{stderr}, qr/could not read the api key \Q$r->{value}\E/, 'a redirected stderr gets them');
+			unlike($r->{stderr}, $off_terminal, 'with no note in their place');
 		};
 	}
 }
 
 subtest 'a cpi-config error the kit reports is a kind of failure' => sub {
 	my $value = fake_secret('cpi-error');
-	no warnings qw/redefine once/;
-	local *Genesis::Log::_is_terminal = sub { 0 };
 	my $hook = bless({env => bless({}, 'FakeEnv')}, 'Genesis::Hook::CpiConfig');
 	my ($log, $stderr) = capture_trace { $hook->done(undef, "bad api_key: $value") };
 	my $results = $hook->results;
 	ok($results->{error}, 'the results still report an error');
 	unlike($results->{error}, qr/\Q$value\E/, 'which does not quote the kit\'s words');
 	like($results->{error}, qr/no known kind of failure/, 'and gives its kind of failure');
-	unlike($log.$stderr, qr/\Q$value\E/, 'and neither the trace nor a redirected stderr gets them');
-
-	local *Genesis::Log::_is_terminal = sub { 1 };
-	$hook = bless({env => bless({}, 'FakeEnv')}, 'Genesis::Hook::CpiConfig');
-	($log, $stderr) = capture_trace { $hook->done(undef, "bad api_key: $value") };
-	like($stderr, qr/bad api_key: \Q$value\E/, 'a terminal shows them');
-	unlike($log, qr/\Q$value\E/, 'and the trace still does not');
+	unlike($log, qr/\Q$value\E/, 'the trace does not get them');
+	like($stderr, qr/bad api_key: \Q$value\E/, 'and a redirected stderr does');
 };
 
 package TestRuntime {
@@ -150,19 +141,13 @@ for my $case (qw/failed skipped/) {
 	subtest "a runtime config that is $case is described without the kit's words" => sub {
 		my $value = fake_secret("runtime-$case");
 		local $ENV{FAKE_RC_VALUE} = $value;
-		no warnings qw/redefine once/;
-		local *Genesis::Log::_is_terminal = sub { 0 };
 		my $rc = bless({builds => {dns => {
 			method => ($case eq 'failed' ? 'failing' : 'skipping'), description => 'DNS'
 		}}}, 'TestRuntime');
 		my ($log, $stderr) = capture_trace { $rc->build('dns') };
 		like($stderr, qr/\bdns\b/, 'the operator learns which config it was');
-		unlike($log.$stderr, qr/\Q$value\E/, 'and neither the trace nor a redirected stderr gets the kit\'s words');
-
-		local *Genesis::Log::_is_terminal = sub { 1 };
-		($log, $stderr) = capture_trace { $rc->build('dns') };
-		like($stderr, qr/\Q$value\E/, 'a terminal shows them');
-		unlike($log, qr/\Q$value\E/, 'and the trace still does not');
+		like($stderr, qr/\Q$value\E/, 'a redirected stderr gets the kit\'s words');
+		unlike($log, qr/\Q$value\E/, 'and the trace does not');
 	};
 }
 

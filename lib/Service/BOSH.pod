@@ -295,11 +295,10 @@ and comes back in C<$results[0]>.  No typescript is written, and C<$results[2]>
 is undefined, since C<script> merges bosh's stderr into its output.  macOS
 C<script>'s echo of C<^D> is stripped.
 
-On a terminal, what bosh prints is passed straight to it as it arrives.  Off
-a terminal, such as in a CI log, it is not shown at all, since a log keeps
-whatever bosh quotes; Genesis prints instead when bosh starts a task, how
-each task ends, and when bosh asks whether to continue.  See
-C<_interactive_watch>.  Either way, C<last_interactive_status> afterwards
+What bosh prints is passed straight to Genesis's stdout as it arrives,
+whether that is a terminal or a pipeline's build log, since it is where an
+operator reads how a deploy is going and why one failed.  See
+C<_interactive_watch>.  C<last_interactive_status> afterwards
 reports the tasks bosh named, the final state of each, the exit code, and
 whether the run was interrupted, and the trace records the same facts and
 nothing bosh printed.
@@ -611,14 +610,12 @@ B<Returns:> a list of zero, one, or two setting names.
 
 Builds the callbacks C<execute> hands to C<run> for an interactive command.
 
-When stdout is a terminal, C<chunk> writes each chunk of output straight
-to it, unbuffered, so bosh's prompts and progress appear as they would
-without Genesis.  Otherwise nothing bosh printed is shown, and C<info>
-reports when bosh starts a task (C<bosh started task N>), how each ends
-(C<bosh task N ended: STATE>), and when bosh asks C<Continue? [yN]>, whose
-line has no newline until it is answered.
+C<chunk> writes each chunk of output straight to stdout, unbuffered,
+wherever stdout points, so bosh's prompts and progress appear as they would
+without Genesis, on a terminal and in a build log alike.  Nothing of it
+goes through the logger, so no log file receives it.
 
-Either way, C<chunk> follows complete lines, with colour codes and
+C<chunk> also follows complete lines, with colour codes and
 carriage returns ignored, for bosh's C<Task N> and C<Task N STATE> lines,
 where C<N> is a number of up to twelve digits.  C<signal> records the
 signal C<run> passed on, and C<finish> reads any last partial line and

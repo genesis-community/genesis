@@ -362,60 +362,38 @@ sub last_interactive_status {
 # }}}
 # _interactive_watch - follow an interactive bosh command's output {{{
 #
-# On a terminal, what bosh prints is passed straight to it and to nothing
-# else.  Anywhere else, such as a CI log, it is not shown, since a log
-# would keep any credential it quotes; Genesis says instead when bosh
-# starts a task, how each task ends, and when bosh asks whether to
-# continue.  Either way, the tasks bosh names and the final state it
-# reports for each are kept.
+# What bosh prints is passed straight to Genesis's stdout as it arrives,
+# wherever that points, a terminal or a pipeline's build log, and to nothing
+# else: it is where an operator reads how a deploy is going and why one
+# failed.  The tasks bosh names and the final state it reports for each are
+# kept for the caller.
 sub _interactive_watch {
-	my $tty = -t STDOUT;
 	my $raw;
-	if ($tty) {
-		STDOUT->flush;
-		STDERR->flush;
-		open($raw, '>&', \*STDOUT) or undef($raw);
-		binmode($raw) if $raw;
-	}
+	STDOUT->flush;
+	STDERR->flush;
+	open($raw, '>&', \*STDOUT) or undef($raw);
+	binmode($raw) if $raw;
 	my %status = (tasks => [], signal => undef);
 	my %task;
-	my ($line, $asked) = ('', 0);
-	my $prompt = qr/Continue\?\s*\[yN\]:?\s*/;
-	my $ask = sub {
-		info("[[  - >>bosh is asking whether to continue; answer #C{y} or #C{n}") unless $tty || $asked++;
-	};
+	my $line = '';
 	my $seen = sub {
 		my ($text) = @_;
 		$text = Genesis::Term::decolorize($text) =~ s/\r//gr =~ s/\s+\z//r;
 		return unless $text =~ /^Task (\d{1,12})(?: (done|error|cancelled|timeout))?$/;
 		my ($id, $state) = ($1, $2);
-		unless ($task{$id}) {
-			push @{$status{tasks}}, ($task{$id} = {id => $id});
-			info("[[  - >>bosh started task #C{%s}", $id) unless $tty;
-		}
-		if ($state && !$task{$id}{state}) {
-			$task{$id}{state} = $state;
-			info("[[  - >>bosh task #C{%s} ended: #%s{%s}", $id, $state eq 'done' ? 'G' : 'R', $state) unless $tty;
-		}
+		push @{$status{tasks}}, ($task{$id} = {id => $id}) unless $task{$id};
+		$task{$id}{state} = $state if $state && !$task{$id}{state};
 	};
 	return {
 		chunk => sub {
 			my ($data) = @_;
 			if ($raw) {
 				syswrite($raw, $data);
-			} elsif ($tty) {
+			} else {
 				print STDOUT $data;
 			}
 			$line .= $data;
-			while ($line =~ s/\A([^\n]*)\n//) {
-				my $done = $1;
-				# The answer can come back in the same read as the question.
-				$ask->() if Genesis::Term::decolorize($done) =~ $prompt;
-				$seen->($done);
-				$asked = 0;
-			}
-			# bosh's question has no newline until it is answered.
-			$ask->() if Genesis::Term::decolorize($line) =~ /$prompt\z/;
+			$seen->($1) while $line =~ s/\A([^\n]*)\n//;
 			$line = substr($line, -4096) if length($line) > 65536;
 		},
 		signal => sub { $status{signal} //= $_[0] },

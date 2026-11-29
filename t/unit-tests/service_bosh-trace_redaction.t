@@ -8,9 +8,9 @@
 # is not a listing.  bosh's own debug logging writes whole
 # director responses, so it is turned off for every command Genesis runs.
 # An interactive command's transcript is read from script(1)'s stdout, in
-# memory, and never written to disk or traced.  Off a terminal, as in a CI
-# log, Genesis shows only the tasks bosh starts, how each ends, and when
-# bosh asks whether to continue.
+# memory, and never written to disk or traced.  What bosh prints is shown
+# on Genesis's stdout as it arrives, whether that is a terminal or a CI
+# log, since the console is where an operator reads why a deploy failed.
 use strict;
 use warnings;
 
@@ -189,7 +189,8 @@ subtest 'an interactive transcript stays in memory and out of the trace' => sub 
 	like($results[0], qr/\Q$out_secret\E/, 'the caller still gets the transcript');
 	like($results[0], qr/\Q$err_secret\E/, 'with what bosh wrote to stderr');
 	unlike($log, qr/\Q$out_secret\E|\Q$err_secret\E/, 'neither is in the trace');
-	unlike($stdout.$stderr, qr/\Q$out_secret\E|\Q$err_secret\E/, 'nor shown off a terminal');
+	like($stdout, qr/\Q$out_secret\E/, 'what bosh printed reaches stdout off a terminal');
+	like($stdout, qr/\Q$err_secret\E/, 'with its stderr, which the pseudo-terminal merges in');
 	my ($file) = script_record();
 	is($file, '/dev/null', 'and script(1) writes no typescript');
 };
@@ -203,7 +204,7 @@ subtest 'an interactive listing is private too' => sub {
 	unlike($log, qr/\Q$out_secret\E/, 'but the trace does not');
 };
 
-subtest 'off a terminal, bosh progress is shown as tasks and a prompt' => sub {
+subtest 'off a terminal, bosh\'s stream is shown as bosh printed it' => sub {
 	local $ENV{PATH} = "$dir/bin:$ENV{PATH}";
 	local $^O = 'darwin';
 	my $d = director;
@@ -214,12 +215,11 @@ subtest 'off a terminal, bosh progress is shown as tasks and a prompt' => sub {
 		@results = $d->execute({interactive => 1}, 'deploy', 'manifest.yml');
 		Genesis::reset_stdin();
 	};
-	my $shown = $stdout.$stderr;
-	like($shown, qr/bosh is asking whether to continue/, 'the prompt is announced');
-	like($shown, qr/bosh started task 1234/, 'each task is announced as it starts');
-	like($shown, qr/bosh started task 1235/, 'every one of them');
-	like($shown, qr/bosh task 1234 ended: done/, 'and as it ends');
-	unlike($shown, qr/\Q$out_secret\E|\Q$err_secret\E|Updating instance/, 'and nothing else bosh printed is shown');
+	like($stdout, qr/Updating instance/, 'the progress bosh printed is on stdout');
+	like($stdout, qr/Task 1234/, 'with the tasks as bosh names them');
+	unlike($stdout.$stderr, qr/bosh started task|bosh task \d+ ended|bosh is asking whether to continue/,
+		'and Genesis adds no lines of its own in their place');
+	unlike($log, qr/Updating instance|\Q$out_secret\E|\Q$err_secret\E/, 'the trace still holds none of the stream');
 	like($log, qr/bosh tasks: 1234 done, 1235 with no final state; exit code 0/, 'the trace keeps the task states');
 	is_deeply($d->last_interactive_status, {
 		rc => 0, signal => undef, interrupted => 0,

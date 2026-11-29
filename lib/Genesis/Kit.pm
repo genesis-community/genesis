@@ -290,12 +290,14 @@ sub _log_hook_xtrace {
 
 # }}}
 # Bash hooks that run without a terminal and whose stdout Genesis parses.
-# Their stderr is captured in memory and shown only on a terminal.  The
-# runtime-config and terminate hooks can prompt, so theirs is left alone.
+# Their stderr is captured in memory and shown on the console when the hook
+# ends, kept out of log files.  The runtime-config and terminate hooks can
+# prompt, so theirs is left alone.
 our @CAPTURED_STDERR_HOOKS = qw/blueprint features cloud-config cpi-config/;
 
 # Perl hook modules that build configs for the director, which hold
-# credentials.  What they die with is shown only on a terminal.
+# credentials.  What they die with is shown on the console and kept out of
+# log files.
 our @CONFIG_HOOKS = qw/cloud-config cpi-config runtime-config/;
 
 sub run_hook {
@@ -572,7 +574,8 @@ EOF
 	my $interactive = ($is_shell || $is_edit || scalar($hook =~ m/^(addon|new|info|check|prereqs|secrets|post-deploy|pre-deploy)$/)) ? 1 : 0;
 	# A hook whose stdout Genesis parses has its stderr kept in memory, too,
 	# since what it prints there can quote the values it handled.  It is
-	# shown afterward as private detail, which only a terminal displays.
+	# shown afterward as private detail, which the console gets and a log
+	# file does not.
 	my $captured = !$interactive && grep {$_ eq $hook} @CAPTURED_STDERR_HOOKS;
 	my ($out, $rc, $err) = run({
 			interactive => $interactive, stderr => ($captured ? 0 : undef), eval_var_args => $opts{eval_var_args}

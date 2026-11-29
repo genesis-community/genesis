@@ -1541,8 +1541,8 @@ the hook leaves the trace only its size, and then bails itself with a fixed
 message naming the hook and the kit and the kind of failure
 C<Genesis::failure_summary> finds. The message the hook died with, with its
 colors and any C<[FATAL]> prefix removed, is logged here as private detail
-at the error level, so only a terminal shows it, and it still does under
-C<--quiet>.
+at the error level, so the console shows it, terminal or not, no log file
+holds it, and it is still shown under C<--quiet>.
 
 B<Parameters:>
 
@@ -1577,7 +1577,7 @@ results, its C<perform>, and its C<results> are all kit code, and any of
 them can die with the credentials the config is built from. So all four
 run inside one C<eval> with C<$Genesis::BAIL_IS_PRIVATE> set. When any of
 them dies, L</_show_config_failure> shows what it died with as private
-detail, which only a terminal displays, and Genesis bails with
+detail, which the console gets and a log file does not, and Genesis bails with
 C<"Could not synthesize a config with the #C{%s} hook in kit %s (%s)">,
 which names the hook, the kit, and the kind of failure. A caller that
 reports the exception, such as C<genesis bosh-configs>, therefore never

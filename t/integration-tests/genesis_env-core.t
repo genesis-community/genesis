@@ -38,7 +38,8 @@ use Service::Vault::Local;
 fake_bosh;
 
 # What bosh printed during a deploy, which execute() returns to the deploy
-# but, off a terminal, no longer shows; the fake bosh prints its argv.
+# and shows on stdout as it arrives, off a terminal as on one; the fake bosh
+# prints its argv.
 sub deploy_transcript {
 	my ($env, %opts) = @_;
 	my $eval = delete $opts{_eval};
@@ -1011,7 +1012,7 @@ EOF
 	ok defined($errors) && scalar(@$errors) == 1 , "errors reported";
 	is($errors->[0], "No previously deployed manifest found.", "correct error reported");
 	my ($transcript, $stdout, $stderr) = deploy_transcript($env, canaries => 2, "max-in-flight" => 5);
-	unlike($stdout, qr/--no-redact/, "Off a terminal, nothing bosh printed is shown");
+	like($stdout, qr/--no-redact/, "Off a terminal, what bosh printed is shown");
 	my $expected_manifest = $env->deployment_cache_path_lookup('manifest');
 	eq_or_diff($transcript, <<EOF, "Deploy should call BOSH with the correct options");
 bosh

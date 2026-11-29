@@ -297,7 +297,7 @@ unit-tests/harness_propagation-git_env.t            # a fixture build never reac
 unit-tests/genesis_env-bosh_logs_help.t           # logs --help reaches stdout off a terminal with bosh's exit status
 unit-tests/genesis_commands-quiet_getopt.t        # option parsers report refused values by kind, never quoting them
 unit-tests/genesis_run-stderr_in_memory.t         # a command's stderr is captured through a pipe, never a file
-unit-tests/genesis_log-private_off_terminal.t     # private detail is shown only on a real terminal
+unit-tests/genesis_log-private_off_terminal.t     # private detail reaches the console off a terminal, and no log file
 unit-tests/genesis_kit-hook_stderr_capture.t      # structured hooks' stderr is shown only on a terminal
 unit-tests/genesis_kit-config_hook_failure_privacy.t # config hooks' failures are reported by kind
 
