@@ -63,13 +63,17 @@ sub create_policy {
 	info("Creating policy #C{$policy_name}...");
 
 	# Write policy using safe vault policy write
-	my ($output, $rc) = $self->vault->query(
-		{stdin => $policy_content},
+	# A policy names paths and capabilities, and holds no secret.
+	my ($output, $rc, $err) = $self->vault->query(
+		{output => 'reveal', stdin => $policy_content},
 		'vault policy write', $policy_name, '-'
 	);
 
 	if ($rc) {
-		bail("Failed to create policy #C{$policy_name}: safe exited %d (%s)", $rc, Genesis::failure_summary($output));
+		bail(
+			Genesis::failure_detail('reveal', $output, $err),
+			"Failed to create policy #C{$policy_name}: safe exited %d (%s)", $rc, Genesis::failure_kind($output, $err)
+		);
 	}
 
 	info("#G{[OK]} Policy #C{$policy_name} created");
@@ -83,7 +87,7 @@ sub create_policy {
 sub policy_exists {
 	my ($self, $policy_name) = @_;
 
-	my ($output, $rc) = $self->vault->query({stderr => 0}, 'vault policy list');
+	my ($output, $rc) = $self->vault->query({output => 'reveal', stderr => 0}, 'vault policy list');
 	return 0 if $rc;
 
 	my @policies = split(/\n/, $output);
@@ -127,7 +131,7 @@ sub create_approle {
 
 		# Delete existing role
 		debug("Deleting existing AppRole #C{$role_name}");
-		$self->vault->query({stderr => 0}, 'vault delete', "auth/approle/role/$role_name");
+		$self->vault->query({output => 'reveal', stderr => 0}, 'vault delete', "auth/approle/role/$role_name");
 	}
 
 	info("Creating AppRole #C{$role_name}...");
@@ -138,10 +142,14 @@ sub create_approle {
 		push @args, "${key}=$config{$key}";
 	}
 
-	my ($output, $rc) = $self->vault->query('vault write', @args);
+	# A role's settings are lifetimes, counts and policy names.
+	my ($output, $rc, $err) = $self->vault->query({output => 'reveal'}, 'vault write', @args);
 
 	if ($rc) {
-		bail("Failed to create AppRole #C{$role_name}: safe exited %d (%s)", $rc, Genesis::failure_summary($output));
+		bail(
+			Genesis::failure_detail('reveal', $output, $err),
+			"Failed to create AppRole #C{$role_name}: safe exited %d (%s)", $rc, Genesis::failure_kind($output, $err)
+		);
 	}
 
 	info("#G{[OK]} AppRole #C{$role_name} created");
@@ -157,15 +165,17 @@ sub get_approle_credentials {
 	bail("AppRole #C{$role_name} does not exist") unless $self->approles->exists($role_name);
 
 	# Get role-id
+	# Each prints a credential when it works, and is handed none.
+	my %prints_credential = (on_success => 'conceal', on_failure => 'reveal');
 	my ($role_id, $rid_rc) = $self->vault->query(
-		'vault read', '-field=role_id', "auth/approle/role/$role_name/role-id"
+		{%prints_credential}, 'vault read', '-field=role_id', "auth/approle/role/$role_name/role-id"
 	);
 	chomp($role_id) if defined $role_id;
 	Genesis::Log::register_secret($role_id, 'vault-approle-role-id');
 
 	# Generate new secret-id
 	my ($secret_id, $sid_rc) = $self->vault->query(
-		'vault write', '-field=secret_id', '-f', "auth/approle/role/$role_name/secret-id"
+		{%prints_credential}, 'vault write', '-field=secret_id', '-f', "auth/approle/role/$role_name/secret-id"
 	);
 	chomp($secret_id) if defined $secret_id;
 	Genesis::Log::register_secret($secret_id, 'vault-approle-secret-id');

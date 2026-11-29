@@ -48,10 +48,19 @@ sub refused(&) {
 	return ($msg // '', "$log$stderr$stdout");
 }
 
+# The listing is handed no secret, so its error output is declared reveal
+# (D198).  The message keeps to the exit code and the kind, and what safe
+# said is the error's detail, logged as any entry is.
 subtest 'listing vault auth methods' => sub {
-	my ($msg, $seen) = refused { Service::Vault::Admin::AppRole->new(Service::Vault::Admin->new(vault))->enabled };
+	my $error;
+	capture_trace {
+		eval { Service::Vault::Admin::AppRole->new(Service::Vault::Admin->new(vault))->enabled; 1 } or $error = $@;
+	};
+	my ($msg) = grep {/\S/} split /\n/, "$error";
 	like($msg, qr/Failed to list auth methods: safe exited 2 \(permission denied\)/, 'names the exit code and kind');
-	unlike("$msg$seen", qr/\Q$marker\E/, 'and nothing the command printed');
+	unlike($msg, qr/\Q$marker\E/, 'and its message holds nothing the command printed');
+	like($error->detail, qr/err: \Q$marker\E/, 'which is its detail');
+	is($error->data_for('detail_exposure'), 'reveal', 'declared reveal, the listing being handed no secret');
 };
 
 subtest 'listing credhub paths' => sub {

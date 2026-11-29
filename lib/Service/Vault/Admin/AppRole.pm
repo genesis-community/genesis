@@ -22,9 +22,12 @@ sub vault {
 sub enabled {
 	my ($self) = @_;
 	my ($auths, $rc, $err) = read_json_from(
-		$self->vault->query(qw/vault auth list --format=json/)
+		$self->vault->query({output => 'reveal'}, qw/vault auth list --format=json/)
 	);
-	bail("Failed to list auth methods: safe exited %d (%s)", $rc, Genesis::failure_summary($err)) if $rc;
+	bail(
+		Genesis::failure_detail('reveal', $err),
+		"Failed to list auth methods: safe exited %d (%s)", $rc, Genesis::failure_kind($err)
+	) if $rc;
 	return exists $auths->{'approle/'};
 
 }
@@ -34,9 +37,11 @@ sub enable {
 	my ($self) = @_;
 	return 1 if $self->enabled();
 
-	my ($output, $rc, $err) = $self->vault->query(qw/vault auth enable approle/);
-	bail("Failed to enable AppRole auth method: safe exited %d (%s)", $rc, Genesis::failure_summary($err, $output))
-		if $rc;
+	my ($output, $rc, $err) = $self->vault->query({output => 'reveal'}, qw/vault auth enable approle/);
+	bail(
+		Genesis::failure_detail('reveal', $err, $output),
+		"Failed to enable AppRole auth method: safe exited %d (%s)", $rc, Genesis::failure_kind($err, $output)
+	) if $rc;
 	return 1;
 }
 
@@ -45,7 +50,7 @@ sub list {
 	my ($self) = @_;
 
 	my ($roles, $rc, $env) = read_json_from(
-		$self->vault->query({stderr => 0}, qw{vault list -format=json auth/approle/role})
+		$self->vault->query({output => 'reveal', stderr => 0}, qw{vault list -format=json auth/approle/role})
 	);
 	return () if $rc;
 	return @$roles;

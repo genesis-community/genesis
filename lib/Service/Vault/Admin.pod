@@ -203,8 +203,9 @@ Thrown when C<$policy_content> is undefined or empty.
 =item C<"Failed to create policy E<lt>policy_nameE<gt>: safe exited %d (%s)">
 
 Thrown when the C<vault policy write> command exits with a non-zero status.
-The message names the policy, the exit code, and C<Genesis::failure_summary> of
-the command's output.
+The message names the policy, the exit code, and C<Genesis::failure_kind> of
+the command's output. A policy holds no secret, so the output is the error's
+detail, declared C<reveal>.
 
 =back
 
@@ -334,8 +335,9 @@ Thrown when C<$role_name> is undefined or empty.
 =item C<"Failed to create AppRole E<lt>role_nameE<gt>: safe exited %d (%s)">
 
 Thrown when the C<vault write> command exits with a non-zero status. The
-message names the role, the exit code, and C<Genesis::failure_summary> of the
-command's output.
+message names the role, the exit code, and C<Genesis::failure_kind> of the
+command's output. A role's settings hold no secret, so the output is the
+error's detail, declared C<reveal>.
 
 =back
 
@@ -362,7 +364,9 @@ B<Examples:>
   my ($role_id, $secret_id) = $admin->get_approle_credentials($role_name);
 
 Retrieves the role-id for the named AppRole and generates a new secret-id.
-Both values are returned as a two-element list.
+Both values are returned as a two-element list. Each command prints a
+credential when it works and is handed none, so its output is declared
+C<conceal>, and what it prints on failing C<reveal>.
 
 B<Parameters:>
 

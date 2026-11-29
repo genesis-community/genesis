@@ -61,6 +61,14 @@ subtest 'creating a target does not trace its URL or quote what safe said' => su
 	like($error, qr{vault\.example:8200.*connection failed}s, 'the error names the host and the kind of failure');
 	unlike($error.$log.$stderr, qr/\Q$secret\E/, 'and not the password');
 	unlike($error, qr/<redacted:url-userinfo>/, 'which it never had to scrub');
+	# This URL carries a password, so safe was handed a secret, and what it
+	# said on failing is the error's concealed detail.
+	like($error->detail, qr/could not reach/, 'what safe said is the error\'s detail');
+	is($error->data_for('detail_exposure'), 'conceal', 'declared conceal, the URL holding a password');
+
+	@run = ();
+	capture_trace { eval { Service::Vault::Remote->create('https://vault.example:8200', 'ops') }; $error = $@ };
+	is($error->data_for('detail_exposure'), 'reveal', 'and declared reveal for a URL that holds none');
 };
 
 subtest 'the scrubber parses the whole authority of a URL' => sub {

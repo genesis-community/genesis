@@ -109,7 +109,9 @@ B<Errors:>
 =item C<"Failed to list auth methods: safe exited %d (%s)">
 
 Thrown when the Vault command to list auth methods exits with a non-zero status.
-The placeholders are the exit code and C<Genesis::failure_summary> of its stderr.
+The placeholders are the exit code and C<Genesis::failure_kind> of its stderr.
+The command is handed no secret, so its stderr is the error's detail,
+declared C<reveal>.
 
 =back
 
@@ -139,8 +141,8 @@ B<Errors:>
 =item C<"Failed to enable AppRole auth method: safe exited %d (%s)">
 
 Thrown when the C<vault auth enable approle> command exits with a non-zero
-status. The placeholders are the exit code and C<Genesis::failure_summary> of what
-the command printed.
+status. The placeholders are the exit code and C<Genesis::failure_kind> of what
+the command printed, which is the error's detail, declared C<reveal>.
 
 =back
 

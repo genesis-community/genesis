@@ -66,11 +66,19 @@ sub create {
 	push(@cmd, '-n', $opts{namespace}) if $opts{namespace};
 	push(@cmd, $strongbox ? '--strongbox' : '--no-strongbox')
 		if defined($strongbox);
-	my ($out,$rc,$err) = run({stderr => 0, env => {VAULT_ADDR => "", SAFE_TARGET => ""}}, @cmd);
-	run('safe','target',$default->{name}) if $default; # restore original system target if there was one
+	# A target is a name and an address, and safe is handed no secret unless
+	# the URL carries a username and password, which safe can quote back
+	# when it fails.
+	my $on_failure = $shown eq $url ? 'reveal' : 'conceal';
+	my ($out,$rc,$err) = run(
+		{on_success => 'reveal', on_failure => $on_failure, stderr => 0, env => {VAULT_ADDR => "", SAFE_TARGET => ""}},
+		@cmd
+	);
+	run({output => 'reveal'}, 'safe','target',$default->{name}) if $default; # restore original system target if there was one
 	bail(
+		Genesis::failure_detail($on_failure, $out, $err),
 		"Could not create new Safe target #C{%s} pointing at #M{%s}: safe exited %d (%s)",
-		$name, $shown, $rc, Genesis::failure_summary($out, $err)
+		$name, $shown, $rc, Genesis::failure_kind($out, $err)
 	) if $rc;
 	my $vault = $class->new($url, $name, !$opts{skip_verify}, $opts{namespace}, $strongbox, $opts{mount});
 	for (0..scalar(@all_vaults)-1) {
@@ -378,7 +386,10 @@ sub authenticate {
 		my @vars = @{$auth->{vars}};
 		if (scalar(grep {$ENV{$_}} @vars) == scalar(@vars)) {
 			debug "Attempting to authenticate with $auth->{label} to #M{$ref} vault";
+			# safe is handed the credentials on its input, so what it says
+			# of a login that failed is concealed.
 			my ($out, $rc) = $self->query(
+				{on_success => 'reveal', on_failure => 'conceal'},
 				'safe auth ${1} < <(echo "$2")', $auth->{method}, {redact => join("\n", map {$ENV{$_}} @vars)}
 			);
 			return $self->_on_auth_success if $self->authenticated;
@@ -541,7 +552,10 @@ sub _run_renewer_loop {
 
 		return 0 unless $kill_fn->($parent_pid);
 
-		my ($out, $rc, $err) = $query_fn->('vault', 'token', 'renew');
+		# A renewal prints the token, and is handed no secret as an argument.
+		my ($out, $rc, $err) = $query_fn->(
+			{on_success => 'conceal', on_failure => 'reveal'}, 'vault', 'token', 'renew'
+		);
 		return 1 if $rc != 0;
 
 		my $info = $info_fn->();
@@ -611,6 +625,7 @@ sub _authenticate_interactively {
 	}
 
 	my ($out, $rc) = $self->query(
+		{on_success => 'reveal', on_failure => 'conceal'},
 		'safe auth ${1} < <(echo "$2")',
 		$spec->{value},
 		{redact => join("\n", @creds)},

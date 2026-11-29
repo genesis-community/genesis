@@ -166,8 +166,11 @@ sub drive_interactive {
 		push @password_prompts, $_[0];
 		return shift @lines;
 	};
+	# The options come first, and hold what the login declares of its output.
+	my $captured_opts;
 	local *Service::Vault::Remote::query = sub {
 		shift;   # $self
+		$captured_opts = ref($_[0]) eq 'HASH' ? shift : undef;
 		@captured_query = @_;
 		return ('', 0, '');
 	};
@@ -177,6 +180,7 @@ sub drive_interactive {
 	return {
 		rv               => $rv,
 		query_args       => [@captured_query],
+		query_opts       => $captured_opts,
 		line_prompts     => [@line_prompts],
 		password_prompts => [@password_prompts],
 		choice_calls     => [@new_choice_calls],
@@ -203,7 +207,7 @@ subtest 'returns 0 when user aborts at the method picker' => sub {
 };
 
 subtest 'AppRole: prompts for Role ID + Secret ID, runs safe auth approle' => sub {
-	plan tests => 5;
+	plan tests => 6;
 	my $v = make_remote();
 	my $r = drive_interactive(
 		$v,
@@ -211,6 +215,8 @@ subtest 'AppRole: prompts for Role ID + Secret ID, runs safe auth approle' => su
 		lines  => ['the-role-id', 'the-secret-id'],
 	);
 	ok($r->{rv}, 'returns truthy on auth success');
+	is_deeply($r->{query_opts}, {on_success => 'reveal', on_failure => 'conceal'},
+		'the login is handed the credentials, so what safe says of a failure is concealed');
 	is_deeply($r->{line_prompts},     ['Role ID'],   'Role ID prompted in clear');
 	is_deeply($r->{password_prompts}, ['Secret ID'], 'Secret ID prompted hidden');
 	is($r->{query_args}[0], 'safe auth ${1} < <(echo "$2")',
