@@ -10,8 +10,10 @@
 #
 # Seal keys go to curl over stdin, never as an argument, and never reach a
 # trace, a log line, a curl config file's trace, or a returned message.  The
-# same holds for the older single-target unseal, which used to dump every key
-# into the trace log when it failed.
+# older single-target unseal conceals what safe says in the same way, with
+# one exception made on purpose: when it fails, every key is written to the
+# trace log so the operator can finish by hand, since the stored copy is in
+# the vault that is sealed.  service_vault-unseal_break_glass.t holds that.
 use strict;
 use warnings;
 no warnings 'once';
@@ -520,7 +522,7 @@ subtest 'fetch_unseal_keys orders the keys the same way every time' => sub {
 	is_deeply($vault->{unseal_keys}, [map {"v$_"} 1..11], 'key1 to key11 in numeric order');
 };
 
-subtest "a failed single-target unseal keeps safe's words about keys out of the trace" => sub {
+subtest "a failed single-target unseal conceals safe's words, and logs the keys for recovery" => sub {
 	# A stand-in safe that echoes the first key it reads on both stdout and
 	# stderr, and fails.  It runs through the real query and run, so this
 	# covers what run() writes to the trace, not just what unseal returns.
@@ -547,7 +549,10 @@ subtest "a failed single-target unseal keeps safe's words about keys out of the 
 	$Genesis::Log::Logger = undef;
 	ok($result[1], 'the unseal still fails');
 	like($stderr, qr/\d+b of concealed stderr/, 'the trace notes the stderr it concealed');
-	ok(!mentions_a_key($stderr), 'no key reaches the trace or stderr');
+	unlike($stderr, qr/unseal failed for key \Q$KEYS[0]\E/, "safe's own words about a key are not in the trace");
+	# The break glass: the unseal has failed, so the keys are logged.
+	like($stderr, qr/all available keys \(first three used\):.*\Q$KEYS[0]\E.*\Q$KEYS[-1]\E/s,
+		'every key is in the trace, under the line that says the unseal failed');
 	ok(!mentions_a_key(join("\n", grep {defined} @result)), 'no key in the returned output or error');
 	like($result[2], qr/unseal failed for key <redacted>/, 'a key that safe echoed is replaced, not dropped');
 };

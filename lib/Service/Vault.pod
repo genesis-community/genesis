@@ -2761,11 +2761,16 @@ B<Examples:>
 
 B<Security note:> The keys reach C<safe> on stdin, and never as an argument.
 What C<safe> prints on unsealing is declared C<reveal>, and what it prints
-on failing, which can echo a key, C<conceal>. A failed attempt is
-traced by address only, and any key that C<safe> echoes is replaced with
-C<E<lt>redactedE<gt>> in both C<$output> and C<$error> before either is
-returned. The keys stay at C<E<lt>secrets_mountE<gt>vault/seal/keys> for anyone
-who has to finish the unseal by hand.
+on failing, which can echo a key, C<conceal>. Any key that C<safe> echoes
+is replaced with C<E<lt>redactedE<gt>> in both C<$output> and C<$error>
+before either is returned.
+
+B<Break glass:> each attempt that fails writes every unseal key to the
+trace log, in the clear, through L</_log_unseal_keys_for_recovery>. This
+is deliberate and is not to be removed. The copy of the keys at
+C<E<lt>secrets_mountE<gt>vault/seal/keys> is inside the vault that is
+sealed, so it cannot be read, and the only other copy is the one this
+process holds. An unseal that works logs no key.
 
 =head2 unseal_nodes
 
@@ -3010,6 +3015,60 @@ B<Examples:>
 
   my $state = $vault->_node_request('10.0.0.6', 'GET', 'sys/seal-status');
   # Returns: {sealed => 1, t => 3, progress => 0, ...}
+
+=head2 _log_unseal_keys_for_recovery
+
+  $vault->_log_unseal_keys_for_recovery($prefix);
+
+B<BREAK GLASS. Do not remove this, and do not scrub, redact or conceal
+what it logs.>
+
+Writes every unseal key this vault object holds to the trace log, in the
+clear, under a line that says the unseal failed. L</unseal> calls it for
+each attempt that fails, and nothing calls it for one that works.
+
+Genesis reads the keys from the secrets vault before a deploy that will
+restart that same vault. Once the vault is sealed, the copy stored in it at
+C<E<lt>secrets_mountE<gt>vault/seal/keys> cannot be read by anyone, since
+reading it needs the vault unsealed, which needs the keys. The only copy
+left is the one this process holds, and it is gone when the process exits.
+If the unseal has failed and the operator kept no copy of their own, the
+trace log is what stands between them and a vault that can never be opened
+again.
+
+It is a security risk, and the lesser one. It was removed once, on
+2026-09-29, on the reasoning that the keys were still in the vault, which
+is the one place they cannot be read from. The entry is marked
+C<unscrubbed> for L<Genesis::Log>, because the keys are registered
+credentials and the scrub would otherwise strike them.
+
+B<Parameters:>
+
+=over 4
+
+=item $prefix
+
+Optional. Text to lead the line with, such as the attempt number.
+
+=back
+
+B<Returns:> Nothing.
+
+B<Errors:> None raised.
+
+B<Examples:>
+
+  $vault->_log_unseal_keys_for_recovery('[Attempt 2] ');
+  # Trace log:
+  #   [Attempt 2] Failed to unseal vault cluster at https://10.0.0.5 - all
+  #   available keys (first three used):
+  #   <key 1>
+  #   <key 2>
+  #   ...
+
+B<Limitations:> Only the single-target unseal calls it. A Raft cluster
+unsealed node by node through L</unseal_cluster> that falls short of a
+quorum logs no key.
 
 =head2 _redact_unseal_keys
 

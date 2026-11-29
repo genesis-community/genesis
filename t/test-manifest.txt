@@ -89,6 +89,7 @@ unit-tests/service_vault-descriptor_lookup.t # descriptors resolve as genesis.va
 unit-tests/service_vault-descriptor_target_name.t # --vault takes a bare safe target name
 unit-tests/service_vault-unseal_strongbox.t  # unseal keeps safe's stderr, flags partial unseal
 unit-tests/service_vault-unseal_nodes.t     # per-node Raft unseal and leader wait, keys kept out of traces
+unit-tests/service_vault-unseal_break_glass.t  # BREAK GLASS: a failed unseal logs every key; do not remove
 unit-tests/service_vault-export_formats.t   # every safe export version read as v1; typed values refused
 unit-tests/service_vault_remote-core.t   # Service::Vault::Remote with mocks
 unit-tests/service_vault_remote-exit_status.t  # reaping the token renewer leaves the process's exit status alone

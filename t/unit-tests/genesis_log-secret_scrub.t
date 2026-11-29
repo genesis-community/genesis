@@ -167,6 +167,20 @@ subtest 'terminal trace output is scrubbed, deliberate output is not' => sub {
 	unlike($log, qr/\Q$secret\E/, 'the log file is scrubbed either way');
 };
 
+# One entry is let past the scrub on purpose: the unseal keys Genesis logs
+# when it could not unseal the vault that holds them, since a struck key
+# recovers nothing.  The option lets that one entry through and no other.
+subtest 'an entry marked unscrubbed keeps a registered value' => sub {
+	my ($log) = capture_trace {
+		my ($logger) = @_;
+		$logger->register_secret($secret, 'vault-unseal-key');
+		$logger->trace({unscrubbed => 1}, "recovery copy: %s", $secret);
+		trace("an ordinary entry with %s", $secret);
+	};
+	like($log, qr/recovery copy: \Q$secret\E/, 'the marked entry holds the value');
+	like($log, qr/an ordinary entry with <redacted:vault-unseal-key>/, 'and every other entry is scrubbed as before');
+};
+
 subtest 'registering before any logger exists leaves terminal setup alone' => sub {
 	# Genesis::logger configures the terminal only when it creates the
 	# logger, so registration must never be what creates it.

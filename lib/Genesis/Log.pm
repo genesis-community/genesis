@@ -1009,6 +1009,7 @@ sub _log {
 		stack      => \@stack,
 		raw        => $options->{raw},
 		private    => $options->{private},
+		unscrubbed => $options->{unscrubbed},
 		context    => $options->{context},
 		paragraph  => $options->{paragraph},
 
@@ -1167,9 +1168,11 @@ sub flush_logs {
 				# Scrub before wrapping: wrap() can break a value across lines,
 				# and a broken value no longer matches.  The terminal keeps its
 				# OUTPUT and INFO lines, which are where commands print what the
-				# operator asked to see.
+				# operator asked to see.  An entry marked unscrubbed is one
+				# whose whole purpose is the value it holds.
 				$content = $self->scrub($content)
-					unless $log eq '<terminal>' && ($level eq 'OUTPUT' || $level eq 'INFO');
+					unless @{$self->{buffer}}[$line_number]->{unscrubbed}
+					    || ($log eq '<terminal>' && ($level eq 'OUTPUT' || $level eq 'INFO'));
 				# A private entry is what an operator asked to see, such as a
 				# looked-up credential or a config diff.  The console, which is
 				# Genesis's own stdout and stderr wherever they point, shows
