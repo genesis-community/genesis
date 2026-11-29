@@ -709,6 +709,10 @@ the hook inherited.  The arguments reach bosh exactly as given.
 
 =back
 
+When C<GENESIS_SHOW_BOSH_CMD> is set, the legacy path prints the BOSH
+command, arguments included, to STDERR before executing it. An argument can
+be a credential, so the variable is set for one debugging run, on purpose.
+
 B<Parameters:>
 
 =over 4
@@ -1721,6 +1725,11 @@ C<move_secrets_to_credhub>.
 
 When set to C<"y">, the helper script prints the names of its environment
 variables, without their values, to STDERR at load time.
+
+=item C<GENESIS_SHOW_BOSH_CMD>
+
+When set, the C<bosh> bash wrapper's legacy path prints the full BOSH
+command to STDERR before executing it, arguments included.
 
 =item C<GENESIS_LIB>
 

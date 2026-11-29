@@ -270,6 +270,9 @@ bosh() {
     fi
   fi
 
+  [[ -n "${GENESIS_SHOW_BOSH_CMD:-}" ]] && \
+    describe  >&2 "#M{BOSH>} $GENESIS_BOSH_COMMAND $*"
+
   # The same launcher Genesis uses turns bosh's debug logging off, since it
   # writes director requests and tokens to BOSH_LOG_PATH or the output.
   # GENESIS_BOSH_COMMAND is split into words as it always was; the rest of

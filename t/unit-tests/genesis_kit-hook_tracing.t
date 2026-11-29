@@ -3,8 +3,9 @@
 # included, and with the values it reads from vault.  Tracing a command
 # at TRACE level must not write any of those into the hook's stderr or a
 # log file: the helper names the variables without their values, the
-# hook is not run under `set -x`, and the bosh helper does not echo its
-# arguments.  An operator who wants a hook's xtrace sets
+# hook is not run under `set -x`, and the bosh helper echoes its
+# arguments only where GENESIS_SHOW_BOSH_CMD asks for that.  An operator
+# who wants a hook's xtrace sets
 # GENESIS_HOOK_XTRACE, which warns each time and sends the trace only to
 # the controlling terminal.  The hook's stdout still reaches the caller,
 # and the commands it runs still get their exact arguments.
@@ -149,10 +150,19 @@ subtest 'a hook traced at TRACE level keeps its values to itself' => sub {
 	ok(!defined($r->{traced_hook}), 'no xtrace copy of the hook is written');
 };
 
-subtest 'GENESIS_SHOW_BOSH_CMD no longer echoes the bosh arguments' => sub {
+# An operator sets GENESIS_SHOW_BOSH_CMD to see the bosh commands a hook
+# runs, arguments and all, so the echo is the one thing here that puts a
+# value a hook handled on its stderr, and only there.
+subtest 'GENESIS_SHOW_BOSH_CMD echoes the bosh command to stderr' => sub {
 	my $r = run_info_hook(GENESIS_SHOW_BOSH_CMD => 'true');
 	ok($r->{ok}, 'the hook succeeds') or diag $r->{error};
-	no_values_anywhere($r);
+	like($r->{stderr}, qr/BOSH>.* \Q$dir\E\/bin\/bosh -d fake update-config --var password=\Q$r->{token}\E/,
+		'the command bosh is run with is on the hook\'s stderr');
+	unlike($r->{stderr}, qr/\Q$r->{vault_value}\E/, 'nothing else the hook handled is');
+	for my $value (@{$r}{qw/vault_value token/}) {
+		unlike($r->{log}, qr/\Q$value\E/, 'the log file holds no credential value');
+		unlike($r->{stdout}, qr/\Q$value\E/, 'the hook\'s stdout holds no credential value');
+	}
 	is($r->{bosh}, "-d\nfake\nupdate-config\n--var\npassword=$r->{token}\n", 'bosh gets the exact arguments');
 };
 
