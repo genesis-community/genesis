@@ -8,6 +8,7 @@ our @EXPORT = qw/
 	envdefault
 	in_callback
 	under_test
+	secrets_trace_asked
 /;
 
 sub envset {
@@ -26,6 +27,12 @@ sub in_callback {
 
 sub under_test {
 	envset('GENESIS_TESTING');
+}
+
+# Development mode is a superset of tracing secrets.
+sub secrets_trace_asked {
+	my ($why) = grep {envset($_)} qw/GENESIS_TRACE_SECRETS GENESIS_DEV_MODE/;
+	return $why;
 }
 
 1;

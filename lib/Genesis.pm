@@ -56,6 +56,30 @@ BEGIN { # Enable development mode if GENESIS_DEV_MODE is set
 	}
 }
 
+# A Carp backtrace quotes each caller's arguments, and development mode
+# adds one to every die, Carp::Always included, so a die anywhere below a
+# call that was handed a credential would put it in the message.  Each
+# argument is shown by its type or length instead, unless secrets are being
+# traced on purpose, where Carp shows them as it always did.
+require Carp;
+my $carp_format_arg = \&Carp::format_arg;
+{
+	no warnings 'redefine';
+	*Carp::format_arg = \&_backtrace_arg;
+}
+sub _backtrace_arg {
+	my ($arg) = @_;
+	return $carp_format_arg->(@_) if secrets_trace_asked();
+	return 'undef' unless defined($arg);
+	if (ref($arg)) {
+		require Scalar::Util;
+		my $class = Scalar::Util::blessed($arg);
+		my $type = Scalar::Util::reftype($arg);
+		return defined($class) ? "$class=$type" : $type;
+	}
+	return sprintf('<%d bytes>', length($arg));
+}
+
 use constant {
 	EXODUS_TIME_FORMAT => "%Y-%m-%d %H:%M:%S %z",
 	EXODUS_TIME_FORMAT_SHORT => "%Y%m%d%H%M%S",
@@ -101,9 +125,9 @@ our @EXPORT = qw/
 	count_nouns
 	bail_text
 
-	spruce_diff
+	spruce_diff changed_paths
 
-	run lines curl fake_tty shell_quote
+	run lines curl fake_tty pty_command shell_quote
 	read_json_from
 	safe_path_exists
 
@@ -208,7 +232,11 @@ sub Init {
 	$ENV{GENESIS_VERSION}        = $version;
 	$ENV{GENESIS_ORIGINATING_DIR}= Cwd::getcwd;
 	$ENV{GENESIS_CALL_BIN}       = humanize_bin();
-	$ENV{GENESIS_FULL_CALL}      = join(" ", map {$_ =~ / / ? "\"$_\"" : $_} ($ENV{GENESIS_CALL_BIN}, @ARGV));
+	# The command line can carry a credential an operator passed through to
+	# bosh or credhub, and it heads every log.  The command and its options
+	# are not known yet, so it shows only the length of every argument, and
+	# prepare_command shows the command and its options once they are.
+	$ENV{GENESIS_FULL_CALL}      = join(" ", $ENV{GENESIS_CALL_BIN}, traced_cli_args({}, @ARGV));
 }
 
 sub deployment_roots_map {
@@ -366,6 +394,10 @@ sub qtrace     {logger->trace({show_stack => 'none', offset => 1},@_);}
 sub dump_var   {logger->dump_var({offset => 1},@_);}
 sub dump_stack {logger->dump_stack({offset => 1},@_);}
 
+# Set with local by a caller that reports an exception itself, so a bail
+# inside its eval does not trace the message.
+our $BAIL_IS_PRIVATE = 0;
+
 sub bail {
 	# Get any prefix options (sent as hash references)
 	my $options = {};
@@ -395,8 +427,15 @@ sub bail {
 
 	if ($^S && !envset("GENESIS_IGNORE_EVAL")) {
 		# die if in an eval, with an error that still says its kind and its
-		# code to whoever catches it
-		logger->trace("Fatal exception caught: $msg");
+		# code to whoever catches it.  A caller that will report the failure
+		# itself, such as a config hook whose kit messages can quote
+		# credentials, sets $BAIL_IS_PRIVATE, and the trace then gets only
+		# the size, unless secrets are being traced on purpose.
+		if ($BAIL_IS_PRIVATE && !secrets_traced()) {
+			logger->trace("Fatal exception caught (%d bytes of message withheld)", length($msg));
+		} else {
+			logger->trace("Fatal exception caught: %s", $msg);
+		}
 		die $error;
 	}
 
@@ -662,10 +701,528 @@ sub is_valid_uri {
 	return $components{uri};
 }
 
+# Environment variables whose values run() may write to a trace.  The
+# environment handed to a command routinely carries credentials -- every
+# bosh call gets BOSH_CLIENT_SECRET, every manifest merge CREDHUB_SECRET --
+# so this is an allowlist: a key shows its value only if it is named here,
+# and every other key shows its name and a byte count.  Add a key only if
+# its value can never be a credential.  Proxy URLs stay off the list,
+# since they can embed a username and password, and so do free-form
+# values such as a vault descriptor.
+our %TRACE_VISIBLE_ENV = map {$_ => 1} qw(
+	BOSH_ALIAS BOSH_CLIENT BOSH_DEPLOYMENT BOSH_EXODUS_PATH
+	BOSH_NON_INTERACTIVE BOSH_REL_TO_ENV BOSH_LOG_LEVEL
+
+	CREDHUB_CLIENT
+
+	VAULT_NAMESPACE VAULT_SKIP_VERIFY DEBUG NOCOLOR
+
+	GENESIS_CALL GENESIS_CALL_BIN GENESIS_CALL_ENV GENESIS_CALL_FULL
+	GENESIS_CALL_PREFIX GENESIS_CI_BASE GENESIS_CI_MOUNT
+	GENESIS_CI_MOUNT_OVERRIDE GENESIS_CREDHUB_EXODUS_SOURCE
+	GENESIS_CREDHUB_EXODUS_SOURCE_OVERRIDE GENESIS_CREDHUB_ROOT
+	GENESIS_ENVIRONMENT GENESIS_ENV_IAAS GENESIS_ENV_KIT_OVERRIDE_FILES
+	GENESIS_ENV_REF GENESIS_ENV_SCALE
+	GENESIS_EXODUS_BASE GENESIS_EXODUS_MOUNT GENESIS_EXODUS_MOUNT_OVERRIDE
+	GENESIS_KIT_HOOK GENESIS_KIT_ID GENESIS_KIT_NAME GENESIS_KIT_PATH
+	GENESIS_KIT_VERSION GENESIS_MIN_VERSION GENESIS_MIN_VERSION_FOR_KIT
+	GENESIS_PREFIX_TYPE GENESIS_REQUESTED_FEATURES GENESIS_ROOT
+	GENESIS_ROOT_CA_PATH GENESIS_SECRETS_BASE GENESIS_SECRETS_MOUNT
+	GENESIS_SECRETS_MOUNT_OVERRIDE GENESIS_SECRETS_PATH GENESIS_SECRETS_SLUG
+	GENESIS_SECRETS_SLUG_OVERRIDE GENESIS_TYPE
+	GENESIS_USE_CREATE_ENV GENESIS_VAULT_ENV_SLUG GENESIS_VAULT_PREFIX
+	GENESIS_VERIFY_VAULT
+);
+
+# Environment variables that name an endpoint.  A URL can carry a username
+# and password, so run() shows these only as their scheme, host, and port.
+our %TRACE_ENDPOINT_ENV = map {$_ => 1} qw(
+	BOSH_ENVIRONMENT BOSH_EXODUS_VAULT CREDHUB_SERVER
+	GENESIS_TARGET_VAULT SAFE_TARGET VAULT_ADDR
+);
+
+# traced_endpoint - an endpoint as a trace may show it
+#
+# A URL is reduced to its scheme, host, and port, dropping any userinfo,
+# path, query, and fragment.  A bare name or host[:port], such as a bosh
+# alias or a safe target name, is shown as it is.  Anything else is a
+# byte count.
+sub traced_endpoint {
+	my ($value) = @_;
+	return '<undef>' unless defined($value);
+	if ($value =~ m{\A([a-zA-Z][a-zA-Z0-9+.-]*)://(?:[^/?\#]*\@)?(\[[0-9a-fA-F:.]+\]|[A-Za-z0-9._~-]+)(:\d+)?(?:[/?\#]|\z)}) {
+		return sprintf("%s://%s%s", $1, $2, $3 // '');
+	}
+	return $value if $value =~ /\A[A-Za-z0-9._~-]+(?::\d+)?\z/;
+	return sprintf("<redacted:%d bytes>", length($value));
+}
+
+# What failure_summary() may report about a failed command.  A command's
+# own diagnostics can quote whatever it was handed, credentials included,
+# so a failure is described only by which of these it matched.
+our @FAILURE_DIAGNOSTICS = (
+	[qr/Required property '[^'\n]*' was not specified/                         => 'a required property is missing'],
+	[qr/Property '[^'\n]*' value .* did not match the required type/           => 'a property has the wrong type'],
+	[qr/permission denied|forbidden|\b403\b/i                                 => 'permission denied'],
+	[qr/\b401\b|unauthori[sz]ed|not authenticated|missing client token|token (?:is )?(?:expired|invalid)|invalid token|bad token/i => 'authentication failed'],
+	[qr/\b404\b|not found|no such|does not exist|\bno secret exists\b/i                            => 'not found'],
+	[qr/connection refused|no route to host|timed? ?out|could not resolve|no such host|network is unreachable/i => 'connection failed'],
+	[qr/x509|certificate|tls/i                                               => 'TLS certificate problem'],
+	[qr/\bsealed\b/i                                                          => 'vault is sealed'],
+	[qr/missing data fields/i                                                 => 'no data was given'],
+	[qr/yaml|json|parse|syntax|unmarshal|malformed|unexpected/i              => 'could not parse its input'],
+	[qr/\$\(\(|operator|spruce|unresolved|unable to resolve|could not find|cannot find|could not be found/i          => 'could not resolve a reference'],
+);
+
+# The fields of BOSH's manifests and configs that failure_summary() may
+# name when the director says one is missing or has the wrong type.  The
+# director names the field it looked for, so a name from this list is its
+# own word, not the operator's.
+our %BOSH_CONFIG_FIELDS = map {($_ => 1)} qw(
+	name type version url sha1 os alias releases stemcells stemcell
+	instance_groups instances jobs release properties consumes provides
+	networks network static_ips default azs az vm_types vm_type
+	vm_extensions vm_resources disk_types disk_type persistent_disk
+	persistent_disk_type disk_size compilation workers
+	reuse_compilation_vms orphan_workers cloud_properties subnets range
+	gateway dns reserved static update canaries max_in_flight
+	canary_watch_time update_watch_time serial addons include exclude
+	variables options tags features cpis cpi migrated_from exec_path
+	lifecycle env
+);
+
+# failure_summary - a failed command's diagnostic that is safe to show
+#
+# Returns the fixed descriptions from @FAILURE_DIAGNOSTICS that the
+# command's output or stderr matched, joined with "; ", followed by a bosh
+# task ID, an HTTP status, the director's numeric error code, and any field
+# in %BOSH_CONFIG_FIELDS the director said was missing or of the wrong
+# type, when the streams name them.  Nothing else the
+# command printed is returned, not even text shaped like a manifest path,
+# since a stream can carry anything.  When nothing matched, it says that
+# the command's own messages are withheld and why, so the operator knows
+# the terse report is deliberate.  spruce_error_paths() can add the paths
+# of a failed merge, once they are checked against the merged files.
+sub failure_summary {
+	my $text = join("\n", grep {defined} @_);
+	my %seen;
+	my @found = grep {!$seen{$_}++} map {$text =~ $_->[0] ? $_->[1] : ()} @FAILURE_DIAGNOSTICS;
+	# Metadata is kept only as the number it was validated to be, so no
+	# text around it comes along.
+	my @meta;
+	push @meta, "task $1" if $text =~ /\btask[ ']+(\d{1,12})\b/i;
+	push @meta, "HTTP status $1"
+		if $text =~ /\bstatus code[: ]+'?([1-5]\d\d)(?!\d)/i
+		|| $text =~ /\bHTTP\/\d(?:\.\d)?\s+([1-5]\d\d)(?!\d)/
+		|| $text =~ /^Code: ([1-5]\d\d)\. Errors:/m;
+	# The director's error code heads the JSON body the bosh CLI quotes.
+	push @meta, "BOSH error code $1" if $text =~ /response '\{"code":\s*(\d{1,7})(?!\d)/;
+	my %field;
+	my @fields = grep {$BOSH_CONFIG_FIELDS{$_} && !$field{$_}++}
+		$text =~ /(?:Required property|Property) '([a-z][a-z0-9_]{0,63})' (?:was not specified|value )/g;
+	push @meta, sprintf("field%s %s", @fields == 1 ? '' : 's', join(', ', @fields)) if @fields;
+	return join('; ', @found, @meta) if @found;
+	return join('; ', @meta, 'no known kind of failure; its own messages are withheld, since they can quote credentials');
+}
+
+# _run_failure_message - what run() bails with for a failed onfailure call {{{
+#
+# The caller's message, how the command ended, and the kinds of failure
+# its streams matched.  A stream is quoted only if the caller marked it
+# public; a private one contributes its kind of failure and nothing else.
+sub _run_failure_message {
+	my ($opts, $rc, $signal, $out, $err) = @_;
+	my $ended = $signal ? "killed by signal $signal" : "exited $rc";
+	my @private = grep {defined && length}
+		($opts->{public_stderr} ? () : $err), ($opts->{public_output} ? () : $out);
+	my $kind = @private ? ': '.failure_summary(@private) : '';
+	my $msg = sprintf("#R{%s} (command %s%s)", $opts->{onfailure}, $ended, $kind);
+	$msg .= "\n\nSTDERR:\n$err" if $opts->{public_stderr} && defined($err) && length($err);
+	$msg .= "\n\nSTDOUT:\n$out" if $opts->{public_output} && defined($out) && length($out);
+	return $msg;
+}
+
+# }}}
+# spruce_error_paths - where a failed spruce merge's unresolved nodes are {{{
+#
+# Spruce names each node it could not resolve by its path, as in
+# " - $.properties.password: ...", and a path counts only if it heads one
+# of spruce's error lines and it can be walked, component by component,
+# through one of $files as parsed: a key of a mapping, a list index, or the
+# literal name of a list item.  Text that only looks like a key, such as a
+# line inside a block scalar, is not part of the structure, and a name that
+# is a spruce operator is not literal.  Anything else is dropped whole.
+#
+# Even a walked path is made of labels the merged files chose, and a
+# generated or vendored file can hold a credential as a key or an item's
+# name.  So a path is shown by the labels BOSH's manifest schema owns, by
+# list indexes, and by <key> for any other key, and a named list item is
+# shown by its index in that file.  Below a free-form key such as
+# properties, no key is shown.  Each path is followed by the file that
+# holds it and the line its deepest located component is on, so the
+# operator can open it there.  Returns up to ten paths.
+our %_PARSED_SOURCES;
+our %_FREE_FORM_KEYS = map {($_ => 1)} qw(
+	properties env options tags cloud_properties consumes provides
+	meta params exodus
+);
+our %_MANIFEST_OWNED_KEYS = (%BOSH_CONFIG_FIELDS, map {($_ => 1)} qw(meta params exodus kit genesis));
+sub spruce_error_paths {
+	my ($text, @files) = @_;
+	my @docs;
+	for my $file (grep {defined && -f} @files) {
+		my @st = stat($file);
+		my $id = join(':', $file, @st[1,7,9]);
+		unless (exists($_PARSED_SOURCES{$id})) {
+			my ($data, $rc) = eval {load_yaml_file($file)};
+			$_PARSED_SOURCES{$id} = (!$@ && !$rc && ref($data)) ? $data : undef;
+		}
+		push @docs, [$file, $_PARSED_SOURCES{$id}] if defined($_PARSED_SOURCES{$id});
+	}
+	# The path as shown and the keys and indexes it was walked by, or
+	# nothing when it does not walk through $node.
+	my $walks = sub {
+		my ($node, @parts) = @_;
+		my ($free, @shown, @walked) = (0);
+		for my $part (@parts) {
+			if (ref($node) eq 'HASH') {
+				return unless exists($node->{$part});
+				my $owned = !$free && $_MANIFEST_OWNED_KEYS{$part};
+				push @shown, $owned ? $part : '<key>';
+				push @walked, $part;
+				$free ||= !$owned || $_FREE_FORM_KEYS{$part};
+				$node = $node->{$part};
+			} elsif (ref($node) eq 'ARRAY') {
+				if ($part =~ /\A\d+\z/ && $part < @$node) {
+					# Shown as the index it was walked by, since a name of
+					# digits, such as 0002, is a label the file chose.
+					push @shown, $part + 0;
+					push @walked, $part + 0;
+					$node = $node->[$part];
+					next;
+				}
+				my ($named) = grep {
+					my $item = $node->[$_];
+					ref($item) eq 'HASH' && defined($item->{name}) && !ref($item->{name})
+						&& $item->{name} !~ /\A\s*\(\(/ && $item->{name} eq $part
+				} 0..$#$node;
+				return unless defined($named);
+				push @shown, $named;
+				push @walked, $named;
+				$node = $node->[$named];
+			} else {
+				return;
+			}
+		}
+		return [join('.', '$', @shown), @walked];
+	};
+	my (@paths, %seen);
+	for my $line (split /\n/, $text // '') {
+		next unless $line =~ /^\s*-\s+\$\.([^\s:]+):(?:\s|$)/;
+		my $path = $1;
+		next if $seen{$path}++;
+		my @parts = split(/\./, $path, -1);
+		next if grep {$_ eq ''} @parts;
+		# Spruce merges later files over earlier ones, so the last file
+		# that holds the path is the one to open.
+		my ($found) = grep {defined($_->[2])} map {[@$_[0,1], $walks->($_->[1], @parts)]} reverse @docs;
+		next unless $found;
+		my ($shown, @walked) = @{$found->[2]};
+		my $where = sprintf("%s (in %s, line %d)",
+			$shown, $found->[0], _yaml_line_of($found->[0], @walked));
+		next if $seen{" $where"}++;
+		push @paths, $where;
+		last if @paths >= 10;
+	}
+	return @paths;
+}
+
+# }}}
+# _yaml_line_of - the line a walked path's deepest located component is on {{{
+#
+# @parts are the keys and list indexes the path was walked by.  The file's
+# block structure is walked the same way, by indentation: a key is looked
+# for only among the keys of the block the path has reached, and an index
+# counts out that block's list items, so a key that an earlier item also
+# holds is never taken for the one the path names.  Flow collections are
+# not walked into, so the line found is that of the deepest component
+# located, or 1 when none is.
+sub _yaml_line_of {
+	my ($file, @parts) = @_;
+	my @lines = eval {split(/\n/, slurp($file))};
+	my @shape = map {scalar(_yaml_line_shape($_))} @lines;
+	my ($lo, $hi, $line) = (0, scalar(@lines), 1);
+	for my $part (@parts) {
+		# A list item whose dash stands alone has its keys on the lines
+		# after it, so a key is looked for from the first line with one.
+		my $index = $part =~ /\A\d+\z/;
+		my ($first) = grep {$shape[$_] && ($index || defined($shape[$_]{key}))} $lo .. $hi - 1;
+		last unless defined($first);
+		my ($at, $col);
+		if ($index) {
+			# The block's list items are the lines whose dash is where its
+			# first item's dash is.
+			$col = $shape[$first]{dash};
+			last unless defined($col);
+			my @items = grep {$shape[$_] && ($shape[$_]{dash} // -1) == $col} $lo .. $hi - 1;
+			last unless $part < @items;
+			$at = $items[$part];
+		} else {
+			# The block's keys are the lines whose key is where its first
+			# line's is.
+			$col = $shape[$first]{col};
+			($at) = grep {
+				$shape[$_] && $shape[$_]{col} == $col && ($shape[$_]{key} // '') eq $part
+			} $lo .. $hi - 1;
+			last unless defined($at);
+		}
+		# What the component holds runs to the next line that is not
+		# indented past it: one at its column, unless it continues a list
+		# under a key at that column, or one to the left of it.
+		my ($end) = grep {
+			$shape[$_] && ($shape[$_]{indent} < $col
+				|| ($shape[$_]{indent} == $col && ($index || !defined($shape[$_]{dash}))))
+		} $at + 1 .. $hi - 1;
+		($lo, $hi, $line) = ($index ? $at : $at + 1, $end // $hi, $at + 1);
+	}
+	return $line;
+}
+
+# _yaml_line_shape - where a YAML line's dash and key sit, for _yaml_line_of
+#
+# Returns nothing for a blank line, a comment, or a document marker, and
+# otherwise its indent, the column its content starts at once any list
+# dashes are passed, the column of its first dash, if it has one, and its
+# key, unquoted, if it starts with one.
+sub _yaml_line_shape {
+	my ($text) = @_;
+	return if $text =~ /^\s*(?:#.*)?$/ || $text =~ /^(?:---|\.\.\.)(?:\s|$)/;
+	my ($indent, $dashes, $rest) = $text =~ /^( *)((?:-(?: +|$))*)(.*)$/;
+	my %shape = (indent => length($indent), col => length($indent) + length($dashes));
+	$shape{dash} = length($indent) if length($dashes);
+	if ($rest =~ /^("(?:[^"\\]|\\.)*"|'(?:[^']|'')*'|[^\s"'#\[\{][^#]*?)\s*:(?:\s|$)/) {
+		my $key = $1;
+		$key = $key =~ /^"/ ? substr($key, 1, -1) =~ s/\\(.)/$1/gr
+		     : $key =~ /^'/ ? substr($key, 1, -1) =~ s/''/'/gr
+		     : $key;
+		$shape{key} = $key;
+	}
+	return \%shape;
+}
+
+# }}}
+# Response headers whose values curl() may write to a trace.  Any other
+# header, such as Set-Cookie or a Location carrying a signed URL, is shown
+# by name only.
+our %TRACE_VISIBLE_HEADERS = map {$_ => 1} qw(
+	content-length content-type date etag last-modified server
+	x-github-request-id x-ratelimit-limit x-ratelimit-remaining
+	x-ratelimit-reset x-ratelimit-used
+);
+
+# _traced_header - a response header line as curl() traces it
+sub _traced_header {
+	my ($line) = @_;
+	my ($name, $value) = ($line // '') =~ /\A([^:\s]+):\s?(.*?)\s*\z/s;
+	return $line unless defined($name);  # status line or blank line
+	return $line if $TRACE_VISIBLE_HEADERS{lc($name)};
+	return sprintf("%s: <redacted:%d bytes>", $name, length($value));
+}
+
+# _is_redacted_arg - true for a {redact => $value [, prefix|display => $p]} argument
+sub _is_redacted_arg {
+	my ($arg) = @_;
+	return 0 unless ref($arg) eq 'HASH' && exists($arg->{redact});
+	return (grep {$_ ne 'redact' && $_ ne 'prefix' && $_ ne 'display'} keys %$arg) ? 0 : 1;
+}
+
+# redacted_arg - wrap a command argument so run() traces it redacted
+#
+# A `key=value` or `key: value` argument keeps its key in view; anything
+# else is redacted whole.
+sub redacted_arg {
+	my ($value) = @_;
+	return $value if _is_redacted_arg($value);
+	my ($prefix) = ($value // '') =~ /\A([^=:\s]+(?:=|: ))/;
+	return defined($prefix) ? {redact => $value, prefix => $prefix} : {redact => $value};
+}
+
+# traced_arg - how run() shows one argument in the trace
+sub traced_arg {
+	my ($arg) = @_;
+	return $arg unless _is_redacted_arg($arg);
+	# Shown whole where secrets are being traced on purpose.
+	return $arg->{redact} // '' if secrets_traced();
+	return $arg->{display} if defined($arg->{display});
+	my $value = $arg->{redact} // '';
+	my $prefix = $arg->{prefix} // '';
+	$prefix = '' unless substr($value, 0, length($prefix)) eq $prefix;
+	return sprintf("%s<redacted:%d bytes>", $prefix, length($value) - length($prefix));
+}
+
+# passthrough_args - wrap the operands of a command line handed to a CLI
+#
+# An operator can pass a credential to bosh, credhub, or Genesis as any
+# operand, and a credential can be spelled like anything, a command name
+# and a flag included.  So whether a word is shown is decided by where it
+# stands, never by how it is spelled.  $spec names the CLI's commands, the
+# options it knows that take no value (flags), and those that take one:
+#
+#   {commands => [...], flags => [...], options => [...]}
+#
+# A name in both lists is taken to take a value, which hides more.  A known
+# command is shown in the command position, the first operand, and a known
+# flag or option is shown where an option can stand.  Every
+# option value is wrapped whole, and so is every other operand, so run()
+# hands the child the same arguments and the trace shows each one's
+# length.  A --option=value or -oVALUE that the spec knows keeps its option
+# as the prefix.  A word in an option's place that the spec does not know
+# may be an option that takes the next word as its value, so it is wrapped,
+# and so is every word after it; so is every word after a bare --.  A list
+# in place of $spec is read as the old form, its words starting with a
+# hyphen as flags and the others as commands.
+sub passthrough_args {
+	my $spec = ref($_[0]) eq 'HASH' ? shift
+		: ref($_[0]) eq 'ARRAY' ? do {
+			my $words = shift;
+			{commands => [grep {!/\A-/} @$words], flags => [grep {/\A-/} @$words]};
+		}
+		: {};
+	my %commands = map {($_ => 1)} @{$spec->{commands} || []};
+	my %options  = map {($_ => 1)} @{$spec->{options} || []};
+	my %flags    = map {($_ => 1)} grep {!$options{$_}} @{$spec->{flags} || []};
+
+	my ($command, $value_next, $opaque) = (undef, 0, 0);
+	my @args;
+	for my $arg (@_) {
+		if (!defined($arg) || _is_redacted_arg($arg)) {
+			push @args, $arg;
+			$value_next = 0;
+			next;
+		}
+		if ($opaque || $value_next) {
+			push @args, {redact => $arg};
+			$value_next = 0;
+			next;
+		}
+		if ($arg eq '--') {
+			push @args, $arg;
+			$opaque = 1;
+			next;
+		}
+		if ($arg =~ /\A(--[A-Za-z][\w-]*)(=?)/) {
+			my ($name, $eq) = ($1, $2);
+			if ($eq) {
+				# The value is attached, so the next word is not in doubt.
+				push @args, ($options{$name} || $flags{$name})
+					? {redact => $arg, prefix => "$name="} : {redact => $arg};
+			} elsif ($arg ne $name) {
+				push @args, {redact => $arg};
+				$opaque = 1;
+			} elsif ($flags{$name}) {
+				push @args, $arg;
+			} elsif ($options{$name}) {
+				push @args, $arg;
+				$value_next = 1;
+			} else {
+				push @args, {redact => $arg};
+				$opaque = 1;
+			}
+			next;
+		}
+		if ($arg =~ /\A-[A-Za-z]/) {
+			# A short option, or a bundle of them, whose last can take the
+			# rest of the word as its value.
+			my ($i, $shown) = (1, '-');
+			while ($i < length($arg)) {
+				my $short = '-'.substr($arg, $i, 1);
+				if ($flags{$short} && substr($arg, $i, 1) =~ /[A-Za-z]/) {
+					$shown .= substr($arg, $i++, 1);
+				} elsif ($options{$short}) {
+					$shown .= substr($arg, $i++, 1);
+					last;
+				} else {
+					$shown = undef;
+					last;
+				}
+			}
+			if (!defined($shown)) {
+				push @args, {redact => $arg};
+				$opaque = 1;
+			} elsif ($i < length($arg)) {
+				push @args, {redact => $arg, prefix => $shown};
+			} else {
+				push @args, $arg;
+				$value_next = 1 if $options{'-'.substr($arg, -1)};
+			}
+			next;
+		}
+		if (!defined($command)) {
+			$command = $commands{$arg} ? $arg : '';
+			if ($command ne '') {
+				push @args, $arg;
+				next;
+			}
+		}
+		push @args, {redact => $arg};
+	}
+	return @args;
+}
+
+# traced_cli_args - how a trace or log shows command-line arguments
+sub traced_cli_args {
+	my $spec = ref($_[0]) eq 'HASH' || ref($_[0]) eq 'ARRAY' ? shift : {};
+	return map {traced_arg($_)} passthrough_args($spec, @_);
+}
+
+# getopt_spec_words - the flags and value options a Getopt::Long spec takes
+#
+# For passthrough_args.  'name|n=s' takes a value as --name or -n, as does
+# 'name:s', whose value is optional; 'name', 'name+', and 'name!' take none,
+# and 'name!' also takes --no-name and --noname.
+sub getopt_spec_words {
+	my (@flags, @options);
+	for my $spec (@_) {
+		next unless defined($spec) && $spec =~ /\A([\w|?-]+)([=:!+].*)?\z/;
+		my ($names, $type) = ($1, $2 // '');
+		my @names = map {length($_) == 1 ? "-$_" : "--$_"} grep {length} split(/\|/, $names);
+		if ($type =~ /\A[=:]/) {
+			push @options, @names;
+		} else {
+			push @flags, @names;
+			push @flags, map {("--no-$_", "--no$_")} grep {length($_) > 1} split(/\|/, $names)
+				if $type eq '!';
+		}
+	}
+	return {flags => \@flags, options => \@options};
+}
+
+# _traced_env_value - what run()'s trace shows for one environment value
+sub _traced_env_value {
+	my ($key, $value, $redact_all) = @_;
+	# Shown whole where secrets are being traced on purpose.
+	return csprintf("#C{%s}", $value // '') if secrets_traced();
+	return csprintf("#Ci{<redacted>}") if $redact_all;
+	return csprintf("#C{%s}", $value) if $TRACE_VISIBLE_ENV{$key};
+	return csprintf("#C{%s}", traced_endpoint($value)) if $TRACE_ENDPOINT_ENV{$key};
+	return csprintf("#Ci{<redacted:%d bytes>}", length($value // ''));
+}
+
 sub run {
 	my (@args) = @_;
 	my %opts = %{((ref($args[0]) eq 'HASH') ? shift @args: {})};
 	$opts{stderr} = '&1' unless exists $opts{stderr};
+
+	# A child's output and stderr can carry any credential it read, so both
+	# are private unless the caller marks them public, which is only for
+	# output that provably holds no secret, such as a version or a listing.
+	# `redact` keeps everything about a command out of the trace, so it
+	# also wins over a public mark.
+	$opts{public_output} = $opts{public_stderr} = 1 if delete $opts{public};
+	if ($opts{redact}) {
+		$opts{redact_env} //= 1;
+		delete @opts{qw/public_output public_stderr/};
+	}
 
 	# stderr is a shell redirect target, so `stderr => 1` renders `2>1` and
 	# writes a file called "1" into the working directory -- silently, since
@@ -682,13 +1239,20 @@ sub run {
 		$opts{stderr} = '&'.$opts{stderr};
 	}
 
-	my $err_file = $opts{stderr} = workdir().sprintf("/run-%09d.stderr",rand(1000000000))
-		if (defined($opts{stderr}) && $opts{stderr} eq '0' && !$opts{interactive});
+	# stderr => 0 keeps stderr apart from the output.  Both are read from
+	# pipes into memory, so what a failed command printed, credentials
+	# included, is never written to a file.
+	my $capture_err = (defined($opts{stderr}) && $opts{stderr} eq '0' && !$opts{interactive}) ? 1 : 0;
 
 	my $prog = shift @args;
 	if ($prog !~ /\$\{?[\@0-9]/ && scalar(@args) > 0) {
 		$prog .= ' "${@}"'; # old style of passing in args as array, need to wrap for shell call
 	}
+	# Under `redact`, a command line given as a string can hold the very
+	# values the caller wants kept out, so only its first word is shown.
+	my $traced_prog = $opts{redact}
+		? sprintf("%s <redacted:%d bytes>", ($prog =~ /\A\s*(\S+)/)[0] // '', length($prog))
+		: $prog;
 
 	local %ENV = %ENV; # To get local scope for duration of this call
 
@@ -707,15 +1271,11 @@ sub run {
 		for (sort keys %{$opts{env} || {}}) {
 			if (defined($opts{env}{$_})) {
 				$ENV{$_} = $opts{env}{$_};
-				$tracemsg .= ($opts{redact_env} && !secrets_traced()) # FIXME: This should also allow for a hash of keys to redact for fine-grained control
-					? csprintf("\n#B{%s}='#Ci{<redacted>}'",$_)
-					: csprintf("\n#B{%s}='#C{%s}'",$_,$ENV{$_});
+				$tracemsg .= csprintf("\n#B{%s}='%s'", $_, _traced_env_value($_, $ENV{$_}, $opts{redact_env}));
 			} else {
 				my $was = delete $ENV{$_};
-				$tracemsg .= ($opts{redact_env} && !secrets_traced()
-					? csprintf("\n#B{%s} unset - was '#Ci{<redacted>}'",$_)
-					: csprintf("\n#B{%s} unset - was '#C{%s}' ",$_,$was)
-				) if defined($was);
+				$tracemsg .= csprintf("\n#B{%s} unset - was '%s' ", $_, _traced_env_value($_, $was, $opts{redact_env}))
+					if defined($was);
 			}
 		}
 		$tracemsg .= "\n\n";
@@ -728,13 +1288,20 @@ sub run {
 	my $shell = $opts{shell} || '/bin/bash';
 	if (!$opts{interactive} && $opts{stderr}) {
 		# Wrap in `{ ;}` so 2> applies before any inner `<` runs.
-		# Without this, an input-redirect failure leaks to real
-		# STDERR AND bash never creates err_file -- so slurp()
-		# returns undef instead of bash's error message.
+		# Without this, an input-redirect failure leaks to the real
+		# STDERR instead of the redirect target.  (stderr => 0 needs no
+		# wrap: the shell's own stderr is already the capture pipe.)
 		# Newline (not `;`) separates the last statement from `}`
 		# so a trailing `&` (backgrounded command) parses cleanly.
 		# `{ CMD & ; }` is a bash syntax error; `{ CMD &\n}` is not.
 		$prog = "{ $prog\n} 2>$opts{stderr}";
+		$traced_prog = "{ $traced_prog\n} 2>$opts{stderr}";
+	} elsif ($capture_err) {
+		# The same group, with no redirect, so the shell stays the parent of
+		# what it runs, as it did when stderr went to a file: a command that
+		# is killed is then reported as the shell reports it.
+		$prog = "{ $prog\n}";
+		$traced_prog = "{ $traced_prog\n}";
 	}
 	pushd($opts{dir}) if ($opts{dir});
 
@@ -745,10 +1312,11 @@ sub run {
 	for (my $i = 0; $i < scalar(@args); $i++) {
 		my $cmd_arg = $args[$i];
 		my $trace_arg = undef;
-		if (ref($cmd_arg) eq 'HASH' && (scalar(keys %{$cmd_arg}) eq 1) && defined($cmd_arg->{redact})) {
-			my $size = length($cmd_arg->{redact}//'');
-			$trace_arg = secrets_traced() ? undef : "<redacted:$size bytes>";
-			$cmd_arg = $cmd_arg->{redact};
+		if (_is_redacted_arg($cmd_arg)) {
+			$trace_arg = traced_arg($cmd_arg);
+			$cmd_arg = $cmd_arg->{redact} // '';
+		} elsif ($opts{redact} && $i > 0 && !secrets_traced()) {
+			$trace_arg = sprintf("<redacted:%d bytes>", length($cmd_arg // ''));
 		}
 		# FIXME: How to handle undefined values
 		# Opt-in only: arguments are handed to the shell positionally, so they
@@ -762,7 +1330,7 @@ sub run {
 	}
 
 	$tracemsg .= csprintf("#M{From directory:} #C{%s}\n", Cwd::getcwd);
-	$tracemsg .= csprintf("#M{Executing:} `#C{%s}`%s", $prog, ($opts{interactive} ? " #Y{(interactively)}" : ''));
+	$tracemsg .= csprintf("#M{Executing:} `#C{%s}`%s", $traced_prog, ($opts{interactive} ? " #Y{(interactively)}" : ''));
 	if (@trace_args) {
 		$tracemsg .= csprintf("\n#M{ - with arguments:}");
 		$tracemsg .= csprintf("\n#M{%4s:} '#C{%s}'", $_, $trace_args[$_]) for (1..$#trace_args);
@@ -771,13 +1339,18 @@ sub run {
 
 	my @cmd = ($shell, "-c", $prog, @cmd_args);
 	my $start_time = gettimeofday();
-	my $out;
+	my ($out, $err);
 
 	# Handle STDIN redirection if requested
 	set_stdin($opts{stdin}) if ($opts{stdin});
 
 	eval {
-		if ($opts{interactive}) {
+		if ($opts{stream} || $capture_err) {
+			($out, $err) = _run_piped(\%opts, $capture_err, @cmd);
+			# A streamed output is returned as printed, as with exact, and
+			# so is one whose caller turned trimming off.
+			$out =~ s/\s+$// unless $opts{exact} || $opts{stream} || !($opts{trim} // 1);
+		} elsif ($opts{interactive}) {
 			system @cmd;
 		} else {
 			open my $pipe, "-|", @cmd
@@ -805,45 +1378,42 @@ sub run {
 my $duration = gettimeofday() - $start_time;
 qtrace("command duration: %s", pretty_duration($duration, undef,undef,'','',undef,1));
 
-	# Declared and then filled, rather than declared under the modifier.
-	# A `my` under a statement modifier is a trap, because Perl may leave
-	# the variable holding what the last call left in it rather than a
-	# fresh undef on the false branch, and this one is returned to the
-	# caller.  This sub is safe from it as it stands, because it carries
-	# closures and Perl gives every call its own pad, so the split is kept
-	# for the next reader rather than for a defect it fixes.
-	my $err;
-	$err = slurp($err_file) if ($err_file && -f $err_file);
 	my $rc = $exit_status >> 8;
-	if ($opts{exact} && (my $signal = $exit_status & 127)) {
+	my $signal = $exit_status & 127;
+	if ($signal) {
 		# A process killed by a signal has no exit code, so >> 8 reads it as
-		# 0 and whatever it printed before it died as a finished run.
+		# 0 and whatever it printed before it died as a finished run.  It is
+		# reported as a shell would, 128 plus the signal, whatever was
+		# captured.
 		$rc = 128 + $signal;
-		$err = join("\n", grep {defined && length} ($err // '') =~ s/\s+$//r, "killed by signal $signal");
+		$err = join("\n", grep {defined && length} ($err // '') =~ s/\s+$//r, "killed by signal $signal")
+			if defined($err) || $opts{exact};
 	}
 	if (defined($out)) {
 		if ($out =~ m/[\x00-\x08\x0b-\x0c\x0e\x1f\x7f-\xff]/) {
 			qtrace "[%sb of binary data omitted from debug]", length($out);
-		} elsif ($opts{redact_output} && !secrets_traced()) {
-			qtrace "[%sb of redacted data omitted from debug]", length($out);
-		} else {
+		} elsif (($opts{public_output} && !$rc) || secrets_traced()) {
+			# A command that failed can print its error, with whatever it
+			# quotes, where its output would have been, so only a successful
+			# command's public output is traced, unless secrets are being
+			# traced on purpose.
 			dump_var -1, run_output => $out;
+		} else {
+			qtrace "[%sb of redacted data omitted from debug]", length($out);
 		}
 	}
 	if (defined($err)) {
-		if ($opts{redact_stderr}) {
-			qtrace "[%sb of redacted stderr omitted from debug]", length($err);
-		} else {
+		if (($opts{public_stderr} && !$rc) || secrets_traced()) {
 			dump_var -1, run_stderr => $err;
+		} else {
+			qtrace "[%sb of redacted stderr omitted from debug]", length($err);
 		}
 	}
 	if ($rc) {
-		bail({raw => 1}, "#R{%s} (run failed)%s%s",
-		     $opts{onfailure},
-		     defined($err) ? "\n\nSTDERR:\n".($opts{redact_stderr}?"<redacted>":$err) : '',
-		     defined($out) ? "\n\nSTDOUT:\n".($opts{redact_output}?"<redacted>":$out) : ''
-		) if ($opts{onfailure});
-		trace("command exited with status %x (rc %d)", $exit_status, $rc);
+		bail({raw => 1}, "%s", _run_failure_message(\%opts, $rc, $signal, $out, $err))
+			if ($opts{onfailure});
+		trace("command %s (rc %d)",
+			$signal ? "killed by signal $signal" : sprintf("exited with status %x", $exit_status), $rc);
 	} else {
 		trace("command exited #G{0}");
 	}
@@ -851,6 +1421,7 @@ qtrace("command duration: %s", pretty_duration($duration, undef,undef,'','',unde
 
 	return unless defined(wantarray);
 	return ($rc == 0) if $opts{passfail};
+	return (wantarray ? ($out, $rc, $err) : $rc) if $opts{stream};
 	return (wantarray ? (undef, $rc) : $rc) if $opts{interactive};
 	return $out if $opts{onfailure};
 	return ($out,  $rc, $err) if wantarray;
@@ -866,6 +1437,123 @@ sub shell_quote {
 	return join(' ', map {(my $s = $_) =~ s/'/'\\''/g; "'$s'"} @_);
 }
 
+# shell_command - shell_quote an argument list that may hold wrapped arguments
+#
+# A command flattened into one shell string, as `script -c` needs, must
+# carry each wrapped argument's value, and its trace must not.  With no
+# wrapped arguments this is shell_quote; with any, it returns a wrapped
+# argument whose value is the real command and whose display form quotes
+# each wrapped argument's trace form instead.
+sub shell_command {
+	my @cmd = @_;
+	my $real = shell_quote(map {_is_redacted_arg($_) ? ($_->{redact} // '') : $_} @cmd);
+	return $real unless grep {_is_redacted_arg($_)} @cmd;
+	return {redact => $real, display => shell_quote(map {traced_arg($_)} @cmd)};
+}
+
+# _run_piped - run a command, reading what it prints from pipes into memory {{{
+#
+# For run()'s stream option and for stderr => 0.  The output is kept in
+# memory and returned whole, and with $opts->{stream}, each chunk also goes
+# to that callback as it arrives, so a caller can show it live without any
+# copy reaching a file.  With $capture_err, stderr is read from a second
+# pipe at the same time, so neither stream can stall the other, and it is
+# returned apart; without it, stderr is the caller's.  While a streamed
+# command runs, INT, TERM, and HUP are passed on to it rather than ending
+# Genesis, so that the command, such as bosh waiting on a director task,
+# decides how to stop; the first one is handed to $opts->{on_signal}, so
+# the caller knows the run was interrupted however the command reports it.
+# $? holds the command's status on return.
+sub _run_piped {
+	my ($opts, $capture_err, @cmd) = @_;
+	require IO::Select;
+	require POSIX;
+	pipe(my $out_r, my $out_w) or bail("Could not open pipe to run #C{%s}", $cmd[0]);
+	my ($err_r, $err_w);
+	if ($capture_err) {
+		pipe($err_r, $err_w) or bail("Could not open pipe to run #C{%s}", $cmd[0]);
+	}
+	my $pid = fork();
+	bail("Could not open pipe to run #C{%s}", $cmd[0]) unless defined($pid);
+	unless ($pid) {
+		# dup2 onto descriptors 1 and 2 themselves: a caller can have
+		# STDOUT or STDERR open on something that is not a descriptor, such
+		# as a scalar, and reopening the handle would leave the command's
+		# own descriptors where they were.
+		close($out_r);
+		close($err_r) if $err_r;
+		POSIX::dup2(fileno($out_w), 1) // POSIX::_exit(127);
+		POSIX::dup2(fileno($err_w), 2) // POSIX::_exit(127) if $err_w;
+		close($out_w) if fileno($out_w) > 2;
+		close($err_w) if $err_w && fileno($err_w) > 2;
+		{ no warnings 'exec'; exec {$cmd[0]} @cmd; }
+		print STDERR "Could not run $cmd[0]: $!\n";
+		POSIX::_exit(127);
+	}
+	close($out_w);
+	close($err_w) if $err_w;
+
+	my $signal;
+	my $pass_on = sub {
+		my ($name) = @_;
+		return sub { $signal //= $name; kill($name, $pid) };
+	};
+	local $SIG{INT}  = $opts->{stream} ? $pass_on->('INT')  : $SIG{INT};
+	local $SIG{TERM} = $opts->{stream} ? $pass_on->('TERM') : $SIG{TERM};
+	local $SIG{HUP}  = $opts->{stream} ? $pass_on->('HUP')  : $SIG{HUP};
+
+	my ($out, $err) = ('', $capture_err ? '' : undef);
+	my $select = IO::Select->new($out_r, $err_r // ());
+	while ($select->count) {
+		my @ready = $select->can_read;
+		unless (@ready) {
+			next if $!{EINTR};
+			last;
+		}
+		for my $fh (@ready) {
+			my $read = sysread($fh, my $chunk, 65536);
+			if (!defined($read)) {
+				next if $!{EINTR};
+				$select->remove($fh);
+			} elsif (!$read) {
+				$select->remove($fh);
+			} elsif ($fh == $out_r) {
+				$out .= $chunk;
+				$opts->{stream}->($chunk) if $opts->{stream};
+			} else {
+				$err .= $chunk;
+			}
+		}
+	}
+	close($out_r);
+	close($err_r) if $err_r;
+	my $waited;
+	do { $waited = waitpid($pid, 0) } while ($waited == -1 && $!{EINTR});
+	my $status = $?;
+	$opts->{on_signal}->($signal) if defined($signal) && $opts->{on_signal};
+	$? = $status;
+	return ($out, $err);
+}
+
+# }}}
+# pty_command - run a command on a pseudo-terminal, with no typescript {{{
+#
+# script(1) gives the command a terminal, so that it prompts and colours
+# its output as it would for an operator, and copies what it prints to its
+# own stdout.  The typescript goes to /dev/null, so no copy of the
+# transcript is ever written to disk; the caller reads it from the pipe,
+# in memory.
+sub pty_command {
+	my @cmd = @_;
+	return ('script', '-q', '/dev/null', @cmd) if $^O eq 'darwin';
+	# util-linux: -e returns the command's own exit code, -f flushes as it
+	# goes, and -c re-parses its argument with a shell, so the list is
+	# flattened with shell_command, which keeps wrapped arguments wrapped.
+	return ('script', '-qef', '-c', shell_command(@cmd), '/dev/null') if $^O eq 'linux';
+	return @cmd;
+}
+
+# }}}
 # Wrap the command in an OS-specific script call to fake being in a tty terminal.
 sub fake_tty {
 	my ($file, @cmd) = @_;
@@ -877,7 +1565,7 @@ sub fake_tty {
 		# list must be flattened with shell_quote: naive joining lets values
 		# containing shell metacharacters split into separate arguments or
 		# execute as injected commands.
-		@cmd = ('script', '-qef', $file, '-c', shell_quote(@cmd));
+		@cmd = ('script', '-qef', $file, '-c', shell_command(@cmd));
 	}
 	return @cmd
 }
@@ -896,6 +1584,9 @@ sub read_json_from {
 		$err = $@; # previous error was non-fatal, so override
 	}
 	return ($json,$rc,$err) if (wantarray);
+	# A failed command's stderr can quote a credential, so it is described
+	# rather than shown.  A parse error from load_json is fixed text.
+	bail("The command exited %d (%s)", $rc, failure_summary($err)) if $rc && $err;
 	bail($err) if $err && $err ne "";
 	return $json;
 }
@@ -907,8 +1598,7 @@ sub read_json_from {
 # to the trace.
 my $secrets_trace_warned;
 sub secrets_traced {
-	# Development mode is a superset of tracing secrets.
-	my ($why) = grep {envset($_)} qw/GENESIS_TRACE_SECRETS GENESIS_DEV_MODE/;
+	my $why = secrets_trace_asked();
 	return 0 unless $why;
 	warning("#Y{$why} is set: secrets are being written to the trace log and stack traces in the clear")
 		unless $secrets_trace_warned++;
@@ -961,13 +1651,14 @@ sub curl {
 	# arguments, so neither trace below records them.
 	push (@flags, "-D", "/dev/stderr")      if  $method ne "HEAD";
 	push @flags, qw/--post301 --post302/    if  $method eq "POST";
-	push @flags, "-H", ($_ =~ /^authorization$/i
-		? {redact => "$_: $headers->{$_}"} : "$_: $headers->{$_}") for (keys %$headers);
-	push @flags, "-d", {redact => $data}    if  $data;
+	# Header values, the request body, and the credentials can each carry a
+	# token, so run() traces them redacted.
+	push @flags, "-H", redacted_arg("$_: $headers->{$_}") for (keys %$headers);
+	push @flags, "-d", redacted_arg($data)  if  $data;
 	push @flags, "-k"                       if  $skip_verify;
 	if ($creds) {
 		if ($creds =~ "^Bearer ") {
-			push @flags, "-H", {redact => "Authorization: $creds"}
+			push @flags, "-H", redacted_arg("Authorization: $creds")
 		} else {
 			push @flags, "-u", {redact => $creds}
 		}
@@ -979,9 +1670,14 @@ sub curl {
 	my $status = "";
 	my $status_line = "";
 
-	trace 'Running cURL: `'.'curl -'.$header_opt.'sSL $url '.join(' ',
-		map {ref($_) eq 'HASH' ? (secrets_traced() ? $_->{redact} : '<redacted>') : $_} @flags).'`';
-	my ($out, $rc, $err) = run({ stderr => 0 }, 'curl', '-'.$header_opt.'sSL', $url, @flags);
+	trace 'Running cURL: `'.'curl -'.$header_opt.'sSL $url '.join(' ', map {traced_arg($_)} @flags).'`';
+	# Stderr holds the response headers, and with -v the request headers
+	# too, Authorization included; the headers are traced below by name.
+	# What a credentialed request returns stays out as well.
+	my ($out, $rc, $err) = run(
+		{stderr => 0},
+		'curl', '-'.$header_opt.'sSL', $url, @flags
+	);
 	return (599, "Error executing curl command", $err) if ($rc);
 
 	my @data = lines($out, $rc);
@@ -1003,7 +1699,7 @@ sub curl {
 	}
 	unshift @$header_src, $line if defined($line);
 
-	dump_var header => join($/,@header_data);
+	dump_var header => join($/, map {_traced_header($_)} @header_data);
 	return  $status, $status_line, join($/, @header_data, @data, @err_data)
 		if ($header_opt eq 'I');
 	return $status, $status_line, $file ? $file : join($/, @data), join($/, @header_data), join($/, @err_data);
@@ -1015,6 +1711,211 @@ sub curl {
 # output holds spruce's error.  Always use this instead of running
 # `spruce diff` under fake_tty directly, because it strips script(1)'s
 # header and trailer and reads the exit code the trailer records.
+# changed_paths - the paths that differ between two data structures {{{
+#
+# Lists each path added, removed, or changed, as "+ path", "- path", or
+# "~ path", and never a value, so it can describe a change to data that
+# holds credentials.  The data is an evaluated or archived manifest, so
+# any key or name in it can have come from vault or a parameter, and a
+# path is labeled only by keys the BOSH manifest schema owns and by list
+# positions.  A list the schema names items in, such as instance groups,
+# jobs, networks, and releases, is matched by name, so a reordered list is
+# not a change, and its items are labeled by position: their place in the
+# new data, or in the old for one that was removed.  Below a key the
+# schema does not own, such as properties, every change is counted under
+# the last owned path, as "~ path (2 paths changed, 1 path added)".
+# Booleans and numbers are compared by value, so a redeploy of the same
+# manifest shows no change.
+our %NAMED_LISTS = map {($_ => 1)} qw(
+	releases stemcells instance_groups addons variables networks
+	resource_pools disk_pools vm_types vm_extensions disk_types azs jobs
+	instance_groups.*.jobs instance_groups.*.networks addons.*.jobs
+	jobs.*.templates jobs.*.networks
+);
+my @UPDATE_KEYS = qw(
+	canaries max_in_flight canary_watch_time update_watch_time serial
+	vm_strategy initial_deploy_az_update_strategy
+);
+our %SCHEMA_KEYS = map {my ($at, @keys) = @$_; ($at => {map {($_ => 1)} @keys})} (
+	['', qw(
+		name director_uuid releases stemcells instance_groups update variables
+		addons features tags properties networks resource_pools disk_pools jobs
+		cloud_provider compilation azs vm_types vm_extensions disk_types
+	)],
+	['releases.*',                  qw(name version url sha1 stemcell exported_from)],
+	['releases.*.stemcell',         qw(os version)],
+	['stemcells.*',                 qw(alias os version name)],
+	['update',                      @UPDATE_KEYS],
+	['instance_groups.*',           qw(
+		name azs instances jobs vm_type vm_resources vm_extensions stemcell
+		networks persistent_disk persistent_disk_type persistent_disks update
+		migrated_from lifecycle properties env
+	)],
+	['instance_groups.*.update',    @UPDATE_KEYS],
+	['instance_groups.*.jobs.*',    qw(name release properties consumes provides custom_provider_definitions)],
+	['instance_groups.*.networks.*', qw(name static_ips default)],
+	['variables.*',                 qw(name type options consumes update_mode)],
+	['addons.*',                    qw(name jobs include exclude properties)],
+	['addons.*.jobs.*',             qw(name release properties)],
+	['features',                    qw(
+		use_dns_addresses use_short_dns_addresses use_link_dns_names
+		randomize_az_placement converge_variables use_tmpfs_config
+	)],
+	['resource_pools.*',            qw(name network stemcell cloud_properties env)],
+	['resource_pools.*.stemcell',   qw(url sha1)],
+	['disk_pools.*',                qw(name disk_size cloud_properties)],
+	['networks.*',                  qw(name type subnets dns cloud_properties)],
+	['networks.*.subnets.*',        qw(range gateway dns reserved static az azs cloud_properties)],
+	['jobs.*',                      qw(name instances templates resource_pool persistent_disk_pool networks properties)],
+	['jobs.*.templates.*',          qw(name release properties)],
+	['jobs.*.networks.*',           qw(name static_ips default)],
+	['cloud_provider',              qw(template mbus properties ssh_tunnel cert)],
+	['cloud_provider.template',     qw(name release)],
+);
+sub changed_paths {
+	my ($old, $new, $path) = @_;
+	my (@lines, %open, @order);
+	for my $change (_changed_paths($old, $new, $path, '', 1)) {
+		my ($sign, $at, $owned) = @$change;
+		if ($owned) {
+			push @lines, "$sign $at";
+			next;
+		}
+		push @order, $at unless $open{$at};
+		$open{$at}{$sign}++;
+	}
+	for my $at (@order) {
+		my $n = $open{$at};
+		push @lines, sprintf("~ %s (%s)", $at, join(', ', map {
+			my ($sign, $verb) = @$_;
+			$n->{$sign} ? sprintf("%d path%s %s", $n->{$sign}, $n->{$sign} == 1 ? '' : 's', $verb) : ()
+		} (['~', 'changed'], ['+', 'added'], ['-', 'removed'])));
+	}
+	return @lines;
+}
+
+# _changed_paths - each change as [sign, shown path, whether its own path is shown]
+sub _changed_paths {
+	my ($old, $new, $path, $pattern, $owned) = @_;
+	my $at = sub { defined($path) ? "$path.$_[0]" : $_[0] };
+	my $like = sub { $pattern eq '' ? $_[0] : "$pattern.$_[0]" };
+	my $named = sub {
+		my ($list) = @_;
+		return 0 unless @$list;
+		my %seen;
+		for (@$list) {
+			return 0 unless ref($_) eq 'HASH' && defined($_->{name}) && !ref($_->{name}) && !$seen{$_->{name}}++;
+		}
+		return 1;
+	};
+	# Each key: [its value in old, its value in new, its label, its pattern]
+	my (%old, %new, %label, $item);
+	if (ref($old) eq 'HASH' && ref($new) eq 'HASH') {
+		%old = %$old;
+		%new = %$new;
+		%label = map {($_ => $_)} keys %{{%old, %new}};
+	} elsif (ref($old) eq 'ARRAY' && ref($new) eq 'ARRAY') {
+		$item = 1;
+		if ($NAMED_LISTS{$pattern} && $named->($old) && $named->($new)) {
+			%old = map {($_->{name} => $_)} @$old;
+			%new = map {($_->{name} => $_)} @$new;
+			%label = map {($old->[$_]{name} => $_)} 0..$#$old;
+			%label = (%label, map {($new->[$_]{name} => $_)} 0..$#$new);
+		} else {
+			%old = map {($_ => $old->[$_])} 0..$#$old;
+			%new = map {($_ => $new->[$_])} 0..$#$new;
+			%label = map {($_ => $_)} keys %{{%old, %new}};
+		}
+	} else {
+		return _same_value($old, $new) ? () : (['~', $path // '.', $owned]);
+	}
+	my @changes;
+	for my $key (sort {
+		my ($x, $y) = ($label{$a}, $label{$b});
+		(($x =~ /\A\d+\z/ && $y =~ /\A\d+\z/) ? $x <=> $y : $x cmp $y) || (exists($new{$a}) <=> exists($new{$b}))
+	} keys %label) {
+		my $mine = $owned && ($item || ($SCHEMA_KEYS{$pattern} || {})->{$key});
+		my $shown = $mine ? $at->($label{$key}) : ($path // '.');
+		if (!exists($new{$key})) {
+			push @changes, ['-', $shown, $mine];
+		} elsif (!exists($old{$key})) {
+			push @changes, ['+', $shown, $mine];
+		} else {
+			push @changes, _changed_paths($old{$key}, $new{$key}, $mine ? $shown : $path,
+				$like->($item ? '*' : $key), $mine);
+		}
+	}
+	return @changes;
+}
+
+# change_counts - how far two documents differ, in counts of paths {{{
+#
+# A BOSH config or manifest can hold credentials, so a change to one is
+# logged by its size and never by its text or its paths.  Either side may
+# be YAML text, a decoded structure, or undef for a document that does
+# not exist yet.  Returns text such as "2 paths changed, 1 path added", or
+# undef when a side cannot be parsed, since a count of a document that
+# could not be read would mislead.
+sub change_counts {
+	my ($old, $new) = @_;
+	my @sides;
+	for my $side ($old, $new) {
+		if (!defined($side) || ref($side)) {
+			push @sides, $side // {};
+			next;
+		}
+		my ($data, $rc) = eval {load_yaml($side)};
+		return undef if $@ || $rc;
+		push @sides, $data // {};
+	}
+	my %n = map {($_ => 0)} ('~', '+', '-');
+	$n{$_->[0]}++ for _changed_paths(@sides, undef, '', 1);
+	my @parts = map {
+		my ($sign, $verb) = @$_;
+		$n{$sign} ? sprintf("%d path%s %s", $n{$sign}, $n{$sign} == 1 ? '' : 's', $verb) : ()
+	} (['~', 'changed'], ['+', 'added'], ['-', 'removed']);
+	return @parts ? join(', ', @parts) : 'no paths changed';
+}
+
+# }}}
+# compare_failure - why spruce could not compare two documents {{{
+#
+# spruce diff exits 2 or more when it cannot compare, and what it printed
+# then is the reason.  That can quote either document, so the reason is
+# given as its exit status and the fixed kinds of failure it matched.
+sub compare_failure {
+	my ($rc, $out) = @_;
+	return sprintf("spruce diff exited %d with no output", $rc)
+		unless defined($out) && $out =~ /\S/;
+	return sprintf("spruce diff exited %d (%s)", $rc, failure_summary($out));
+}
+
+# }}}
+# _same_value - whether two decoded scalars are the same value of one type
+sub _same_value {
+	my ($old, $new) = @_;
+	my ($old_type, $new_type) = (_value_type($old), _value_type($new));
+	return 0 unless $old_type eq $new_type;
+	return 1 if $old_type eq 'null';
+	return (!!$old) == (!!$new) if $old_type eq 'boolean';
+	return $old == $new if $old_type eq 'number';
+	return "$old" eq "$new" if $old_type eq 'string';
+	return 0;
+}
+
+# _value_type - null, boolean, number, string, or other, as JSON decoded it
+sub _value_type {
+	my ($value) = @_;
+	return 'null' unless defined($value);
+	return 'boolean' if JSON::PP::is_bool($value);
+	return 'other' if ref($value);
+	require B;
+	my $flags = B::svref_2object(\$value)->FLAGS;
+	return 'number' if $flags & (B::SVf_IOK() | B::SVf_NOK()) && !($flags & B::SVf_POK());
+	return 'string';
+}
+
+# }}}
 sub spruce_diff {
 	my ($first, $second) = @_;
 	bug("spruce diff requires two files") unless @_ == 2;
@@ -1070,27 +1971,13 @@ sub spruce_diff {
 	$first = $process_arg->($first, "first");
 	$second = $process_arg->($second, "second");
 
-	my $out_file = "$scratchdir/out.diff";
-	my (undef,$rc,$err) = run({redact => 1}, fake_tty($out_file, "spruce", "diff", $first, $second));
-	my $out = slurp($out_file);
-
-	# util-linux script(1) records the command's exit code in a "Script done"
-	# trailer as well as returning it under -e.  When the trailer carries a
-	# reason in place of a code, the command did not exit on its own
-	# (`[<terminated by signal 15>]`, for example); that is a failure, and the
-	# reason is kept in the output so the caller can report it.  Releases older
-	# than 2.35 write a bare date, which is removed and leaves the exit code as
-	# script(1) gave it.
-	if ($out =~ s/\n?^Script done on ([^\n]*)\n?\z//m) {
-		my $trailer = $1;
-		if ($trailer =~ /\[COMMAND_EXIT_CODE="(\d+)"\]/) {
-			$rc = $1;
-		} elsif ($trailer =~ /\[<(.*)>\]/) {
-			$out .= "\n$1";
-			$rc = 2 unless $rc && $rc > 1;
-		}
-	}
-	$out =~ s/\A\s*Script started on [^\n]*\n//; # remove script header (linux)
+	# The diff shows values from both documents, so it is read from the
+	# pipe, in memory, and never traced: script(1) writes no typescript.
+	# Its exit code is spruce's own on both platforms, and a spruce killed
+	# by a signal ends with a code above 1, which is a failure to compare.
+	my ($out, $rc, $err) = run({stderr => 0, exact => 1}, pty_command("spruce", "diff", $first, $second));
+	$out //= '';
+	$out =~ s/\A\^D\x08*//; # macOS script(1) echoes the EOF it sends when stdin is not a terminal
 
 	$out = decode_utf8($out) =~ s/\A\s*(.*?)\s*\z/$1/smr;
 	return ($out, $rc, $err);
@@ -1292,9 +2179,35 @@ sub time_exec {
 
 # Data handling
 
+# What load_json() may say about why JSON could not be parsed.  JSON::PP
+# quotes the input after the point of failure, and the input can be vault
+# or CredHub data, so its message is matched against these and never kept.
+our @JSON_PARSE_FAILURES = (
+	[qr/^unexpected end of/                                => 'the input ended early'],
+	[qr/^malformed JSON string/                            => 'not a JSON value'],
+	[qr/^garbage after JSON/                               => 'unexpected text after the JSON value'],
+	[qr/^'(?:true|false|null)' expected/                   => 'expected a literal'],
+	[qr/^(?:, or [\]}]|':'|'"'|\[|\{) expected|^unexpected/  => 'malformed structure'],
+	[qr/^malformed number/                                 => 'malformed number'],
+	[qr/^illegal backslash escape|^missing high|^missing low|^surrogate/ => 'malformed escape in a string'],
+	[qr/^invalid character|^malformed UTF-8|^Wide character|^illegal|^invalid/ => 'invalid character'],
+	[qr/^json text or perl structure exceeds maximum nesting/ => 'nested too deeply'],
+);
+
 sub load_json {
 	my ($json) = @_;
-	return JSON::PP->new->allow_nonref->decode($json);
+	my $data = eval { JSON::PP->new->allow_nonref->decode($json) };
+	if (my $err = $@) {
+		# Only the offset is taken from the parser's message, and only when
+		# it is a number; the rest of the error is fixed text.
+		my ($offset) = $err =~ /\bat character offset (\d+)\b/;
+		my ($kind) = map {$_->[1]} grep {$err =~ $_->[0]} @JSON_PARSE_FAILURES;
+		die sprintf("Could not parse JSON (%s)%s of %d bytes of input\n",
+			$kind // 'unrecognized parse error',
+			defined($offset) ? " at character offset $offset" : '',
+			length($json // ''));
+	}
+	return $data;
 }
 
 sub load_json_file {
@@ -1308,6 +2221,8 @@ sub load_json_file {
 
 sub load_yaml_file {
 	my ($file) = @_;
+	# Manifests and vault data pass through here, so the converted copy
+	# stays out of the trace.
 	my ($out, $rc, $err) = run({ stderr => 0 }, 'spruce json < "$1"', $file);
 	my $json = load_json($out) if $rc == 0;
 	return (wantarray) ? ($json,$rc,$err) : $json;
@@ -1360,8 +2275,10 @@ sub to_yaml {
 	my $json = JSON::PP->new->allow_nonref->encode($data);
 	my $tmp = tmpfile(template => 'to_yaml_XXXXXXXXXX', ext => '.json');
 	mkfile_or_fail($tmp, 0644, $json);
+	# As in load_yaml_file, the converted copy stays out of the trace.
+	# A parse error can quote the data, so only a summary of it is shown.
 	my ($out,$rc,$err) = run({ stderr => 0 }, qw/spruce merge --skip-eval/, $tmp);
-	bail("Error converting data to YAML: $err") if $rc;
+	bail("Error converting data to YAML: spruce exited %d (%s)", $rc, failure_summary($err)) if $rc;
 	return $out if $out;
 }
 
@@ -2057,7 +2974,7 @@ sub global_config_schema {
 		suppress_warnings => {
 			type   => 'hash',
 			schema => {
-				oversized_secrets => { type => 'boolean', default => 0 , envvar => 'GENESIS_SUPRESS_OVERSIZED_SECRETS_WARNING'},
+				oversized_secrets => { type => 'boolean', default => 0 , envvar => [qw(GENESIS_SUPPRESS_OVERSIZED_SECRETS_WARNING GENESIS_SUPRESS_OVERSIZED_SECRETS_WARNING)]},
 				bosh_target =>       { type => 'boolean', default => 0 , envvar => 'GENESIS_SUPPRESS_BOSH_TARGET_WARNING'},
 				deprecations =>      { type => 'boolean', default => 0 , envvar => 'GENESIS_SUPPRESS_DEPRECATIONS'},
 			}
@@ -2094,8 +3011,19 @@ sub global_config_schema {
 			schema => {
 				file => {
 					type        => 'string',
-					required    => 1,
-					description => 'File path for the log file'
+					description => 'File path (or template) for the log file; '.
+						'with neither file nor path, the default trace file is used'
+				},
+				path => {
+					type        => 'string',
+					description => 'Directory for the log file; with no file, '.
+						'logs go to <path>/{env}/{command}/{timestamp}.log'
+				},
+				on_reuse => {
+					type        => 'enum',
+					default     => 'truncate',
+					values      => [qw/truncate append rotate/],
+					description => 'What to do when the log file already exists'
 				},
 				level => {
 					type => 'enum',

@@ -269,7 +269,7 @@ Bails with C<"Cannot rebind to vault in callback due to missing environment vari
 
 =item *
 
-Bails with C<"Cannot rebind to vault at address '...' - not found in .saferc"> when the variable holds a URL with no matching target.
+Bails with C<"Cannot rebind to vault at address '...' - not found in .saferc"> when the variable holds a URL with no matching target. The address is shown by its scheme, host, and port only, from C<Genesis::traced_endpoint>, since a URL can carry a username and password.
 
 =back
 
@@ -455,9 +455,10 @@ B<Returns:> The C<$vault> object passed in.
 
 B<Errors:>
 
-Dies with C<"Could not set default vault to #C{%s}:\n%s"> if the C<safe target>
-command fails. C<%s> is the vault name; the second C<%s> is the error output
-from safe.
+Dies with C<"Could not set default vault to #C{%s}: safe exited %d (%s)"> if
+the C<safe target> command fails. The placeholders are the vault name, the
+exit code, and the kind of failure C<Genesis::failure_summary> finds in what
+safe printed, which is not shown.
 
 B<Examples:>
 
@@ -756,6 +757,20 @@ B<Examples:>
   print $vault->url();
   # Returns: 'https://vault.example.com:8200'
 
+=head2 endpoint
+
+  my $shown = $vault->endpoint();
+
+Returns the target's URL as a message may show it, which is its scheme, host, and port from C<Genesis::traced_endpoint>. A target URL can carry a username and password, so every diagnostic, prompt, and suggested command that names a vault uses this rather than C<url>, and the URL itself goes only to the commands Genesis runs.
+
+B<Returns:> A string such as C<'https://vault.example.com:8200'>.
+
+B<Examples:>
+
+  # For a target at https://admin:pw@vault.example.com:8200
+  print $vault->endpoint();
+  # Returns: 'https://vault.example.com:8200'
+
 =head2 port
 
   my $port = $vault->port();
@@ -909,6 +924,29 @@ and stderr. The command is automatically prefixed with C<safe> if not already
 present. C<SAFE_TARGET> is always set to this vault's reference, and C<DEBUG>
 is always cleared.
 
+The value of every C<key=value> argument to C<safe set>, including a
+C<set> chained after another command with C<-->, is passed to C<run>
+wrapped, so the trace shows C<key=E<lt>redacted:N bytesE<gt>>. Every value
+is treated this way, not just ones that look secret. See
+C<_redact_set_values>. A command line given as a string that starts with
+C<safe> and runs C<set> is split into words first, so its pairs are
+wrapped too; one the shell would expand is run as it is, with C<run>'s
+C<redact> option keeping it out of the trace whole. See
+C<_split_safe_set_string>.
+
+Commands such as C<safe vault write> and C<safe vault login> take
+credentials as arguments, so the arguments of every command other than
+those that name paths, keys, and sizes are shown by their length, keeping
+the command words, the flags that cannot be an option's value, and the key
+of each C<key=value> in view. See C<_private_query_args>.
+
+What safe prints can be any secret in vault, so a query is private by
+default, as every C<run> is, so the trace shows a byte count in place of
+either stream. A caller that needs a stream traced, which is only for
+output that provably holds no secret, passes C<public_output =E<gt> 1> or
+C<public_stderr =E<gt> 1>. The streams are returned to the caller either
+way.
+
 B<Parameters:>
 
 =over 4
@@ -934,8 +972,8 @@ B<Examples:>
   die "Failed" unless $rc == 0;
 
   # With options
-  my ($out, $rc) = $vault->query({passfail => 1}, 'exists', 'secret/myapp');
-  # Returns: ('', 0, '') when the path exists
+  my $exists = $vault->query({passfail => 1}, 'exists', 'secret/myapp');
+  # Returns: 1 when the path exists, '' when it does not
 
 =head2 get
 
@@ -1175,12 +1213,12 @@ B<Errors:>
 
 Raised (via C<bail()>) when C<safe export> fails for any reason other than
 the path having nothing stored, or when its output cannot be parsed as JSON.
-The placeholders are the path, the vault URL, and the reason, which is the
-text C<safe> wrote to stderr, or C<safe exited with code N> when it wrote
-none, with C<killed by signal N> added when a signal stopped it. The message
-comes from L</bail_read_failure>, which goes on to say what to do about a
-refusal, an outage, or a failure that is neither, in the words for that
-kind. The text here is the start of it.
+The placeholders are the path, the vault URL, and the reason
+L</read_failure> gives, which names how C<safe> ended and the kind of
+failure it reported, never its words. The message comes from
+L</bail_read_failure>, which goes on to say what to do about a refusal, an
+outage, or a failure that is neither, in the words for that kind. The text
+here is the start of it.
 
 =item C<"Cannot use the safe export of #C{%s}: ...">
 
@@ -1214,9 +1252,10 @@ When the read ended because C<safe> said the paths it read hold nothing, the
 reason is C<undef> and the paths C<safe> named follow it, as C<safe> wrote
 them. The messages that count are C<no secret exists at path `PATH`> and
 C<version N of secret `PATH` has been deleted> or C<destroyed>. Anything
-else is a failure, and the reason is the text C<safe> wrote to stderr with
-trailing whitespace removed, or C<safe exited with code N> when it wrote
-none.
+else is a failure. What C<safe> wrote can quote a value, so the reason is
+C<safe was killed by signal N> when C<run> noted a signal, and otherwise
+C<safe exited N> followed by the kind of failure C<Genesis::failure_summary>
+finds in what it wrote, such as C<permission denied; HTTP status 403>.
 
 A refusal anywhere in the output, meaning C<403>, C<permission denied>, or
 C<forbidden> outside the quoted paths, makes the read a failure even with an
@@ -1260,13 +1299,13 @@ B<Examples:>
   # Returns: (undef, 'secret/x')
 
   my ($reason) = Service::Vault::read_failure(1, "Code: 403. Errors:\n* permission denied\n");
-  # Returns: ("Code: 403. Errors:\n* permission denied")
+  # Returns: ("safe exited 1 (permission denied; HTTP status 403)")
 
   my ($reason) = Service::Vault::read_failure(137, "!! no secret exists at path `secret/x`\nkilled by signal 9");
-  # Returns: ("!! no secret exists at path `secret/x`\nkilled by signal 9")
+  # Returns: ("safe was killed by signal 9")
 
   my ($reason) = Service::Vault::read_failure(137, "!! no secret exists at path `secret/x`\nKilled");
-  # Returns: ("!! no secret exists at path `secret/x`\nKilled")
+  # Returns: ("safe exited 137 (not found)")
 
 =head2 bail_read_failure
 
@@ -1482,7 +1521,8 @@ secret literally.
 =item C<lenient =E<gt> 1>
 
 Optional. A read that C<safe> did not finish returns C<undef> after a debug
-log, as nothing stored does, rather than dying. That covers a nonzero exit,
+log that gives the reason L</read_failure> would, as nothing stored does,
+rather than dying. That covers a nonzero exit,
 a refusal, a signal, and a C<safe> that exited zero having printed nothing,
 which C<safe> has done for failures it reported only on stderr. Output that
 C<safe> did print on a clean exit is still checked, so a list or a string
@@ -1709,9 +1749,9 @@ exist (non-recursive only).
 
 B<Errors:>
 
-Dies with C<"Could not clear #C{%s} in vault at #M{%s}:\n%s"> if the
-removal fails. The placeholders are the path, vault URL, and combined
-stdout/stderr.
+Dies with C<"Could not clear #C{%s} in vault at #M{%s}: safe exited %d (%s)">
+if the removal fails. The placeholders are the path, the vault URL, the exit
+code, and the kind of failure found in what safe printed, which is not shown.
 
 May also die from the read-back confirmation; see L</_confirm_cleared>.
 
@@ -2772,6 +2812,118 @@ B<Examples:>
 
   $vault->_write_pairs('secret/myapp', {user => 'admin', port => 8080});
 
+=head2 _split_safe_set_string
+
+  my @cmd = Service::Vault::_split_safe_set_string(@cmd);
+
+Private function (not a method). If C<$cmd[0]> is a command line starting
+with C<safe> that runs C<set>, and it holds nothing a shell would expand
+(no C<$>, backquote, glob, redirection, or command separator), returns it
+split into words with C<Text::ParseWords::shellwords>, which is how the
+shell would split it, followed by the rest of C<@cmd>. Anything else is
+returned as it is.
+
+B<Returns:> The command list.
+
+B<Examples:>
+
+  Service::Vault::_split_safe_set_string("safe set secret/x 'note=a b'");
+  # Returns: ('safe', 'set', 'secret/x', 'note=a b')
+
+=head2 _private_query_args
+
+  my @cmd = Service::Vault::_private_query_args(\%opts, @cmd);
+
+Private function (not a method). Returns C<@cmd> with the arguments that
+can carry a credential wrapped for C<run>, so safe receives each one whole
+and the trace shows its length. Each command chained with C<--> is judged
+on its own, by its subcommand.
+
+=over 4
+
+=item * The arguments of a command named in C<%SAFE_PATH_COMMANDS>, such as
+C<get>, C<exists>, C<paths>, C<rm>, C<export>, C<x509>, C<gen>, and C<set>,
+are returned as they are, since they name paths, keys, and sizes.
+C<_redact_set_values> has already wrapped the values of C<set>.
+
+=item * C<curl> keeps C<--data-only>, a method named in C<%HTTP_METHODS>
+in the first operand's place, and the path in the second, and wraps
+anything after them, such as a request body.
+
+=item * C<auth> keeps a method named in C<%SAFE_AUTH_METHODS> in its first
+operand's place, and wraps the rest.
+
+=item * C<vault> keeps a command named in C<%VAULT_COMMANDS> in the command's
+place, and the subcommand of a command that groups them, such as
+C<token lookup>, in the place after it. An option named in
+C<%VAULT_VALUE_OPTIONS> or C<%VAULT_FLAG_OPTIONS> is kept where an option
+can stand, and an option's value is wrapped, so a C<-format=json> keeps
+its C<-format=> as the prefix. The operands after the path of a command
+in C<%VAULT_KEY_VALUE>, such as C<write>, keep the C<key=> of each
+C<key=value>, and every other operand is wrapped whole.
+
+=item * A word in a command's or an option's place that is not known can be
+an option that takes the next word as its value, so it and every word
+after it are wrapped, up to the next C<-->. So are the arguments of every
+other command, such as C<target>, and of an unknown subcommand.
+
+=back
+
+An argument of several words, such as C<'vault write'>, is judged word by
+word. If any word would be hidden, the argument is wrapped with the words
+before it as the prefix. A first argument that starts with C<safe> is the
+program C<run> executes, so instead it sets C<redact> in C<\%opts>, which
+keeps the program out of the trace whole. A program that takes its values
+as C<$1> or C<"$@"> is code, and only its subcommand is read from it. An
+argument that is already wrapped is returned as it is.
+
+B<Parameters:>
+
+=over 4
+
+=item \%opts
+
+The options hash that C<query> passes to C<run>. C<redact> is set in it
+when the program itself holds a word that would be hidden.
+
+=item @cmd
+
+The command, as C<query> received it.
+
+=back
+
+B<Returns:> The command list.
+
+B<Examples:>
+
+  my @cmd = Service::Vault::_private_query_args({}, 'vault', 'write', 'auth/approle/login', 'role_id=abc');
+  # Returns: ('vault', 'write', {redact => 'auth/approle/login'},
+  #           {redact => 'role_id=abc', prefix => 'role_id='})
+
+B<Errors:> None.
+
+=head2 _redact_set_values
+
+  my @cmd = Service::Vault::_redact_set_values(@cmd);
+
+Private function (not a method). Returns C<@cmd> with each C<key=value>
+argument of a C<safe set> wrapped by C<Genesis::redacted_arg>, so C<run>
+hands safe the value but traces C<key=E<lt>redacted:N bytesE<gt>>. The
+subcommand is the first word of the command, after any leading C<safe>,
+and again after each C<-->, so C<('rm', $path, '-f', '--', 'set', $path,
+@pairs)> has its pairs wrapped. A first argument such as
+C<'set secret/x key=value'>, which safe receives as one argument, is
+wrapped whole with the words before its first pair as the prefix.
+Arguments of any other subcommand, and an argument already wrapped, are
+returned as they are.
+
+B<Returns:> The command list.
+
+B<Examples:>
+
+  my @cmd = Service::Vault::_redact_set_values('set', 'secret/x', 'password=abc123');
+  # Returns: ('set', 'secret/x', {redact => 'password=abc123', prefix => 'password='})
+
 =head2 _write_batch
 
   $vault->_write_batch($path, \@batch, \%written);
@@ -2784,6 +2936,10 @@ into C<%written>, which accumulates across every batch of a single
 C<_write_pairs> call, and the confirmation checks that whole accumulation
 rather than just this batch -- a batch that merged into a stale base drops
 its predecessors, not itself, so checking only the newest would not notice.
+
+If safe fails, this bails with the path, safe's exit status, and
+C<Genesis::failure_summary> of what it printed, never the output itself,
+which can echo the pairs it was given.
 
 B<Parameters:>
 

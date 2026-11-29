@@ -143,7 +143,7 @@ ui:
 #### `suppress_warnings.oversized_secrets`
 - **Type:** boolean
 - **Default:** `false`
-- **Environment Variable:** `GENESIS_SUPRESS_OVERSIZED_SECRETS_WARNING`
+- **Environment Variable:** `GENESIS_SUPPRESS_OVERSIZED_SECRETS_WARNING` (the older misspelling, `GENESIS_SUPRESS_OVERSIZED_SECRETS_WARNING`, still works)
 - **Description:** Suppress warnings about oversized secrets in Vault/Credhub.
 
 #### `suppress_warnings.bosh_target`
@@ -168,9 +168,19 @@ suppress_warnings:
 
 Each log configuration object supports:
 
-##### `file` (required)
+##### `file`
 - **Type:** string
-- **Description:** File path for the log file.
+- **Description:** File path for the log file.  With neither `file` nor `path`, Genesis writes to its default trace file, `~/.genesis/last-trace`.
+
+##### `path`
+- **Type:** string
+- **Description:** Directory for the log file.  With `file`, the log goes to `file` inside this directory.  Without it, Genesis writes to `{env}/{command}/{timestamp}.log` inside this directory.
+
+##### `on_reuse`
+- **Type:** enum
+- **Values:** `truncate`, `append`, `rotate`
+- **Default:** `truncate`
+- **Description:** What to do when the log file already exists.
 
 ##### `level`
 - **Type:** enum

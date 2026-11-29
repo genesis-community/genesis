@@ -56,7 +56,9 @@ sub stray_entry_in {
 
 # The walk keeps the first paragraph of what a reader raised, so the rows
 # match the reason and not the advice that follows it.
-my $OUTAGE  = qr/Could not read .* from vault at .*Vault is sealed/s;
+# The reason is the kind of failure, not safe's own words, which a failed
+# read no longer repeats.
+my $OUTAGE  = qr/Could not read .* from vault at .*vault is sealed/s;
 my $HISTORY = qr/holds an entry that is not a deployment record/;
 
 # ---------------------------------------------------------------------------

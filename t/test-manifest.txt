@@ -22,6 +22,7 @@ sanity-tests/docs-workplan-superseded.t # The workplan describes the move to v3 
 # Genesis.pm tests split by context:
 unit-tests/genesis-core.t        # Error/logging/env utilities
 unit-tests/genesis-curl_trace.t  # curl's trace hides credentials, Authorization headers and data
+unit-tests/genesis-run_stream.t  # streamed run output stays in memory; signals reach the command
 unit-tests/genesis-string.t      # String utilities (ordify, count_nouns, sentence_join)
 unit-tests/genesis-semver.t      # Semantic versioning (semver, by_semver, new_enough)
 unit-tests/genesis-struct.t      # Data structures (struct_*, flatten, deep_merge)
@@ -30,6 +31,8 @@ unit-tests/genesis-uri.t         # URI parsing (parse_uri, is_valid_uri)
 unit-tests/genesis_run-backgrounded_command.t         # Genesis::run shell-wrap regression for `cmd &`
 unit-tests/genesis_run-stderr_redirect.t              # stderr => 1 is a descriptor, not a filename
 unit-tests/genesis_run-trim.t                         # trim => 0 hands the captured output back byte for byte
+unit-tests/genesis_run-trace_env_allowlist.t           # run() traces env values only for allowlisted keys
+unit-tests/genesis_run-secret_arguments.t   # credentials passed as arguments stay out of the trace
 #unit-tests/term-color.t.DNF                          # disabled: .DNF = Does Not Function (file extension marks it as broken pending rewrite)
 unit-tests/ipv4-core.t
 unit-tests/boolean-core.t
@@ -42,9 +45,38 @@ unit-tests/service_bosh-director.t
 unit-tests/service_bosh-director-network_lock.t  # network claims lock: strict read, plain write, ownership check before each write
 unit-tests/service_bosh-director-proxy_timeout.t  # status() reports a director that hangs behind BOSH_ALL_PROXY as unreachable
 unit-tests/service_bosh-stemcell.t
+unit-tests/service_bosh-interactive_argv.t   # interactive bosh gets wrapped arguments as their values
+unit-tests/service_bosh-trace_redaction.t   # bosh output stays out of the trace; off a terminal only tasks show
+unit-tests/service_bosh-remote_command_privacy.t # a command for an instance is traced by its size
+unit-tests/genesis_commands_bosh-connect_exports.t  # bosh --connect exports round-trip in the caller shell
+unit-tests/genesis_command_line-privacy.t    # operator arguments stay out of logs
+unit-tests/genesis_cli-args_privacy.t        # arguments show by place, not spelling; parse errors stay out
+unit-tests/genesis-endpoint_privacy.t        # URL userinfo stays out of logs
+unit-tests/genesis_commands-private_output.t  # requested credentials skip log files
+unit-tests/genesis_env-create_env_diff_privacy.t # create-env diffs list schema paths and positions only
+unit-tests/genesis_env-deploy_log_privacy.t  # saved deploy output omits diffs; open tasks keep the cache
+unit-tests/genesis_env-prune_failure_privacy.t  # a failed prune of an archived manifest quotes no spruce output
+unit-tests/genesis_kit-hook_tracing.t  # hook xtrace and env dump keep values out
+unit-tests/genesis_kit-hook_failure_privacy.t  # failed hooks are described without their output
+unit-tests/genesis_kit-check_prereqs.t  # a kit prereqs hook runs and decides whether the kit passes
+unit-tests/genesis_kit-sh_hooks.t  # run_hook runs the .sh hook file has_hook found
+unit-tests/genesis_kit-addon_privacy.t  # addon operands are traced by size; addon help stays out of logs
+unit-tests/genesis_helpers-move_secrets_to_credhub.t  # secret moves are exact, and delete only the copied version
+unit-tests/genesis_helpers-bosh_fallback.t  # a hook's direct bosh runs with debug logging off and its argv exact
+unit-tests/trace_capture-harness.t  # capture_trace sees child fds, fresh registry
+unit-tests/genesis_failure-diagnostics.t     # failed credential commands report privately
+unit-tests/service_credhub-trace_privacy.t   # credhub output never reaches a log
+unit-tests/service_vault-query_privacy.t   # vault queries keep safe output and failed writes out of logs
+unit-tests/service_vault-read_failure_privacy.t  # failed vault reads and requests are described without safe output
+unit-tests/service_vault-query_args_privacy.t  # safe arguments show by place, not spelling
+unit-tests/service_vault-trace_redaction.t  # vault and CredHub output that is a credential stays out of the trace
 unit-tests/genesis-run_exit_status_under_trace.t  # run() keeps the exit code when tracing is on
-unit-tests/genesis-spruce_diff_exit_codes.t   # spruce diff's exit code survives script(1) on macOS and Linux
-unit-tests/service_bosh-interactive_exit_codes.t  # interactive bosh and fake_tty keep the exit code under script(1)
+unit-tests/genesis_run-signal_exit.t  # a signal-killed command fails in every capture mode
+unit-tests/genesis_run-private_streams.t  # a child's streams reach no trace or failure message unless marked public
+unit-tests/genesis_command_failures-privacy.t  # errors from failed safe, credhub, and secret commands quote nothing they printed
+unit-tests/genesis-spruce_diff_exit_codes.t   # spruce diff's exit code survives script(1); no diff on disk
+unit-tests/service_bosh-interactive_exit_codes.t  # interactive bosh and pty_command keep the exit code under script(1)
+unit-tests/service_bosh-execute_passfail.t        # execute passfail reports a failing bosh command as a failure
 unit-tests/genesis-tcp_listening_alarm.t      # tcp_listening leaves no alarm armed
 unit-tests/service_vault-core.t          # Service::Vault base class + None with MockWrapper
 unit-tests/service_vault-set_redacted.t  # a write's values stay out of the trace and its refusal
@@ -115,7 +147,11 @@ unit-tests/genesis_log-stack.t
 unit-tests/genesis_log-routing.t
 unit-tests/genesis_log-paragraph.t  # a message logged as a paragraph stands apart by one blank line each side
 unit-tests/genesis_log-convenience.t
+unit-tests/genesis_log-secret_scrub.t   # registered credentials are scrubbed from every log
+unit-tests/genesis_log-scrub_reach.t         # stack lines, key lines, and backtraces are scrubbed
+unit-tests/genesis_log-credential_registration.t   # director, CredHub, and vault credentials are registered when loaded
 unit-tests/genesis_log-file_mode.t        # a log file is readable by its owner alone
+unit-tests/genesis_manifest-trace_redaction.t   # merged and deployed manifests stay out of the trace
 unit-tests/genesis_secret-base.t
 unit-tests/genesis_secret_dhparams-core.t
 unit-tests/genesis_secret_invalid-core.t
@@ -257,6 +293,12 @@ unit-tests/harness_propagation-records.t            # the record reader, the rea
 unit-tests/harness_propagation-children.t           # the child, the lock, the shuttle, and the kits
 unit-tests/harness_propagation-scenarios.t          # the scenarios the step files share
 unit-tests/harness_propagation-git_env.t            # a fixture build never reaches an inherited GIT_DIR
+unit-tests/genesis_env-bosh_logs_help.t           # logs --help reaches stdout off a terminal with bosh's exit status
+unit-tests/genesis_commands-quiet_getopt.t        # option parsers report refused values by kind, never quoting them
+unit-tests/genesis_run-stderr_in_memory.t         # a command's stderr is captured through a pipe, never a file
+unit-tests/genesis_log-private_off_terminal.t     # private detail is shown only on a real terminal
+unit-tests/genesis_kit-hook_stderr_capture.t      # structured hooks' stderr is shown only on a terminal
+unit-tests/genesis_kit-config_hook_failure_privacy.t # config hooks' failures are reported by kind
 
 # Genesis::Env extension tests
 unit-tests/genesis_env-cpi_config.t                       # cpi_config()/director-cpi

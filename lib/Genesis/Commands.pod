@@ -129,7 +129,7 @@ Order -3.  Module C<Core>.  Label C<Development>.
 
 =item C<WIP>
 
-Order -4.  Module C<Wip>.  Label C<Work in Progress>.
+Order -4.  Module C<Info>, where the work-in-progress handlers live.  Label C<Work in Progress>.
 
 =back
 
@@ -688,6 +688,12 @@ B<Examples:>
 Sets up the active command by recording the invoked name, resolving it to
 the canonical command name, parsing command-line options from C<@args>,
 and configuring the logging subsystem.
+
+It also rebuilds the C<GENESIS_FULL_CALL> log header now that the command
+is known. The header names the command and shows the options in
+C<_option_specs> where an option can stand. Every option value and every
+operand is shown only by its length, and so is every word from the first
+option the command does not know.
 
 B<Parameters:>
 
@@ -1901,7 +1907,10 @@ C<-C> injected by the genesis helper wrapper.
 Applies Getopt::Long configuration flags based on the command's
 C<option_passthrough> and C<option_require_order> properties.
 
-On parse failure, calls C<command_usage(1, ...)> with the error messages.
+On parse failure, calls C<command_usage(1, ...)> with what kind of problem
+each Getopt::Long warning reported, from C<_option_warnings>. The warnings
+themselves quote the value that was refused, which can be a credential, so
+neither the usage message nor the debug log repeats them.
 
 Extracts and side-effects two options from the parsed hash before
 returning:
@@ -1953,6 +1962,48 @@ C<opts_slot>.  All three are required; a handler providing only some of them
 would parse options it could not then describe or store.
 
 =back
+
+=head2 get_options_quietly
+
+  my ($ok, @problems) = Genesis::Commands::get_options_quietly(\@args, \%opts, @spec);
+
+Runs C<GetOptionsFromArray> with the Getopt::Long configuration already in
+effect, capturing its warnings instead of letting them reach stderr.
+Getopt::Long quotes the value it refused, and a value can be a credential,
+so each warning is reduced by C<_option_warnings> to the kind of problem it
+was, naming only options in C<@spec>.  Used by option parsers outside the
+top-level one, such as C<Genesis::Hook::Addon::parse_options>.
+
+B<Parameters:>
+
+=over 4
+
+=item C<\@args>
+
+The words to parse.  Modified in place, as C<GetOptionsFromArray> does.
+
+=item C<\%opts>
+
+The hash the parsed values are stored in.
+
+=item C<@spec>
+
+Getopt::Long option specifications.
+
+=back
+
+B<Returns:> C<1> or C<0> for whether parsing succeeded, followed by the
+problems found, each in fixed words such as C<"an unknown option was given">
+or C<"option --count was given a value of the wrong type">.
+
+B<Examples:>
+
+  Getopt::Long::Configure(qw(no_ignore_case bundling no_pass_through));
+  my ($ok, @problems) = Genesis::Commands::get_options_quietly(
+      ['--count', 'abc'], \my %opts, 'count=i'
+  );
+  # Returns: (0, 'option --count was given a value of the wrong type')
+  # Nothing is printed to stderr.
 
 =head2 set_logging_state
 
@@ -2699,6 +2750,78 @@ Thrown via C<bug()> if a global option specification cannot be parsed.
 B<Examples:>
 
   my $out = $listing . _global_options_text();
+
+=head2 _option_specs
+
+  my ($base_spec, $opts_spec) = _option_specs();
+
+Builds the Getopt::Long specs that the current command takes, which
+C<parse_options> parses with and C<prepare_command> passes to
+C<Genesis::getopt_spec_words> for the log header. The first list holds
+the global options of the command's option group, plus C<-C> for a command
+that is not scoped to a repository. The second holds the command's own
+options and its current deprecated ones, without formatting marks.
+
+B<Returns:> Two array references.
+
+B<Examples:>
+
+  my ($base, $opts) = _option_specs();
+  # $opts might be ['dry-run|n', 'yes|y']
+
+B<Errors:> None.
+
+=head2 _option_warnings
+
+  my @problems = _option_warnings(\%known_options, @warnings);
+
+Describes each warning Getopt::Long gave while parsing a command line by
+the kind of problem it reported, without repeating the warning. Getopt::Long
+quotes the value it refused, and that value can be a credential.
+
+=over 4
+
+=item * An unknown option becomes C<an unknown option was given>, since the
+unknown word might be a hyphenated value rather than an option.
+
+=item * A value of the wrong type becomes C<option --name was given a value
+of the wrong type>.
+
+=item * A missing value becomes C<option --name needs a value>.
+
+=item * A value given to a flag becomes C<option --name takes no value>.
+
+=item * Anything else becomes C<the options could not be parsed>.
+
+=back
+
+An option is named, with one hyphen for a single letter and two otherwise,
+only when it is a key of C<%known_options>. Otherwise the phrase says
+C<an option> in its place.
+
+B<Parameters:>
+
+=over 4
+
+=item C<\%known_options>
+
+A hash reference whose keys are every name and alias of the options the
+command accepts, without hyphens.
+
+=item C<@warnings>
+
+The warnings Getopt::Long gave. Blank ones are skipped.
+
+=back
+
+B<Returns:> One phrase for each warning.
+
+B<Examples:>
+
+  _option_warnings({count => 1}, "Value \"x\" invalid for option count (number expected)\n");
+  # Returns: ('option --count was given a value of the wrong type')
+
+B<Errors:> None.
 
 =head1 SEE ALSO
 

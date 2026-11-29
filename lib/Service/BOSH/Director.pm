@@ -37,6 +37,7 @@ sub new {
 	my ($class, $alias, %opts) = @_;
 
 	my ($schema,$host,$port) = $opts{url} =~ qr(^(http(?:s?))://(.*?)(?::([0-9]*))?$);
+	Genesis::Log::register_secret($opts{secret}, 'bosh-client-secret');
 
 	my $director = {
 		schema => $schema,
@@ -117,6 +118,11 @@ sub from_exodus {
 		);
 		return;
 	}
+
+	# The director's exodus carries its own credentials whether or not they
+	# end up being the ones used, so the logs must scrub them either way.
+	Genesis::Log::register_secret($exodus->{admin_password}, 'bosh-admin-password');
+	Genesis::Log::register_secret($exodus->{credhub_password}, 'credhub-secret');
 
 	my ($user, $pw);
 	if ($env->user_provided_bosh_creds_policy ne 'ignore') {
@@ -220,7 +226,7 @@ sub from_environment {
 	# 2. We need to indicate if we want the self or parent BOSH director
 
 	debug("from_environment: BOSH_ALIAS=%s BOSH_ENVIRONMENT=%s BOSH_CLIENT=%s BOSH_DEPLOYMENT=%s",
-		$ENV{BOSH_ALIAS}//'(undef)', $ENV{BOSH_ENVIRONMENT}//'(undef)',
+		$ENV{BOSH_ALIAS}//'(undef)', Genesis::traced_endpoint($ENV{BOSH_ENVIRONMENT}),
 		$ENV{BOSH_CLIENT}//'(undef)', $ENV{BOSH_DEPLOYMENT}//'(undef)');
 	if (is_valid_uri($ENV{BOSH_ENVIRONMENT}) && $ENV{BOSH_CLIENT}) {
 		return $class->new(
@@ -379,12 +385,13 @@ sub status {
 		};
 		alarm 0;
 		if ($@ =~ /\Atimeout\n/) { # Carp::Always appends a backtrace
-			(my $proxy = $ENV{BOSH_ALL_PROXY}) =~ s/\?.*//; # drop private-key and other options
+			# Each is reduced to its scheme, host, and port, which drops a
+			# proxy's userinfo along with private-key and its other options.
 			return {
 				status => 'unreachable',
 				msg => sprintf(
 					"timed out after %s seconds waiting for %s through proxy %s",
-					$timeout, $self->url, $proxy
+					$timeout, Genesis::traced_endpoint($self->url), Genesis::traced_endpoint($ENV{BOSH_ALL_PROXY})
 				)
 			};
 		}
@@ -395,7 +402,9 @@ sub status {
 	}
 
 	($err,$rc) = ($@,70)if ($@); # 70 is EX_SOFTWARE in sysexits.h,denoting internal software error
-	return {status => 'error', msg => $err} if ($rc);
+	# bosh's stderr is described, never shown; an exception from execute
+	# is Genesis's own message.
+	return {status => 'error', msg => ($@ ? $err : sprintf("bosh env exited %d (%s)", $rc, Genesis::failure_summary($err, $out)))} if ($rc);
 	return {status => 'unauthorized', msg => 'not logged in'} if ($out =~ /\(not logged in\)/);
 
 	# `bosh env --json` transposes its table, so the whole director summary
@@ -589,12 +598,18 @@ sub download_configs {
 		}
 		$assembled = to_yaml({cpis => \@all_cpis});
 	} elsif (@config_contents > 1) {
+		# Configs can carry credentials, such as a CPI's API key, so the
+		# contents, the merged result, and spruce's errors stay out of the
+		# trace, and a failure names the exit status and kind of failure.
 		my ($out, $rc, $err) = run(
 			{interactive => 0, stderr=>0},
 			'spruce merge --multi-doc --go-patch --fallback-append <(echo "$1")',
-			join("\n---\n", @config_contents)
+			{redact => join("\n---\n", @config_contents)}
 		);
-		bail("Failed to converge the active $type configurations: $err") if $rc;
+		bail(
+			"Failed to converge the active %s configurations: spruce exited %d (%s)",
+			$type, $rc, Genesis::failure_summary($out, $err)
+		) if $rc;
 		$assembled = $out;
 	} else {
 		$assembled = $config_contents[0];
@@ -649,9 +664,10 @@ sub upload_config_from_file {
 		: ('update-config', "--type=$type", "--name=$name", $path);
 	push @commands, '-n' unless $confirm;
 	my ($out, $rc, $err) = $self->execute({interactive => $confirm}, @commands);
+	# bosh can quote the config it was given, so neither stream is shown.
 	bail(
-		"Failed to upload %s configuration to '#M{%s}' BOSH director: %s",
-		$name, $self->alias, $err
+		"Failed to upload %s configuration to '#M{%s}' BOSH director: bosh exited %d (%s)",
+		$name, $self->alias, $rc, Genesis::failure_summary($out, $err)
 	) if $rc && !wantarray;
 	return wantarray ? ($out, $rc, $err) : $rc ? 0 : 1;
 }
@@ -663,8 +679,8 @@ sub delete_config {
 	push @commands, '-n' unless $confirm;
 	my ($out, $rc, $err) = $self->execute({interactive => $confirm}, @commands);
 	bail(
-		"Failed to delete %s configuration from '#M{%s}' BOSH director: %s",
-		$name, $self->alias, $err
+		"Failed to delete %s configuration from '#M{%s}' BOSH director: bosh exited %d (%s)",
+		$name, $self->alias, $rc, Genesis::failure_summary($out, $err)
 	) if $rc;
 	return 1;
 }
@@ -963,7 +979,7 @@ sub check_network_lock {
 		"Nothing was changed.  #C{safe get %s} shows the record.  Once you have ".
 		"checked that no deploy or #C{bosh-configs upload} is running against this ".
 		"director, #C{safe rm %s} removes it.",
-		$self->alias, $path, $self->vault->url, $lock->{at}, $path, $path
+		$self->alias, $path, Genesis::traced_endpoint($self->vault->url), $lock->{at}, $path, $path
 	) unless defined($status);
 
 	return {
@@ -1253,7 +1269,7 @@ sub _refuse_legacy_network_lock {
 			"The #C{%s} key of #C{%s} in the vault at #M{%s} is not a lock record, so ".
 			"it is being ignored.  If an older Genesis is not deploying against the ".
 			"#M{%s} BOSH director, it can be removed with #C{safe rm -f %s:%s}.",
-			$key, $path, $self->vault->url, $self->alias, $path, $key
+			$key, $path, Genesis::traced_endpoint($self->vault->url), $self->alias, $path, $key
 		);
 		return;
 	}
@@ -1271,7 +1287,7 @@ sub _refuse_legacy_network_lock {
 		"as its process exits, when that ran on this same host).  #C{safe get %s:%s} ".
 		"shows the lock as it is stored, and once you have checked that nothing is ".
 		"deploying, #C{safe rm -f %s:%s} clears it.",
-		$what, $self->alias, $appears, $key, $path, $self->vault->url,
+		$what, $self->alias, $appears, $key, $path, Genesis::traced_endpoint($self->vault->url),
 		$lock->{user} // 'unknown', $lock->{hostname} // 'unknown',
 		$lock->{env} // 'unknown', $lock->{pid} // 'unknown',
 		strfuzzytime($lock->{at}), $lock->{at},
@@ -1308,7 +1324,7 @@ sub _refuse_network_lock {
 		$self->alias, $lock->{user} // 'unknown', $lock->{hostname} // 'unknown',
 		$lock->{env} // 'unknown', $lock->{pid} // 'unknown',
 		strfuzzytime($lock->{at}), $lock->{at},
-		$current->{path}, $self->vault->url, $max_minutes, $current->{path}
+		$current->{path}, Genesis::traced_endpoint($self->vault->url), $max_minutes, $current->{path}
 	);
 }
 # }}}
@@ -1346,7 +1362,7 @@ sub run_on_instance {
 		my $err = '';
 		my ($out, $rc) = $self->execute(
 			{ interactive => 1 },
-			'ssh', $instance, '--command', $command
+			'ssh', $instance, '--command', {redact => $command}
 		);
 		return { stdout => $out, exit_code => $rc, instance => $instance, interactive => 1 };
 	}
@@ -1354,7 +1370,7 @@ sub run_on_instance {
 	# Non-interactive mode: use --json --results for structured output
 	my ($out, $rc, $err) = $self->execute(
 		{ interactive => 0, stderr => $opts{stderr} // 0 },
-		'ssh', $instance, '--command', $command, '--json', '--results'
+		'ssh', $instance, '--command', {redact => $command}, '--json', '--results'
 	);
 
 	my $json = read_json_from($out, 0, $err); # real rc is inside JSON
@@ -1381,7 +1397,7 @@ sub run_on_instances {
 		debug("No targets specified - running on all VMs in deployment");
 		my ($out, $rc, $err) = $self->execute(
 			{ interactive => 0, stderr => $opts{stderr} // 0 },
-			'ssh', '--command', $command, '--json', '--results'
+			'ssh', '--command', {redact => $command}, '--json', '--results'
 		);
 
 		my $json = read_json_from($out, $rc, $err);
@@ -1395,7 +1411,7 @@ sub run_on_instances {
 
 		my ($out, $rc, $err) = $self->execute(
 			{ interactive => 0, stderr => $opts{stderr} // 0 },
-			'ssh', $target, '--command', $command, '--json', '--results'
+			'ssh', $target, '--command', {redact => $command}, '--json', '--results'
 		);
 
 		my $json = read_json_from($out, $rc, $err);

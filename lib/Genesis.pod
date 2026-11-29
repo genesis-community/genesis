@@ -818,6 +818,12 @@ made once, with this message's, and the whole is wrapped once under one
 prefix, so a caller quoting an error it caught has nothing to take off it
 first.
 
+The message is traced as it dies, unless the caller set
+C<$Genesis::BAIL_IS_PRIVATE> with C<local> because it reports the failure
+itself, as C<run_hook> in L<Genesis::Kit> does for a config hook whose kit
+messages can quote credentials. The trace then gets only the message's
+size, unless L</secrets_traced> says secrets are being traced on purpose.
+
 Multiple leading hash-reference arguments may be passed; their keys are
 merged, with C<offset> values summed.
 
@@ -1418,14 +1424,36 @@ A hash reference controlling execution behaviour:
 If true, runs the command with the C<system> call so that it shares the
 terminal. Captured output is undefined.
 
+=item C<stream>
+
+A code reference. The command's output is read from a pipe, and each chunk
+is handed to the callback as it arrives, so a caller can show it live; see
+C<_run_piped>. The whole output is also returned, untrimmed, as with
+C<exact>. Nothing is written to disk, and the output stays out of the trace
+unless C<public_output> is set. Takes precedence over C<interactive>.
+
+While the command runs, C<INT>, C<TERM>, and C<HUP> are passed on to it
+rather than ending Genesis, so the command decides how to stop.
+
+=item C<on_signal>
+
+With C<stream>, a code reference called after the command ends with the
+name of the first signal passed on to it, such as C<INT>. It is not called
+when no signal came in.
+
 =item C<passfail>
 
-If true, returns C<1> (success) or C<0> (failure) rather than output.
+If true, returns C<1> (success) or C<''> (failure) rather than output,
+in place of the exit code too, so a caller that needs the output or the
+exit code must not set it.
 
 =item C<onfailure>
 
-A message string to C<bail> with if the command exits non-zero. The command's
-stderr and stdout are appended to the message.
+A message string to C<bail> with if the command exits non-zero. The message
+adds how the command ended, as its exit code or the signal that killed it,
+and C<failure_summary> of what it printed, which names a kind of failure and
+never repeats the text. A stream the caller marked public with
+C<public_output> or C<public_stderr> is appended as it was printed.
 
 =item C<env>
 
@@ -1441,7 +1469,10 @@ The shell to use. Defaults to C</bin/bash>.
 Controls stderr disposition. The default (C<'&1'>) merges stderr into stdout.
 Pass C<undef> to let stderr reach the terminal unredirected. Pass C<0> to
 capture stderr separately (returned as the third list element, or as the
-scalar return value on non-zero exit).
+scalar return value on non-zero exit). The captured stderr is read from a
+pipe into memory, alongside the output, by C<_run_piped>, so nothing the
+command printed is ever written to a file; it is an empty string when the
+command printed nothing to stderr.
 
 Any B<other> value is used verbatim as the shell redirect target, so the
 command is run as C<< 2>$value >>. That allows an explicit destination:
@@ -1486,19 +1517,47 @@ the last object's own trailing whitespace is part of its content.
 
     my $exact = run({trim => 0}, 'git', 'cat-file', '--batch');
 
-=item C<redact_output>
+=item C<redact>
 
-If true, suppresses output from trace/debug logs.
+If true, keeps everything about the command out of the trace: the command
+line is shown as its first word and a byte count, every argument is shown
+as C<E<lt>redacted:N bytesE<gt>>, C<redact_env> defaults to true, and any
+C<public>, C<public_output>, or C<public_stderr> mark is ignored.
 
-=item C<redact_stderr>
+=item C<public_output>
 
-If true, keeps the command's captured stderr out of trace and debug logs, and
-out of the C<onfailure> message, in the same way C<redact_output> does for its
-output. The caller still receives the stderr unchanged.
+If true, the output of a command that succeeds is written to the trace and
+to an C<onfailure> message. Without it, the trace records only the output's
+length as C<[Nb of redacted data omitted from debug]>, since a command's
+output can carry any credential it read. Mark only output that provably
+holds no secret, such as a version string or a plain listing. A command
+that fails can print an error quoting anything in that place, so its
+output is never traced, marked or not. The caller receives the output
+unchanged either way.
+
+=item C<public_stderr>
+
+The same as C<public_output>, for the captured stderr of a command that
+succeeds. Without it, or when the command fails, the trace records
+C<[Nb of redacted stderr omitted from debug]>.
+
+=item C<public>
+
+Sets both C<public_output> and C<public_stderr>.
 
 =item C<redact_env>
 
-If true, redacts environment variable values in trace/debug logs.
+If true, every environment value C<env> sets is written to the trace as
+C<E<lt>redactedE<gt>>. Without it, a value is written only if its key is in
+C<%Genesis::TRACE_VISIBLE_ENV>, an allowlist of keys that can never hold a
+credential, such as C<GENESIS_ENVIRONMENT>. Keys in
+C<%Genesis::TRACE_ENDPOINT_ENV>, such as C<BOSH_ENVIRONMENT> and
+C<VAULT_ADDR>, are written as their scheme, host, and port only, since a URL
+can carry a password; see C<traced_endpoint>. Every other key is written by
+name with C<E<lt>redacted:N bytesE<gt>> in place of its value. The environment handed to commands routinely carries
+C<BOSH_CLIENT_SECRET> and C<CREDHUB_SECRET>, so a key is never shown merely
+because nobody thought to hide it. Keys that C<env> unsets follow the same
+rule for the value they had.
 
 =item C<eval_var_args>
 
@@ -1518,21 +1577,20 @@ templates, as the kit hook runners do for addon and reaction arguments.
 
 =item C<exact>
 
-If true, returns the output exactly as the command printed it, and reports a
-command killed by a signal as a failure. Off by default, so every other
-caller keeps the trimmed output and the exit code it has always had.
+If true, returns the output exactly as the command printed it. Off by
+default, so every other caller keeps the trimmed output it has always had.
 
 Without it, C<run> strips trailing whitespace from the output. That is
 harmless for most commands, but when the output is YAML that ends in a
 literal block, the newline it removes belongs to the last value, so a
 certificate read through C<safe get> would lose its final newline.
 
-Without it, the exit code is taken as C<<< $? >> 8 >>>, which is C<0> for a
-process killed by a signal, since such a process has no exit code. Whatever
-it printed before it died then reads as a finished, successful run. With
-C<exact>, a signal C<N> gives an exit code of C<128 + N>, the code a shell
-reports for it, and when stderr is captured, C<killed by signal N> is added
-to it.
+A process killed by a signal has no exit code, and C<<< $? >> 8 >>> reads
+it as C<0>, so whatever it printed before it died would read as a finished,
+successful run. Whatever the options, C<run> reports signal C<N> as the exit
+code C<128 + N>, the code a shell reports for it, so an interactive command
+or a kit hook killed by Ctrl-C is a failure. When stderr is captured, or with
+C<exact>, C<killed by signal N> is added to it.
 
     # A safe get read whole, keeping the newline of a final literal block
     my ($yaml, $rc, $err) = run({stderr => 0, exact => 1}, 'safe', 'get', $path);
@@ -1547,6 +1605,14 @@ The command string, with optional C<$1>-style argument placeholders.
 
 Positional arguments substituted into C<$command>'s C<$1>, C<$2>, ...
 placeholders.
+
+Every argument is written to the trace, so an argument that carries a
+credential must be wrapped as C<{redact =E<gt> $value}>. The command gets
+C<$value>, and the trace shows C<E<lt>redacted:N bytesE<gt>>. Adding
+C<prefix =E<gt> $p>, where C<$value> starts with C<$p>, keeps C<$p> in view,
+so the pair C<admin_password=...> traces as
+C<admin_password=E<lt>redacted:N bytesE<gt>>. C<redacted_arg> builds the
+wrapper for a pair.
 
 =back
 
@@ -1563,10 +1629,14 @@ When C<passfail> is set: C<1> on success or C<''> (empty string) on failure.
 When C<onfailure> is set and the command succeeds: the bare C<$out> scalar
 (not a three-element list).
 
+When C<stream> is set: C<($out, $rc, $err)> in list context, with C<$out>
+untrimmed, and C<$rc> in scalar.
+
 When C<interactive> is set: C<(undef, $rc)> in list context, C<$rc> in scalar.
 
-When C<exact> is set, C<$out> keeps its trailing whitespace, and C<$rc> is
-C<128 + N> for a command killed by signal C<N>.
+When C<exact> is set, C<$out> keeps its trailing whitespace.
+
+In every mode, C<$rc> is C<128 + N> for a command killed by signal C<N>.
 
 Returns C<undef> in void context.
 
@@ -1594,6 +1664,243 @@ B<Examples:>
     # Bail on failure
     run({ onfailure => "git fetch failed" }, 'git fetch origin');
     # Returns: nothing (exits on failure)
+
+=head2 redacted_arg
+
+  my $arg = Genesis::redacted_arg($value);
+
+Wraps a command argument so that C<run> passes C<$value> to the command
+and writes it to the trace redacted. A C<key=value> pair or a
+C<Name: value> header keeps its C<key=> or C<Name: > in view, and anything
+else is redacted whole. An argument that is already wrapped is returned as
+it is.
+
+B<Returns:> A C<{redact =E<gt> $value}> hashref, with C<prefix> set when
+the value has a key.
+
+B<Examples:>
+
+  run('safe set "$1" "$2"', $path, Genesis::redacted_arg("password=$pw"));
+  # Traced as: password=<redacted:N bytes>
+
+  Genesis::redacted_arg('Authorization: Bearer abc');
+  # Returns: {redact => 'Authorization: Bearer abc', prefix => 'Authorization: '}
+
+=head2 traced_arg
+
+  my $shown = Genesis::traced_arg($arg);
+
+Returns what C<run> writes to the trace for one argument: the argument
+itself, or for a C<{redact =E<gt> ...}> wrapper, its prefix followed by
+C<E<lt>redacted:N bytesE<gt>>. A wrapper with a C<display> key, as
+C<shell_command> builds, is shown as that display form. Callers that write
+a command line to the trace themselves, such as C<curl> and
+C<Service::BOSH::execute>, use it so that a wrapped argument reads the
+same everywhere.
+
+B<Returns:> A string.
+
+B<Examples:>
+
+  Genesis::traced_arg({redact => 'password=abcdef', prefix => 'password='});
+  # Returns: 'password=<redacted:6 bytes>'
+
+=head2 failure_summary
+
+  my $diagnostic = Genesis::failure_summary($out, $err);
+
+Describes a failed command without repeating anything it printed. A
+command's own diagnostics can quote whatever it was handed, credentials
+included, so this returns only the fixed descriptions in
+C<@Genesis::FAILURE_DIAGNOSTICS> whose patterns the output or stderr
+matched, such as C<permission denied> or C<could not parse its input>,
+joined with C<; >. If none matched, it says that the command's own messages
+are withheld because they can quote credentials, so an operator can tell a
+deliberately terse report from a missing one.
+
+Metadata follows the descriptions when the streams name it, because
+operators need it to look a failure up. A bosh task, as in C<Task 4417> or
+C<task '93'>, is given as C<task N> for an ID of up to twelve digits, and
+an HTTP status, as in C<status code '401'>, C<HTTP/1.1 503>, or the
+C<Code: 403. Errors:> line of a vault API error, is given as
+C<HTTP status N> for a three-digit code from 100 to 599. The numeric
+C<code> that heads a BOSH director's error response is given as
+C<BOSH error code N>. Each is kept only as the number it was checked to be.
+
+The director's validation messages say that a required property is
+missing, or that a property has the wrong type, and each becomes one of
+those fixed descriptions. The property the director looked for is named,
+as C<field azs>, only when it is one of the BOSH manifest and config
+fields in C<%Genesis::BOSH_CONFIG_FIELDS>, since that word is then the
+director's own. The object or value the message quotes is never returned.
+
+Nothing else taken from the streams is returned, not even text shaped like
+a manifest path, since a stream can hold a value of any shape. Use
+C<spruce_error_paths> to name the paths of a failed merge.
+
+B<Returns:> A string.
+
+B<Examples:>
+
+  Genesis::failure_summary('', "Error: permission denied on secret/x:password=abc");
+  # Returns: 'permission denied'
+
+  Genesis::failure_summary("Task 4417 | Error: ...", "status code '401'");
+  # Returns: 'authentication failed; task 4417; HTTP status 401'
+
+  Genesis::failure_summary(q{... status code '400' response '{"code":440001,}.
+    q{"description":"Required property 'azs' was not specified in object (...)"}'});
+  # Returns: 'a required property is missing; HTTP status 400;
+  #           BOSH error code 440001; field azs'
+
+=head2 spruce_error_paths
+
+  my @paths = Genesis::spruce_error_paths($err, @merged_files);
+
+Returns where the nodes a failed spruce merge could not resolve are, once
+each path spruce named is checked against the files that were merged. A
+path counts only when it heads one of spruce's error lines, in the form
+C< - $.path: message>, and it can be walked through one of
+C<@merged_files>, as C<spruce json> parses it, one component at a time.
+Each component must be a key of the mapping it reaches, an index of the
+list, or the literal C<name> of one of the list's items, and a name that
+is a spruce operator is not literal. Text that only looks like a key, such
+as a line inside a block scalar, is not part of the parsed structure. Any
+other path is dropped whole.
+
+A walked path is still made of labels the files chose, and a generated or
+vendored file can hold a credential as a key or as an item's name. So the
+path is shown by the keys BOSH's manifest schema owns, in
+C<%Genesis::_MANIFEST_OWNED_KEYS>, by list indexes, and by C<E<lt>keyE<gt>>
+for any other key. A named list item is shown by its index in that file,
+and an index is shown as the number it was walked by, so a component of
+digits such as C<0002>, which a file could choose as a name, is shown as
+C<2>. Below a free-form key in C<%Genesis::_FREE_FORM_KEYS>, such as
+C<properties>, no key is shown at all. Each path is followed by the last
+of C<@merged_files> that holds it, since spruce merges later files over
+earlier ones, and the line C<_yaml_line_of> finds for it, so the operator
+can open the file there. A file is parsed once while it is unchanged, and
+at most ten paths are returned.
+
+B<Returns:> A list of strings.
+
+B<Examples:>
+
+  # base.yml holds properties: {password: (( vault "secret/x:y" ))}
+  Genesis::spruce_error_paths(" - \$.properties.password: secret not found\n", 'base.yml');
+  # Returns: ('$.properties.<key> (in base.yml, line 3)')
+
+=head2 passthrough_args
+
+  my @args = Genesis::passthrough_args($spec, @operator_args);
+
+Wraps the arguments an operator passes through to another CLI, such as
+bosh or credhub, so that C<run()> hands the child every argument whole
+while the trace shows each one by its length. A credential can be spelled
+like anything, a command name or a flag included, so whether a word is
+shown is decided by the place it stands in, never by its spelling.
+
+C<$spec> describes the CLI as C<{commands =E<gt> [...], flags =E<gt>
+[...], options =E<gt> [...]}>, where C<flags> are the options that take
+no value and C<options> those that take one. A name in both lists is
+taken to take a value. In place of the hash, an array reference is read
+as the older form, with its words that start with a hyphen as flags and
+the rest as commands. Without either, nothing is known.
+
+=over 4
+
+=item * A known command is returned as it is when it is the first operand.
+Every other operand is wrapped as C<{redact =E<gt> $arg}>.
+
+=item * A known flag or option is returned as it is where an option can
+stand, and the word after a known option is wrapped as its value. A
+bundle of known short flags, such as C<-nq>, is returned as it is.
+
+=item * A known C<--option=value>, or a known short option with its value
+attached, such as C<-pVALUE>, is wrapped with the option as the prefix,
+such as C<{redact =E<gt> $arg, prefix =E<gt> '--option='}>. An unknown
+C<--option=value> is wrapped whole, and the words after it keep their
+places, since its value is attached.
+
+=item * Any other word that starts like an option is unknown, and it might
+take the next word as its value, so it and every word after it are
+wrapped.
+
+=item * A bare C<--> is returned as it is, and every argument after it is
+wrapped, since none of them is an option.
+
+=item * An argument that is already wrapped is left alone, and fills the
+place it stands in.
+
+=back
+
+B<Returns:> The list of arguments, ready for C<run()>.
+
+B<Examples:>
+
+  Genesis::passthrough_args(
+    {commands => ['vms'], flags => ['--json'], options => ['-d']},
+    '-d', 'vms', 'vms', '--json', '--made-up', '--json');
+  # Returns: ('-d', {redact => 'vms'}, 'vms', '--json',
+  #           {redact => '--made-up'}, {redact => '--json'})
+
+=head2 traced_cli_args
+
+  my @shown = Genesis::traced_cli_args($spec, @args);
+
+Returns how a trace or log shows a command line, which is the
+C<traced_arg> form of each argument C<passthrough_args> returns for
+C<$spec>. Genesis uses it for the C<GENESIS_FULL_CALL> log header, the
+argument traces, and the usage error, since any operand can be a
+credential. Without a spec, every argument is shown by its length.
+
+B<Returns:> A list of strings.
+
+B<Examples:>
+
+  Genesis::traced_cli_args($Service::Credhub::CREDHUB_ARGS,
+    'set', '-w', 'abc', '--password=abc');
+  # Returns: ('set', '-w', '<redacted:3 bytes>', '--password=<redacted:3 bytes>')
+
+  Genesis::traced_cli_args({}, '--client-secret', '-abc');
+  # Returns: ('<redacted:15 bytes>', '<redacted:4 bytes>')
+
+=head2 getopt_spec_words
+
+  my $words = Genesis::getopt_spec_words(@getopt_long_specs);
+
+Reads Getopt::Long option specs into the C<flags> and C<options> lists of
+a C<passthrough_args> spec. A spec ending in C<=> or C<:> takes a value
+under each of its names, and any other takes none. A negatable C<!> spec
+also gives its C<--no-name> and C<--noname> forms as flags. A name of one
+letter takes one hyphen, and a longer one takes two.
+
+B<Returns:> A hash reference with C<flags> and C<options> array references.
+
+B<Examples:>
+
+  Genesis::getopt_spec_words('name|n=s', 'color!');
+  # Returns: {options => ['--name', '-n'],
+  #           flags   => ['--color', '--no-color', '--nocolor']}
+
+=head2 traced_endpoint
+
+  my $shown = Genesis::traced_endpoint($url);
+
+Returns an endpoint as a trace or log may show it. A URL is reduced to its
+scheme, host, and port, so any username and password in it, and any path,
+query, or fragment, are dropped. A bare name or C<host:port>, such as a bosh
+alias or a safe target name, is returned as it is. Anything else becomes
+C<E<lt>redacted:N bytesE<gt>>, and an undefined value C<E<lt>undefE<gt>>.
+
+B<Returns:> A string.
+
+B<Examples:>
+
+  Genesis::traced_endpoint('https://admin:pw@10.0.0.6:25555/info');
+  # Returns: 'https://10.0.0.6:25555'
+  Genesis::traced_endpoint('my-director');
+  # Returns: 'my-director'
 
 =head2 shell_quote
 
@@ -1627,6 +1934,60 @@ B<Examples:>
     # Returns: "'bosh' 'attach-disk' 'web/0' 'disk-1|meta'"
     # A shell re-parsing this sees 4 words; the | is never a pipe.
 
+=head2 shell_command
+
+  my $arg = Genesis::shell_command(@cmd);
+
+Flattens C<@cmd> into one shell string, as C<shell_quote> does, for a
+command such as C<script -c> that takes the whole command line as a single
+argument. C<@cmd> may hold C<{redact =E<gt> ...}> wrappers. The command
+must carry each wrapper's value, and the trace must not, so with any
+wrapper present this returns a wrapper itself: its value quotes every
+argument's real value, and its C<display> form quotes each wrapped
+argument's trace form in its place. With no wrappers it returns the same
+string as C<shell_quote>.
+
+B<Returns:> A string, or a C<{redact =E<gt> $command, display =E<gt>
+$shown}> wrapper for C<run>.
+
+B<Examples:>
+
+  my $arg = Genesis::shell_command('bosh', 'update-config', {redact => 'abcdef'});
+  # $arg->{redact}  is "'bosh' 'update-config' 'abcdef'"
+  # $arg->{display} is "'bosh' 'update-config' '<redacted:6 bytes>'"
+
+=head2 pty_command
+
+    my @cmd = pty_command(@cmd);
+    my ($out, $rc) = run({stream => sub {print $_[0]}}, @cmd);
+
+Wraps C<@cmd> in an OS-specific C<script> invocation so that the command
+runs on a pseudo-terminal, and prompts and colours its output as it would
+for an operator. C<script> copies what the command prints to its own
+stdout, where the caller reads it, and its typescript goes to C</dev/null>,
+so no copy of the transcript is written to disk. C<script> merges the
+command's stdout and stderr.
+
+On macOS the result is C<('script', '-q', '/dev/null', @cmd)>, with the
+arguments unchanged, and C<script> exits with the command's code. On Linux
+it is C<('script', '-qef', '-c', $command, '/dev/null')>, where C<-e>
+returns the command's code and C<$command> is C<shell_command(@cmd)>, so
+each argument survives the inner shell whole, and an argument wrapped as
+C<{redact =E<gt> $value}> keeps the whole command wrapped. Elsewhere,
+C<@cmd> is returned as it is.
+
+macOS C<script> echoes the EOF it sends a command when its own stdin is
+not a terminal, so its output can start with C<^D> and backspaces, which a
+caller strips. When the command is killed by signal C<N>, macOS C<script>
+exits C<N> and util-linux C<script> exits C<128 + N>.
+
+B<Examples:>
+
+    my @cmd = pty_command('spruce', 'diff', $a, $b);
+    # Returns (macOS): ('script', '-q', '/dev/null', 'spruce', 'diff', $a, $b)
+    # Returns (Linux): ('script', '-qef', '-c', "'spruce' 'diff' '$a' '$b'", '/dev/null')
+    my ($diff, $rc) = run({stderr => 0, exact => 1}, @cmd);
+
 =head2 fake_tty
 
     my @cmd = fake_tty($output_file, @cmd);
@@ -1634,6 +1995,11 @@ B<Examples:>
 Wraps C<@cmd> in an OS-specific C<script> invocation so that the child
 process believes it is running in a TTY. The output is also written to
 C<$output_file>. Supports macOS (C<darwin>) and Linux.
+
+Genesis itself no longer calls this, and it is kept for kit hooks that do.
+The typescript holds everything the command printed, so a caller must keep
+it private and remove it.  C<pty_command> writes no typescript, and is the
+form to use for anything that can print a credential.
 
 B<Parameters:>
 
@@ -1717,7 +2083,9 @@ C<run()>:
 
 In scalar context, calls C<bail> with the JSON parse error if C<$out> is not valid JSON
 (and C<$rc> is zero). In list context, returns the data (possibly C<undef>),
-the original C<$rc>, and any error message encountered during parsing.
+the original C<$rc>, and any error message encountered during parsing. When
+C<$rc> is non-zero, the C<$err> returned in list context is the command's
+own stderr, which the caller must not log; C<failure_summary> describes it.
 
 B<Parameters:>
 
@@ -1748,6 +2116,22 @@ B<Returns:>
 In list context: C<($data, $rc, $err)>.
 
 In scalar context: the decoded JSON data structure, or dies on parse failure.
+
+B<Errors:>
+
+=over 4
+
+=item C<The command exited %d (%s)>
+
+In scalar context, when C<$rc> is non-zero and C<$err> holds the command's
+stderr. The placeholders are the exit code and C<failure_summary> of the
+stderr, which never repeats it.
+
+=item The C<load_json> error
+
+In scalar context, when C<$out> does not decode. See C<load_json>.
+
+=back
 
 B<Examples:>
 
@@ -1853,6 +2237,13 @@ For all other requests: C<($status, $status_line, $body_or_file, $headers, $stde
 
 On curl execution failure: C<(599, "Error executing curl command", $stderr)>.
 
+B<Tracing:> header values, the request body, and the credentials are written
+to the trace redacted, with each header name kept in view. Curl's stderr,
+which holds the response headers and, under C<GENESIS_DEBUG>, the request
+headers, is never traced; the response headers are traced instead through
+C<_traced_header>. The response body of a request made with C<$creds> is
+traced as a byte count.
+
 B<Errors:>
 
 =over 4
@@ -1882,6 +2273,90 @@ B<Examples:>
     # Returns: (200, '200 OK', '{"status":"ok"}', ...)
     bail("API error: $line") unless $st == 200;
 
+=head2 changed_paths
+
+  my @changes = changed_paths($old_data, $new_data);
+
+Lists the paths that differ between two data structures, as C<+ path> for
+an added path, C<- path> for a removed one, and C<~ path> for a changed
+one, and never shows a value. A create-env redeploy uses it to describe a
+change to a manifest that holds the director's credentials. Path segments
+are joined with C<.>.
+
+The data is an evaluated or archived manifest, so any key or name in it
+can have come from vault or a parameter. A path is labeled only by keys
+the BOSH manifest schema owns, as listed by schema path in
+C<%Genesis::SCHEMA_KEYS>, and by list positions. Below a key the schema
+does not own, such as C<properties>, C<env>, or C<cloud_properties>, the
+changes are counted under the last owned path, as C<~ properties (2 paths
+changed, 1 path added)>. A top-level key the schema does not own is
+counted under C<.>.
+
+A list whose items the schema names, as listed in C<%Genesis::NAMED_LISTS>,
+such as C<instance_groups>, C<releases>, and the C<jobs> and C<networks> of
+an instance group, is matched by name when every item has a distinct
+C<name>, so a reordered list is not a change. Its items are still labeled
+by position, which is their place in the new data, or in the old data for
+an item that was removed. Any other list is matched by position.
+
+Scalars are compared as JSON decoded them. Two booleans or two numbers are
+the same when their values are, so C<1> and C<1.0> match, and a value that
+changes type, such as the number C<1> becoming the string C<"1">, is a
+change.
+
+B<Returns:> A list of strings, empty when the two are the same.
+
+B<Examples:>
+
+  changed_paths({update => {canaries => 1}, properties => {x => 1}},
+                {update => {canaries => 2}, properties => {x => 2, y => 1}});
+  # Returns: ('~ update.canaries', '~ properties (1 path changed, 1 path added)')
+
+  changed_paths({instance_groups => [{name => 'bosh', instances => 1}]},
+                {instance_groups => [{name => 'bosh', instances => 2}]});
+  # Returns: ('~ instance_groups.0.instances')
+
+=head2 change_counts
+
+  my $size = Genesis::change_counts($old, $new);
+
+Says how far two documents differ, in counts of paths, so that a change to a
+BOSH config or manifest that holds credentials can be logged by its size and
+never by its text or its paths. Either side may be YAML text, a decoded
+structure, or C<undef> for a document that does not exist yet, which counts
+every top-level key of the other side as added. YAML is read with
+C<load_yaml>, and paths are counted with C<changed_paths>.
+
+B<Returns:> Text such as C<"2 paths changed, 1 path added">, or C<"no paths
+changed">. Returns C<undef> when either side cannot be parsed, since a count
+of a document that could not be read would mislead.
+
+B<Examples:>
+
+  Genesis::change_counts("a: 1\nb: 2\n", "a: 1\nb: 3\nc: 4\n");
+  # Returns: '1 path changed, 1 path added'
+
+  Genesis::change_counts(undef, "azs: []\nnetworks: []\n");
+  # Returns: '2 paths added'
+
+=head2 compare_failure
+
+  my $why = Genesis::compare_failure($rc, $out);
+
+Says why C<spruce diff> could not compare two documents. spruce exits 2 or
+more when it cannot compare, and what it printed then is the reason, which
+can quote either document. So the reason is given as spruce's exit status
+and the fixed kinds of failure from C<failure_summary> that its output
+matched, and never as the output itself.
+
+B<Returns:> Text such as C<"spruce diff exited 2 (could not parse its
+input)">, or C<"spruce diff exited 2 with no output">.
+
+B<Examples:>
+
+  Genesis::compare_failure(2, "unable to parse data from new: yaml: ...");
+  # Returns: 'spruce diff exited 2 (could not parse its input)'
+
 =head2 spruce_diff
 
     my ($diff, $rc, $err) = spruce_diff($first, $second);
@@ -1891,17 +2366,13 @@ output, exit code, and any stderr.
 
 The exit code is spruce's own on both platforms: 0 when the sources match, 1
 when they differ, and 2 or higher when spruce could not compare them, in
-which case the output holds spruce's error.  C<fake_tty> runs spruce under
-C<script -e>, which passes the code through on both platforms.  On Linux the
-C<[COMMAND_EXIT_CODE="N"]> trailer of the typescript records the code as
-well, and the trailer's code is the one returned.  A trailer that carries a
-reason instead of a code, such as C<< [<terminated by signal 15>] >>, is
-reported as rc 2 or higher with the reason appended to the output.  The
-typescript's header and trailer never appear in the returned output.
+which case the output holds spruce's error.  A spruce killed by a signal
+also ends with a code above 1.  Spruce runs under C<pty_command>, which
+passes the code through on both platforms.
 
-Call this rather than running C<spruce diff> under C<fake_tty> directly,
-which leaves the typescript's header and trailer in the output and the
-trailer's reason unread.
+The diff shows values from both sources, so it is read from the pipe, in
+memory, and never written to disk or to the trace.  macOS C<script>'s echo
+of C<^D> never appears in the returned output.
 
 Each argument can be:
 
@@ -2429,6 +2900,14 @@ B<Examples:>
 Decodes a JSON string (including bare scalars) and returns the resulting Perl
 data structure.
 
+It dies on input it can't parse. C<JSON::PP> quotes the input that follows
+the error, and that input can be vault or CredHub data, so the error is
+built from fixed text alone: a kind of failure from
+C<@Genesis::JSON_PARSE_FAILURES>, the character offset when the parser gave
+one as a number, and the length of the input, as in C<Could not parse JSON
+(expected a literal) at character offset 13 of 135 bytes of input>. Nothing
+else from the parser's message is kept.
+
 B<Parameters:>
 
 =over 4
@@ -2440,7 +2919,17 @@ A valid JSON string.
 =back
 
 B<Returns:> The decoded Perl value (hash ref, array ref, scalar, etc.).
-It dies with C<JSON::PP>'s error when the text does not decode.
+
+B<Errors:>
+
+=over 4
+
+=item C<Could not parse JSON (%s)%s of %d bytes of input>
+
+Dies with this when the text does not decode, naming the kind of failure,
+the character offset where it has one, and the input's length.
+
+=back
 
 B<Examples:>
 
@@ -2630,9 +3119,11 @@ B<Errors:>
 
 =over 4
 
-=item C<"Error converting data to YAML: $err">
+=item C<"Error converting data to YAML: spruce exited RC (SUMMARY)">
 
-Raised via C<bail> if spruce exits non-zero. C<$err> is the captured stderr.
+Raised via C<bail> if spruce exits non-zero. C<SUMMARY> comes from
+C<failure_summary>, because spruce's own message can quote the data being
+converted.
 
 =back
 
@@ -3726,8 +4217,9 @@ colors.
 
 =item C<logs>
 
-Array of log-destination hashes. Each entry supports C<file>, C<level>,
-C<show_stack>, C<truncate>, C<style>, C<lifespan>, and C<timestamp>.
+Array of log-destination hashes. Each entry supports C<file>, C<path>,
+C<on_reuse>, C<level>, C<show_stack>, C<truncate>, C<style>, C<lifespan>,
+and C<timestamp>.  None is required.
 
 =back
 
@@ -3774,6 +4266,173 @@ B<Examples:>
 
 These methods are internal to the implementation. They may change without
 notice and should not be called directly.
+
+=head2 _yaml_line_of
+
+  my $line = Genesis::_yaml_line_of($file, @components);
+
+Finds the line of C<$file> that a path's deepest locatable component is
+on. C<@components> are the keys and list indexes C<spruce_error_paths>
+walked the path by, with a named item already turned into its index. The
+file's block structure is walked the same way, by indentation, with
+L</_yaml_line_shape> describing each line. A key, quoted or not, is looked
+for only among the keys of the block the path has reached, and an index
+counts out that block's list items, so a key that an earlier item also
+holds is never taken for the one the path names. Flow collections, such
+as C<[a, b]>, are not walked into, and the search stops at the first
+component it cannot find.
+
+B<Returns:> The line number of the deepest component found, or C<1> when
+none is.
+
+B<Examples:>
+
+  # base.yml is "---\nproperties:\n  password: x\n"
+  Genesis::_yaml_line_of('base.yml', 'properties', 'password');
+  # Returns: 3
+
+  # groups.yml holds two instance groups, each with jobs, and the second
+  # one's jobs key is on line 9
+  Genesis::_yaml_line_of('groups.yml', 'instance_groups', 1, 'jobs');
+  # Returns: 9
+
+=head2 _yaml_line_shape
+
+  my $shape = Genesis::_yaml_line_shape($text);
+
+Describes where one line of a YAML file has its list dash and its key, for
+L</_yaml_line_of>. A line of only list dashes, as in C<- - name: x>, has
+its content start after the dashes.
+
+B<Returns:> Nothing for a blank line, a comment, or a document marker.
+Otherwise a hash reference with C<indent>, the number of leading spaces,
+C<col>, the column the content starts at once any dashes are passed,
+C<dash>, the column of the first dash when the line has one, and C<key>,
+unquoted, when the content starts with a key.
+
+B<Examples:>
+
+  Genesis::_yaml_line_shape("  - name: web");
+  # Returns: {indent => 2, col => 4, dash => 2, key => 'name'}
+
+=head2 _is_redacted_arg
+
+  my $wrapped = Genesis::_is_redacted_arg($arg);
+
+Returns true if C<$arg> is a C<{redact =E<gt> $value}> wrapper, with an
+optional C<prefix> key and no others.
+
+B<Returns:> C<1> or C<0>.
+
+=head2 _backtrace_arg
+
+  my $shown = Genesis::_backtrace_arg($arg);
+
+Genesis installs this as C<Carp::format_arg>, so a Carp backtrace, such as
+the one C<Carp::confess> or C<Carp::Always> adds in development mode,
+shows each caller's argument by its type or length rather than quoting it.
+A die anywhere below a call that was handed a credential would otherwise
+put the credential in the message, and from there in a log.
+
+B<Returns:> C<undef> for an undefined argument, the reference type for a
+reference, such as C<ARRAY> or C<Genesis::Env=HASH>, and
+C<E<lt>N bytesE<gt>> for anything else.
+
+B<Examples:>
+
+  Genesis::_backtrace_arg('s3cr3t');   # Returns: '<6 bytes>'
+  Genesis::_backtrace_arg([1]);        # Returns: 'ARRAY'
+
+B<Errors:> None.
+
+=head2 _changed_paths
+
+  my @changes = Genesis::_changed_paths($old, $new, $path, $pattern, $owned);
+
+The recursion behind C<changed_paths> and C<change_counts>. C<$path> is
+the shown path where C<$old> and C<$new> sit, or C<undef> at the top.
+C<$pattern> is the schema path with each list item written as C<*>, or
+C<''> at the top, which C<%Genesis::NAMED_LISTS> and
+C<%Genesis::SCHEMA_KEYS> are checked against. C<$owned> is true while
+every key on the way down is one the schema owns. Below a key it does not
+own, each change keeps the last owned path as its shown path.
+
+B<Returns:> A list of C<[$sign, $shown_path, $owned]> array references, one
+for each path added (C<+>), removed (C<->), or changed (C<~>).
+
+B<Examples:>
+
+  Genesis::_changed_paths([{name => 'a', name2 => 1}], [{name => 'a', name2 => 2}],
+                          'jobs', 'jobs', 1);
+  # Returns: (['~', 'jobs.0', ''])
+
+B<Errors:> None.
+
+=head2 _same_value
+
+  my $same = Genesis::_same_value($old, $new);
+
+Returns true if two decoded scalars are the same value of the same type,
+by C<_value_type>. Booleans compare by truth, numbers numerically, and
+strings as strings.
+
+B<Returns:> C<1> or C<0>.
+
+B<Examples:>
+
+  Genesis::_same_value(1, 1.0);   # Returns: 1
+  Genesis::_same_value(1, "1");   # Returns: 0
+
+B<Errors:> None.
+
+=head2 _value_type
+
+  my $type = Genesis::_value_type($value);
+
+Returns C<null>, C<boolean>, C<number>, C<string>, or C<other> for a value
+JSON decoded. A number is a scalar Perl holds only as a number.
+
+B<Returns:> A string.
+
+B<Examples:>
+
+  Genesis::_value_type(JSON::PP::true);   # Returns: 'boolean'
+
+B<Errors:> None.
+
+=head2 _traced_header
+
+  my $line = Genesis::_traced_header($header_line);
+
+Returns a curl response header line as C<curl> writes it to the trace. A
+header named in C<%Genesis::TRACE_VISIBLE_HEADERS>, such as
+C<Content-Type> or C<X-RateLimit-Remaining>, keeps its value; any other
+header, such as C<Set-Cookie> or a C<Location> that carries a signed URL,
+is shown as C<Name: E<lt>redacted:N bytesE<gt>>. A status line or a blank
+line is returned as it is.
+
+B<Returns:> A string.
+
+=head2 _traced_env_value
+
+  my $shown = Genesis::_traced_env_value($key, $value, $redact_all);
+
+Returns what C<run> writes to the trace for one environment value: the
+value itself if C<$key> is in C<%Genesis::TRACE_VISIBLE_ENV> and
+C<$redact_all> is false, C<traced_endpoint($value)> if C<$key> is in
+C<%Genesis::TRACE_ENDPOINT_ENV>, C<E<lt>redacted:N bytesE<gt>> for any other
+key, and
+C<E<lt>redactedE<gt>> for every key when C<$redact_all> (C<run>'s
+C<redact_env> option) is true.
+
+B<Returns:> A colourised string for the trace.
+
+B<Examples:>
+
+  Genesis::_traced_env_value('BOSH_ENVIRONMENT', 'https://admin:pw@10.0.0.6:25555/');
+  # Returns: 'https://10.0.0.6:25555'
+  Genesis::_traced_env_value('BOSH_CLIENT_SECRET', 'abcdefgh');
+  # Returns: '<redacted:8 bytes>'
 
 =head2 _lookup_key
 
@@ -3835,6 +4494,49 @@ B<Examples:>
 
     _u2d('skip_verify');  # Returns: 'skip-verify'
     _u2d('no_change');    # Returns: 'no-change'
+
+=head2 _run_failure_message
+
+    my $msg = _run_failure_message(\%opts, $rc, $signal, $out, $err);
+
+Builds the message C<run> bails with when a command given C<onfailure>
+fails. It holds the caller's message, how the command ended, as
+C<exited N> or C<killed by signal N>, and C<failure_summary> of each
+private stream. A stream the caller marked public with C<public_output> or
+C<public_stderr> is appended as it was printed.
+
+B<Returns:> The message string.
+
+=head2 _run_piped
+
+    my ($out, $err) = _run_piped(\%opts, $capture_err, @cmd);
+
+Internal to C<run>, for its C<stream> option and for C<< stderr => 0 >>.
+Starts C<@cmd> with its stdout on a pipe and, when C<$capture_err> is true,
+its stderr on a second pipe, and reads both into memory as they fill, so
+neither stream can stall the other and nothing is written to disk. Each
+chunk of output is also handed to C<< $opts{stream} >>, if given. Without
+C<$capture_err>, the command's stderr is the caller's, and C<$err> is
+C<undef>. A read interrupted by a signal is retried. While a streamed
+command runs, C<INT>, C<TERM>, and C<HUP> are passed on to it with C<kill>,
+and the first one is recorded and handed to C<< $opts{on_signal} >>, if
+given, once the command has ended. C<$?> holds the command's status on
+return, for C<run> to read.
+
+B<Errors:>
+
+Dies with C<Could not open pipe to run ...> when a pipe cannot be made or
+the command cannot be started.
+
+B<Examples:>
+
+    # As run() calls it for {stream => ...}
+    my ($out) = _run_piped({stream => sub {print $_[0]}, on_signal => sub {$sig = $_[0]}}, 0,
+        '/bin/bash', '-c', 'bosh deploy "$@"', 'bash', $manifest);
+    my $rc = $? >> 8;
+
+    # As run() calls it for {stderr => 0}
+    my ($out, $err) = _run_piped({}, 1, '/bin/bash', '-c', 'safe get "$1"', 'bash', $path);
 
 =head1 AUTHOR
 

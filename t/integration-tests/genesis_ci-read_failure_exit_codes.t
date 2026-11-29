@@ -48,7 +48,7 @@ sub outage_at { my ($h, $path) = @_; break_vault_reads($h, {as => 'outage'}, $pa
 my @APPLIED = (
 	['an outage at the applied record',
 		sub { outage_at($_[0], $_[0]->applied_path) },
-		UNAVAILABLE, qr/Vault is sealed/],
+		UNAVAILABLE, qr/vault is sealed/],
 	['an applied record that is not one',
 		sub { $_[0]->_write_record($_[0]->applied_path, control_commit => 'not-a-commit') },
 		DATAERR, qr/is not a valid applied record/],
@@ -98,7 +98,7 @@ subtest 'propagate: one environment failed on an outage and another on an invali
 	is($exit, DATAERR, 'the run exits DATAERR, the worst of the two causes') or diag($err);
 	like($err, qr/^\s*lab: failed/m, 'lab, whose hold the vault did not answer for, ends failed')
 		or diag($err);
-	like($said, qr/Vault is sealed/, 'with what the vault said');
+	like($said, qr/vault is sealed/, 'with what the vault said');
 	like($err, qr/^\s*qa: failed/m, 'qa, whose proposed record is not one, ends failed')
 		or diag($err);
 	like($said, qr/proposed record for qa.*is not one Genesis writes/, 'with what its owner said');
@@ -113,7 +113,7 @@ my @STATUS = (
 	# what, how it is armed, the environment whose row it is, the code, what the row says
 	['an outage at the hold of qa',
 		sub { outage_at($_[0], $_[0]->env_path('qa').'/hold') },
-		'qa', UNAVAILABLE, qr/Could not read .*hold.*Vault is sealed/],
+		'qa', UNAVAILABLE, qr/Could not read .*hold.*vault is sealed/],
 	["an entry of lab's history that is not a deployment",
 		sub { $_[0]->_write_record($_[0]->env_path('lab').'/deployments', note => 'left by hand') },
 		'lab', DATAERR, qr/holds an entry that is not a deployment record/],

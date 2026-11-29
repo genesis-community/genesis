@@ -144,7 +144,7 @@ subtest 'the fallback reports a refused read' => sub {
 	plan tests => 2;
 	throws_ok {
 		entomb(safe_answers($EXPORT_A, 'secret/ab' => ['', 1, $REFUSED]), 'secret/a:password', 'secret/ab:password')
-	} qr{Could not read secret/ab from vault at https://vault\.example\.com:8200:\s.*Code: 403.*permission denied}s,
+	} qr{Could not read secret/ab from vault at https://vault\.example\.com:8200:\s.*safe exited 1 \(permission denied; HTTP status 403\)}s,
 		'a refused read stops entombment, naming the path and the reason, rather than reading as an empty secret';
 	ok(!grep({$_->[0] eq 'put_secret'} @EVENTS), 'and nothing reaches CredHub');
 };
@@ -245,7 +245,7 @@ subtest 'a read-only render stops on a read the vault refuses, and does not call
 	my $placeholders = sub { [map {[@{$_}[1..3]]} grep {$_->[0] eq 'local_vault_set' && $_->[3] eq '<missing>'} @EVENTS] };
 
 	throws_ok { entomb(safe_answers($EXPORT_A, 'secret/ab' => ['', 1, $REFUSED]), @refs) }
-		qr{Could not read secret/ab from vault at https://vault\.example\.com:8200:\s.*Code: 403.*permission denied}s,
+		qr{Could not read secret/ab from vault at https://vault\.example\.com:8200:\s.*permission denied; HTTP status 403}s,
 		'a refused read of a path the export left out stops the render, naming the path and the reason';
 	is_deeply($placeholders->(), [], 'and nothing is stood in for it as a missing secret');
 
@@ -322,7 +322,7 @@ subtest 'entombment keeps dots and colons in key names' => sub {
 };
 
 subtest 'a CredHub failure after the first write leaves earlier writes in place and fails the run' => sub {
-	plan tests => 2;
+	plan tests => 3;
 	my $b_name = (entombed_as('b', 'user', 'bob'))[0];
 	no warnings 'redefine';
 	local *EntombHarness::put_secret = sub {
@@ -332,6 +332,7 @@ subtest 'a CredHub failure after the first write leaves earlier writes in place 
 	throws_ok {
 		entomb(safe_answers('{"secret/a":{"password":"apple"},"secret/b":{"user":"bob"}}'), 'secret/a:password', 'secret/b:user')
 	} qr{Failed to entomb one or more secrets into Credhub}, 'the failed write fails the run';
+	unlike("$@", qr/--no-entomb/, 'and the advice does not offer an option no command accepts');
 	my ($a_name) = entombed_as('a', 'password', 'apple');
 	is_deeply(harnessed(), [
 		['local_vault'], ['credhub_target'], ['prime_credhub_cache'],

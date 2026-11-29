@@ -1010,7 +1010,7 @@ define_command("info", {
 define_command("deployments", {
 	summary => "List the history of deployments for an environment.",
 	usage => "<env> deployments [<options...>]",
-	aliasies => ['deps','hist', 'history'],
+	aliases => ['deps','hist','history'],
 	description =>
 		"List the history of deployments for the given environment.  This requires ".
 		"that the deployment history is stored in exodus, by way of setting ".
@@ -1023,7 +1023,7 @@ define_command("deployments", {
 			"List all deployments, not just the latest.",
 		"json|j" =>
 			"Output the deployments in json format.",
-		'resent|n=i' =>
+		'recent|resent|n=i' =>
 			"List the last n deployments.",
 		'details|d' =>
 			"Show the details of each deployment."
@@ -2859,7 +2859,7 @@ sub main {
 	if ($cmd) {
 		unshift(@args, "-C", $path) if $path;
 		trace("running command '$cmd'");
-		trace("arguments are [".join(', ', @args)."]");
+		trace("arguments are [".join(', ', Genesis::traced_cli_args({options => ['-C']}, @args))."]");
 		if (has_command $cmd) {
 			# Set the command for logging purposes
 			$ENV{GENESIS_COMMAND} = $cmd;

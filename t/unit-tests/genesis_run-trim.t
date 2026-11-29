@@ -24,4 +24,17 @@ subtest 'trailing whitespace is trimmed unless trim is off' => sub {
 		'trim => 0 hands back every byte');
 };
 
+# A command whose stderr is captured is read through another path, and that
+# is the one read_blobs takes: its output is framed by byte counts, so a
+# trimmed last object is a wrong one.
+subtest 'trim is honoured where stderr is captured too' => sub {
+	plan tests => 2;
+
+	my $cmd = q{printf 'one\ntwo  \n\n'};
+	my ($out) = run({stderr => 0}, $cmd);
+	is($out, "one\ntwo", 'the default trims it');
+	($out) = run({stderr => 0, trim => 0}, $cmd);
+	is($out, "one\ntwo  \n\n", 'trim => 0 hands back every byte');
+};
+
 done_testing;

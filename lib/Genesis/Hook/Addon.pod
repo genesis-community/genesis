@@ -165,6 +165,8 @@ After all sources are gathered, the combined set of commands and descriptions
 is printed to standard error in sorted order. If no addon subcommands are
 found, a message indicating the kit defines no addons is printed instead.
 
+Help text is whatever the kit chose to print, and it can expand configuration values, so it is private output. The terminal shows it, and a log file records each addon's name and only that its help text was withheld. A shell script whose help command fails is left out of the listing and traced by how it ended, such as C<exited 4>, with nothing it printed on either stream. A Perl module that fails to load, or whose C<cmd_details> dies, is left out and traced by where it died (see C<load_failure> in L<Genesis::Hook>), never by what it said.
+
 B<Parameters:>
 
 =over 4
@@ -232,16 +234,23 @@ B<Errors:>
 
 =item *
 
-C<"Error parsing command line arguments"> -- raised via C<bail()> if
-C<GetOptionsFromArray> fails (e.g., a required option argument is missing or
-an option string is unrecognized by the parser).
+C<"Error parsing command line arguments for %s: %s."> -- raised via
+C<bail()> if C<GetOptionsFromArray> fails (e.g., a required option argument
+is missing or an option string is unrecognized by the parser). The first
+C<%s> is the hook's label and the second gives the kind of each problem in
+the top-level parser's words, from
+C<Genesis::Commands::get_options_quietly>. Getopt::Long's own warnings
+quote the value they refused, which can be a credential, so they are
+captured and never printed.
 
 =item *
 
 C<"Unknown option(s) passed to %s: %s"> -- raised via C<bail()> if any
 element remaining in C<< $self->{args} >> after parsing begins with C<->.
 The first C<%s> is the hook's label and the second is the comma-separated
-list of unrecognized option strings.
+list of those elements, each shown only by its length. Getopt::Long has
+already refused any unknown flag by then, so such an element followed a
+C<-->, and is an operand that can be a credential.
 
 =back
 

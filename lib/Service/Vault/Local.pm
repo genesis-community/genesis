@@ -530,6 +530,8 @@ sub _process_running {
 	my $pid = shift;
 	return 0 unless $pid;
 	# EPERM still says the process is there; only a pid we may not signal.
+	# No ps is run, so no command line, which can carry the vault's root
+	# token, is ever read.
 	my $alive = kill(0, $pid) || $!{EPERM} ? 1 : 0;
 	trace "Process %s is %s", $pid, $alive ? 'running' : 'gone';
 	return $alive;

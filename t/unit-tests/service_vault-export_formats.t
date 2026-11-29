@@ -225,11 +225,11 @@ subtest 'get_path dies when the export exits nonzero' => sub {
 	no warnings 'redefine';
 	local *Service::Vault::query = safe_answers('', 2, $REFUSED);
 	use warnings 'redefine';
-	throws_ok { $v->get_path('/secret/myapp') } qr{Could not read secret/myapp from vault at https://vault\.example\.com:8200: .*Code: 403}s,
+	throws_ok { $v->get_path('/secret/myapp') } qr{Could not read secret/myapp from vault at https://vault\.example\.com:8200: .*HTTP status 403}s,
 		'a refused export dies naming the path and the reason, rather than reading as empty';
 
 	local *Service::Vault::query = safe_answers('', 1, $UNREACHED);
-	throws_ok { $v->get_path('/secret/myapp') } qr{Could not read secret/myapp .*connection refused}s,
+	throws_ok { $v->get_path('/secret/myapp') } qr{Could not read secret/myapp .*connection failed}s,
 		'and so does an unreachable vault';
 };
 
@@ -265,13 +265,13 @@ subtest 'store_data dies on a refused export and stays quiet for a fresh env' =>
 	plan tests => 7;
 	my $store = vault_store(safe_answers('', 1, $REFUSED), env => ExportMockExistingEnv->new);
 	my $out = combined_from {
-		throws_ok { $store->store_data } qr{Could not read secret/myapp from vault.*Code: 403}s,
+		throws_ok { $store->store_data } qr{Could not read secret/myapp from vault.*HTTP status 403}s,
 			'a refused export dies naming the path, rather than reading as no secrets';
 	};
 	ok(!exists $store->{__data}, 'and caches nothing');
 
 	$store = vault_store(safe_answers('', 1, $UNREACHED));
-	throws_ok { $store->store_data } qr{Could not read secret/myapp from vault.*connection refused}s,
+	throws_ok { $store->store_data } qr{Could not read secret/myapp from vault.*connection failed}s,
 		'an unreachable vault dies even for a fresh env';
 
 	my $data;
@@ -322,8 +322,8 @@ subtest 'read_flattened_secret tells a missing secret from a refused read' => su
 		'a destroyed latest version' => "!! version 3 of secret `secret/myapp` has been destroyed\n",
 	);
 	my %failed = (
-		'a 403'                => [$REFUSED,   qr{Could not read secret/myapp from vault at https://vault\.example\.com:8200: .*Code: 403}s],
-		'an unreachable vault' => [$UNREACHED, qr{Could not read secret/myapp from vault.*connection refused}s],
+		'a 403'                => [$REFUSED,   qr{Could not read secret/myapp from vault at https://vault\.example\.com:8200: .*HTTP status 403}s],
+		'an unreachable vault' => [$UNREACHED, qr{Could not read secret/myapp from vault.*connection failed}s],
 		'a refusal ahead of the absent line' => ["!! permission denied\n".absent('secret/myapp'), qr{Could not read secret/myapp.*permission denied}s],
 	);
 	plan tests => 1 + keys(%absent) + keys(%failed);
@@ -433,7 +433,7 @@ subtest 'a safe killed by a signal after naming an absent secret is a failed rea
 	# Killed, so run has no signal to note.  safe exits 1 for every error it
 	# reports, absence included, so only that status can mean nothing stored.
 	my ($reason, @absent) = Service::Vault::read_failure(137, absent('secret/x')."Killed");
-	like($reason, qr/no secret exists/, 'read_failure gives what safe said as the reason for a status of 137');
+	like($reason, qr/^safe exited 137 \(not found\)$/, 'read_failure gives the status and the kind of failure for a status of 137');
 	is_deeply(\@absent, [], 'and names no path as holding nothing');
 	is_deeply([Service::Vault::read_failure(1, absent('secret/x'))], [undef, 'secret/x'],
 		'while the same line with safe\'s own error status names the path');
@@ -443,7 +443,7 @@ subtest 'a safe killed by a signal after naming an absent secret is a failed rea
 		"printf '%s' '".absent('secret/myapp')."' >&2",
 		'kill -KILL $$',
 	)).":$ENV{PATH}";
-	throws_ok { $v->read_flattened_secret('secret/myapp') } qr{Could not read secret/myapp from vault.*no secret exists}s,
+	throws_ok { $v->read_flattened_secret('secret/myapp') } qr{Could not read secret/myapp from vault.*safe exited 137 \(not found\)}s,
 		'a safe killed after it said the secret was absent dies rather than reading as nothing stored';
 };
 
@@ -525,9 +525,9 @@ subtest 'get reads a whole secret through read_flattened_secret, in both call fo
 		is($v->get('secret/myapp', 'password'), undef, 'and undef by key');
 	}
 	local $ENV{PATH} = fake_safe("printf '%s' '$REFUSED' >&2; exit 1").":$ENV{PATH}";
-	throws_ok { $v->get('secret/myapp') } qr{Could not read secret/myapp from vault.*Code: 403}s,
+	throws_ok { $v->get('secret/myapp') } qr{Could not read secret/myapp from vault.*HTTP status 403}s,
 		'a refused read raises, and is never an empty hash';
-	throws_ok { $v->get('secret/myapp', 'password') } qr{Could not read secret/myapp from vault.*Code: 403}s,
+	throws_ok { $v->get('secret/myapp', 'password') } qr{Could not read secret/myapp from vault.*HTTP status 403}s,
 		'nor undef by key';
 };
 

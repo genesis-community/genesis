@@ -348,10 +348,15 @@ sub _use_vault_for_new {
 	my $vault_at    = $where->($vault->url, $vault->namespace);
 	return if $recorded_at eq $vault_at;
 
+	# A URL can carry a username and password, so each is shown by its
+	# scheme, host, and port, with the namespace after it.
+	$recorded_at = $where->(Genesis::traced_endpoint($recorded->{url}), $recorded->{namespace});
+	$vault_at    = $where->($vault->endpoint, $vault->namespace);
+
 	info(
 		"\n#Y{Note:} #C{.genesis/config} was left alone, so the repository's ".
 		"secrets provider is still #M{%s} (#C{%s}).  This command uses #M{%s} (#C{%s}).",
-		$recorded_at, $recorded->{alias} // 'no alias', $vault_at, $vault->name
+		$recorded_at, $recorded->{alias} // q(no alias), $vault_at, $vault->name
 	);
 	return;
 }
@@ -996,7 +1001,9 @@ sub manifest {
 		->manifest_provider->$type(notify=>1,subset=>$subset);
 	my $content = slurp($manifest->file) =~ s/\s*\z//msr;
 	print STDERR "\n";
-	output {raw => 1}, $content;
+	# Several manifest types are unredacted, so the manifest goes to stdout
+	# and never to a log file.
+	output {raw => 1, private => 1, data => 1}, $content;
 }
 
 # _derive_deploy_reason - build a default --reason from the pipeline commit range {{{
@@ -1771,7 +1778,7 @@ sub deploy {
 	if ($env->use_create_env) {
 		info "  - as a #M{create-env} deployment.";
 	} else {
-		info "  - to '#M{%s}' BOSH director at #c{%s}.", $env->bosh->{alias}, $env->bosh->{url};
+		info "  - to '#M{%s}' BOSH director at #c{%s}.", $env->bosh->{alias}, Genesis::traced_endpoint($env->bosh->{url});
 	}
 	# Specify the environment iaas and scale
 	my $scale = $env->scale;
@@ -1866,7 +1873,7 @@ sub deploy {
 					mkdir($diff_dir) unless -d $diff_dir;
 					mkfile_or_fail($new_path, 0644, $cloud_config);
 					my ($out, $rc, $err) = run( 'spruce merge --skip-eval $1 > $2',$new_path,$new_path_diff);
-					bail "Error generating cloud config for diff: %s", $err//$out if $rc;
+					bail "Error generating cloud config for diff: spruce exited %d (%s)", $rc, Genesis::failure_summary($err, $out) if $rc;
 					info "[[  - >>checking for existing cloud config on #M{%s} BOSH director...", $env->bosh->{alias};
 					if ($env->bosh->has_config('cloud',$cloud_config_name)) {
 						my $old_path = "$cloud_config_dir/current-${cloud_config_name}.yml";
@@ -1874,12 +1881,14 @@ sub deploy {
 						$env->bosh->download_configs($old_path,'cloud',$cloud_config_name);
 						my $out = _deploy_cloud_config_diff($old_path, $new_path_diff);
 						if ($out) {
-							info "[[  - >>#yui{found the following differences:}\n\n%s", $out;
+							_deploy_show_cloud_config_diff($old_path, $new_path_diff, $out);
 							if ($dryrun) {
 								_deploy_dryrun_cloud_config_warning($env, $cloud_config_name, 'outdated');
 								dryrun(
-									"Cloud config check failed: %s\n\nThis would be fixed if not in dry-run mode.",
-									$out
+									"Cloud config check failed: cloud config #C{%s} differs from the ".
+									"director's copy, as shown above.\n\nThis would be fixed if not in ".
+									"dry-run mode.",
+									$cloud_config_name
 								);
 							} else {
 								_deploy_confirm(
@@ -1894,10 +1903,7 @@ sub deploy {
 						}
 					} elsif ($dryrun) {
 						_deploy_dryrun_cloud_config_warning($env, $cloud_config_name, 'missing');
-						dryrun(
-							"Cloud config #C{%s} missing.  This would be created and uploaded if not in dry-run mode.  Content:\n\n%s",
-							$cloud_config_name, slurp($new_path_diff)
-						);
+						_deploy_show_missing_cloud_config($cloud_config_name, $new_path_diff);
 					} else {
 						$uploaded = _deploy_upload_cloud_config($env, $new_path, $cloud_config_name);
 						info "[[  - >>cloud config for #C{%s} deployment has been created.\n", $env->name;
@@ -2742,11 +2748,41 @@ sub _format_deploy_feature_opt_in {
 sub _deploy_cloud_config_diff {
 	my ($old_path, $new_path) = @_;
 	my ($out, $rc) = spruce_diff($old_path, $new_path);
-	bail("Error comparing cloud configs: %s", $out || "spruce diff exited $rc with no output")
+	bail("Error comparing cloud configs: %s", Genesis::compare_failure($rc, $out))
 		if $rc > 1;
 	return '' unless $rc;
 	$out =~ s/\(root level\)/<root>/m;
 	return $out;
+}
+
+# }}}
+# _deploy_show_cloud_config_diff - say how a cloud config differs, showing the diff privately {{{
+#
+# A cloud config can carry credentials that a kit put into it, and its
+# diff would show the old and the new ones, so the log gets how many
+# paths differ and the diff goes only to the terminal.
+sub _deploy_show_cloud_config_diff {
+	my ($old_path, $new_path, $diff) = @_;
+	info(
+		"[[  - >>#yui{found differences} (%s):",
+		Genesis::change_counts(slurp($old_path), slurp($new_path)) // 'their number could not be counted'
+	);
+	info({private => 1}, "\n%s", $diff);
+	return 1;
+}
+
+# }}}
+# _deploy_show_missing_cloud_config - say a dry run would create a cloud config, showing it privately {{{
+sub _deploy_show_missing_cloud_config {
+	my ($name, $path) = @_;
+	my $content = slurp($path);
+	dryrun(
+		"Cloud config #C{%s} missing.  This would be created and uploaded if ".
+		"not in dry-run mode, with %s:",
+		$name, Genesis::change_counts(undef, $content) // 'content that could not be counted'
+	);
+	info({private => 1}, "\n%s", $content);
+	return 1;
 }
 
 # }}}

@@ -211,6 +211,8 @@ circular dependency).
 Returns the global logger singleton, creating it if it does not yet exist.
 Subsequent calls return the same instance. On creation, the logger captures
 the current username (via C<whoami>), hostname (via C<hostname>), and PID.
+It also registers any credential environment variables the caller set, so
+that logs scrub them (see C<register_secret>).
 
 If C<$Genesis::VERSION> equals C<"(development)">, the version stored in the
 logger is set to C<"0.0.0-rc.0">; otherwise the actual C<$Genesis::VERSION>
@@ -228,6 +230,105 @@ B<Examples:>
   my $same = Genesis::Log->new;
   print($logger == $same ? 'same' : 'different');  # Returns: 'same'
 
+=head2 register_secret
+
+  $logger->register_secret($value, $label);
+  Genesis::Log::register_secret($value, $label);
+
+Registers a credential value, such as a director's client secret, a CredHub
+password, or a vault token, so that every log replaces it before writing a
+line. The replacement is C<E<lt>redacted:LABELE<gt>>, which says what was
+there without saying what it was. Genesis calls this as it loads each
+credential; it is the second line of defence behind the redaction each call
+site does, and catches whatever a call site misses.
+
+The value's raw form, its Data::Dumper form (as C<dump_var> writes it), its
+JSON and ASCII JSON string forms, and the three forms shell quoting gives
+it (inside single quotes, inside double quotes spliced with C<"\"">, and
+backslash-escaped inside double quotes) are all registered, so a value with
+quotes, backslashes, or characters outside ASCII is caught however it was
+written. A value shorter than C<$Genesis::Log::MIN_SECRET_LENGTH> (6)
+characters is matched only where no letter or digit touches it, since
+scrubbing it inside longer words would mangle the log. Empty values,
+undefined values, and references are ignored.
+
+A multi-line value, such as a private key, can be logged a line at a time,
+so each of its lines at least C<$Genesis::Log::MIN_SECRET_LENGTH> characters
+long is registered on its own as well. PEM armor lines, such as
+C<-----BEGIN RSA PRIVATE KEY----->, are left out, since they say what the
+value is and not what it holds.
+
+The registry belongs to the package rather than the logger object, so a
+value can be registered before any logger exists, and registering one never
+creates a logger (which would skip the terminal setup that
+C<Genesis::logger> does on first use).
+
+File logs are scrubbed at every level. On the terminal, C<OUTPUT> and
+C<INFO> lines are left alone, because they carry what the operator asked to
+see; every other terminal level, including C<-T> trace output, is
+scrubbed. Commands that print credentials on purpose, such as
+C<genesis bosh --connect>, print them straight to stdout instead of
+through the logger, so they never reach a log file.
+
+B<Parameters:>
+
+=over 4
+
+=item C<$value>
+
+The credential value.
+
+=item C<$label>
+
+A short name for the value, such as C<bosh-client-secret>. Defaults to
+C<secret>. Characters other than word characters, C<.>, C<:>, C</>, and
+C<-> are replaced with C<->.
+
+=back
+
+B<Returns:> Nothing.
+
+B<Examples:>
+
+  $logger->register_secret($director_secret, 'bosh-client-secret');
+  trace("connecting with %s", $director_secret);
+  # The trace reads: connecting with <redacted:bosh-client-secret>
+
+=head2 scrub
+
+  my $clean = $logger->scrub($text);
+
+Returns C<$text> with every registered value replaced by its redaction
+marker. Longer values are matched first, so a value that contains another
+is replaced whole. C<flush_logs> calls this on each line's content before
+wrapping it, since wrapping can break a value across lines.
+
+The userinfo of any URL, such as the C<user:password> in
+C<https://user:password@vault.example>, is replaced by
+C<E<lt>redacted:url-userinfoE<gt>> too, whether or not it was registered,
+since a URL can carry a credential Genesis never loaded as one. The authority is read as everything after C<://> up to the first whitespace, C</>, C<?>, or C<#>, and the userinfo as everything in it up to its last C<@>, so a password holding a quote, a sub-delimiter, or an unescaped C<@> is caught.
+
+B<Parameters:>
+
+=over 4
+
+=item C<$text>
+
+The text to scrub. Undefined text is returned unchanged.
+
+=back
+
+B<Returns:> The scrubbed text.
+
+B<Examples:>
+
+  $logger->register_secret('s3cr3t-value', 'token');
+  print $logger->scrub('token is s3cr3t-value');
+  # Returns: 'token is <redacted:token>'
+
+  print $logger->scrub('at https://admin:pw@vault.example:8200');
+  # Returns: 'at https://<redacted:url-userinfo>@vault.example:8200'
+
 =head2 configure_log
 
   $logger->configure_log();
@@ -242,6 +343,11 @@ created on first flush via C<expand_log_template>.
 
 When configuring a file target, if the target directory does not exist it
 is created automatically and a notice is printed to STDERR.
+
+A log file is created with mode C<0600>, readable by its owner alone,
+whatever the umask, and one that group or others can read is narrowed to
+C<0600> each time it is opened. A log that cannot be secured is never
+written. See C<_open_log_file>.
 
 If the target has not been configured before, it is initialized with these
 defaults:
@@ -1394,13 +1500,17 @@ C<skip_commands> list matches the current C<$GENESIS_COMMAND> are marked as
 C<'E<lt>skippedE<gt>'> and no file is created.
 
 For file targets, if C<$GENESIS_FULL_CALL> is set and the file is newly
-created (zero bytes), the full command line is prepended as
-C<"Command: $GENESIS_FULL_CALL\n\n">.
+created (zero bytes), the command line is prepended as
+C<"Command: $GENESIS_FULL_CALL\n\n">. C<Genesis::Init> and
+C<prepare_command> build that variable with C<Genesis::traced_cli_args>, so
+it shows the command and its flags and only the length of each operand,
+which can be a credential an operator passed through to bosh or credhub.
 
 Output style is applied per target: C<pointer>, C<plain>, C<fun>, or
 C<rfc-5424>. Stack frames are appended when the entry's C<show_stack>
 setting (or the target's C<show_stack> setting) indicates C<'current'>
-or C<'full'>.
+or C<'full'>. Each stack line is scrubbed as the entry's content is, since
+it names a file, which can sit under any directory.
 
 B<Errors:>
 
@@ -1649,26 +1759,6 @@ B<Examples:>
 These methods are internal to the implementation. They may change without
 notice and should not be called directly.
 
-=head2 _owner_only
-
-    $self->_owner_only($file);
-
-Narrows a log file to mode 0600 where it is readable or writable by anyone but
-its owner, since the trace log records every command Genesis runs. It is called
-where a file is truncated for the current command and where it is opened to be
-written, and acts once per file in a process, so the write path pays one
-C<stat> per file and no more.
-
-B<Parameters:> the log file's path, C<~> already expanded.
-
-B<Returns:> nothing.
-
-B<Errors:> None; a file that cannot be stated is left alone.
-
-B<Examples:>
-
-    $self->_owner_only("$ENV{HOME}/.genesis/logs/last-trace");
-
 =head2 _log
 
   $logger->_log($level, @contents);
@@ -1687,7 +1777,8 @@ used when capturing the call stack.
 
 The buffer entry includes: C<level>, C<label>, C<colors>, C<emoji>,
 C<priority>, C<timestamp>, C<contents>, C<pending>, C<reset>,
-C<show_stack>, C<stack>, C<raw>, C<paragraph>, C<prefix>, and C<style>.
+C<show_stack>, C<stack>, C<raw>, C<private>, C<data>, C<paragraph>,
+C<prefix>, and C<style>.
 
 C<paragraph>, where true, has the terminal write the message with one blank
 line before it and one after, so it stands apart from the lines around it.
@@ -1700,6 +1791,20 @@ line end yet, is written as it always was. What some other program wrote
 to the terminal in between is not seen, so a blank line may be added after
 it.
 
+A C<private> entry is output an operator asked to see that can hold a
+credential, such as a config diff, a looked-up exodus value, or an
+unredacted manifest. Every log file gets
+C<E<lt>N bytes of output withheld from this logE<gt>> in its place. The
+terminal sink shows it only when the handle it would be written to really
+is a terminal, as C<_is_terminal> decides. Redirected, as in CI, the handle
+is a file or a pipe that someone keeps, so it gets
+C<E<lt>N bytes of detail withheld because this output is not a terminalE<gt>>
+instead.
+
+A C<private> entry that is also C<data> is what a command was asked to
+print on stdout, such as the value C<genesis lookup> found, and it goes to
+stdout wherever stdout goes. Log files still never get it.
+
 Stack frames are captured for all entries whose level meets
 C<capture_stack_min_level> (ordinal 2, i.e., C<FATAL>/C<ERROR> and above),
 except for C<STACK>-level entries which do not capture stack frames.
@@ -1709,6 +1814,67 @@ B<Examples:>
   # Called by public methods; not normally called directly.
   $logger->_log('INFO', 'Hello %s', 'world');
   # Returns: nothing (appends buffer entry and flushes)
+
+=head2 _is_terminal
+
+  my $bool = Genesis::Log::_is_terminal(\*STDERR);
+
+Whether a handle the terminal sink writes to is a terminal, which decides
+whether a private entry is shown on it. Tests replace it to stand in for a
+terminal.
+
+B<Returns:> C<1> if C<$fh> is a terminal, and C<0> otherwise.
+
+B<Examples:>
+
+  Genesis::Log::_is_terminal(\*STDOUT);  # Returns: 0 when stdout is piped
+
+=head2 _register_env_secrets
+
+  $logger->_register_env_secrets;
+
+Registers the value of each credential environment variable the caller set,
+listed in C<@Genesis::Log::CREDENTIAL_ENV_VARS> (C<BOSH_CLIENT_SECRET>,
+C<CREDHUB_SECRET>, C<VAULT_TOKEN>, and the like), with C<register_secret>.
+C<new> calls it when it creates the logger, and C<flush_logs> calls it again
+before every write, so a credential handed to Genesis or to a hook through
+the environment is scrubbed from the start, and one put in the environment
+later is scrubbed from then on.
+
+B<Returns:> The logger.
+
+=head2 _open_log_file
+
+  my $fh = Genesis::Log::_open_log_file($file, 'append');
+  my $fh = Genesis::Log::_open_log_file($file, 'truncate');
+
+Opens a log file for writing, creating it with mode C<0600> if it does not
+exist. With C<append>, writes go to the end of the file through a UTF-8
+layer; with C<truncate>, the file is emptied. A trace holds command lines,
+vault paths, and environment names even with every credential scrubbed,
+so every open checks the file it actually opened, through the
+descriptor, which also covers a file that rotation or anything else put
+at the same path since the last write. A file with group or other
+permission bits is narrowed to C<0600> through the descriptor. If the
+file is not a regular file, belongs to another user, or still has group
+or other bits afterwards, it is closed without being truncated or
+written. Archives that a rotation has already renamed keep the mode they
+had.
+
+B<Returns:> The filehandle, or nothing. When the file could not be
+secured, C<$Genesis::Log::LOG_REFUSED> says why; when it could not be
+opened at all, C<$Genesis::Log::LOG_OPEN_ERROR> holds the error.
+
+=head2 _refuse_log
+
+  $logger->_refuse_log($log);
+
+Stops this logger writing C<$log>, after C<_open_log_file> refused it,
+and tells the operator on STDERR why, once per log. The message carries
+the reason and the path, never log content. C<flush_logs> skips a refused
+log from then on.
+
+B<Returns:> Nothing.
 
 =head2 _log_item_level_map
 
@@ -1839,6 +2005,25 @@ B<Examples:>
 
   _truncate('/var/log/genesis.log');
   # returns true; the file is emptied but not removed
+
+=head2 _fchmod
+
+  _fchmod($fh, 0600);
+
+One-line indirection over C<chmod> on an open filehandle, so the mode of
+the file actually opened is changed, not whatever is at its path.
+
+B<Returns:> The number of files changed, as C<chmod> does.
+
+=head2 _owner_ok
+
+  my $ok = _owner_ok($uid);
+
+True if C<$uid> is this process's effective user. A log file owned by
+anyone else is never written, since its owner can read it whatever its
+mode.
+
+B<Returns:> A boolean.
 
 =head2 _rename
 

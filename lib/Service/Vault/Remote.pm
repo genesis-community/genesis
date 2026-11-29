@@ -59,7 +59,9 @@ sub create {
 	              : exists($opts{no_strongbox}) ? ($opts{no_strongbox} ? 0 : 1)
 	              : undef;
 
-	my @cmd = ('safe', 'target', $url, $name);
+	# safe gets the whole URL, and the trace only where it points.
+	my $shown = Genesis::traced_endpoint($url);
+	my @cmd = ('safe', 'target', ($shown eq $url ? $url : {redact => $url, display => $shown}), $name);
 	push(@cmd, '-k') if $opts{skip_verify};
 	push(@cmd, '-n', $opts{namespace}) if $opts{namespace};
 	push(@cmd, $strongbox ? '--strongbox' : '--no-strongbox')
@@ -67,8 +69,8 @@ sub create {
 	my ($out,$rc,$err) = run({stderr => 0, env => {VAULT_ADDR => "", SAFE_TARGET => ""}}, @cmd);
 	run('safe','target',$default->{name}) if $default; # restore original system target if there was one
 	bail(
-		"Could not create new Safe target #C{%s} pointing at #M{%s}:\n %s",
-		$name, $url, $err
+		"Could not create new Safe target #C{%s} pointing at #M{%s}: safe exited %d (%s)",
+		$name, $shown, $rc, Genesis::failure_summary($out, $err)
 	) if $rc;
 	my $vault = $class->new($url, $name, !$opts{skip_verify}, $opts{namespace}, $strongbox, $opts{mount});
 	for (0..scalar(@all_vaults)-1) {
@@ -112,7 +114,7 @@ sub target {
 		     $w, $w, $_->{name},
 		                  $_->{url} =~ /^https/ ? ($_->{verify} ? "" : "(noverify)") : "(insecure)",
 		                             $_->{name} eq $opts{default_vault}->{name} ? "Y" : "-",
-		                                $_->{url}
+		                                Genesis::traced_endpoint($_->{url})
 		),$_->{name}]);
 	}
 
@@ -165,8 +167,13 @@ sub attach {
 
 	bail "No vault target specified"
 		unless $url;
-	bail "Expecting vault target '$url' to be a url"
-		unless Service::Vault::_target_is_url($url);
+	# A target that fails the check can carry a credential, as userinfo, a
+	# signed query, or a fragment, so it is named by its endpoint alone.
+	bail(
+		"Expecting vault target #C{%s} to be a url of the form ".
+		"#C{http[s]://<host>[:<port>]}, with no userinfo, path, query, or fragment",
+		Genesis::traced_endpoint($url)
+	) unless Service::Vault::_target_is_url($url);
 
 	# Strongbox is deliberately absent from the filter.  It selects a
 	# seal-state sidecar, not a vault, so it must never be the reason a
@@ -276,7 +283,7 @@ sub _reconcile_strongbox {
 			"node, not the rest of the cluster.\n".
 			"Run #G{safe target %s--strongbox %s %s} to record it.",
 			$wanted ? 'enabled' : 'disabled', $vault->name,
-			$vault->verify ? '' : '-k ', $vault->url, $vault->name
+			$vault->verify ? '' : '-k ', $vault->endpoint, $vault->name
 		) if $wanted;
 		return;
 	}
@@ -294,7 +301,7 @@ sub _reconcile_strongbox {
 		$stated ? 'enabled' : 'disabled',
 		$vault->verify ? '' : '-k ',
 		$wanted ? '--strongbox' : '--no-strongbox',
-		$vault->url, $vault->name
+		$vault->endpoint, $vault->name
 	) if ($stated ? 1 : 0) != ($wanted ? 1 : 0);
 
 	return;
@@ -324,7 +331,7 @@ sub connect_and_validate {
 	unless ($self->is_current) {
 		my $log_id = info({pending => 1, delay => 2000 }, # don't show for 2 seconds (NYI)
 			"\n#yi{Verifying availability of vault '%s' (%s)...}",
-			$self->name, $self->url
+			$self->name, $self->endpoint
 		) unless in_callback || under_test || $silent;
 		my $status = $self->status;
 		if ($status eq 'unauthenticated') {
@@ -353,7 +360,7 @@ sub connect_and_validate {
 			unless in_callback || under_test || $silent;
 		debug "Vault status: $status";
 		bail("Could not connect to vault%s",
-			(in_callback || under_test || $silent) ? sprintf(" '%s' (%s): status is %s)", $self->name, $self->url,$status):""
+			(in_callback || under_test || $silent) ? sprintf(" '%s' (%s): status is %s)", $self->name, $self->endpoint,$status):""
 		) unless $status eq "ok";
 	}
 	return $self->set_as_current;
@@ -372,7 +379,7 @@ sub authenticate {
 		if (scalar(grep {$ENV{$_}} @vars) == scalar(@vars)) {
 			debug "Attempting to authenticate with $auth->{label} to #M{$ref} vault";
 			my ($out, $rc) = $self->query(
-				'safe auth ${1} < <(echo "$2")', $auth->{method}, join("\n", map {$ENV{$_}} @vars)
+				'safe auth ${1} < <(echo "$2")', $auth->{method}, {redact => join("\n", map {$ENV{$_}} @vars)}
 			);
 			return $self->_on_auth_success if $self->authenticated;
 			debug "Authentication with $auth->{label} to #M{$ref} vault failed!";
@@ -599,13 +606,14 @@ sub _authenticate_interactively {
 			? prompt_for_password($field->{prompt})
 			: prompt_for_line(undef, $field->{prompt}, undef, undef, undef);
 		return 0 unless defined($value) && $value ne '';
+		Genesis::Log::register_secret($value, 'vault-auth-credential') if $field->{hide};
 		push @creds, $value;
 	}
 
 	my ($out, $rc) = $self->query(
 		'safe auth ${1} < <(echo "$2")',
 		$spec->{value},
-		join("\n", @creds),
+		{redact => join("\n", @creds)},
 	);
 	return 0 if $rc;
 

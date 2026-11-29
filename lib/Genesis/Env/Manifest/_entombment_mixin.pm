@@ -71,7 +71,7 @@ sub _entomb_secrets {
 		# form or refused, before anything is started or written.
 		my @paths = uniq(sort values %canonical);
 		my ($export, $rc, $err) = read_json_from($src_vault->query(
-			{stderr => 0, redact_output => 1, exact => 1}, "export", keys %secret_keys
+			{stderr => 0, exact => 1}, "export", keys %secret_keys
 		));
 		my $exported = @paths > 3
 			? sprintf("%s and %d more paths", $paths[0], @paths - 1)
@@ -179,8 +179,7 @@ sub _entomb_secrets {
 			"Failed to entomb one or more secrets into Credhub.  This may be due ".
 			"to a bug in Genesis, communication or authentication error with ".
 			"Credhub, or a value that Credhub can't support.\n\n".
-			"Please try again without the --entomb option if used, or if deploying, ".
-			"use the --no-entomb option, if this persists.\n\n".
+			"Please try again without the --entomb option if used.\n\n".
 			"Please contact the Genesis team, or open a issue on ".
 			"#Bu{%s/issues/new}",
 			$Genesis::GITHUB

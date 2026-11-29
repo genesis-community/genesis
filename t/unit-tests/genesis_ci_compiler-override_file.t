@@ -120,7 +120,9 @@ subtest 'the override sits beside the configuration' => sub {
 		delete local $ENV{GENESIS_TESTING};
 		run_genesis($h, 'pipeline-apply', '--platform', 'concourse');
 	};
-	like $err, qr/Unknown option.*platform/i, '--platform is refused as an unknown option';
+	# The refusal no longer names the option: an operator's argument can
+	# carry a credential, so a parse error says its kind and quotes nothing.
+	like $err, qr/unknown option was given/i, '--platform is refused as an unknown option';
 };
 
 subtest 'a provider that emits several files takes the per-file form' => sub {

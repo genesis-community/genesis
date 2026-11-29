@@ -157,6 +157,32 @@ B<Examples:>
   delete $ENV{GENESIS_TESTING};
   under_test();   # Returns: 0
 
+=head2 secrets_trace_asked
+
+  my $why = secrets_trace_asked();
+
+Says whether the operator has asked for secrets to be shown in the trace,
+and by which variable: C<GENESIS_TRACE_SECRETS>, or C<GENESIS_DEV_MODE>,
+which is a superset of it. Setting an environment variable is a deliberate
+act, and this is how a secret is leaked on purpose when debugging.
+
+It only reads the environment and says nothing, so the logger and a
+backtrace formatter can ask it where nothing may be logged.
+C<Genesis::secrets_traced> is the same question with a warning, once a
+process, that secrets are going to the trace.
+
+B<Returns:>
+
+The name of the variable that asks, or C<undef> where neither is set.
+
+B<Examples:>
+
+  $ENV{GENESIS_TRACE_SECRETS} = 1;
+  secrets_trace_asked();   # Returns: 'GENESIS_TRACE_SECRETS'
+
+  delete $ENV{GENESIS_TRACE_SECRETS};
+  secrets_trace_asked();   # Returns: undef
+
 =head1 AUTHOR
 
 Written by the Genesis team.

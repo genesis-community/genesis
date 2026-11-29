@@ -46,9 +46,10 @@ sub log_from_script {
 
 __DATA__
 
-if [[ "${GENESIS_TRACE}" == "y" ]] ; then
-  echo >&2 "TRACE> Helper script environment variables:"
-  export >&2
+if [[ "${GENESIS_TRACE:-}" == "y" ]] ; then
+  # Names only: the values include the credentials Genesis hands the hook.
+  echo >&2 "TRACE> Helper script environment variables (values not shown):"
+  compgen -e | sort | sed 's/^/  /' >&2
 fi
 
 genesis() {
@@ -269,9 +270,12 @@ bosh() {
     fi
   fi
 
-  [[ -n "${GENESIS_SHOW_BOSH_CMD:-}" ]] && \
-    describe  >&2 "#M{BOSH>} $GENESIS_BOSH_COMMAND $*"
-  command ${GENESIS_BOSH_COMMAND} "$@"
+  # The same launcher Genesis uses turns bosh's debug logging off, since it
+  # writes director requests and tokens to BOSH_LOG_PATH or the output.
+  # GENESIS_BOSH_COMMAND is split into words as it always was; the rest of
+  # the arguments reach bosh exactly as given.
+  # shellcheck disable=SC2086
+  /usr/bin/perl -I"$GENESIS_LIB" -MService::BOSH -e 'Service::BOSH::exec_managed(@ARGV)' -- ${GENESIS_BOSH_COMMAND} "$@"
   return $?
 }
 export -f bosh
@@ -768,17 +772,293 @@ offer_environment_editor() {
 }
 export -f offer_environment_editor
 
+# __genesis_exact_value VAR CMD... - run CMD, and set VAR to what it printed
+# byte for byte, less the one newline that safe and the CredHub reader end
+# a value with.  Command substitution alone drops every trailing newline,
+# which would change a value that ends in one.  Returns CMD's exit status.
+__genesis_exact_value() {
+  local __var="$1" __got __rc ; shift
+  __got="$("$@" && printf x)" && __rc=0 || __rc=$?
+  [[ $__rc -eq 0 ]] || return $__rc
+  __got="${__got%x}"
+  printf -v "$__var" '%s' "${__got%$'\n'}"
+}
+export -f __genesis_exact_value
+
+# __genesis_vault_kv_version SECRET - the kv version of the mount holding
+# SECRET: prints 2 or 1 and returns 0, or returns 1 when it cannot tell,
+# which is never taken for either.  It asks the endpoint the vault CLI
+# uses; a vault from before kv v2 has no such endpoint, and every kv mount
+# it has is a v1 one.  Nothing safe printed on stderr is kept.
+__genesis_vault_kv_version() {
+  safe curl GET "/sys/internal/ui/mounts/${1#/}" 2>/dev/null \
+    | /usr/bin/perl -MJSON::PP -0777 -e '
+        my $out = scalar(<STDIN>) // ""; $out =~ s/\A\s+//;
+        my ($status) = $out =~ m{\AHTTP/\d+(?:\.\d+)?[ \t]+(\d{3})} or exit 1;
+        if ($status == 404) {print "1\n"; exit 0}
+        exit 1 unless $status == 200;
+        my ($head, $body) = split(/\r?\n\r?\n/, $out, 2);
+        $body //= "";
+        if ($head =~ /^Transfer-Encoding:[ \t]*chunked[ \t]*\r?$/mi) {
+          my $joined = "";
+          while ($body =~ s/\A([0-9a-fA-F]+)[^\r\n]*\r?\n//) {
+            my $size = hex($1); last unless $size;
+            $joined .= substr($body, 0, $size, ""); $body =~ s/\A\r?\n//;
+          }
+          $body = $joined;
+        }
+        my $d = eval {JSON::PP->new->decode($body)};
+        my $m = ref($d) eq "HASH" && ref($d->{data}) eq "HASH" ? $d->{data} : undef;
+        exit 1 unless $m && defined($m->{path}) && ($m->{type} // "") =~ /\A(?:kv|generic)\z/;
+        my $o = ref($m->{options}) eq "HASH" ? $m->{options} : {};
+        print((($o->{version} // "1") eq "2" ? 2 : 1), "\n");'
+}
+export -f __genesis_vault_kv_version
+
+# __genesis_vault_version SECRET - the newest version of a kv v2 secret.
+# Returns 1, printing nothing, when safe cannot list the versions or lists
+# none, so a failed lookup is never read as an unversioned secret.
+__genesis_vault_version() {
+  local __out
+  __out="$(safe versions "$1" 2>/dev/null)" || return 1
+  printf '%s\n' "$__out" \
+    | sed -e $'s/\x1b\\[[0-9;]*m//g' \
+    | awk '$1 ~ /^[0-9]+$/ && $1+0 > v+0 {v=$1} END {if (v+0 > 0) print v; else exit 1}'
+}
+export -f __genesis_vault_version
+
+# __genesis_safe_read ARGS... - safe get, with what safe says on stderr
+# dropped, since a failed read can quote the value it was reading.  What
+# safe printed is passed on only when the move can carry it exactly: a
+# value with a NUL byte, which no shell value or command argument can
+# hold, ends it with 90, and one that is not UTF-8, which CredHub cannot
+# store as it is, with 91.  Otherwise it ends with safe's exit status.
+__genesis_safe_read() {
+  local -a __st
+  safe get "$@" 2>/dev/null | /usr/bin/perl -MEncode -0777 -e '
+    my $v = scalar(<STDIN>) // "";
+    exit 90 if $v =~ /\0/;
+    my $copy = $v;
+    exit 91 unless eval {Encode::decode("UTF-8", $copy, Encode::FB_CROAK); 1};
+    print $v;'
+  __st=("${PIPESTATUS[@]}")
+  [[ ${__st[0]} -eq 0 ]] || return "${__st[0]}"
+  return "${__st[1]}"
+}
+export -f __genesis_safe_read
+
+# __genesis_credhub_value NAME [versions] - print the value CredHub holds
+# under NAME exactly, and a newline.  Ends with 0 when it holds one, 1 when
+# CredHub gives its answer for a name it has no credential under, 3 when
+# NAME holds something the move cannot compare exactly, such as a
+# credential of another type or a value with a NUL byte, and 2 when it
+# cannot tell.  With "versions", it asks for the newest two versions,
+# prints the newest, ends with 4 when there are two, and ends with 5 when
+# the answer holds no versions at all.
+#
+# Only CredHub's own not-found answer, alone on stderr with nothing on
+# stdout and the CLI's exit status of 1, ends with 1.  An authorization
+# error, any other failure, and any answer with more in it end with 2,
+# so the move never takes them for a name it may write.  CredHub gives the
+# same answer for a name the caller's ACLs keep it from reading, and no
+# read can tell that apart.  What credhub says on stderr is only matched,
+# and never printed.  Its stdout and stderr are read together, so a
+# credhub that fills one pipe while Genesis waits on the other cannot
+# stall them both.
+__genesis_credhub_value() {
+  /usr/bin/perl -MIPC::Open3 -MIO::Select -MSymbol=gensym -MJSON::PP -e '
+    my ($name, $versions) = @ARGV;
+    my @cmd = ("credhub", "get", "--name=$name", "--output-json");
+    push @cmd, "--versions=2" if $versions;
+    my ($in, $out, $err) = (undef, undef, gensym);
+    my $pid = eval {open3($in, $out, $err, @cmd)} or exit 2;
+    close($in);
+    my %got = (fileno($out) => "", fileno($err) => "");
+    my $ready = IO::Select->new($out, $err);
+    while ($ready->count) {
+      for my $fh ($ready->can_read) {
+        my $n = sysread($fh, my $chunk, 65536);
+        next if !defined($n) && $!{EINTR};
+        if ($n) { $got{fileno($fh)} .= $chunk } else { $ready->remove($fh) }
+      }
+    }
+    my ($json, $said) = @got{fileno($out), fileno($err)};
+    waitpid($pid, 0);
+    if ($?) {
+      $said =~ s/\e\[[0-9;]*m//g; $said =~ s/\A\s+|\s+\z//g;
+      exit 1 if $? == (1 << 8) && $json !~ /\S/ && $said eq "The request could not be "
+        . "completed because the credential does not exist or you do not have sufficient authorization.";
+      exit 2;
+    }
+    my $d = eval {JSON::PP->new->utf8->decode($json)};
+    my $history = ref($d) eq "HASH" && ref($d->{versions}) eq "ARRAY";
+    exit 5 if $versions && !$history;
+    my @v = $history ? @{$d->{versions}} : ($d);
+    exit($versions ? 5 : 2) unless @v;
+    exit 2 unless ref($v[0]) eq "HASH";
+    my $v = $v[0];
+    exit 3 unless ($v->{type} // "value") eq "value"
+      && defined($v->{value}) && !ref($v->{value}) && $v->{value} !~ /\0/;
+    binmode STDOUT, ":utf8"; print $v->{value}, "\n";
+    exit(@v > 1 ? 4 : 0);' "$@"
+}
+export -f __genesis_credhub_value
+
 move_secrets_to_credhub() {
-  local value src="$1" dst="$2"
-  value="$(safe get "${GENESIS_SECRETS_BASE}$src")"
-  result="$(credhub set -n "/$GENESIS_CREDHUB_ROOT/$dst" -t value -v "$value" 2>&1)"
-  if [[ $? -gt 0 ]] ; then
-    bail "#R{[ERROR]} Failed to store secret #C{$1} under credhub path #C{$2}:" "$result"
+  # The value passes through this function, so it is never traced, even
+  # when the operator has asked for the hook's xtrace, and no message
+  # below quotes it or anything safe or credhub printed.
+  local value check src="$1" dst="$2" rc __xtrace='' secret key='' kv='' version='' now from keys kept='' why=''
+  local name="/$GENESIS_CREDHUB_ROOT/$dst" held='' refused=''
+  { [[ $- == *x* ]] && __xtrace=1 && set +x; } 2>/dev/null
+  secret="${GENESIS_SECRETS_BASE}${src%%:*}"
+  [[ "$src" == *:* ]] && key=":${src#*:}"
+
+  # A CredHub value is one string, and a whole vault record is a map of
+  # keys, so copying one would change its shape.
+  if [[ -z $key ]] ; then
+    [[ -n $__xtrace ]] && set -x
+    bail "#R{[ERROR]} Secret #C{$1} names no key, and a CredHub value holds one key's value, so nothing was written to CredHub or removed from vault.  Name the key to move, as in #C{$1:KEY}."
   fi
-  result="$(safe rm "${GENESIS_SECRETS_BASE}$src" 2>&1)"
-  if [[ $? -gt 0 ]] ; then
-    bail "#R{[ERROR]} Failed to remove secret #C{$1} from vault:" "$result"
+
+  # On a kv v2 mount, the newest version is read by its number, so the
+  # copy, the checks, and the delete are all about that one version.  A
+  # mount that cannot be identified, or versions that cannot be listed,
+  # leave the vault value where it is, since nothing could then limit a
+  # delete to the value that was copied.
+  if kv="$(__genesis_vault_kv_version "$secret")" ; then
+    if [[ $kv == 2 ]] ; then
+      version="$(__genesis_vault_version "$secret")" \
+        || kept="Genesis could not list the versions of #C{$secret} in vault, so it could not limit a delete to the version it copied"
+    else
+      kept="its vault mount is kv v1, which keeps no versions, so a delete could not be limited to the value that was copied, and a value written during the move would be lost"
+    fi
+  else
+    kv=''
+    kept="Genesis could not tell whether its vault mount keeps versions, so it could not limit a delete to the value it copied"
   fi
+  from="$secret${version:+^$version}$key"
+  __genesis_exact_value value __genesis_safe_read "$from" && rc=0 || rc=$?
+  if [[ $rc -eq 90 || $rc -eq 91 ]] ; then
+    value=''; [[ -n $__xtrace ]] && set -x
+    [[ $rc -eq 90 ]] \
+      && why="it holds a NUL byte, which no shell value or command argument can carry" \
+      || why="it is not valid UTF-8, which CredHub cannot store as it is"
+    bail "#R{[ERROR]} Secret #C{$1} cannot be moved to CredHub exactly, because $why, so nothing was written to CredHub or removed from vault."
+  elif [[ $rc -gt 0 ]] ; then
+    [[ -n $__xtrace ]] && set -x
+    bail "#R{[ERROR]} Failed to read secret #C{$1} from vault: safe exited $rc"
+  fi
+
+  # The CredHub CLI has no write that refuses to replace a value, so what
+  # CredHub holds is checked right before the write, with its versions.
+  # The same value, as the only version, is a retry, and is not written
+  # again.  A name with more than one version is refused whatever its
+  # newest value, since that is what a move that found CredHub written
+  # meanwhile leaves behind, and a retry must not settle it by deleting
+  # the vault copy.  Any other credential is refused, since the live one
+  # would change before the move is known to be safe, and so is any
+  # answer but CredHub's own not-found one.
+  #
+  # Something else can still write the name between this check and the
+  # write below, and the write would then replace it.  No CredHub write
+  # can refuse that, so the window is accepted; the readback afterward
+  # finds the second version and keeps the vault copy, and CredHub keeps
+  # the other value as the older version.
+  check=''
+  __genesis_exact_value check __genesis_credhub_value "$name" versions && rc=0 || rc=$?
+  if [[ $rc -eq 0 && "$check" == "$value" ]] ; then
+    held=1
+  elif [[ $rc -eq 4 ]] ; then
+    refused="CredHub holds more than one version under #C{$2}, so something else has written it, perhaps while an earlier move was under way, and nothing was written to CredHub or removed from vault.  Check which value CredHub should hold before running this again."
+  elif [[ $rc -eq 0 || $rc -eq 3 ]] ; then
+    refused="CredHub already holds a different credential under #C{$2}, so nothing was written to CredHub or removed from vault.  Decide which of the two is right, and remove the other, before running this again."
+  elif [[ $rc -ne 1 ]] ; then
+    refused="Genesis could not tell whether CredHub already holds a credential under #C{$2} (credhub read exited $rc), so nothing was written to CredHub or removed from vault."
+  fi
+  check=''
+  if [[ -n $refused ]] ; then
+    value=''; [[ -n $__xtrace ]] && set -x
+    bail "#R{[ERROR]} Secret #C{$1} was not moved: $refused"
+  fi
+  if [[ -z $held ]] ; then
+    # The value is attached to its option, so one that starts with a
+    # hyphen is not taken for another option.
+    credhub set --name="$name" --type=value --value="$value" >/dev/null 2>&1 && rc=0 || rc=$?
+    if [[ $rc -gt 0 ]] ; then
+      value=''; [[ -n $__xtrace ]] && set -x
+      # What credhub printed can echo the request, so only its exit status
+      # is reported.
+      bail "#R{[ERROR]} Failed to store secret #C{$1} under credhub path #C{$2}: credhub exited $rc"
+    fi
+  fi
+
+  # Nothing is deleted until CredHub is shown to hold the very same bytes,
+  # and vault is shown to still hold what was copied.  After a write,
+  # CredHub must hold that one version, or something else wrote the name
+  # between the check and the write, or after it.
+  check=''
+  __genesis_exact_value check __genesis_credhub_value "$name" versions && rc=0 || rc=$?
+  if [[ $rc -eq 5 ]] ; then
+    value=''; check=''; [[ -n $__xtrace ]] && set -x
+    bail "#R{[ERROR]} CredHub did not return the versions of #C{$2}, so Genesis could not check that nothing else wrote it while secret #C{$1} was being moved, and the vault secret was left in place."
+  fi
+  if [[ $rc -eq 4 ]] ; then
+    value=''; check=''; [[ -n $__xtrace ]] && set -x
+    bail "#R{[ERROR]} CredHub holds more than one version under #C{$2}, so something else wrote it while secret #C{$1} was being moved, and the vault secret was left in place.  Check which value CredHub should hold before running this again."
+  fi
+  if [[ $rc -gt 0 || "$check" != "$value" ]] ; then
+    value=''; check=''; [[ -n $__xtrace ]] && set -x
+    bail "#R{[ERROR]} The value CredHub holds under #C{$2} does not match secret #C{$1} " \
+         "(credhub read exited $rc), so the vault secret was left in place."
+  fi
+  if [[ -n $version ]] ; then
+    now="$(__genesis_vault_version "$secret")" || now=''
+  else
+    now=''
+  fi
+  check=''
+  __genesis_exact_value check __genesis_safe_read "$secret$key" && rc=0 || rc=$?
+  if [[ $rc -gt 0 || "$now" != "$version" || "$check" != "$value" ]] ; then
+    value=''; check=''; [[ -n $__xtrace ]] && set -x
+    bail "#R{[ERROR]} Secret #C{$1} changed in vault while it was being copied to CredHub " \
+         "(or could not be read again), so it was left in place; run this again to copy " \
+         "its current value."
+  fi
+  value=''; check=''
+
+  # Only a delete that names the copied version is safe: a value written
+  # after the last read is a newer version, and survives it.  safe can
+  # remove one key only by writing the others back with no check-and-set,
+  # and its check-and-set request would carry the other keys' values on
+  # the command line, so a version holding other keys is left whole.
+  if [[ -z $kept && -n $key ]] ; then
+    keys="$(safe get --keys "$secret^$version" 2>/dev/null)" && rc=0 || rc=$?
+    if [[ $rc -gt 0 ]] ; then
+      kept="Genesis could not list the keys of version $version of #C{$secret}, so it could not tell whether a delete would take other keys with it"
+    elif [[ "$keys" != "${key#:}" ]] ; then
+      kept="version $version of #C{$secret} holds other keys too, and vault offers no way to remove one key that a concurrent write could not race"
+    fi
+  fi
+  if [[ -n $kept ]] ; then
+    [[ -n $__xtrace ]] && set -x
+    genesis_log @warning "Copied secret #C{$1} to CredHub under #C{$2}, and left the vault copy in place: $kept.  Remove it from vault once nothing else writes it." >&2
+    return 0
+  fi
+
+  safe rm "$secret^$version" >/dev/null 2>&1 && rc=0 || rc=$?
+  if [[ $rc -gt 0 ]] ; then
+    [[ -n $__xtrace ]] && set -x
+    bail "#R{[ERROR]} Copied secret #C{$1} to CredHub, but failed to remove version $version of it from vault: safe exited $rc"
+  fi
+  now="$(__genesis_vault_version "$secret")" || now=''
+  [[ -n $__xtrace ]] && set -x
+  if [[ -z $now ]] ; then
+    genesis_log @warning "Copied secret #C{$1} to CredHub under #C{$2} and removed version $version of it from vault, but could not list its versions afterwards to check that no newer one was written meanwhile." >&2
+  elif [[ $now -gt $version ]] ; then
+    bail "#R{[ERROR]} Secret #C{$1} was written again in vault while it was being moved: CredHub holds version $version, which was removed from vault, and the newer version $now was kept.  Run this again to copy the newer value."
+  fi
+  return 0
 }
 export -f move_secrets_to_credhub
 

@@ -57,9 +57,8 @@ The authentication environment hash (containing keys C<CREDHUB_SERVER>,
 C<CREDHUB_CLIENT>, C<CREDHUB_SECRET>, and C<CREDHUB_CA_CERT>) is passed to
 every C<credhub> CLI subprocess automatically.
 
-The environment variable C<GENESIS_SHOW_CREDHUB_SECRETS> controls redaction.
-When set, credential values are shown in plain text in command output;
-otherwise they are redacted.
+What the C<credhub> CLI prints is credential data, so it is never written
+to a trace or log file. The callers that need it get it as a return value.
 
 =head1 CLASS METHODS
 
@@ -292,9 +291,6 @@ credential names to their values. For composite credential types
 (e.g. C<certificate>, C<ssh>, C<user>), the cached value is a hash
 reference; for simple types (C<password>, C<value>), it is a scalar string.
 
-When C<GENESIS_SHOW_CREDHUB_SECRETS> is set in the environment, CredHub
-output is not redacted.
-
 B<Note:> C<preload()> uses the C<base()> accessor to normalise the base path
 prefix when building cache keys.
 
@@ -431,9 +427,6 @@ Fetches raw credential data from CredHub for the given path by running
 C<credhub get -j -n E<lt>full_pathE<gt>>. Strips CredHub's "two login methods"
 warning from stderr before reporting errors.
 
-When C<GENESIS_SHOW_CREDHUB_SECRETS> is set in the environment, CredHub
-output is not redacted.
-
 This is a low-level method. Most callers should use C<get> or C<has>
 instead.
 
@@ -449,7 +442,10 @@ The credential path relative to the base or absolute.
 
 B<Returns:> On success, a hash reference as decoded from the CredHub JSON
 response (contains a C<value> key). On failure, a hash reference
-C<{ error =E<gt> $err }> where C<$err> is the cleaned stderr output.
+C<{ error =E<gt> $err }>. What credhub prints on a failure can quote
+credential data, so C<$err> gives only its exit status and the kinds of
+failure that C<Genesis::failure_summary> recognized, such as
+C<credhub get exited 1 (not found)>.
 
 B<Examples:>
 
@@ -509,9 +505,6 @@ interpretation.
 In scalar context, returns the credential ID string assigned by CredHub
 and dies on error. In list context, returns C<($out, $rc, $err)> from the
 C<credhub set> invocation without dying on non-zero exit.
-
-When C<GENESIS_SHOW_CREDHUB_SECRETS> is set in the environment, CredHub
-output is not redacted.
 
 B<Note:> On success, the in-memory cache (when populated) is updated with
 the new value so that a subsequent C<get()> on the same path returns the
@@ -574,10 +567,11 @@ C<value>.
 Dies with C<"Unknown CredHub type: E<lt>typeE<gt> - expecting one of: certificate, rsa, ssh, user, password, json, or value">
 when an unsupported type string is given.
 
-Dies with C<"Could not create the Credhub %s value for path %s:...\n\n[Exit Code: %s]">
-in scalar context when C<credhub set> exits non-zero. C<%s> placeholders
-are the type (or C<"secret"> for type C<value>), the path, optional stdout
-and stderr sections, and the exit code.
+Dies with C<"Could not create the Credhub %s value for path %s: credhub
+exited %d (%s)"> in scalar context when C<credhub set> exits non-zero. The
+placeholders are the type (or C<"secret"> for type C<value>), the path, the
+exit status, and the C<Genesis::failure_summary> of what credhub printed.
+credhub can echo the value it was given, so neither stream is shown.
 
 B<Examples:>
 
@@ -645,10 +639,10 @@ no credentials match.
 
 B<Errors:>
 
-Dies with C<"Could not list CredHub paths under %s:%s\n\n[Exit Code: %s]">
+Dies with C<"Could not list CredHub paths under %s: credhub exited %d (%s)">
 if the C<credhub find> command fails for a reason other than no matching
-credentials. C<%s> placeholders are the filter or base path, optional
-stderr output, and the exit code.
+credentials. The placeholders are the filter or base path, the exit code,
+and C<Genesis::failure_summary> of credhub's stderr.
 
 B<Examples:>
 
@@ -780,6 +774,12 @@ the request (see the TODO in the source).
 
 B<Returns:> A hash reference containing the parsed JSON response body.
 
+B<Errors:>
+
+Dies with C<"CredHub request to %s failed: credhub exited %d (%s)"> when
+C<credhub curl> exits non-zero. The reply and stderr are never shown, and
+the last placeholder is the C<Genesis::failure_summary> of them.
+
 B<Examples:>
 
   # Simple GET
@@ -800,6 +800,14 @@ B<Examples:>
 Executes an arbitrary C<credhub> subcommand in interactive mode, with
 CredHub authentication environment variables set and the environment
 redacted from logs. Stderr is suppressed.
+
+The operator can pass a credential as any argument, so the arguments are
+handed to C<run()> through C<Genesis::passthrough_args>. credhub receives
+each one whole. The trace reads them with C<$Service::Credhub::CREDHUB_ARGS>,
+so it shows a credhub command name only as the first operand, and an option
+it knows only where an option can stand. Every option value and other
+operand is shown by its length, and so is every word from the first option
+it does not know.
 
 B<Parameters:>
 

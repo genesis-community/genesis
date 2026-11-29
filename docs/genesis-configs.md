@@ -196,7 +196,7 @@ Configure which warnings to suppress. This is a hash with its own schema for spe
 
 | Option | Type | Default | Environment Variable |
 |--------|------|---------|---------------------|
-| `oversized_secrets` | boolean | `false` | `GENESIS_SUPRESS_OVERSIZED_SECRETS_WARNING` |
+| `oversized_secrets` | boolean | `false` | `GENESIS_SUPPRESS_OVERSIZED_SECRETS_WARNING` (the older misspelling `GENESIS_SUPRESS_OVERSIZED_SECRETS_WARNING` still works) |
 | `bosh_target` | boolean | `false` | `GENESIS_SUPPRESS_BOSH_TARGET_WARNING` |
 
 **Example:**
@@ -238,7 +238,9 @@ Each log entry supports the following schema:
 
 | Option | Type | Default | Values | Required |
 |--------|------|---------|--------|----------|
-| `file` | string | - | any path | ✓ |
+| `file` | string | - | any path | |
+| `path` | string | - | any directory | |
+| `on_reuse` | enum | `truncate` | `truncate`, `append`, `rotate` | |
 | `level` | enum | `INFO` | `TRACE`, `DEBUG`, `INFO`, `WARN`, `ERROR`, `OUTPUT` | |
 | `show_stack` | enum | `default` | `default`, `none`, `full`, `current`, `fatal` | |
 | `style` | enum | `plain` | `plain`, `fun`, `pointer`, `rfc-5424` | |
@@ -246,6 +248,18 @@ Each log entry supports the following schema:
 
 ##### `file`
 Path to the log file where messages will be written.
+
+With neither `file` nor `path`, Genesis writes to its default trace file, `~/.genesis/last-trace`.
+
+##### `path`
+Directory for the log file.  When `file` is also given, the log goes to `file` inside this directory.  When it is not, Genesis writes to `{env}/{command}/{timestamp}.log` inside this directory.
+
+##### `on_reuse`
+What to do when the log file already exists.
+
+- `truncate`: Empty the existing file (the default)
+- `append`: Add to the end of the existing file
+- `rotate`: Keep the existing file as `<name>.1`, shifting older archives up
 
 ##### `level`
 Minimum log level to record. Messages at this level and above will be logged.
@@ -378,7 +392,7 @@ Many configuration options can be overridden using environment variables. When a
 - `GENESIS_SPEC_CACHE_DIR`
 - `GENESIS_DEPLOYMENT_LOGS_PATH`
 - `GENESIS_DEPLOYMENT_ROOTS`
-- `GENESIS_SUPRESS_OVERSIZED_SECRETS_WARNING`
+- `GENESIS_SUPPRESS_OVERSIZED_SECRETS_WARNING` (the older misspelling `GENESIS_SUPRESS_OVERSIZED_SECRETS_WARNING` still works)
 - `GENESIS_SUPPRESS_BOSH_TARGET_WARNING`
 
 ## Configuration Validation

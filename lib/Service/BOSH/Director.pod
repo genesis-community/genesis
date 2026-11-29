@@ -89,7 +89,9 @@ for.  L</release_network_lock> releases it on the way out of a command.
 
 L</run_on_instance>, L</run_on_instances>, L</upload_to_instances>, and
 L</upload_to_instance> run shell commands or upload files to BOSH-managed
-VMs via C<bosh ssh> and C<bosh scp>.
+VMs via C<bosh ssh> and C<bosh scp>. A command line for an instance can
+carry a credential, so the C<--command> given to C<bosh ssh> reaches it
+exactly and is traced as its size alone.
 
 =back
 
@@ -806,8 +808,9 @@ B<Errors:>
 None raised. When C<BOSH_ALL_PROXY> is set and the proxy timeout fires,
 the result is
 C<< { status => 'unreachable', msg => "timed out after N seconds waiting for URL through proxy PROXY" } >>,
-where C<URL> is the director's L</url> and C<PROXY> is C<BOSH_ALL_PROXY>
-with its query string (such as C<private-key>) removed. L</connect_and_validate>
+where C<URL> and C<PROXY> are the director's L</url> and C<BOSH_ALL_PROXY>
+reduced to their scheme, host, and port by C<Genesis::traced_endpoint>, which
+leaves out any userinfo, path, and query string (such as C<private-key>). L</connect_and_validate>
 turns that result into its C<unreachable> error. When C<bosh env> fails
 or dies, through the proxy or not, the result is C<error>, and the
 message carries C<bosh>'s stderr or the exception text.
@@ -1125,9 +1128,12 @@ when assembling C<cpi> configs. C<%s> is the director alias. BOSH will
 refuse to deploy until the duplicate is resolved, by deleting the
 redundant config or renaming the cpi entry.
 
-Dies with C<"Failed to converge the active $type configurations: $err"> when
-C<spruce merge> fails while merging multiple non-cpi configs. C<$type> is
-the config type and C<$err> is the error output.
+Dies with C<"Failed to converge the active %s configurations: spruce exited
+%d (%s)"> when C<spruce merge> fails while merging multiple non-cpi
+configs. The placeholders are the config type, the exit status, and the
+C<Genesis::failure_summary> of spruce's output. Configs can carry
+credentials, so the contents, the merged result, and spruce's own errors
+stay out of the trace.
 
 B<Examples:>
 
@@ -1243,9 +1249,11 @@ In scalar context, C<1> on success or C<0> on failure.
 
 B<Errors:>
 
-Dies with C<"Failed to upload %s configuration to '#M{%s}' BOSH director: %s">
-in scalar context when the upload fails. C<%s> placeholders are the config
-name, director alias, and error output.
+Dies with C<"Failed to upload %s configuration to '#M{%s}' BOSH director:
+bosh exited %d (%s)"> in scalar context when the upload fails. The
+placeholders are the config name, the director alias, the exit status, and
+the C<Genesis::failure_summary> of bosh's output, since bosh can quote the
+config it was given.
 
 B<Examples:>
 
@@ -1289,9 +1297,10 @@ B<Returns:> C<1> on success.
 
 B<Errors:>
 
-Dies with C<"Failed to delete %s configuration from '#M{%s}' BOSH director: %s">
-when the delete command fails. C<%s> placeholders are the config name,
-director alias, and error output.
+Dies with C<"Failed to delete %s configuration from '#M{%s}' BOSH director:
+bosh exited %d (%s)"> when the delete command fails. The placeholders are
+the config name, the director alias, the exit status, and the
+C<Genesis::failure_summary> of bosh's output.
 
 B<Examples:>
 

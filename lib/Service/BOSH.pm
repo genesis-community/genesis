@@ -1,11 +1,12 @@
 package Service::BOSH;
 
-use File::Temp qw/tempfile/;
+use IO::Handle;
+use JSON::PP ();
 
 use Genesis qw/
-	trace debug bail run slurp new_enough logger dump_var humanize_path dryrun
-	shell_quote
+	trace debug info bail run slurp new_enough logger dump_var humanize_path dryrun
 /;
+use Genesis::Term ();
 use Genesis::State qw/envset/;
 
 ## Class Variables {{{
@@ -24,7 +25,7 @@ sub command {
 	$min_version ||= '0.0.0';
 	my %versions;
 	foreach my $boshcmd (qw(bosh-cli bosh2 boshv2 bosh)) {
-		my ($version, undef) = run("$boshcmd -v 2>&1 | grep version | head -n1");
+		my ($version, undef) = run({public_output => 1}, "$boshcmd -v 2>&1 | grep version | head -n1");
 		trace("Version for $boshcmd: '$version'");
 		next unless defined($version) && $version =~ /version (\S+?)(-.*)?$/;
 		$version = $1;
@@ -111,26 +112,160 @@ sub environment_variables {
 }
 
 #}}}
+# Trace redaction for bosh output {{{
+#
+# Much of what bosh prints carries credentials: `bosh manifest`, `bosh int`,
+# configs, variables, and the diff in a deploy transcript, and a failing
+# command can quote them on stderr.  Even a read-only listing holds text
+# the director controls, such as a failed task's result in `bosh tasks`, so
+# no stdout and no stderr is traced verbatim; each leaves a byte count.
+# For these listings, the trace also gets what the parsed output measures,
+# its tables and how many rows each has.  `events` is left out because an
+# event's context can carry a task's error text.  A command that cannot be
+# identified, including a shell command that chains anything onto a
+# listing or one with an option the parser does not know, is not a listing,
+# so a misreading errs on the safe side.
+our %SUMMARIZED_LISTINGS = map {$_ => 1} qw(
+	deployments env errands instances locks releases stemcells tasks vms
+);
+
+# bosh's global options, split by whether they take a value.  An option's
+# value is never the subcommand: `bosh -e vms manifest` runs `manifest`
+# against an environment named vms.
+our %BOSH_VALUE_OPTIONS = map {$_ => 1} qw(
+	-e --environment -d --deployment --ca-cert --client --client-secret
+	--config --column --parallel
+);
+our %BOSH_FLAG_OPTIONS = map {$_ => 1} qw(
+	--json --tty --no-color -n --non-interactive --sha2 -v --version -h --help
+);
+
+# _subcommand - the bosh subcommand a command list runs, or '' if unknown
+sub _subcommand {
+	my (@cmd) = @_;
+	# A shell command can pipe, chain, or substitute more output onto the
+	# listing it starts with, so it can't be identified.
+	return '' if @cmd && defined($cmd[0]) && !ref($cmd[0]) && $cmd[0] =~ /[|;&\$`<>()\n'"\\]/;
+	my @words = (@cmd && defined($cmd[0]) && !ref($cmd[0]) && $cmd[0] =~ /\s/)
+		? (split(/\s+/, $cmd[0] =~ s/^\s+//r), @cmd[1..$#cmd])
+		: @cmd;
+	shift @words if @words && defined($words[0]) && !ref($words[0]) && $words[0] =~ m{(?:^|/)bosh$};
+	while (@words) {
+		my $word = shift @words;
+		return '' if !defined($word) || ref($word) || $word eq '' || $word eq '--';
+		return $word unless $word =~ /^-/;
+		next if $BOSH_FLAG_OPTIONS{$word};
+		if ($BOSH_VALUE_OPTIONS{$word}) {
+			return '' unless @words;
+			shift @words;
+			next;
+		}
+		# --option=value, and a short option with its value attached.
+		next if $word =~ /^(--[a-z][a-z0-9-]*)=/ && $BOSH_VALUE_OPTIONS{$1};
+		next if $word =~ /^(-[ed])./ && $BOSH_VALUE_OPTIONS{$1};
+		return '';
+	}
+	return '';
+}
+
+# _logging_settings - what the operator set for bosh's own debug logging
+#
+# bosh's debug logging writes whole director requests and responses,
+# tokens included, to its output or to BOSH_LOG_PATH, so Genesis turns it
+# off for every bosh command it runs.  Returns the names of the settings
+# that would have turned it on, so the operator can be told once.
+our $WARNED_LOGGING = 0;
+sub _logging_settings {
+	my ($env) = @_;
+	my $get = sub { exists($env->{$_[0]}) ? $env->{$_[0]} : $ENV{$_[0]} };
+	my @set;
+	my $level = $get->('BOSH_LOG_LEVEL') // '';
+	push @set, 'BOSH_LOG_LEVEL' if $level ne '' && lc($level) ne 'none';
+	push @set, 'BOSH_LOG_PATH' if ($get->('BOSH_LOG_PATH') // '') ne '';
+	return @set;
+}
+
+# }}}
+# managed_environment - settle the environment every bosh Genesis starts gets {{{
+#
+# Takes the environment a bosh command is about to run with, as a hash in
+# which an undef value unsets the variable, and changes it in place.
+# bosh's debug logging writes director requests and responses, tokens
+# included, to its output or to a log file, where a CI log or a saved
+# transcript would keep them, so it is off for every bosh command Genesis
+# starts, hooks included.  bosh also mishandles HTTPS_PROXY, which is
+# dropped unless GENESIS_HONOR_ENV says to keep the caller's environment,
+# or the command runs in a pipeline task, which reaches its director
+# through the proxy it was given.
+sub managed_environment {
+	my ($env) = @_;
+	if (my @set = _logging_settings($env)) {
+		print STDERR Genesis::Term::csprintf(
+			"#Y{[WARNING]} Ignoring %s for the bosh commands Genesis runs: bosh's debug ".
+			"logging writes director requests and responses, tokens included.\n",
+			join(' and ', @set)
+		) unless $WARNED_LOGGING++;
+	}
+	$env->{BOSH_LOG_LEVEL} = 'none';
+	$env->{BOSH_LOG_PATH} = undef;
+	unless ($ENV{GENESIS_HONOR_ENV} || $ENV{GENESIS_PIPELINE_TASK}) { # a pipeline keeps its proxy
+		$env->{HTTPS_PROXY} = undef; # bosh dislikes this env var
+		$env->{https_proxy} = undef; # bosh dislikes this env var
+	}
+	return $env;
+}
+
+# }}}
+# exec_managed - replace this process with a bosh command in the managed environment {{{
+#
+# The launcher for bosh commands that Genesis does not run itself, such as
+# the bosh a hook calls when there is no environment file to go through.
+# The arguments are the command and its arguments exactly as they are to
+# be run, starting with the bosh executable; nothing is traced, and none
+# of them is reinterpreted by a shell.
+sub exec_managed {
+	my (@argv) = @_;
+	unless (@argv) {
+		print STDERR "Service::BOSH::exec_managed was given no command to run\n";
+		exit 2;
+	}
+	my %env = %ENV;
+	managed_environment(\%env);
+	for (keys %env) {
+		if (defined($env{$_})) {$ENV{$_} = $env{$_}} else {delete $ENV{$_}}
+	}
+	{ no warnings 'exec'; exec {$argv[0]} @argv; }
+	printf STDERR "Could not run %s: %s\n", $argv[0], $!;
+	exit 127;
+}
+
+# }}}
 # execute - execute a bosh command {{{
 sub execute {
 	my ($self, @cmd) = @_;
 	my %env = $self->environment_variables;
 
-	my $opts = (ref($cmd[0]) eq 'HASH') ? shift @cmd : {};
+	# The caller's hash is copied, since what follows changes it, and a
+	# caller can pass one hash to several calls.
+	my $opts = (ref($cmd[0]) eq 'HASH') ? {%{shift @cmd}} : {};
+
+	# passfail is answered here, from the exit code; given to run(), it
+	# would replace the exit code with a boolean that execute() never reads.
+	my $passfail = delete($opts->{passfail});
 
 	$env{BOSH_DEPLOYMENT} = delete($opts->{deployment}) || $self->{deployment}; # TODO: do we need this still?
 	$opts->{stderr} = 0 unless (defined($opts->{stderr}) || $opts->{interactive});
 
 	$env{$_} = $opts->{env}{$_} for (keys %{$opts->{env}||{}});
 	$opts->{env} = \%env;
-	unless ($ENV{GENESIS_HONOR_ENV} || $ENV{GENESIS_PIPELINE_TASK}) { # a pipeline keeps its proxy
-		$opts->{env}{HTTPS_PROXY} = undef; # bosh dislikes this env var
-		$opts->{env}{https_proxy} = undef; # bosh dislikes this env var
-	}
 	my $noninteractive = envset('BOSH_NON_INTERACTIVE') ? ' -n' : '';
 	$opts->{env}{BOSH_NON_INTERACTIVE} = undef;
+	managed_environment($opts->{env});
 
-	my ($fh, $file);
+	# See %SUMMARIZED_LISTINGS.
+	my $listing = $SUMMARIZED_LISTINGS{_subcommand(@cmd)} ? _subcommand(@cmd) : undef;
+
+	my $watch;
 
 	my $bosh = ref($self)->command();
 	if ($cmd[0] =~ m/^bosh(\s|$)/) {
@@ -149,34 +284,165 @@ sub execute {
 		unshift(@cmd, '-n') if $noninteractive;
 		unshift(@cmd, $bosh);
 
-		# Capture output if interactive using script command
-		if ($opts->{interactive} && $allow_script_wrapper) {
-			my $OS = "$^O";
-			($fh, $file) = tempfile('bosh-output-XXXXXXXX', TMPDIR => 1, UNLINK => 1);
-
-			if ($OS eq 'darwin') {
-				unshift(@cmd, "script", "-q", "$file");
-			} elsif ($OS eq 'linux') {
-				# `script -c` re-parses with a shell; shell_quote keeps args whole
-				@cmd = ('script', '-qe', $file, '-c', shell_quote(@cmd));
-			}
+		# An interactive command runs on a pseudo-terminal, through script(1),
+		# so that bosh prompts and shows progress as it would for an operator.
+		# What it prints is read from the pipe, in memory, and no typescript
+		# is written.  It merges bosh's stdout and stderr, and either can
+		# quote a credential, so none of it is traced, whatever the command.
+		#
+		# A passthrough command is one whose output the operator asked for,
+		# such as `genesis <env> bosh vms`.  Off a terminal, it needs no
+		# pseudo-terminal: bosh writes to the operator's stdout itself, as it
+		# would if run by hand, and Genesis neither reads nor keeps it.
+		my $direct = delete($opts->{passthrough}) && !-t STDOUT;
+		if ($opts->{interactive} && $allow_script_wrapper && !$direct) {
+			@cmd = Genesis::pty_command(@cmd);
+			$watch = _interactive_watch();
+			$opts->{stream}    = $watch->{chunk};
+			$opts->{on_signal} = $watch->{signal};
+			delete @{$opts}{qw/public public_output public_stderr/};
 		}
 	}
 
-	dump_var("bosh command" => \@cmd);
+	dump_var("bosh command" => [map {Genesis::traced_arg($_)} @cmd]);
+	delete $self->{last_interactive_status};
 	my @results = run($opts, @cmd);
 	return $results[0] if $opts->{passfail}; # run answers passfail itself
 
-	if ($opts->{interactive} && $file) {
-		$results[0] = slurp($file);
-		if ($results[0] =~ s/\nScript done.*\[COMMAND_EXIT_CODE="(.*)"]$//m) {
-			$results[1] = $1;  # Linux stores command exit code in the script output
-		}
-		$results[0] =~ s/^Script [^\n]+\n//m; # remove script header (linux)
-		$results[0] =~ s/^\^D[\x08]*//;       # remove macOS script ^D prefix + backspaces
-		logger->dump_var("bosh results" => \@results);
+	if ($watch) {
+		my $status = $self->{last_interactive_status} = $watch->{finish}->($results[1]);
+		$results[0] =~ s/^\^D[\x08]*// if defined($results[0]); # macOS script(1) echoes the EOF it sends
+		$results[2] = undef; # script(1)'s own stderr, which is not bosh's
+		trace("bosh tasks: %s; exit code %s%s",
+			(join(', ', map {"$_->{id} ".($_->{state} // 'with no final state')} @{$status->{tasks}}) || 'none'),
+			$results[1] // 'unknown',
+			$status->{interrupted} ? '; interrupted' : '');
 	}
+	_trace_listing_summary($listing, $results[0])
+		if $listing && !$watch && !$results[1] && defined($results[0]);
+	return !$results[1] if $passfail;
 	return wantarray ? @results : $results[1];
+}
+
+# }}}
+# _trace_listing_summary - trace what a listing's parsed output measures {{{
+#
+# Only what bosh itself names is kept: each table's content type, when it is
+# a plain word, and its count of rows.  Output that is not bosh's JSON is
+# measured in lines.  No value from a row is traced.
+sub _trace_listing_summary {
+	my ($listing, $out) = @_;
+	my $data = eval { JSON::PP->new->allow_nonref(0)->decode($out) };
+	if (ref($data) eq 'HASH' && ref($data->{Tables}) eq 'ARRAY') {
+		my @tables = map {
+			my $content = (ref($_) eq 'HASH' && defined($_->{Content}) && $_->{Content} =~ /\A[a-z][a-z_-]{0,31}\z/)
+				? $_->{Content} : 'a table';
+			my $rows = (ref($_) eq 'HASH' && ref($_->{Rows}) eq 'ARRAY') ? scalar(@{$_->{Rows}}) : 0;
+			sprintf("%s with %d row%s", $content, $rows, $rows == 1 ? '' : 's');
+		} @{$data->{Tables}};
+		trace("bosh %s listed %s", $listing, @tables ? join(', ', @tables) : 'no tables');
+	} else {
+		my $lines = () = $out =~ /^.*\S.*$/mg;
+		trace("bosh %s listed %d line%s", $listing, $lines, $lines == 1 ? '' : 's');
+	}
+	return;
+}
+
+# }}}
+# last_interactive_status - how the last interactive bosh command ended {{{
+#
+# The tasks it named, each with the final state bosh reported for it, if
+# any, its exit code, and whether it was interrupted, all taken from what
+# bosh printed and how it ended, as they happened.  A task with no final
+# state may still be running on the director.
+sub last_interactive_status {
+	return $_[0]->{last_interactive_status};
+}
+
+# }}}
+# _interactive_watch - follow an interactive bosh command's output {{{
+#
+# On a terminal, what bosh prints is passed straight to it and to nothing
+# else.  Anywhere else, such as a CI log, it is not shown, since a log
+# would keep any credential it quotes; Genesis says instead when bosh
+# starts a task, how each task ends, and when bosh asks whether to
+# continue.  Either way, the tasks bosh names and the final state it
+# reports for each are kept.
+sub _interactive_watch {
+	my $tty = -t STDOUT;
+	my $raw;
+	if ($tty) {
+		STDOUT->flush;
+		STDERR->flush;
+		open($raw, '>&', \*STDOUT) or undef($raw);
+		binmode($raw) if $raw;
+	}
+	my %status = (tasks => [], signal => undef);
+	my %task;
+	my ($line, $asked) = ('', 0);
+	my $prompt = qr/Continue\?\s*\[yN\]:?\s*/;
+	my $ask = sub {
+		info("[[  - >>bosh is asking whether to continue; answer #C{y} or #C{n}") unless $tty || $asked++;
+	};
+	my $seen = sub {
+		my ($text) = @_;
+		$text = Genesis::Term::decolorize($text) =~ s/\r//gr =~ s/\s+\z//r;
+		return unless $text =~ /^Task (\d{1,12})(?: (done|error|cancelled|timeout))?$/;
+		my ($id, $state) = ($1, $2);
+		unless ($task{$id}) {
+			push @{$status{tasks}}, ($task{$id} = {id => $id});
+			info("[[  - >>bosh started task #C{%s}", $id) unless $tty;
+		}
+		if ($state && !$task{$id}{state}) {
+			$task{$id}{state} = $state;
+			info("[[  - >>bosh task #C{%s} ended: #%s{%s}", $id, $state eq 'done' ? 'G' : 'R', $state) unless $tty;
+		}
+	};
+	return {
+		chunk => sub {
+			my ($data) = @_;
+			if ($raw) {
+				syswrite($raw, $data);
+			} elsif ($tty) {
+				print STDOUT $data;
+			}
+			$line .= $data;
+			while ($line =~ s/\A([^\n]*)\n//) {
+				my $done = $1;
+				# The answer can come back in the same read as the question.
+				$ask->() if Genesis::Term::decolorize($done) =~ $prompt;
+				$seen->($done);
+				$asked = 0;
+			}
+			# bosh's question has no newline until it is answered.
+			$ask->() if Genesis::Term::decolorize($line) =~ /$prompt\z/;
+			$line = substr($line, -4096) if length($line) > 65536;
+		},
+		signal => sub { $status{signal} //= $_[0] },
+		finish => sub {
+			my ($rc) = @_;
+			$seen->($line) if length($line);
+			close($raw) if $raw;
+			$status{rc} = $rc;
+			$status{interrupted} = (defined($status{signal}) || _interrupt_exit($rc)) ? 1 : 0;
+			return \%status;
+		},
+	};
+}
+
+# }}}
+# _interrupt_exit - whether an exit code is that of a command stopped by a signal {{{
+#
+# util-linux script(1) and a shell report a command killed by a signal as
+# 128 plus its number.  macOS script(1) exits with the signal's number,
+# so there INT and TERM are 2 and 15; HUP would be 1, which is also how
+# bosh reports any failure, so it is not counted.
+sub _interrupt_exit {
+	my ($rc) = @_;
+	return 0 unless defined($rc) && $rc =~ /\A\d+\z/;
+	return 1 if $rc > 128 && $rc < 160;
+	return 1 if $^O eq 'darwin' && ($rc == 2 || $rc == 15);
+	return 0;
 }
 
 # }}}
@@ -184,12 +450,12 @@ sub execute {
 # dryrun_of - execute a bosh command in dry-run mode {{{
 sub dryrun_of {
 	my ($self, @cmd) = @_;
-	my $opts;
+	my $opts = {};
 	my $execute = 0;
 	my $exec_msg = "";
 	my $interactive = undef;
 	if (ref($cmd[0]) eq 'HASH') {
-		$opts = shift @cmd;
+		$opts = {%{shift @cmd}}; # the caller's hash is left as it was
 		$execute = delete($opts->{execute}) || 0;
 		$interactive = delete($opts->{interactive});
 		if (defined($opts->{exec_msg})) {

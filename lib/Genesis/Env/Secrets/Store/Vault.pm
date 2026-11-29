@@ -124,7 +124,7 @@ sub store_data {
 		my $data;
 		while (@paths) {
 			my ($json, $rc, $err) = read_json_from($self->service->query(
-				{stderr => 0, redact_output => 1, exact => 1},
+				{stderr => 0, exact => 1},
 				'export', @paths
 			));
 			unless ($rc || $err) {
@@ -136,7 +136,7 @@ sub store_data {
 			my @rest = grep {!$absent{$canonical->($_)}} @paths;
 			if (defined($reason) || @rest == @paths) {
 				Service::Vault::bail_read_failure(
-					eval {$self->service->{url}} // 'the vault',
+					eval {$self->service->endpoint} // 'the vault',
 					join(' and ', map {$canonical->($_)} @paths),
 					$reason // "safe said #C{".join(', ', @absent)."} held nothing, which it was not asked to read",
 					join(' ', 'export', map {$canonical->($_)} @paths)

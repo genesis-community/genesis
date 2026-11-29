@@ -58,11 +58,13 @@ subtest 'a path safe says holds nothing is not there' => sub {
 
 subtest 'a check that did not finish raises, and never answers no' => sub {
 	plan tests => 8;
+	# What is raised names the kind of failure and never safe's own words,
+	# which can quote a value.
 	my %failures = (
-		'a refusal'            => [$REFUSED, qr/Code: 403/],
-		'an unreachable vault' => [q{printf '!! dial tcp 10.0.0.1:8200: connect: connection refused\n' >&2; exit 1}, qr/connection\s+refused/],
+		'a refusal'            => [$REFUSED, qr/permission denied; HTTP status 403/],
+		'an unreachable vault' => [q{printf '!! dial tcp 10.0.0.1:8200: connect: connection refused\n' >&2; exit 1}, qr/connection failed/],
 		'an unauthenticated safe, which prints no prefix'
-		                       => [q{printf 'You are not authenticated to a Vault.\n' >&2; exit 1}, qr/not\s+authenticated/],
+		                       => [q{printf 'You are not authenticated to a Vault.\n' >&2; exit 1}, qr/authentication failed/],
 		'a safe that exits 1 and says nothing'
 		                       => [q{exit 1}, qr/secret\/myapp/],
 	);

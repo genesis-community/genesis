@@ -7,6 +7,7 @@ use base 'Genesis::Base'; # for _memoize
 use Genesis;
 use Genesis::State;
 use Genesis::Helpers;
+use Genesis::Hook (); # load_failure, for kit modules that fail to load
 
 # Ignore redefinition warnings for Addon hooks
 $SIG{__WARN__} = sub {
@@ -28,7 +29,7 @@ sub new {
 sub known_hooks {
 	# Returns a list of known hooks that can be used in the kit.
 	return qw/
-		new feature blueprint info check pre-deploy post-deploy terminate
+		new feature prereqs blueprint info check pre-deploy post-deploy terminate
 		edit shell addon
 		cloud-config cpi-config features runtime-config
 	/;
@@ -140,6 +141,42 @@ sub get_hook_module {
 
 # }}}
 # run_hook - {{{
+# _xtrace_hook_file - a copy of a Bash hook that traces to the terminal {{{
+#
+# An xtrace shows every value a hook handles, credentials included, so it
+# goes to the controlling terminal through BASH_XTRACEFD and never to the
+# hook's stderr, which a caller or a CI log can capture.  A hook that has
+# no terminal, or whose bash predates BASH_XTRACEFD, runs untraced.
+sub _xtrace_hook_file {
+	my ($hook_file) = @_;
+	open my $in, '<', $hook_file or return;
+	my $script = do {local $/; <$in>};
+	close $in;
+	return unless $script =~ s/\A(#!\s*\/bin\/bash(?:[ \t][^\n]*)?\n)//;
+	my $shebang = $1;
+	my $traced = "$hook_file-trace";
+	mkfile_or_fail($traced, 0755, $shebang . <<'EOF' . $script);
+if [[ ${BASH_VERSINFO[0]} -gt 4 || ( ${BASH_VERSINFO[0]} -eq 4 && ${BASH_VERSINFO[1]} -ge 1 ) ]] \
+  && { exec {__genesis_xtrace_fd}>/dev/tty; } 2>/dev/null ; then
+  BASH_XTRACEFD=$__genesis_xtrace_fd
+  set -x
+else
+  echo >&2 "GENESIS_HOOK_XTRACE: no terminal for the trace (or bash < 4.1), so this hook runs untraced."
+fi
+EOF
+	return $traced;
+}
+
+# }}}
+# Bash hooks that run without a terminal and whose stdout Genesis parses.
+# Their stderr is captured in memory and shown only on a terminal.  The
+# runtime-config and terminate hooks can prompt, so theirs is left alone.
+our @CAPTURED_STDERR_HOOKS = qw/blueprint features cloud-config cpi-config/;
+
+# Perl hook modules that build configs for the director, which hold
+# credentials.  What they die with is shown only on a terminal.
+our @CONFIG_HOOKS = qw/cloud-config cpi-config runtime-config/;
+
 sub run_hook {
 
 	# FIXME: run_hook should always return a scalar (simple or reference), not an array or hash.
@@ -180,15 +217,16 @@ sub run_hook {
 			trace ('got extra env info');
 			for (keys %{$opts{extra_vars}}) {
 				trace(
-					"Overwriting env var #M{%s} with #C{%s} (was #C{%s})",
-					$_, $opts{extra_vars}{$_}, $ENV{$_}
+					"Overwriting env var #M{%s} with %s (was %s)",
+					$_, Genesis::_traced_env_value($_, $opts{extra_vars}{$_}),
+					Genesis::_traced_env_value($_, $ENV{$_})
 				) if exists($ENV{$_});
 				$ENV{$_} = $opts{extra_vars}{$_}
 			}
 		}
 	} else {
 		bug("The 'env' option to run_hook is required for the '$hook' hook!!")
-			if (grep { $_ eq $hook } qw/new secrets info addon check blueprint pre-deploy post-deploy cloud-config cpi-config features terminate/);
+			if (grep { $_ eq $hook } qw/new secrets info addon check prereqs blueprint pre-deploy post-deploy cloud-config cpi-config features terminate/);
 	}
 
 	my (@args, %module_options);
@@ -212,7 +250,9 @@ sub run_hook {
 		my $args = $opts{args} || [];
 		my @want_help = delete_from_array($args, qr/^(?:-h|--help)$/);
 		push @want_help, 'list' if !$opts{script} || $opts{script} =~ /^(list|help)$/;
-		@args = @$args; # For bash addon hooks
+		# A bash addon gets the operator's arguments exactly, and any of them
+		# can be a credential, so each is wrapped to be traced as its size.
+		@args = map {ref($_) ? $_ : {redact => $_}} @$args;
 		%module_options = (
 			script => $opts{script},
 			args => $args,
@@ -353,16 +393,21 @@ EOF
 			if (-f $hook_file && !envset('GENESIS_NO_MODULE_HOOKS'));
 
 		unless ($hook_module) {
-			# Implement tracing for bash scripts - not applicable to Perl modules
 			$hook_file = $self->path("hooks/$hook");
-			if (envset('GENESIS_TRACE')) {
-				open my $file, '<', $hook_file;
-				my $firstLine = <$file>;
-				close $file;
-				if ($firstLine =~ /(^#!\s*\/bin\/bash(?:$| .*$))/) {
-					run('(echo "$1"; echo "set -x"; cat "$2") > "$3"', $1, $hook_file, "$hook_file-trace");
-					$hook_file .= '-trace';
-					$hook_name .= '-trace';
+			# A kit may ship only hooks/<name>.sh, which has_hook accepts
+			unless (-f $hook_file) {
+				my $resolved = $self->has_hook($hook);
+				$hook_file = $resolved if $resolved && $resolved !~ /\.pm$/;
+			}
+			if (envset('GENESIS_HOOK_XTRACE')) {
+				my $traced = _xtrace_hook_file($hook_file);
+				if ($traced) {
+					warning(
+						"GENESIS_HOOK_XTRACE is set: #C{%s} traces each command it runs, with ".
+						"its values, to this terminal only.",
+						$hook_name
+					);
+					($hook_file, $hook_name) = ($traced, "$hook_name-trace");
 				}
 			}
 			chmod 0755, $hook_file;
@@ -376,8 +421,12 @@ EOF
 		eval {require $hook_file unless $hook_module->can('init')};
 		bail(
 			"Could not load Perl module %s to run hook %s in kit %s: %s",
-			$hook_file, $hook_name, $self->id, $@
+			$hook_file, $hook_name, $self->id, Genesis::Hook::load_failure($@)
 		) if $@;
+
+		return $self->_run_config_hook_module(
+			$hook, $hook_module, $opts{env}, wantarray, %module_options
+		) if grep {$_ eq $hook} @CONFIG_HOOKS;
 
 		# Don't cache hooks that have side effects, just ones that are idempotent
 		my $hook_obj = $hook_module->init(env => $opts{env}, kit => $self, %module_options);
@@ -386,7 +435,6 @@ EOF
 			return $hook_obj->results();
 		}
 
-		# TODO: wrap in an eval, give better error messages
 		my $ok = $module_options{help} && $hook_obj->can('help')
 			? $hook_obj->help()
 			: $hook_obj->perform();
@@ -399,20 +447,29 @@ EOF
 	}
 
 	$ENV{GENESIS_IS_HELPING_YOU} = 'yes';
-	my $interactive = ($is_shell || $is_edit || scalar($hook =~ m/^(addon|new|info|check|secrets|post-deploy|pre-deploy)$/)) ? 1 : 0;
+	my $interactive = ($is_shell || $is_edit || scalar($hook =~ m/^(addon|new|info|check|prereqs|secrets|post-deploy|pre-deploy)$/)) ? 1 : 0;
+	# A hook whose stdout Genesis parses has its stderr kept in memory, too,
+	# since what it prints there can quote the values it handled.  It is
+	# shown afterward as private detail, which only a terminal displays.
+	my $captured = !$interactive && grep {$_ eq $hook} @CAPTURED_STDERR_HOOKS;
 	my ($out, $rc, $err) = run({
-			interactive => $interactive, stderr => undef, eval_var_args => $opts{eval_var_args}
+			interactive => $interactive, stderr => ($captured ? 0 : undef), eval_var_args => $opts{eval_var_args}
 		},
 		'cd "$1"; source .helper; hook=$2; shift 2; $hook "$@"',
 		$self->path, $hook_file, @args
 	);
 
 	exit $rc if $is_shell;
+	_show_hook_stderr($hook, $err, $rc != 0) if $captured;
+
+	# The hook's stdout is for Genesis to parse and can carry credential
+	# values, so a failure is described by how the hook ended alone.
+	my $ended = _hook_ended($rc);
 
 	if ($hook eq 'new') {
 		bail(
-			"Could not create new env #C{%s} (in %s): 'new' hook exited %d",
-			$ENV{GENESIS_ENVIRONMENT}, humanize_path($ENV{GENESIS_ROOT}), $rc,
+			"Could not create new env #C{%s} (in %s): 'new' hook %s",
+			$ENV{GENESIS_ENVIRONMENT}, humanize_path($ENV{GENESIS_ROOT}), $ended,
 		)	unless ($rc == 0);
 
 		bail(
@@ -425,9 +482,8 @@ EOF
 
 	if ($hook eq 'blueprint') {
 		bail(
-			"Could not determine which YAML files to merge: 'blueprint' hook exited with %d:".
-			"\n\n#u{stdout:}\n%s\n\n",
-			$rc, $out||"#i{No stdout provided}"
+			"Could not determine which YAML files to merge: 'blueprint' hook %s (%s)",
+			$ended, Genesis::failure_summary($out, $err)
 		) if ($rc != 0);
 
 		$out =~ s/^\s+//;
@@ -440,9 +496,8 @@ EOF
 
 	if (grep { $_ eq $hook}  qw/features/) {
 		bail(
-			"Could not run feature hook in kit %s:".
-			"\n\n#u{stdout:}\n%s\n\n",
-			$self->id, $out||"#i{No stdout provided}"
+			"Could not run feature hook in kit %s: 'features' hook %s (%s)",
+			$self->id, $ended, Genesis::failure_summary($out, $err)
 		) unless $rc == 0;
 		$out =~ s/^\s+//;
 		return [split(/\s+/, $out)];
@@ -450,8 +505,8 @@ EOF
 
 	if ($hook eq 'pre-deploy') {
 		bail(
-			"Cannot continue with deployment: 'pre-deploy' hook for #C{%s} environment exited %d.",
-			$ENV{GENESIS_ENVIRONMENT}, $rc,
+			"Cannot continue with deployment: 'pre-deploy' hook for #C{%s} environment %s.",
+			$ENV{GENESIS_ENVIRONMENT}, $ended,
 		) unless ($rc == 0);
 		my $contents;
 		my $fn = $opts{env}->workpath("data");
@@ -470,21 +525,93 @@ EOF
 	return ($rc == 0 ? 1 : 0) if (
 		$hook eq 'addon' ||
 		$hook eq 'check' ||
+		$hook eq 'prereqs' ||
 		($hook eq 'secrets' && $opts{action} eq 'check')
 	);
 
 	if ($rc != 0) {
-		if (defined($out)) {
+		if (grep {defined && length} ($out, $err)) {
 			bail(
-				"Could not run '%s' hook successfully - exited with %d:".
-				"\n\n#u{stdout:}\n%s\n\n",
-				$hook, $rc, $out||"#i{No stdout provided}"
+				"Could not run '%s' hook successfully: it %s (%s)",
+				$hook, $ended, Genesis::failure_summary($out, $err)
 			);
 		} else {
-			bail("Could not run '%s' hook successfully - exited with %d", $hook, $rc);
+			bail("Could not run '%s' hook successfully: it %s", $hook, $ended);
 		}
 	}
 	return 1;
+}
+
+# }}}
+# _run_config_hook_module - run a Perl config hook, keeping its words private {{{
+#
+# A config hook's own messages can quote the credentials it builds the
+# config from, so every step that runs the kit's code, from its
+# initializer through its results, runs inside one eval.  What any of
+# them dies with is shown only as private detail, and the failure is
+# reported by its kind.  The results are taken in the caller's context.
+sub _run_config_hook_module {
+	my ($self, $hook, $module, $env, $want, %options) = @_;
+	my ($ok, $cached, @results);
+	eval {
+		local $Genesis::BAIL_IS_PRIVATE = 1;
+		my $obj = $module->init(env => $env, kit => $self, %options);
+		$cached = $obj->can("completed") && $obj->completed;
+		$ok = $cached || $obj->perform();
+		@results = $want ? $obj->results() : scalar($obj->results()) if $ok;
+		1;
+	} or do {
+		my $died = $@;
+		_show_config_failure($died);
+		bail(
+			"Could not synthesize a config with the #C{%s} hook in kit %s (%s)",
+			$hook, $self->id, Genesis::failure_summary($died)
+		);
+	};
+	trace("Using cached results for '%s' hook for env %s", $hook, $env ? $env->name : "(none)") if $cached;
+	bail("Could not run '%s' hook successfully!", $hook) unless $ok;
+	return $want ? @results : $results[0];
+}
+
+# }}}
+# _show_hook_stderr - show what a captured hook printed on stderr, privately {{{
+#
+# A terminal shows it as the hook printed it.  Anywhere else, such as a CI
+# log, a note says how much was withheld, and a failed hook is described
+# by its kind of failure.  A failed hook's stderr is why it failed, so it
+# is shown at the error level, which a terminal under --quiet still shows.
+sub _show_hook_stderr {
+	my ($hook, $err, $failed) = @_;
+	return unless defined($err) && $err =~ /\S/;
+	my $level = $failed ? 'error' : 'info';
+	Genesis::logger->$level({offset => 1, private => 1, raw => 1}, "%s", $err =~ s/\s+\z//r);
+	return 1;
+}
+
+# }}}
+# _show_config_failure - show privately what a config hook died with {{{
+sub _show_config_failure {
+	my ($died) = @_;
+	my $text = Genesis::Term::decolorize("$died") =~ s/\A\s+//r =~ s/\s+\z//r;
+	$text =~ s/\A\[FATAL\] //;
+	return unless length($text);
+	# It is why the hook failed, so a terminal under --quiet still shows it.
+	error({private => 1, raw => 1}, "%s\n", $text);
+	return 1;
+}
+
+# }}}
+# _hook_ended - how a Bash hook ended, for a failure message {{{
+#
+# A hook killed by a signal ends its shell with 128 plus the signal, and
+# run() reports a killed shell the same way, so a status in that range is
+# named as the signal it stands for.
+sub _hook_ended {
+	my ($rc) = @_;
+	return "ended with no exit status" unless defined($rc) && $rc =~ /^\d+$/;
+	return sprintf("ended with status %d, as it does when killed by signal %d", $rc, $rc - 128)
+		if $rc > 128 && $rc < 160;
+	return "exited $rc";
 }
 
 # }}}
@@ -721,9 +848,8 @@ sub check_prereqs {
 	}
 
 	if ($self->has_hook('prereqs')) {
-		my ($out,$rc) = run_hook('prereqs',env => $env);
-		if ($rc > 0) {
-			error("Prerequisite check for kit #C{$id} failed with exit code $rc");
+		unless ($self->run_hook('prereqs', env => $env)) {
+			error("Prerequisite check for kit #C{$id} failed");
 			$ok = 0;
 		}
 	}

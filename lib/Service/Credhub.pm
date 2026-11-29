@@ -14,6 +14,7 @@ use UUID::Tiny ();
 # new - raw instantiation of a credhub object {{{
 sub new {
 	my ($class, $name, $base, $url, $username, $password, $ca_cert) = @_;
+	Genesis::Log::register_secret($password, 'credhub-secret');
 	return bless({
 		name     => $name,
 		base     => $base,
@@ -89,7 +90,6 @@ sub preload {
 	my ($out,$rc,$err) = run({
 			env => $self->env(),
 			redact_env => 1,
-			redact_output => envset('GENESIS_SHOW_CREDHUB_SECRETS') ? 0 : 1,
 			stderr => 0
 		},
 		'credhub', 'export', '-j', '-p', $self->base
@@ -136,13 +136,16 @@ sub data {
 	my ($out,$rc,$err) = run({
 			env => $self->env(),
 			redact_env => 1,
-			redact_output => envset('GENESIS_SHOW_CREDHUB_SECRETS') ? 0 : 1,
 			stderr => 0
 		},
 		'credhub', 'get', '-j', '-n', $self->_full_path($path)
 	);
-	$err = decolorize($err) =~ s/\AWARNING: Two different login methods were detected.*?\n\n\n//sr;
-	return $rc ? {error => $err}: scalar(read_json_from($out,$rc,$err));
+	# What credhub prints on a failure can quote credential data, so the
+	# error names the exit status and the known kinds of failure only.
+	return {error => sprintf("credhub get exited %d (%s)", $rc, Genesis::failure_summary(
+		$out, decolorize($err // '') =~ s/\AWARNING: Two different login methods were detected.*?\n\n\n//sr
+	))} if $rc;
+	return scalar(read_json_from($out,$rc,$err));
 }
 
 sub set {
@@ -170,7 +173,7 @@ sub set {
 		) if scalar(@$optional) != 1;
 
 		push @args, '-c', $value->{certificate};
-		push @args, '-p', $value->{private_key};
+		push @args, '-p', {redact => $value->{private_key}};
 		push @args, '-r', $value->{root} if defined($value->{root});
 		push @args, '-m', $value->{root_path} if defined($value->{root_path});
 
@@ -188,7 +191,7 @@ sub set {
 		) if @$missing;
 
 		push @args, '-u', $value->{public_key};
-		push @args, '-p', $value->{private_key};
+		push @args, '-p', {redact => $value->{private_key}};
 
 	} elsif ($type eq 'user' || $type eq 'password') {
 		my @valid_keys = ('password');
@@ -205,7 +208,7 @@ sub set {
 		) if @$missing;
 
 		push @args, '-z', $value->{username} if defined($value->{username});
-		push @args, '-w', $value->{password};
+		push @args, '-w', {redact => $value->{password}};
 
 	} elsif ($type eq 'json') {
 		bail(
@@ -232,7 +235,6 @@ sub set {
 	unshift @args, "-n", $self->_full_path($path), "-t", $type;
 	my ($out,$rc, $err) =run({
 			env => $self->env(),
-			redact_output => envset('GENESIS_SHOW_CREDHUB_SECRETS') ? 0 : 1,
 			redact_env => 1,
 			stderr => 0
 		},
@@ -240,13 +242,11 @@ sub set {
 	);
 	return ($out, $rc, $err) if wantarray;
 
+	# credhub can echo the value it was given, so neither stream is shown.
 	bail(
-		"Could not create the Credhub %s value for path #c{%s}:%s%s\n\n[Exit Code: %s]",
+		"Could not create the Credhub %s value for path #c{%s}: credhub exited %d (%s)",
 		$type eq 'value' ? 'secret' : $type,
-		$path,
-		$out ? "\n\n#wui{STDOUT:}\n$out" : '',
-		$err ? "\n\n#rui{STDERR:}\n$err" : '',
-		$rc
+		$path, $rc, Genesis::failure_summary($out, $err)
 	) if $rc;
 	my $result = read_json_from($out, $rc, $err);
 	# Cache the value credhub returned, except when it's redacted.
@@ -283,10 +283,9 @@ sub paths {
 	if ($rc) {
 		$err = decolorize($err) =~ s/\AWARNING: Two different login methods were detected.*?\n\n\n//sr =~ s/^\s+|\s+\z//gr;
 		bail(
-			"Could not list CredHub paths under #c{%s}:%s\n\n[Exit Code: %s]",
+			"Could not list CredHub paths under #c{%s}: credhub exited %d (%s)",
 			defined($filter) ? $filter : $self->{base},
-			$err ? "\n\n#rui{STDERR:}\n$err" : '',
-			$rc
+			$rc, Genesis::failure_summary($err)
 		) unless $err =~ /^No credentials exist which match/;
 		return ();
 	}
@@ -328,16 +327,23 @@ sub query {
 	my @args;
 	push @args, '-X', uc(delete($params{_method}))
 		if defined $params{_method};
-	push @args, '-d', delete($params{_data})
+	push @args, '-d', {redact => delete($params{_data})}
 		if defined $params{_data};
 	# TODO: extract uri-encoded query params out of %params
-	return scalar(read_json_from(run({
+	# The API's reply can be any credential, so it stays out of the trace,
+	# and a failure reports the exit status and known kinds of failure only.
+	my ($out, $rc, $err) = run({
 			env => $self->env(),
 			redact_env => 1,
 			stderr => 0
 		},
 		'credhub', 'curl', '--path', "$path", @args
-	)));
+	);
+	bail(
+		"CredHub request to #C{%s} failed: credhub exited %d (%s)",
+		$path, $rc, Genesis::failure_summary($out, $err)
+	) if $rc;
+	return scalar(read_json_from($out, 0, ''));
 }
 
 sub _full_path {
@@ -348,15 +354,44 @@ sub _full_path {
 	return $self->base . $path;
 }
 
+# The credhub CLI's commands and their aliases, and the options its
+# commands take, split by whether they take a value, for passthrough_args.
+# A word is shown only in the place it can stand in, and an option that is
+# not listed may take the next word as its value, so it and everything
+# after it are shown by length.
+our @CREDHUB_COMMANDS = qw/
+	api login logout get set generate regenerate bulk-regenerate delete find
+	export import interpolate curl get-permission set-permission
+	delete-permission update-permission version help
+	a l o g s n r d f e i
+/;
+our $CREDHUB_ARGS = {
+	commands => \@CREDHUB_COMMANDS,
+	flags => [qw/
+		-j --output-json -q --quiet --skip-tls-validation -h --help --version
+		--include-special --exclude-number --exclude-upper --exclude-lower
+		--self-sign --is-ca --no-overwrite --sso
+	/],
+	options => [qw/
+		-n --name -t --type -w --password -v --value -u --username -p
+		--private --public --path -c --certificate --common-name -r --root
+		-m --ca --ca-name -k --key-length -l --length -s --server
+		--client-name --client-secret --ca-cert -d --duration -a --actor
+		-o --operations -f --file
+	/],
+};
+
 sub execute {
 	my ($self,$cmd,@args) = @_;
+	# The arguments come from the operator and can carry a credential, so
+	# only flags and credhub's own command names stay in view.
 	return run({
 			env => $self->env(),
 			interactive => 1,
 			redact_env => 1,
 			stderr => 0
 		},
-		'credhub', $cmd, @args
+		'credhub', Genesis::passthrough_args($CREDHUB_ARGS, $cmd, @args)
 	);
 }
 

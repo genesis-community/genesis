@@ -175,8 +175,8 @@ sub set_default {
 	my ($class, $vault) = @_;
 	my ($out, $rc, $err) = run({env => {VAULT_ADDR => "", SAFE_TARGET => ""}},"safe", "target", $vault->name);
 	bail(
-		"Could not set default vault to #C{%s}:\n%s",
-		$vault->name, $err
+		"Could not set default vault to #C{%s}: safe exited %d (%s)",
+		$vault->name, $rc, Genesis::failure_summary($out, $err)
 	) unless $rc == 0;
 	return $vault;
 }
@@ -229,10 +229,12 @@ sub rebind {
 		# URL form: class-agnostic lookup -- accepts whatever
 		# vault kind sits at this URL in .saferc.
 		$vault = ($class->find(url => $ENV{GENESIS_TARGET_VAULT}))[0];
-		bail("Cannot rebind to vault at address '$ENV{GENESIS_TARGET_VAULT}` - not found in .saferc")
-			unless $vault;
-		trace "Rebinding to $ENV{GENESIS_TARGET_VAULT}: matches %s",
-			$vault->{name} || "<unnamed>";
+		bail(
+			"Cannot rebind to vault at address '%s' - not found in .saferc",
+			Genesis::traced_endpoint($ENV{GENESIS_TARGET_VAULT})
+		) unless $vault;
+		trace "Rebinding to %s: matches %s",
+			Genesis::traced_endpoint($ENV{GENESIS_TARGET_VAULT}), $vault->{name} || "<unnamed>";
 	} else {
 		# Legacy named-target path: match against the default vault.
 		my $default = $class->default;
@@ -285,7 +287,7 @@ sub get_vault_from_descriptor {
 			"Genesis needs one safe target per URL, because it hands the vault to ".
 			"safe by URL.  Remove the other targets for that URL from ~/.saferc, ".
 			"or point them elsewhere, before re-attempting this command.",
-			$target->name, $target->url, join(', ', map {$_->name} @shared)
+			$target->name, $target->endpoint, join(', ', map {$_->name} @shared)
 		) if @shared;
 		# The name already picked exactly one target, so it is used as is.
 		# attach would only look it up again, by fields it reads a leading
@@ -373,6 +375,13 @@ sub url {
 	$_[0]->{url};
 }
 
+# endpoint - the URL as a message may show it: its scheme, host, and port.
+# A target URL can carry a username and password, so no diagnostic, prompt,
+# or suggested command quotes the URL itself.
+sub endpoint {
+	Genesis::traced_endpoint($_[0]->{url});
+}
+
 sub name {
 	$_[0]->{name};
 }
@@ -445,13 +454,260 @@ sub initialized {
 sub query {
 	my $self = shift;
 	my $opts = ref($_[0]) eq "HASH" ? shift : {};
-	my @cmd = @_;
+	my @cmd = _redact_set_values(_split_safe_set_string(@_));
+
+	# What safe prints can be any secret in vault, so a query is private
+	# unless its caller asks for output or stderr to be traced.  A command
+	# string _split_safe_set_string could not split is kept out whole.
+	if (!ref($cmd[0]) && $cmd[0] =~ /^\s*safe\s+(?:\S+\s+)*?set\s/ && $cmd[0] =~ /=/) {
+		$opts->{redact} = 1;
+	}
+	# Commands such as `safe vault write` and `safe vault login` take
+	# credentials as arguments, so only the arguments of commands that
+	# name paths and keys are traced as they are.
+	@cmd = _private_query_args($opts, @cmd);
 	unshift(@cmd, 'safe') unless $cmd[0] eq 'safe' || $cmd[0] =~ /^safe /;
 	$opts->{env} ||= {};
 	$opts->{env}{DEBUG} = ""; # safe DEBUG is disruptive
 	$opts->{env}{SAFE_TARGET} = $self->ref unless defined($opts->{env}{SAFE_TARGET});
 	$opts->{stderr} = 0 unless defined($opts->{stderr});
 	return run($opts, @cmd);
+}
+
+# }}}
+# _private_query_args - wrap the arguments a safe command can take credentials in {{{
+#
+# The arguments of safe's commands that name paths, keys, and sizes are
+# traced as they are, and `set` values have already been wrapped.  Every
+# other command's arguments are judged by the place each stands in, never
+# by how it is spelled, since a credential can be spelled like a command
+# word or a flag.  A known command word is shown only in a command's place,
+# and a known option only where an option can stand, with its value shown
+# by length.  `vault write` and `vault kv put` keep the key of each
+# key=value after the path, and `curl` keeps a known method and the path
+# that follows it.  A word in an option's place that is not known may take
+# the next word as its value, so it and every word after it in the command
+# are shown by length.  Each command chained with -- is judged on its own.
+# A command string that would show a hidden word is wrapped after its last
+# shown word, or, as the program run() executes, redacted whole.
+our %SAFE_PATH_COMMANDS = map {($_ => 1)} qw/
+	get exists check paths keys tree ls delete rm export versions cp mv copy
+	move gen ssh rsa dhparam uuid fmt x509 set ask prompt
+/;
+our %SAFE_OTHER_COMMANDS = map {($_ => 1)} qw/
+	vault target targets auth login logout curl status version help init
+	unseal seal env renew
+/;
+# vault's commands, with the subcommands of those that group them.
+our %VAULT_COMMANDS = (
+	(map {($_ => undef)} qw/status read write list delete login unseal seal version/),
+	token   => {map {($_ => 1)} qw/lookup lookup-self create renew revoke capabilities/},
+	policy  => {map {($_ => 1)} qw/list read write delete fmt/},
+	secrets => {map {($_ => 1)} qw/enable disable list move tune/},
+	kv      => {map {($_ => 1)} qw/get put patch list delete metadata enable-versioning/},
+	auth    => {map {($_ => 1)} qw/enable disable list tune/},
+);
+our %VAULT_VALUE_OPTIONS = map {($_ => 1)} qw/
+	-format -field -method -path -mount -namespace -address -ca-cert -ttl
+	-type -description -version -policy
+/;
+our %VAULT_FLAG_OPTIONS = map {($_ => 1)} qw/
+	-force -no-print -non-interactive -tls-skip-verify -detailed -recursive
+/;
+# The operands after the path of these vault commands are key=value pairs.
+our %VAULT_KEY_VALUE = map {($_ => 1)} ('write', 'kv put', 'kv patch');
+our %SAFE_AUTH_METHODS = map {($_ => 1)} qw/token ldap github okta userpass approle oidc/;
+our %HTTP_METHODS = map {($_ => 1)} qw/GET HEAD POST PUT PATCH DELETE LIST/;
+sub _private_query_args {
+	my ($opts, @cmd) = @_;
+	my ($sub, $vault_cmd, $grouped, $operands, $value_next, $opaque);
+	my $reset = sub {
+		($sub, $vault_cmd, $grouped, $operands, $value_next, $opaque) = (undef, undef, 0, 0, 0, 0);
+	};
+	$reset->();
+
+	# 'show', 'hide', or the prefix of the word that may be shown.
+	my $judge = sub {
+		my ($word) = @_;
+		unless (defined($sub)) {
+			return 'show' if $word eq 'safe';
+			$sub = $word;
+			return 'show' if $SAFE_PATH_COMMANDS{$word} || $SAFE_OTHER_COMMANDS{$word};
+			$opaque = 1;
+			return 'hide';
+		}
+		return 'hide' if $opaque;
+		return 'show' if $SAFE_PATH_COMMANDS{$sub};
+		if ($value_next) {
+			$value_next = 0;
+			return 'hide';
+		}
+		if ($sub eq 'curl') {
+			return 'show' if $word eq '--data-only';
+			if ($word =~ /\A-/) {
+				$opaque = 1;
+				return 'hide';
+			}
+			$operands++;
+			return 'show' if $operands == 1 && $HTTP_METHODS{$word};
+			return 'show' if $operands == 2;
+			return 'hide';
+		}
+		if ($sub eq 'auth') {
+			return 'show' if ++$operands == 1 && $SAFE_AUTH_METHODS{$word};
+			return 'hide';
+		}
+		return 'hide' unless $sub eq 'vault';
+
+		if ($word =~ /\A(--?)([A-Za-z][\w-]*)(=?)/) {
+			my ($dashes, $name, $eq) = ($1, "-$2", $3);
+			if ($VAULT_VALUE_OPTIONS{$name}) {
+				return "$dashes$2=" if $eq;
+				$value_next = 1 if $word eq "$dashes$2";
+				return 'show' if $value_next;
+			} elsif ($VAULT_FLAG_OPTIONS{$name} && $word eq "$dashes$2") {
+				return 'show';
+			}
+			$opaque = 1;
+			return 'hide';
+		}
+		unless (defined($vault_cmd)) {
+			$vault_cmd = exists($VAULT_COMMANDS{$word}) ? $word : '';
+			return 'show' if $vault_cmd ne '';
+			$opaque = 1;
+			return 'hide';
+		}
+		if (ref($VAULT_COMMANDS{$vault_cmd}) && !$grouped) {
+			$grouped = 1;
+			if ($VAULT_COMMANDS{$vault_cmd}{$word}) {
+				$vault_cmd .= " $word";
+				return 'show';
+			}
+			$opaque = 1;
+			return 'hide';
+		}
+		return $1 if ++$operands > 1 && $VAULT_KEY_VALUE{$vault_cmd} && $word =~ /\A([A-Za-z_][\w.-]*=)/;
+		return 'hide';
+	};
+
+	my @args;
+	for my $i (0..$#cmd) {
+		my $arg = $cmd[$i];
+		if (!defined($arg) || ref($arg)) {
+			# A wrapped argument fills the place it stands in: an option's
+			# value, or an operand.  In a command's place, what follows can
+			# no longer be placed, so it is all wrapped.
+			push @args, $arg;
+			if ($value_next) {
+				$value_next = 0;
+			} elsif (!defined($sub) || ($sub eq 'vault' && !defined($vault_cmd))) {
+				$opaque = 1;
+			} else {
+				$operands++;
+			}
+			next;
+		}
+		if ($arg eq '--') {
+			push @args, $arg;
+			$reset->();
+			next;
+		}
+		my $program = $i == 0 && $arg =~ /\A\s*safe\s/;
+		my @words = split(' ', $arg);
+		if ($program && $arg =~ /\$\{?[\@0-9]/) {
+			# A shell template from the code, whose values come in as
+			# arguments: only its subcommand matters.
+			$sub = $words[1];
+			push @args, $arg;
+			next;
+		}
+		if (@words == 1 && $arg !~ /\s/) {
+			my $verdict = $judge->($arg);
+			push @args, $verdict eq 'show' ? $arg
+				: $verdict eq 'hide' ? {redact => $arg}
+				: {redact => $arg, prefix => $verdict};
+			next;
+		}
+		# A string of several words, such as 'vault write'.
+		my @shown;
+		my $hidden = 0;
+		for my $word (@words) {
+			my $verdict = $judge->($word);
+			if ($verdict eq 'show' && !$hidden) {
+				push @shown, $word;
+			} else {
+				$hidden = 1;
+			}
+		}
+		if (!$hidden) {
+			push @args, $arg;
+		} elsif ($program) {
+			$opts->{redact} = 1;
+			push @args, $arg;
+		} else {
+			push @args, {redact => $arg, prefix => @shown ? join(' ', @shown).' ' : ''};
+		}
+	}
+	return @args;
+}
+
+# }}}
+# _redact_set_values - wrap the values of `safe set` pairs for the trace {{{
+#
+# Every value written with `safe set`, in any of the commands chained with
+# `--`, goes to safe as data but to the trace as key=<redacted:N bytes>.
+# All values are redacted, not just the ones that look secret: exodus data,
+# generated secrets, and kit secrets all pass through here.
+sub _redact_set_values {
+	my @cmd = @_;
+	my $sub = '';
+	my $at_start = 1;
+	for my $arg (@cmd) {
+		next if ref($arg);
+		if ($at_start) {
+			# The subcommand is the first word, after any leading `safe`.
+			my @words = split(/\s+/, $arg =~ s/^\s+//r);
+			shift @words if @words && $words[0] eq 'safe';
+			if (@words) {
+				$sub = $words[0];
+				$at_start = 0;
+				# A string handed to safe as one argument, such as
+				# 'set path key=value', keeps the words before its first
+				# pair in view and the rest out.
+				if ($sub eq 'set' && @words > 1 && $arg !~ /\A\s*safe\s/ && $arg =~ /\A(.*?\s)(?=\S*=)/s) {
+					$arg = {redact => $arg, prefix => $1};
+				}
+			}
+			next;
+		}
+		if ($arg eq '--') {
+			$at_start = 1;
+			$sub = '';
+			next;
+		}
+		$arg = Genesis::redacted_arg($arg) if $sub eq 'set' && $arg =~ /=/;
+	}
+	return @cmd;
+}
+
+# }}}
+# _split_safe_set_string - turn a 'safe set ...' command string into words {{{
+#
+# A first argument starting with `safe` is run as a shell command line, so
+# any pair inside it would reach the trace as part of the command.  When
+# that line runs `set` and holds nothing a shell would expand, it is split
+# into words the way the shell would split it, so each pair becomes an
+# argument _redact_set_values can wrap.  A line that could expand is left
+# as it is, and query() keeps it out of the trace whole.
+sub _split_safe_set_string {
+	my @cmd = @_;
+	return @cmd unless @cmd && defined($cmd[0]) && !ref($cmd[0]);
+	return @cmd unless $cmd[0] =~ /^\s*safe\s+(?:\S+\s+)*?set\s/;
+	return @cmd if $cmd[0] =~ /[\$`;&|<>(){}*?\[\]~!#\n]/;
+	require Text::ParseWords;
+	my @words = Text::ParseWords::shellwords($cmd[0]);
+	return @cmd unless @words;
+	return (@words, @cmd[1..$#cmd]);
 }
 
 # }}}
@@ -488,12 +744,12 @@ sub get_path_strict {
 	$path =~ s{(^/*|/*$)}{}; # Trim preceeding and trailing / as safe doesn't honour it
 	# When safe exited cleanly, only an unparseable payload is an error.
 	my ($data,$rc,$err) = read_json_from(
-		$self->query({stderr => 0, redact_output => 1, exact => 1}, 'export', $path)
+		$self->query({stderr => 0, exact => 1}, 'export', $path)
 	);
 	if ($rc || $err) {
-		my ($reason) = read_failure($rc, $err);
+		my ($reason) = $rc ? read_failure($rc, $err) : ($err);
 		return undef unless defined($reason);
-		bail_read_failure($self->{url}, $path, $reason, "export $path");
+		bail_read_failure($self->endpoint, $path, $reason, "export $path");
 	}
 	# KV version 2 still lists a secret whose newest version was deleted or
 	# destroyed, so safe exports it without a word and with nothing in it.
@@ -518,6 +774,8 @@ sub read_failure {
 	# status means safe did not finish: a safe killed by a signal leaves 128
 	# plus the signal, whether run notes the signal or the shell running safe
 	# exits with it, and whatever it said about absent paths settles nothing.
+	# What safe said can quote a value, so the reason is how safe ended and
+	# the kind of failure it reported, never its words.
 	my $reason = ($err // '') =~ s/\s+$//r;
 	my @absent;
 	my $others = $reason =~ s{
@@ -526,7 +784,10 @@ sub read_failure {
 	}{push(@absent, $1 // $2); ''}gerx;
 	my $refused = $others =~ /\b403\b|permission denied|forbidden/i;
 	return (undef, @absent) if ($rc // 0) == 1 && @absent && !$refused;
-	return (length($reason) ? $reason : "safe exited with code ".($rc // 0));
+	return "safe was killed by signal $1" if $reason =~ /(?:^|\n)killed by signal (\d+)\z/;
+	return sprintf("safe exited %d (%s)", $rc // 0, Genesis::failure_summary($reason))
+		if length($reason);
+	return sprintf("safe exited %d", $rc // 0);
 }
 # }}}
 # bail_read_failure - stop on a read that safe did not finish, saying how to see why {{{
@@ -565,9 +826,11 @@ sub read_failure_kind {
 	# The vault answers 403 for a path the policy does not cover, and for a
 	# token that has expired or been revoked.
 	return 'refused' if $reason =~ /\b403\b|permission denied|forbidden/i;
-	# No usable answer came back: sealed, or not reached at all.
+	# No usable answer came back: sealed, or not reached at all.  The reason
+	# a reader hands over names a failure by its kind and not in safe's
+	# words, so "connection failed" is matched as safe's own lines are.
 	return 'unreachable' if $reason =~ m{
-		\bsealed\b | \b50[234]\b | connection\s+refused | connection\s+reset
+		\bsealed\b | \b50[234]\b | connection\s+failed | connection\s+refused | connection\s+reset
 		| dial\s+tcp | no\s+such\s+host | no\s+route\s+to\s+host
 		| network\s+is\s+unreachable | i/o\s+timeout | timed\s+out
 		| deadline\s+exceeded | tls\s+handshake
@@ -590,15 +853,15 @@ sub read_flattened_secret {
 	# newline of a literal block that ends the output, and it reports a safe
 	# killed by a signal rather than reading what it printed as finished.
 	my $start = gettimeofday();
-	my ($yaml,$rc,$err) = $self->query({stderr => 0, redact_output => 1, exact => 1}, 'get', $arg);
+	my ($yaml,$rc,$err) = $self->query({stderr => 0, exact => 1}, 'get', $arg);
 	my $values;
 	unless ($rc) {
 		if (defined($yaml) && length($yaml)) {
 			my ($json, $yrc, $yerr) = eval {load_yaml($yaml)};
-			if (my $parse_error = $@) {
-				$err = $parse_error =~ s/\s+$//r;
-			} elsif ($yrc) {
-				$err = ($yerr // '') =~ s/\s+$//r || "its output could not be parsed as YAML";
+			# A parser's error can quote the line it stopped at, so neither
+			# its words nor safe's output are kept.
+			if ($@ || $yrc) {
+				$err = "its output could not be parsed as YAML";
 			} elsif (ref($json) ne 'HASH') {
 				$err = sprintf("it printed a %s rather than a map of keys", ref($json) ? lc(ref($json)) : defined($json) ? 'string' : 'empty document');
 			} else {
@@ -617,19 +880,20 @@ sub read_flattened_secret {
 	# for an empty secret.
 	if ($opts{lenient} && ($rc || !(defined($yaml) && length($yaml)))) {
 		debug(
-			"#R{[ERROR]} Could not read all key/value pairs from #C{%s} in vault at #M{%s}: %s\nexit code: %s",
-			$path, $self->{url}, $err // '', $rc
+			"#R{[ERROR]} Could not read all key/value pairs from #C{%s} in vault at #M{%s}: %s",
+			$path, $self->endpoint, $rc ? (read_failure($rc, $err))[0] // 'safe named it as holding nothing'
+				: $err // 'safe printed nothing'
 		);
 		return undef;
 	}
 	if ($rc || defined($err)) {
 		my ($reason) = $rc ? read_failure($rc, $err) : ($err);
 		return undef unless defined($reason);
-		bail_read_failure($self->{url}, $path, $reason, "get $arg");
+		bail_read_failure($self->endpoint, $path, $reason, "get $arg");
 	}
 	trace(
 		"Read %s key/value pairs from #C{%s} in vault at #M{%s} in %.3f seconds",
-		scalar(CORE::keys %$values), $path, $self->{url}, gettimeofday() - $start
+		scalar(CORE::keys %$values), $path, $self->endpoint, gettimeofday() - $start
 	);
 	return $values;
 }
@@ -727,14 +991,14 @@ sub set {
 		bail(
 			"Could not write to #C{%s} in vault at #M{%s}: a joined path:key ".
 			"names a single key, so it takes at most one value.",
-			$path, $self->{url}
+			$path, $self->endpoint
 		) if @args > 1;
 		($path, @args) = ($base, $key, @args);
 	}
 
 	bail(
 		"Could not write to #C{%s} in vault at #M{%s}: no key was given.",
-		$path, $self->{url}
+		$path, $self->endpoint
 	) unless @args;
 
 	# A lone key, or an explicit undef value, means "prompt for it" -- the
@@ -747,7 +1011,7 @@ sub set {
 		my ($out,$rc) = $self->query({interactive => 1},'set', $path, $key);
 		bail(
 			"Could not write #C{%s:%s} to vault at #M{%s}",
-			$path, $key,$self->{url}
+			$path, $key,$self->endpoint
 		) unless $rc == 0;
 		return $self->get($path,$key);
 	}
@@ -755,7 +1019,7 @@ sub set {
 	bail(
 		"Could not write to #C{%s} in vault at #M{%s}: set() takes key/value ".
 		"pairs, but was given an odd number of arguments.",
-		$path, $self->{url}
+		$path, $self->endpoint
 	) if @args % 2;
 
 	my %pairs = @args;
@@ -789,17 +1053,13 @@ sub _write_batch {
 	my ($self, $path, $batch, $written) = @_;
 	return unless @$batch;
 
-	# Always redacted: the pairs reach safe and never the trace, and safe's
-	# echo of each value is kept out of the trace and out of the refusal.
-	my ($out,$rc) = $self->query({redact_output => 1}, 'set', $path, map {{redact => $_}} @$batch);
-	unless ($rc == 0) {
-		my @values = grep {length} map {(split /=/, $_, 2)[1] // ''} @$batch;
-		$out = join('|', map {quotemeta} @values) ? ($out // '') =~ s/@{[join('|', map {quotemeta} @values)]}/<redacted>/gr : ($out // '');
-		bail(
-			"Could not write #C{%s} to vault at #M{%s}:\n%s",
-			$path,$self->{url},$out
-		);
-	}
+	# What safe prints on a failed write can echo the pairs it was given,
+	# so the error reports the exit status and a safe diagnostic only.
+	my ($out,$rc,$err) = $self->query('set', $path, @$batch);
+	bail(
+		"Could not write #C{%s} to vault at #M{%s}: safe exited %d (%s)",
+		$path,$self->endpoint,$rc,Genesis::failure_summary($out,$err)
+	) unless $rc == 0;
 
 	# Confirm everything written so far, not just this batch: a batch that
 	# merged into a stale base drops the earlier ones, not itself.
@@ -847,7 +1107,7 @@ sub _confirm_written {
 		"discard what has already been written.\n\n".
 		"This usually means the vault target is a standby node whose reads ".
 		"lag the leader; pointing it at the cluster leader avoids it.",
-		$path, $self->{url}, scalar(@wrong),
+		$path, $self->endpoint, scalar(@wrong),
 		scalar(CORE::keys %$written), $timeout
 	) if @wrong;
 	return;
@@ -902,7 +1162,7 @@ sub _confirm_cleared {
 		"continuing would carry those keys into the new value.\n\n".
 		"This usually means the vault target is a standby node whose reads ".
 		"lag the leader; pointing it at the cluster leader avoids it.",
-		$path, $self->{url}, scalar(@left), $timeout
+		$path, $self->endpoint, scalar(@left), $timeout
 	) if @left;
 	return;
 }
@@ -913,21 +1173,21 @@ sub clear {
 	my ($self, $path, $recursive) = @_;
 	my ($out,$rc,$err) = ('',0,'');
 	if ($recursive) {
-		debug("Clearing #C{%s} and all subpaths in vault at #M{%s}", $path, $self->{url});
+		debug("Clearing #C{%s} and all subpaths in vault at #M{%s}", $path, $self->endpoint);
 		($out,$rc,$err) = $self->query('rm', '-rf', $path);
 	} elsif (!$self->has($path)) {
-		debug("Path #C{%s} does not exist in vault at #M{%s} - no need to clear", $path, $self->{url});
+		debug("Path #C{%s} does not exist in vault at #M{%s} - no need to clear", $path, $self->endpoint);
 		# A stale read can call a path absent while its keys are still there
 		# for the next write to merge into, so this is checked not trusted.
 		$self->_confirm_cleared($path);
 		return;
 	} else {
-		debug("Clearing #C{%s} in vault at #M{%s}", $path, $self->{url});
+		debug("Clearing #C{%s} in vault at #M{%s}", $path, $self->endpoint);
 		($out,$rc,$err) = $self->query('rm', '-f', $path);
 	}
 	bail(
-		"Could not clear #C{%s} in vault at #M{%s}:\n%s",
-		$path,$self->{url},$out.$err
+		"Could not clear #C{%s} in vault at #M{%s}: safe exited %d (%s)",
+		$path, $self->endpoint, $rc, Genesis::failure_summary($out, $err)
 	) unless $rc == 0;
 	$self->_confirm_cleared($path);
 	return 1;
@@ -1036,7 +1296,7 @@ sub status {
 
 	# See if the url is reachable to start with
 	$self->url =~ qr(^http(s?)://(.*?)(?::([0-9]*))?$) or
-		bail("Invalid vault target URL #C{%s}: expecting http(s)://ip-or-domain(:port)", $self->url);
+		bail("Invalid vault target URL #C{%s}: expecting http(s)://ip-or-domain(:port)", $self->endpoint);
 	my $ip = $2;
 	my $port = $3 || ($1 eq "s" ? 443 : 80);
 	my $status = tcp_listening($ip,$port);
@@ -1078,7 +1338,7 @@ sub max_json_string_value_length {
 	# (request_id, data, ...) is preserved, so the actual content lives
 	# at $decoded->{data}->...
 	my ($out, $rc, $err) = $self->query(
-		{redact_output => 1, stderr => 0},
+		{stderr => 0},
 		'curl', '--data-only', '/sys/config/state/sanitized'
 	);
 	if ($rc == 0 && defined($out) && length($out)) {
@@ -1116,7 +1376,7 @@ sub needs_write_confirmation {
 	# ha_enabled decides it, never is_self: leadership fails over, and the
 	# target is usually a load balancer fronting more than one node.
 	my ($out, $rc, $err) = $self->query(
-		{redact_output => 1, stderr => 0},
+		{stderr => 0},
 		'curl', '--data-only', '/sys/leader'
 	);
 	if ($rc == 0 && defined($out) && length($out)) {
@@ -1141,11 +1401,12 @@ sub needs_write_confirmation {
 # token_info - return the token information for the active user token {{{
 sub token_info {
 	my $self = shift;
+	# The lookup returns the token itself as its id.
 	my ($out,$rc, $err) = $self->query('vault', 'token', 'lookup', '-format=json');
 	return read_json_from($out) if $rc == 0;
 	debug(
 		"#R{[ERROR]} Could not get token information from vault at #M{%s}",
-		$self->{url}
+		$self->endpoint
 	);
 	return {};
 }
@@ -1162,12 +1423,14 @@ sub user {
 sub env {
 	my $self = shift;
 	unless (defined $self->{_env}) {
+		# The output holds the vault token, so it stays out of the trace.
 		$self->{_env} = read_json_from(
 			run({
 					stderr =>'/dev/null',
 					env => {SAFE_TARGET => $self->ref }
 				},'safe', 'env', '--json')
 		);
+		Genesis::Log::register_secret($self->{_env}{VAULT_TOKEN}, 'vault-token');
 		$self->{_env}{VAULT_SKIP_VERIFY} ||= "";
 		# Explicitly override any existing SAFE_TARGET
 		$self->{_env}{SAFE_TARGET} = $self->{_env}{VAULT_ADDR};
@@ -1247,6 +1510,7 @@ sub fetch_unseal_keys {
 			|| $a cmp $b
 	} CORE::keys(%$stored);
 	$self->{unseal_keys} = [map {$stored->{$_}} @names];
+	Genesis::Log::register_secret($_, 'vault-unseal-key') for @{$self->{unseal_keys}};
 	my $key_count = scalar(@{$self->{unseal_keys}});
 
 	# Check if the keys path exists
@@ -1286,7 +1550,7 @@ sub unseal {
 	my ($out, $rc, $err);
 	my ($tries, $max_tries) = (0, 3);
 	while ($tries++ < $max_tries) {
-		($out, $rc, $err) = $self->query({stdin => $keys_input, redact_output => 1, redact_stderr => 1}, 'unseal');
+		($out, $rc, $err) = $self->query({stdin => $keys_input}, 'unseal');
 		if (($rc == 0) || ($out =~ /Vault is already unsealed/)) {
 			# A success here may only cover one node.  The caller checks
 			# status next, which also sees only that node, so nothing
@@ -1301,7 +1565,7 @@ sub unseal {
 		# finish by hand still has the keys at <secrets_mount>vault/seal/keys.
 		trace(
 			"[Attempt %s] Failed to unseal vault cluster at #M{%s}",
-			$tries, $self->{url}
+			$tries, $self->endpoint
 		);
 		$self->_pause(2) if $tries < $max_tries; # nothing to wait for before giving up
 	}
@@ -1534,11 +1798,11 @@ sub _strongbox_unseal_caveat {
 		"only reached #M{%s}; any other nodes in the cluster were left as they ".
 		"were.%s\n".
 		"Enable it with #G{safe target %s--strongbox %s %s}.",
-		$self->name, $self->url,
+		$self->name, $self->endpoint,
 		defined($self->strongbox) ? ''
 			: "  The target does not state the flag at all, which is how every ".
 			  "target written before safe made Strongbox opt-in appears.",
-		$self->verify ? '' : '-k ', $self->url, $self->name
+		$self->verify ? '' : '-k ', $self->endpoint, $self->name
 	);
 }
 
@@ -1585,7 +1849,6 @@ sub _node_request {
 
 	my $opts = {
 		stderr => 0,
-		redact_output => 1,
 		env => {CURL_HOME => undef, SSLKEYLOGFILE => undef},
 	};
 	if (defined($payload)) {

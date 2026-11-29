@@ -73,7 +73,7 @@ use constant { # {{{
 	UTILITY     => {order => -1, module => "Utility",    label => "Script Callback Helper"},
 	DEPRECATED  => {order => -2, module => "Deprecated", label => "Deprecated"},
 	DEV         => {order => -3, module => "Core",       label => "Development"},
-  WIP         => {order => -4, module => "Wip",        label => "Work in Progress"},
+  WIP         => {order => -4, module => "Info",       label => "Work in Progress"},
 
 	# Option Groups
 	BLANK_OPTIONS => 0,
@@ -358,6 +358,11 @@ sub known_commands { # list the known genesis commands specified by define_comma
 sub prepare_command { # {{{
 	($CALLED, my @args) = @_;
 	$COMMAND = $GENESIS_COMMANDS{$CALLED};
+	# The log header names the command now that it is known, and the
+	# options Genesis knows for it where they stand, and shows only the
+	# length of every operand and option value.
+	my $spec = $COMMAND && $PROPS{$COMMAND} ? Genesis::getopt_spec_words(map {@$_} _option_specs()) : {};
+	$ENV{GENESIS_FULL_CALL} = join(" ", $ENV{GENESIS_CALL_BIN} // 'genesis', $CALLED, Genesis::traced_cli_args($spec, @args));
 	trace "Preparing genesis command '$COMMAND'".($CALLED ne $COMMAND ? ' (called as $CALLED)':'');
 	parse_options(\@args);
 	set_logging_state();
@@ -1059,21 +1064,10 @@ sub parse_options { # {{{
 		}
 	}
 
-	my @base_spec = keys %{({map {@$_} @global_options[0..$PROPS{$COMMAND}{option_group}]})};
-
-	my @opts_spec = (
-		keys %{{ @{$PROPS{$COMMAND}{options} || []} }},
-		grep {/^[^\^]/} keys %{{ @{$PROPS{$COMMAND}{deprecated_options} || []} }} #ignore deprecated option references
-	);
+	my ($base_spec, $opts_spec) = _option_specs();
+	my @base_spec = @$base_spec;
+	my @opts_spec = @$opts_spec;
 	trace "Supported Options:".join("\n  ",(''),@base_spec,@opts_spec);
-
-	# Workaround - genesis helper always injects -C option, but many commands
-	# don't use -C (not repo/env scoped)  Inject it and ignore it for those with
-	# option_group < Genesis::Commands::REPO_OPTIONS
-	push @base_spec, "no_cwd|cwd|C=s" if $PROPS{$COMMAND}{option_group} < Genesis::Commands::REPO_OPTIONS;
-
-	# Clean out any special formatting noise
-	@opts_spec = map {$_ =~ s/^~//r} grep {$_ ne '-section-break-'} @opts_spec;
 
 	$COMMAND_OPTIONS->{color} = 1 unless exists $COMMAND_OPTIONS->{color};
 
@@ -1102,11 +1096,13 @@ sub parse_options { # {{{
 
 	unless ($parsing_ok) {
 		set_logging_state();
-		debug(
-			"[[Option Parsing Warning: >>%s",
-			join("", @option_warnings)
-		);
-		command_usage(1, join("\n", map {chomp; $_} @option_warnings) || "Error parsing options");
+		# Getopt::Long quotes the value it rejected, which can be a
+		# credential, so its warnings are reduced to what kind of problem
+		# each was, naming only options Genesis knows.
+		my %known = map {($_ => 1)} map {split /\|/, s/[=:!+].*$//r} (@base_spec, @opts_spec);
+		my @problems = _option_warnings(\%known, @option_warnings);
+		debug("[[Option Parsing Warning: >>%s", join("; ", @problems));
+		command_usage(1, @problems ? ucfirst(join("; ", @problems)).'.' : "Error parsing options");
 	}
 
 	shift @$args if ($args->[0]||'') eq '--';
@@ -1132,7 +1128,7 @@ sub parse_options { # {{{
 			command_usage(1, sprintf(
 				"Unknown option%s: %s",
 				@unknown > 1 ? 's' : '',
-				join(', ', @unknown)
+				join(', ', Genesis::traced_cli_args({}, @unknown))
 			));
 		}
 	}
@@ -1142,10 +1138,74 @@ sub parse_options { # {{{
 	$ENV{QUIET}          = 'y' if  delete($COMMAND_OPTIONS->{quiet});
 
 	# Remove workaround options
-	dump_var 'Received Options' => $COMMAND_OPTIONS;
+	# Option values and arguments can carry a credential the operator typed,
+	# so the trace names each option and shows the length of each value.
+	dump_var 'Received Options' => {map {
+		my $v = $COMMAND_OPTIONS->{$_};
+		($_ => (!defined($v) || (!ref($v) && $v =~ /\A[01]?\z/)) ? $v
+		     : ref($v) ? sprintf('<%s redacted>', ref($v))
+		     : sprintf('<redacted:%d bytes>', length($v)))
+	} keys %$COMMAND_OPTIONS};
 	delete($COMMAND_OPTIONS->{no_cwd});
-	dump_var 'Received Arguments' => \@COMMAND_ARGS;
+	dump_var 'Received Arguments' => [Genesis::traced_cli_args({}, @COMMAND_ARGS)];
 	return;
+} # }}}
+
+# _option_specs - the Getopt::Long specs the current command takes {{{
+#
+# Returns the global specs for its option group and its own, current ones,
+# as two lists.
+sub _option_specs {
+	my @base_spec = keys %{({map {@$_} @global_options[0..$PROPS{$COMMAND}{option_group}]})};
+
+	my @opts_spec = (
+		keys %{{ @{$PROPS{$COMMAND}{options} || []} }},
+		grep {/^[^\^]/} keys %{{ @{$PROPS{$COMMAND}{deprecated_options} || []} }} #ignore deprecated option references
+	);
+
+	# Workaround - genesis helper always injects -C option, but many commands
+	# don't use -C (not repo/env scoped)  Inject it and ignore it for those with
+	# option_group < Genesis::Commands::REPO_OPTIONS
+	push @base_spec, "no_cwd|cwd|C=s" if $PROPS{$COMMAND}{option_group} < Genesis::Commands::REPO_OPTIONS;
+
+	# Clean out any special formatting noise
+	@opts_spec = map {$_ =~ s/^~//r} grep {$_ ne '-section-break-'} @opts_spec;
+	return (\@base_spec, \@opts_spec);
+} # }}}
+
+# _option_warnings - what kind of problem each Getopt::Long warning was {{{
+sub _option_warnings {
+	my ($known, @warnings) = @_;
+	my $named = sub {
+		my ($name, $known_text, $unknown_text) = @_;
+		return $unknown_text unless defined($name) && $known->{$name};
+		return sprintf($known_text, (length($name) > 1 ? '--' : '-').$name);
+	};
+	return map {
+		  /\AUnknown option: /                                ? 'an unknown option was given'
+		: /\AValue .* invalid for option (\S+) /              ? $named->($1, 'option %s was given a value of the wrong type', 'an option was given a value of the wrong type')
+		: /\AOption (\S+) requires an argument/               ? $named->($1, 'option %s needs a value', 'an option needs a value')
+		: /\AOption (\S+) does not take an argument/          ? $named->($1, 'option %s takes no value', 'an option takes no value')
+		:                                                       'the options could not be parsed'
+	} grep {defined && /\S/} @warnings;
+} # }}}
+
+# get_options_quietly - GetOptionsFromArray, its warnings reduced to fixed words {{{
+#
+# Getopt::Long warns with the value it refused, and a value can be a
+# credential, so its warnings are captured here rather than printed, and
+# each is reduced by _option_warnings to the kind of problem it was,
+# naming only options in @spec.  Returns whether parsing succeeded and
+# the problems found.
+sub get_options_quietly {
+	my ($args, $opts, @spec) = @_;
+	my @warnings;
+	my $ok = do {
+		local $SIG{__WARN__} = sub { push @warnings, @_ };
+		GetOptionsFromArray($args, $opts, @spec);
+	};
+	my %known = map {($_ => 1)} map {split /\|/, s/[=:!+].*$//r} grep {defined && !ref} @spec;
+	return ($ok ? 1 : 0, _option_warnings(\%known, @warnings));
 } # }}}
 
 sub _parse_two_pass { # {{{
@@ -2006,7 +2066,7 @@ sub which_binary { # {{{
 } # }}}
 
 sub _safe_drives_openbao { # {{{
-	my ($out) = run({stderr => undef}, 'safe -v 2>&1');
+	my ($out) = run({stderr => undef, public_output => 1}, 'safe -v 2>&1');
 	return 0 unless $out && $out =~ qr(safe v(\S+));
 	my $v = $1;
 	$v = $SAFE_DEV_VERSION if $v =~ /^dev\b/;

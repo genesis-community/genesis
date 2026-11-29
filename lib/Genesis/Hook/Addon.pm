@@ -33,9 +33,13 @@ sub help {
 			) unless $self->{file} =~ /hooks\/addon\.pm$/;
 			$addons{$_} = $cmd_details->{$_} for keys %$cmd_details;
 		} else {
-			info (
-				"\n#Gu{%s}\n[[  >>%s\n",
-				$self->{label}, join("\n[[  >>", split("\n",$self->cmd_details()))
+			# Help text is what the kit chose to print, and it can expand
+			# configuration values, so the terminal shows it and a log file
+			# records only that it was withheld.
+			info("\n#Gu{%s}", $self->{label});
+			info({private => 1},
+				"[[  >>%s\n",
+				join("\n[[  >>", split("\n",$self->cmd_details()))
 			);
 			return 1;
 		}
@@ -51,27 +55,36 @@ sub help {
 		my $cmd = $file =~ s{^.*hooks/addon-(.*?)(\.pm)?$}{$1}r;
 		if ($file !~ /\.pm$/) {
 			next if in_array($file.'.pm', @module_files); # prefer perl modules over other files
-			# run the help command on the bash script
-			my ($out, $rc, $err) = run({
-				interactive => 0, stderr => undef
+			# run the help command on the bash script; what it printed on
+			# either stream is kept from the log, so a failure is described
+			# by how the script ended.
+			my ($out, $rc) = run({
+				interactive => 0, stderr => 0
 			},
 			'cd "$1"; source .helper; hook=$2; shift 2; $hook "$@"',
 			$self->kit->path, $file, 'help'
 			);
-			trace("Failed to run addon help command for %s (rc: %s): %s", $file, $rc, $err) if $rc;;
+			trace("Addon %s gave no help: its help command %s", $file, Genesis::Kit::_hook_ended($rc)) if $rc;
 			$addons{$cmd} = $out unless $rc;
 		} else {
-			eval {
-				my $class = $self->load_hook_module($file, $self->kit);
-				next unless $class && $class->can('cmd_details');
+			# load_hook_module traces where a module that fails to load
+			# died, and a cmd_details that dies is described the same way.
+			my $class = eval {$self->load_hook_module($file, $self->kit)};
+			unless ($class) {
+				trace("Addon module %s gave no help: it could not be loaded", $file);
+				next;
+			}
+			next unless $class->can('cmd_details');
+			my $loaded = eval {
 				my ($cmd) = $file =~ m{addon-(.*)\.pm};
 				# FIXME: Initializing the subcommand addons with the current env is a hack,
 				# 			but it is needed to ensure that the addon's cmd_details method
 				# 			can access the environment variables and other context.
 				local $ENV{GENESIS_ADDON_SCRIPT} = $cmd;
 				$addons{"$cmd"} = $class->cmd_details() // 'No help available';
+				1;
 			};
-			trace("Failed to load addon module %s: %s", $file, $@) if $@;
+			trace("Addon module %s gave no help: %s", $file, Genesis::Hook::load_failure($@)) unless $loaded;
 		}
 	}
 
@@ -88,24 +101,31 @@ sub help {
 
 	foreach my $cmd (sort keys %addons) {
 		$label = $cmd =~ s/~/\|/r;
-		info(
-			"\n  #Gu{%s}\n[[    >>%s",
-			$label, join("\n[[    >>", split("\n",$addons{$cmd}))
-		);
+		info("\n  #Gu{%s}", $label);
+		info({private => 1}, "[[    >>%s", join("\n[[    >>", split("\n",$addons{$cmd})));
 	}
 	print STDERR "\n";
 	return $self->done(1);
 }
 
-use Getopt::Long qw(GetOptionsFromArray);
+use Getopt::Long ();
 sub parse_options {
 	my ($self, $opt_defn, %opts) = @_;
+	require Genesis::Commands;
 	Getopt::Long::Configure(
 		qw(no_ignore_case bundling no_pass_through auto_abbrev permute)
 	);
-	GetOptionsFromArray($self->{args}, \%opts, @$opt_defn)
-		or bail("Error parsing command line arguments");
-	my $bad_opts = join(", ", grep {/^-/} @{$self->{args}});
+	# Getopt::Long quotes a value it refuses, and an addon's operands can
+	# be credentials, so its warnings become the top-level parser's words.
+	my ($ok, @problems) = Genesis::Commands::get_options_quietly($self->{args}, \%opts, @$opt_defn);
+	bail(
+		"Error parsing command line arguments for %s: %s.",
+		$self->label, @problems ? join("; ", @problems) : 'the options could not be parsed'
+	) unless $ok;
+	# Getopt::Long has already refused any unknown flag, so what is left
+	# looking like one followed a --, and is an operand that can be a
+	# credential: the refusal gives only its length.
+	my $bad_opts = join(", ", map {Genesis::traced_arg({redact => $_})} grep {/^-/} @{$self->{args}});
 	bail("Unknown option(s) passed to %s: %s", $self->label, $bad_opts) if $bad_opts;
 	return wantarray ? %opts : \%opts;
 }

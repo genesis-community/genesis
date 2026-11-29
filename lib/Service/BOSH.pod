@@ -216,6 +216,29 @@ B<Examples:>
   my @stemcells = Service::BOSH->available_stemcells(env => $env);
   # Returns: list of stemcell objects matching the environment's IaaS and OS
 
+=head2 managed_environment
+
+  Service::BOSH::managed_environment(\%env);
+
+Settles the environment that every bosh command Genesis starts runs with. C<\%env> is the environment the command is about to get, in which an undef value unsets the variable, and it is changed in place.
+
+bosh's debug logging writes whole director requests and responses, tokens included, to its output or to the file C<BOSH_LOG_PATH> names, so C<BOSH_LOG_LEVEL> is set to C<none> and C<BOSH_LOG_PATH> is unset. When the operator had set either one, a warning naming them goes to stderr, once per process. C<HTTPS_PROXY> and C<https_proxy> are unset unless C<GENESIS_HONOR_ENV> is set, since bosh mishandles them.
+
+B<Returns:> C<\%env>.
+
+=head2 exec_managed
+
+  Service::BOSH::exec_managed($bosh, @args);
+
+Replaces the current process with a bosh command run in the environment C<managed_environment> settles. It is the launcher for the bosh a hook runs when there is no environment file to go through, which the bash C<bosh> helper calls as
+
+  /usr/bin/perl -I"$GENESIS_LIB" -MService::BOSH \
+    -e 'Service::BOSH::exec_managed(@ARGV)' -- ${GENESIS_BOSH_COMMAND} "$@"
+
+The arguments are the command and its arguments exactly as they are to be run, starting with the bosh executable, which is looked up on C<PATH> when it has no slash. Nothing is traced, and no shell reinterprets any argument.
+
+B<Returns:> Nothing on success, since the process becomes bosh. Exits 2 when given no command, and 127 after printing why to stderr when the command cannot be started.
+
 =head1 INSTANCE METHODS
 
 =head2 environment_variables
@@ -265,20 +288,59 @@ any C<-n> flag are unshifted onto the argument list.
 =back
 
 When C<$opts-E<gt>{interactive}> is true and the command is not C<int>,
-output is captured via the C<script> command (using C<script -q> on macOS
-and C<script -qe -c> on Linux) so that interactive terminal output is
-available in C<$results[0]> after the command completes. On Linux C<script -c>
-re-parses its argument with a shell, so the argument list is flattened with
-C<shell_quote>: naive joining would let a value carrying shell metacharacters
-split into separate arguments or run as an injected command.
+bosh runs on a pseudo-terminal through C<Genesis::pty_command>, so that it
+prompts and shows progress as it would for an operator.  What it prints is
+read from C<script>'s stdout, in memory, through C<run>'s C<stream> option,
+and comes back in C<$results[0]>.  No typescript is written, and C<$results[2]>
+is undefined, since C<script> merges bosh's stderr into its output.  macOS
+C<script>'s echo of C<^D> is stripped.
+
+On a terminal, what bosh prints is passed straight to it as it arrives.  Off
+a terminal, such as in a CI log, it is not shown at all, since a log keeps
+whatever bosh quotes; Genesis prints instead when bosh starts a task, how
+each task ends, and when bosh asks whether to continue.  See
+C<_interactive_watch>.  Either way, C<last_interactive_status> afterwards
+reports the tasks bosh named, the final state of each, the exit code, and
+whether the run was interrupted, and the trace records the same facts and
+nothing bosh printed.
+
+A command whose output the operator asked for, such as C<genesis E<lt>envE<gt>
+bosh vms>, passes C<passthrough>.  Off a terminal, it runs without a
+pseudo-terminal, and bosh writes to the operator's stdout itself, as it
+would if run by hand; Genesis neither reads nor keeps that output, so
+C<$results[0]> is undefined.
 
 The Linux wrapper must keep C<-e>.  util-linux C<script> exits 0 without it,
-whatever bosh did, so C<run()> never fires an C<onfailure> message, and the
-exit code is left to the typescript's C<[COMMAND_EXIT_CODE="N"]> trailer.
-util-linux releases older than 2.35 write no such trailer, and a bosh killed
-by a signal leaves a reason there instead of a code, so both read as
-success.  macOS C<script> always exits with the child's code.  C<deploy> and
-C<run_errand> in L<Service::BOSH::Director> depend on it.
+whatever bosh did, so C<run()> never fires an C<onfailure> message.  macOS
+C<script> always exits with the child's code.  C<deploy> and C<run_errand>
+in L<Service::BOSH::Director> depend on it.
+
+Much of what bosh prints carries credentials, so C<execute> keeps it out of
+the trace. Even a read-only listing holds text the director controls, such
+as a failed task's result in C<bosh tasks>, so no stdout is traced
+verbatim, and each stream leaves a byte count. For the listings in
+C<%Service::BOSH::SUMMARIZED_LISTINGS> (C<deployments>, C<env>, C<errands>,
+C<instances>, C<locks>, C<releases>, C<stemcells>, C<tasks>, and C<vms>),
+a successful run also traces what its parsed output measures; see
+C<_trace_listing_summary>. C<events> is not among them, since an event's
+context can carry a task's error text. Stderr is never traced, since a
+failing command can quote credentials there, and a command whose
+subcommand cannot be identified is not a listing.
+A shell command that pipes, chains, quotes, or substitutes anything counts
+as unidentified, and so does a command with an option C<_subcommand> does
+not know. An interactive transcript is never traced, whatever the
+command, and a C<public_output> mark on an interactive call is ignored.
+Otherwise a caller can still mark a call's output public with
+C<public_output>, as C<run> allows, and it is traced only when the command
+succeeds.
+
+bosh's own debug logging writes whole director requests and responses,
+tokens included, to its output or to the file C<BOSH_LOG_PATH> names.
+C<execute> therefore runs every bosh command with C<BOSH_LOG_LEVEL=none>
+and with C<BOSH_LOG_PATH> unset. When the operator has set either one,
+C<execute> prints a warning to stderr the first time, naming the settings
+it ignored. The settings come from C<managed_environment>, which hooks share through
+C<exec_managed>.
 
 C<HTTPS_PROXY> and C<https_proxy> are cleared from the subprocess
 environment unless C<GENESIS_HONOR_ENV> is set, which an operator may set, or
@@ -300,13 +362,20 @@ Optional hash reference of execution options. Recognised keys:
 =item passfail
 
 If true, returns a boolean: C<1> on success (exit code 0), C<''> on failure.
-It is passed on to C<run>, which answers it with that boolean, and
-C<execute> returns it as C<run> gave it (T409).
+C<execute()> reads the answer from bosh's exit code itself and does not pass
+the option on to C<run()>, so an interactive command still records its exit
+code in L</last_interactive_status>.
 
 =item interactive
 
-If true, captures output via C<script> and runs the command attached to
-the terminal.
+If true, runs bosh on a pseudo-terminal, shows its output on a terminal or
+its task progress elsewhere, and returns its output, as described above.
+
+=item passthrough
+
+With C<interactive>, marks output the operator asked for.  Off a
+terminal, bosh then runs without a pseudo-terminal and writes to stdout
+itself.
 
 =item deployment
 
@@ -347,11 +416,50 @@ B<Examples:>
 
   # Check success/failure with passfail
   my $ok = $bosh->execute({passfail => 1}, 'deploy', $manifest);
-  # Returns: 1 on success
+  # Returns: 1 on success, '' when bosh exits non-zero
 
   # Interactive command with output capture
   my ($out, $rc) = $bosh->execute({interactive => 1}, 'deploy', $manifest);
   # Returns: ($captured_output, 0) on success
+  my $status = $bosh->last_interactive_status;
+  # {rc => 0, interrupted => 0, signal => undef, tasks => [{id => 1234, state => 'done'}]}
+
+=head2 last_interactive_status
+
+  my $status = $bosh->last_interactive_status;
+
+Reports how the last interactive command C<execute> ran on a
+pseudo-terminal ended, or C<undef> when the last command was not one.  The
+facts come from what bosh printed and how it ended, as they happened, and
+none of bosh's own text is kept.
+
+B<Returns:> A hash reference with these keys:
+
+=over 4
+
+=item tasks
+
+An array reference of the tasks bosh started, in order, each a hash
+reference with C<id>, the task number, and C<state>, which is C<done>,
+C<error>, C<cancelled>, or C<timeout> when bosh reported how the task
+ended, and absent otherwise.  A task with no state may still be running on
+the director.
+
+=item rc
+
+The exit code C<run> reported.
+
+=item signal
+
+The name of the first signal Genesis passed on to bosh, such as C<INT>, or
+C<undef>.
+
+=item interrupted
+
+C<1> when a signal was passed on, or the exit code is one a command
+stopped by a signal ends with; see C<_interrupt_exit>.  C<0> otherwise.
+
+=back
 
 =head2 dryrun_of
 
@@ -419,6 +527,118 @@ B<Examples:>
   $bosh->dryrun_of({execute => ['--dry-run', '--no-redact']}, 'deploy', $manifest);
   # Returns: result of execute
 
+=head1 INTERNAL FUNCTIONS
+
+=head2 _trace_listing_summary
+
+    Service::BOSH::_trace_listing_summary($listing, $out);
+
+Traces what a successful listing's output measures, in place of the
+output. For bosh's JSON, that is each table's C<Content>, when it is a
+plain lowercase word, or C<a table> otherwise, and its count of rows. Any
+other output is measured in lines that are not blank. No value from a row
+is traced.
+
+B<Parameters:>
+
+=over 4
+
+=item C<$listing>
+
+The listing's subcommand, such as C<tasks>.
+
+=item C<$out>
+
+What bosh printed on stdout.
+
+=back
+
+B<Returns:> nothing.
+
+B<Examples:>
+
+    Service::BOSH::_trace_listing_summary('vms', $out);
+    # traces: bosh vms listed vms with 12 rows
+
+=head2 _subcommand
+
+  my $subcommand = Service::BOSH::_subcommand(@cmd);
+
+Returns the bosh subcommand that a command list given to C<execute> runs,
+such as C<manifest> for C<('manifest')>, C<('bosh manifest')>, or
+C<('-n', 'manifest')>. A leading C<bosh> word is skipped, and so are bosh's
+global options. A boolean option in C<%Service::BOSH::BOSH_FLAG_OPTIONS>,
+such as C<--json> or C<-n>, is skipped alone. An option in
+C<%Service::BOSH::BOSH_VALUE_OPTIONS>, such as C<-e> or C<--deployment>, is
+skipped along with its value, whether the value follows as the next word,
+after C<=>, or attached to C<-e> or C<-d>. So C<('-e', 'vms', 'manifest')> runs
+C<manifest>, not C<vms>.
+
+Anything the parser cannot be sure of gives an empty string, which
+C<execute> treats as private. That covers an option it does not know, an
+option missing its value, C<-->, a wrapped or undefined argument, and a
+command string holding any of C<| ; & $ ` E<lt> E<gt> ( ) ' " \> or a
+newline, since a shell command can pipe, chain, or substitute other output
+onto the listing it starts with. A command given as one string is split on
+whitespace.
+
+B<Returns:> The subcommand, or an empty string if none can be found.
+
+B<Examples:>
+
+  Service::BOSH::_subcommand('int', 'manifest.yml');      # Returns: 'int'
+  Service::BOSH::_subcommand('-e', 'vms', 'manifest');    # Returns: 'manifest'
+  Service::BOSH::_subcommand('deploy "$1" | jq .x', $f);  # Returns: ''
+
+=head2 _logging_settings
+
+  my @set = Service::BOSH::_logging_settings(\%env);
+
+Names the settings that would turn on bosh's debug logging, which are
+C<BOSH_LOG_LEVEL> when it is set to anything other than an empty string or
+C<none> (case-insensitive), and C<BOSH_LOG_PATH> when it is set at all. A
+key in C<\%env>, the environment C<execute> is about to set, takes
+precedence over the calling process's environment. C<execute> uses the
+list to warn the operator, once per process, that it turned them off.
+
+B<Returns:> a list of zero, one, or two setting names.
+
+=head2 _interactive_watch
+
+  my $watch = _interactive_watch();
+  run({stream => $watch->{chunk}, on_signal => $watch->{signal}}, @cmd);
+  my $status = $watch->{finish}->($rc);
+
+Builds the callbacks C<execute> hands to C<run> for an interactive command.
+
+When stdout is a terminal, C<chunk> writes each chunk of output straight
+to it, unbuffered, so bosh's prompts and progress appear as they would
+without Genesis.  Otherwise nothing bosh printed is shown, and C<info>
+reports when bosh starts a task (C<bosh started task N>), how each ends
+(C<bosh task N ended: STATE>), and when bosh asks C<Continue? [yN]>, whose
+line has no newline until it is answered.
+
+Either way, C<chunk> follows complete lines, with colour codes and
+carriage returns ignored, for bosh's C<Task N> and C<Task N STATE> lines,
+where C<N> is a number of up to twelve digits.  C<signal> records the
+signal C<run> passed on, and C<finish> reads any last partial line and
+returns the status that C<last_interactive_status> reports.
+
+B<Returns:> A hash reference of the three code references C<chunk>,
+C<signal>, and C<finish>.
+
+=head2 _interrupt_exit
+
+  my $interrupted = _interrupt_exit($rc);
+
+Whether C<$rc> is the code a command stopped by a signal ends with.
+util-linux C<script> and a shell report signal C<N> as C<128 + N>, so a
+code from 129 to 159 counts.  macOS C<script> exits with the signal's
+number, so there C<2> (C<INT>) and C<15> (C<TERM>) count as well.  C<1>
+(C<HUP>) does not, since bosh exits 1 for any failure.
+
+B<Returns:> C<1> or C<0>.
+
 =head1 OVERRIDE POINTS
 
 The following methods are intended to be overridden by subclasses. The base
@@ -460,7 +680,7 @@ that callers are aware of the current behaviour.
 
 =item execute-scalar-return (low)
 
-C<execute()> lines 176-177: in scalar context without the C<passfail>
+C<execute()>: in scalar context without the C<passfail>
 option, returns C<$results[1]>, which is the raw process exit code. A
 successful command returns C<0>, which is falsy in Perl. This is the
 inverse of the boolean C<passfail> return. Callers using scalar context

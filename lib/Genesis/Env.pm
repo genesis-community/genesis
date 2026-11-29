@@ -2972,7 +2972,7 @@ sub upload_director_cpi_config {
 	my ($out, $rc, $err) = $bosh->upload_config($config, 'cpi', $bosh_config_name);
 	if ($rc) {
 		info("#G{failed}" . pretty_duration(gettimeofday - $tstart, 2, 5));
-		error("Failed to upload the cpi-config: %s", $err);
+		error("Failed to upload the cpi-config: bosh exited %d (%s)", $rc, Genesis::failure_summary($err, $out));
 		return 0;
 	}
 	info("#G{done}" . pretty_duration(gettimeofday - $tstart, 2, 5));
@@ -3381,6 +3381,7 @@ sub credhub_connection_env {
 	}
 
 	if ($credhub_info) {
+		Genesis::Log::register_secret($credhub_info->{credhub_password}, 'credhub-secret');
 		$env{CREDHUB_SERVER} = $credhub_info->{credhub_url}||"";
 		$env{CREDHUB_CLIENT} = $credhub_info->{credhub_username}||"";
 		$env{CREDHUB_SECRET} = $credhub_info->{credhub_password}||"";
@@ -4234,7 +4235,7 @@ sub bosh {
 					"Calling shell has BOSH_ENVIRONMENT set to %s, but this environment ".
 					"specifies the BOSH director at #M{%s}; ignoring \$BOSH_ENVIRONMENT ".
 					"set in shell.\n",
-					$ENV{BOSH_ENVIRONMENT}, $bosh->url
+					Genesis::traced_endpoint($ENV{BOSH_ENVIRONMENT}), Genesis::traced_endpoint($bosh->url)
 				) if ($ENV{BOSH_ENVIRONMENT} ne $bosh->url);
 			} else {
 				error(
@@ -4553,7 +4554,7 @@ sub download_configs {
 
 	bail(
 		"Could not fetch requested configs from #M{%s} BOSH director at #c{%s}\n",
-		$self->bosh->{alias}, $self->bosh->{url}
+		$self->bosh->{alias}, Genesis::traced_endpoint($self->bosh->{url})
 	) if $err;
 	return $self;
 }
@@ -4850,16 +4851,19 @@ sub last_deployed_manifest {
 					my $is_pruned = ! grep {/^genesis:/} split /\n/, $data;
 					if ($pruned && !$is_pruned) {
 						my $file_sha1 = sha1_hex($data);
+						# The deployed manifest goes in as an argument and comes
+						# back out, and both stay out of the trace.
 						my ($pruned_data, $rc, $err) = run(
 							'fin=$1; shift 1; echo "$fin" | spruce merge "$@" -',
-							$data,
+							{redact => $data},
 							map {('--prune',$_)} $self->prunable_keys
 						);
 						if ($rc) {
-							push(@errors,
-								"Manifest is not pruned, and could not be retroactively pruned: ".
-								($err//$pruned_data)
-							);
+							# What spruce printed can quote the manifest.
+							push(@errors, sprintf(
+								"Manifest is not pruned, and could not be retroactively pruned: spruce exited %d (%s)",
+								$rc, Genesis::failure_summary($err, $pruned_data)
+							));
 							last;
 						}
 						if ($file_sha1 ne sha1_hex($data)) { # Check if original data has been tampered with
@@ -5011,15 +5015,45 @@ sub last_deployed_manifest {
 		trace "Errors: ".join("\n",@errors);
 	}
 	if (wantarray) {
-		trace 'Compound Results: '.Dumper($results);
+		trace 'Compound Results: '.Dumper(_lookup_results_for_trace($results, $just_return));
 		return %$results if ref($results) eq 'HASH';
 		return @$results if ref($results) eq 'ARRAY';
 		return ($results);
 	} else {
-		trace 'Scalar Results: '.Dumper($results);
+		trace 'Scalar Results: '.Dumper(_lookup_results_for_trace($results, $just_return, 1));
 		return $results;
 	}
 }
+
+# _lookup_results_for_trace - last_deployed_manifest results, contents sized {{{
+#
+# A deployed manifest and its create-env state, store, and vars files carry
+# the director's own credentials, so the trace gets their sizes in their
+# place.  Everything else -- sources, digests, paths, errors -- is kept.
+sub _lookup_results_for_trace {
+	my ($results, $just, $scalar) = @_;
+	my $sized = sub {
+		my $data = shift;
+		return $data unless defined($data);
+		my $bytes = ref($data) ? length(JSON::PP->new->canonical->encode($data)) : length($data);
+		return "<redacted:$bytes bytes>";
+	};
+	return $sized->($results) if $scalar && ($just//'') eq 'contents';
+	if (ref($results) eq 'ARRAY') {
+		my @copy = @$results;
+		$copy[0] = $sized->($copy[0]) if ($just//'') eq 'contents';
+		return \@copy;
+	}
+	return $results unless ref($results) eq 'HASH';
+	my %copy = %$results;
+	for my $key (keys %copy) {
+		next unless ref($copy{$key}) eq 'HASH' && exists($copy{$key}{data});
+		$copy{$key} = {%{$copy{$key}}, data => $sized->($copy{$key}{data})};
+	}
+	return \%copy;
+}
+
+# }}}
 
 # }}}
 # vars_file - create yml file and return path for bosh variables {{{
@@ -5033,7 +5067,9 @@ sub vars_file {
 	));
 
 	return unless scalar(keys %{$manifest->data});
-	dump_var "BOSH Variables File" => $manifest->file, "Contents" => $manifest->data;
+	# The variables are the director's credentials, so only their names go
+	# to the trace.
+	dump_var "BOSH Variables File" => $manifest->file, "Variables" => [sort keys %{$manifest->data}];
 	if ($file) {
 		save_to_yaml_file($manifest->data, $file);
 	} else {
@@ -5559,46 +5595,11 @@ sub _deploy_create_env {
 		      || $recovered->{state}
 		      || $alternative_state_file;
 
-		info("\n[[  - >>comparing against the last deployed manifest...");
-		my ($out, $rc, $err) = spruce_diff(
-				{file => $last_manifest_path, label => 'last-deployed'},
-				{file => $state->{manifest_path}, label => 'current'}
+		$self->_show_create_env_differences(
+			$last_manifest_path, $state->{manifest_path},
+			$last_manifest->{vars}{path}, $state->{vars_path},
+			$last_manifest->{manifest}{source}
 		);
-
-		my ($vars_out, $vars_rc, $vars_err) = ('',0,'');
-		if ($state->{vars_path} && -f $state->{vars_path}) {
-			($vars_out, $vars_rc, $vars_err) = spruce_diff(
-				{file => $last_manifest->{vars}{path}, label => 'last-deployed-vars'},
-				{file => $state->{vars_path}, label => 'current-vars'}
-			);
-		}
-
-		$self->_cleanup_and_bail(
-			"Failed to diff the last deployed manifest with the current manifest: %s",
-			$err//$out
-		) if $rc > 1;
-		$self->_cleanup_and_bail(
-			"Failed to diff the last deployed vars file with the current vars file: %s",
-			$vars_err//$vars_out
-		) if ($vars_rc > 1);
-
-		if (!$out && !$vars_out) {
-			info(
-				"[[  - >>#G{no differences found between last deployed and current manifest or bosh variables.}"
-			);
-		} else {
-			info(
-				"[[  - >>#y{found differences between last deployed and current manifest:}\n\n%s",
-				$out,
-			) if $out;
-			info(
-				"[[  - >>#y{found differences between last deployed and current bosh variables:}\n\n%s",
-				$vars_out
-			) if $vars_out;
-			warning(
-				"\n#y{NOTE}: values from vault have been redacted, so differences are not shown."
-			) if $last_manifest->{manifest}{source} eq 'repository';
-		}
 	} else {
 		info "[[  - >>no previous deployment of this environment found in the deployment archive.";
 	}
@@ -5642,7 +5643,7 @@ sub _deploy_create_env {
 	copy_or_fail($store_source, $store_path) if $store_source;
 
 	my @bosh_opts;
-	push @bosh_opts, "--$_" for grep { $opts{$_} } qw/recreate skip-drain/;
+	push @bosh_opts, "--$_" for grep { $opts{$_} } qw/recreate recreate-persistent-disks skip-drain/;
 
 	# Dry-run: skip the bosh create-env call but report what would deploy.
 	# bosh create-env doesn't support --dry-run natively, but we've already
@@ -5664,8 +5665,7 @@ sub _deploy_create_env {
 		store => $self->kit->secrets_store eq 'credhub' ? $store_path : undef,
 	);
 
-	$state->{results} = \@results;
-	return $state->{ok} = !$results[1];
+	return $self->_record_deploy_result(@results);
 }
 
 # }}}
@@ -5723,7 +5723,7 @@ sub _deploy_to_bosh {
 	my $state = $self->{deployment_state};
 
 	my @bosh_opts = ('--tty');
-	push @bosh_opts, "--$_"             for grep { $opts{$_} } qw/fix fix-releases recreate dry-run/;
+	push @bosh_opts, "--$_"             for grep { $opts{$_} } qw/fix fix-releases recreate recreate-persistent-disks dry-run/;
 	# A dry run changes nothing, so there is nothing for bosh to confirm.
 	# Without -n, bosh waits on its "Continue?" question, which never shows
 	# when stdout is a pipe.
@@ -5741,8 +5741,25 @@ sub _deploy_to_bosh {
 		flags     => \@bosh_opts
 	);
 
+	return $self->_record_deploy_result(@results);
+}
+
+# }}}
+# _record_deploy_result - how the deploy bosh just ran ended {{{
+#
+# The exit code alone does not decide it.  How bosh ended as it happened,
+# meaning the tasks it named and whether Genesis caught a signal, comes
+# from the status execute() recorded, which the transcript cannot always
+# show, and a deploy that was interrupted or left a task open has not
+# succeeded, whatever bosh exited with.  The one outcome drives everything
+# after the deploy.
+sub _record_deploy_result {
+	my ($self, @results) = @_;
+	my $state = $self->{deployment_state};
 	$state->{results} = \@results;
-	return $state->{ok} = !$results[1];
+	$state->{bosh_status} = eval {$self->bosh->last_interactive_status};
+	$state->{outcome} = {$self->_deploy_outcome($results[0], $results[1], $state->{bosh_status})};
+	return $state->{ok} = ($state->{outcome}{kind} eq 'succeeded') ? 1 : 0;
 }
 
 # }}}
@@ -5763,6 +5780,7 @@ sub _deploy_option_flags {
 		$noprompt ? 'yes' : undef,
 		$state->{disable_reactions} ? 'no-reactions' : undef,
 		$opts->{recreate} ? 'recreate' : undef,
+		$opts->{'recreate-persistent-disks'} ? 'recreate-persistent-disks' : undef,
 		scalar(@skip_drains) ?
 			scalar(grep {$_ eq ''} @skip_drains)
 			? 'skip-drain'
@@ -5780,7 +5798,11 @@ sub _post_deploy {
 	my ($self, %opts) = @_;
 	my $noprompt = delete($opts{noprompt});
 	my $state = $self->{deployment_state};
-	my $deployment_ok = $state->{ok};
+	my %outcome = %{$state->{outcome} || {$self->_deploy_outcome($state->{results}[0], $state->{results}[1], $state->{bosh_status})}};
+	my $deployment_ok = $state->{ok} = ($outcome{kind} eq 'succeeded') ? 1 : 0;
+	# Hooks and reactions are told a deploy that did not succeed failed,
+	# even when bosh itself exited zero.
+	my $deploy_rc = $deployment_ok ? 0 : ($state->{results}[1] || 1);
 
 	# Composed above both arms, because the record a failed deploy writes
 	# wants the same string the record a successful one writes wants.  It
@@ -5795,9 +5817,9 @@ sub _post_deploy {
 	# environment below the 3.1.0 floor is served out of the repository
 	# however the key is written.
 	my $manifest_store = $self->manifest_store;
-	mkfile_or_fail(
+	$self->_save_deploy_log(
 		$self->deployment_cache_path_lookup('deploy_log'),
-		decode_utf8($state->{results}[0]//'No output received')
+		$state->{results}[0], $state->{results}[1], $outcome{message}
 	) unless $manifest_store eq 'repository';
 
 	# Update legacy manifest store
@@ -5827,7 +5849,7 @@ sub _post_deploy {
 	if (!$deployment_ok) {
 		# Reactions on failure: GENESIS_DEPLOY_RC != 0 lets scripts skip.
 		if ($self->_reactions && !$state->{disable_reactions}) {
-			$state->{reaction_vars}{GENESIS_DEPLOY_RC} = ($state->{results}[1]);
+			$state->{reaction_vars}{GENESIS_DEPLOY_RC} = $deploy_rc;
 			$self->_process_reactions('post-deploy', $state->{reaction_vars}) or warning(
 				"Environment post-deploy reaction failed!  Manual intervention may be needed."
 			);
@@ -5835,29 +5857,10 @@ sub _post_deploy {
 
 		if (!$opts{"dry-run"} && $self->has_hook('post-deploy')) {
 			# Call post-deploy hook with the pre-deploy data in case of cleanup on failure
-			$self->run_hook('post-deploy', rc => $state->{results}[1], interactive => !$noprompt, data => $state->{predeploy_data});
+			$self->run_hook('post-deploy', rc => $deploy_rc, interactive => !$noprompt, data => $state->{predeploy_data});
 		}
-		$state->{results}[0] //= '';
-		# The last five lines, or every line there is.  A director that said
-		# less than five hands a bare slice three reads past the end of the
-		# list, once for every line that is not there.
-		my @said = split(/\r?\n/, $state->{results}[0]);
-		splice(@said, 0, @said - 5) if @said > 5;
-		my $last_bits_of_output = join "\n", map {decolorize($_)} @said;
-		my $msg;
-		my $cleanup_cache = 1;
-		if ($last_bits_of_output =~ /Continue\?[^\n]*: [^\n]*[nN]o?\r?\n\s*Stopped\s*Exit code 1/sm) {
-			$msg = "User canceled deployment when prompted to continue.";
-		} elsif ($last_bits_of_output =~ /Continue\?[^\n]*:\s*Asking for confirmation:\s*  EOF\s*Exit code 1/sm) {
-			$msg = "User interrupted deployment at continue prompt.";
-		} elsif ($last_bits_of_output =~ qr{\^C$}m) {
-			# This may leave the deployment detached if pressed after the confirmation prompt, so
-			# once we have deployment recovery working, we'll need to handle this state differently.
-			$msg = "User interrupted deployment (Ctrl-C)";
-			$cleanup_cache = 0; # Don't clean up the cache, as we may want to rejoin the deployment
-		} else {
-			$msg = "Deployment failed.";
-		}
+		my $msg = $outcome{message};
+		my $cleanup_cache = $outcome{cleanup_cache};
 		$self->_create_deployment_audit_log(
 			'deploy'      => Genesis::Env::Deployment::action_failed,
 			reason        => $opts{reason},
@@ -5912,7 +5915,7 @@ sub _post_deploy {
 
 	# Reactions on success: run AFTER exodus so `genesis bosh --self` works.
 	if ($self->_reactions && !$state->{disable_reactions}) {
-		$state->{reaction_vars}{GENESIS_DEPLOY_RC} = ($state->{results}[1]);
+		$state->{reaction_vars}{GENESIS_DEPLOY_RC} = $deploy_rc;
 		$self->_process_reactions('post-deploy', $state->{reaction_vars}) or warning(
 			"Environment post-deploy reaction failed!  Manual intervention may be needed."
 		);
@@ -5931,7 +5934,7 @@ sub _post_deploy {
 	# Run post-deploy hook
 	$self->run_hook(
 		'post-deploy',
-		rc => $state->{results}[1],
+		rc => $deploy_rc,
 		data => $state->{predeploy_data},
 		interactive => !$noprompt,
 		flags => $deploy_flags,
@@ -6424,8 +6427,14 @@ sub update_deployment_exodus {
 		if ($err) {
 			push @errors, "Failed to authenticate to vault: $err";
 		} elsif (@exodus_cmds) {
-			my ($out, $rc, $err) = $self->vault->query({ redact => 1}, @exodus_cmds);
-			push @errors, "Failed to set exodus data in vault: $err" if $rc;
+			# A director's exodus holds its admin and CredHub passwords.  query()
+			# keeps the values of the set out of the trace; run() never read
+			# the `redact` option this passed before.
+			my ($out, $rc, $err) = $self->vault->query(@exodus_cmds);
+			push @errors, sprintf(
+				"Failed to set exodus data in vault: safe exited %d (%s)",
+				$rc, Genesis::failure_summary($err)
+			) if $rc;
 		}
 	} else {
 		debug("$action failed, not updating exodus in vault");
@@ -7122,8 +7131,8 @@ sub remove_secrets {
 			output {pending => 1}, "Deleting existing secrets under '#C{%s}'...", $store->base;
 			my ($out,$rc) = $store->service->query('rm', '-rf', $store->base);
 			if ($rc) {
-				my $msg = "Failed to remove secrets under '#C{%s}':\n%s";
-				return ({error => 1}, sprintf($msg, $store->base, $out));
+				my $msg = "Failed to remove secrets under '#C{%s}': safe exited %d (%s)";
+				return ({error => 1}, sprintf($msg, $store->base, $rc, Genesis::failure_summary($out)));
 			}
 			return ({success => 1}, "#G{All applicable secrets removed.}");
 		}
@@ -7190,8 +7199,8 @@ sub remove_secrets {
 		$self->secrets_plan->reset_secrets;
 
 		if ($rc) {
-			my $msg = "Failed to remove secrets under '#C{%s}':\n%s";
-			return ({error => 1}, sprintf($msg, $store->base, $out));
+			my $msg = "Failed to remove secrets under '#C{%s}': safe exited %d (%s)";
+			return ({error => 1}, sprintf($msg, $store->base, $rc, Genesis::failure_summary($out)));
 		}
 		return ({success => 1}, "#G{All applicable secrets removed.}");
 	}
@@ -7251,8 +7260,10 @@ sub bosh_logs {
 
 	if (grep {$_ =~ /^(-h|--help)$/} @extra_opts) {
 		info("\nFetching help for 'bosh logs'...\n");
-		$self->bosh->execute({interactive => 1}, "logs", "--help");
-		exit 0;
+		# Help is output the operator asked for, so it goes to stdout as bosh
+		# prints it, terminal or not, and bosh's exit status is ours.
+		my (undef, $rc) = $self->bosh->execute({interactive => 1, passthrough => 1}, "logs", "--help");
+		exit($rc // 1);
 	}
 
 	bail(
@@ -7286,7 +7297,7 @@ sub bosh_logs {
 	my ($out, $rc, $err) = $bosh->execute({interactive => 1}, "logs", @extra_opts);
 	info("");
 	if ($rc) {
-		bail("Failed to fetch logs: %s", $err);
+		bail("Failed to fetch logs: bosh exited %d", $rc);
 	}
 
 	$self->notify("extracting logs...");
@@ -7327,7 +7338,7 @@ sub bosh_logs {
 
 		my ($out, $rc, $err) = run("tar", "-zxf", $archive, "-C", $target_dir);
 		if ($rc) {
-			warning("failed to extract archive %s: %s", $file_name, $err);
+			warning("failed to extract archive %s: tar exited %d (%s)", $file_name, $rc, Genesis::failure_summary($out));
 		} else {
 			info("- extracted archive %s", $file_name);
 		}
@@ -7428,23 +7439,29 @@ sub _check_cpi_config {
 
 	# spruce exits 2 or more when it cannot compare the two configs, and its
 	# output is then the reason rather than a diff, so nothing is uploaded.
+	# A CPI config holds the IaaS credentials, and the reason can quote it,
+	# so only spruce's exit status and kinds of failure are reported.
 	if ($rc > 1) {
 		info("[[  - >>CPI config comparison #R{failed}");
 		return {
 			state => 'error',
 			fatal => 1,
 			msg   => sprintf(
-				"CPI config #m{%s} could not be compared with the one on the BOSH director:\n\n%s",
-				$cpi_name, $diff || "spruce diff exited $rc with no output"
+				"CPI config #m{%s} could not be compared with the one on the BOSH director: %s",
+				$cpi_name, Genesis::compare_failure($rc, $diff)
 			),
 		};
 	}
 
 	if ($rc) {
+		# The diff can show old and new credentials, so the log gets only how
+		# many paths differ, and the diff goes to the terminal.
 		info(
-			"[[  - >>required CPI config #m{%s} is different from the one currently on the BOSH director:\n\n%s",
-			$cpi_name, $diff
+			"[[  - >>required CPI config #m{%s} is different from the one currently on the BOSH director (%s):",
+			$cpi_name,
+			Genesis::change_counts($current_config, $cpi_config->{content}) // 'its changes could not be counted'
 		);
+		info({private => 1}, "\n%s\n", $diff);
 		return {
 			state    => 'changed',
 			fix_data => {
@@ -7564,8 +7581,8 @@ sub _fix_cpi_config {
 				result => 'error',
 				fatal  => 1,
 				msg    => sprintf(
-					"failed to upload CPI config: %s",
-					$err ? $err : $out
+					"failed to upload CPI config: bosh exited %d (%s)",
+					$rc, Genesis::failure_summary($err, $out)
 				),
 			}
 		}
@@ -8292,7 +8309,8 @@ sub _advise_stemcell_updates {
 sub _genesis_inherits {
 	my ($self,$file, @files) = @_;
 	my ($out,$rc,$err) = run({stderr => 0},'cat "$1" | spruce merge --skip-eval --go-patch --multi-doc | spruce json', $self->path($file));
-	bail "Error processing json in $file!:\n$err" if $rc;
+	bail "Error processing json in %s: spruce exited %d (%s)%s", $file, $rc, Genesis::failure_summary($err),
+		Genesis::Env::ManifestProvider::_failure_paths($err, $self->path($file)) if $rc;
 
 	# Better error handling for empty output
 	if (!$out || $out =~ /^\s*$/) {
@@ -8303,7 +8321,7 @@ sub _genesis_inherits {
 		map {load_json($_)} lines($out)
 	};
 	if ($@) {
-		bail "Failed to parse JSON from spruce output for file %s: %s\nOutput was: %s", $file, $@, $out;
+		bail "Failed to parse JSON from spruce output for file %s: %s", $file, $@ =~ s/\n.*//sr;
 	}
 
 	my @new_files;
@@ -8831,6 +8849,185 @@ sub rejoin_deployment {
 # }}}
 
 # _cleanup_and_bail - cleanup the deployment cache and bail with a message {{{
+# _deploy_outcome - how a deploy ended, from its exit code, status, and transcript {{{
+#
+# A declined prompt, an EOF at the prompt, and Ctrl-C all end bosh with a
+# failure, so the last lines of the transcript tell the first two apart.
+# Blank lines and color codes are ignored, so the classification holds
+# however bosh and the terminal laid the end of the run out.
+#
+# Whether the deploy was interrupted, and which tasks bosh started without
+# reporting how they ended, come from $status, which execute() records as
+# the command runs, so they do not rest on the terminal echoing a ^C.  A
+# deploy without a status is read from its transcript for the same facts.
+# A task with no final state may still be running on the director, so the
+# deployment cache is kept and the operator is told how to follow it.
+sub _deploy_outcome {
+	my ($self, $out, $rc, $status) = @_;
+	$status = {} unless ref($status) eq 'HASH';
+	my @lines = grep {/\S/} map {decolorize($_) =~ s/\r//gr} split(/\r?\n/, $out // '');
+	my $tail = join("\n", @lines > 5 ? @lines[-5..-1] : @lines);
+	return (kind => 'declined', message => 'User canceled deployment when prompted to continue.', cleanup_cache => 1)
+		if $tail =~ /Continue\?[^\n]*: [^\n]*[nN]o?\n\s*Stopped\s*Exit code 1/sm;
+	return (kind => 'eof', message => 'User interrupted deployment at continue prompt.', cleanup_cache => 1)
+		if $tail =~ /Continue\?[^\n]*:\s*Asking for confirmation:\s*EOF\s*Exit code 1/sm;
+
+	my @tasks;
+	if (ref($status->{tasks}) eq 'ARRAY') {
+		@tasks = grep {ref($_) eq 'HASH' && defined($_->{id}) && $_->{id} =~ /\A\d+\z/} @{$status->{tasks}};
+	} else {
+		my %state;
+		for (@lines) {
+			next unless /^Task (\d{1,12})(?: (done|error|cancelled|timeout))?\s*$/;
+			push(@tasks, $state{$1} = {id => $1}) unless $state{$1};
+			$state{$1}{state} //= $2;
+		}
+	}
+	my @open = map {$_->{id}} grep {!$_->{state}} @tasks;
+	my $exited_zero = defined($rc) && $rc =~ /\A-?\d+\z/ && $rc == 0;
+	# A zero exit is a success only when no signal was caught and no task
+	# was left open; bosh can exit zero after Ctrl-C reached Genesis.
+	my $interrupted = $status->{interrupted} || defined($status->{signal})
+		|| (!$exited_zero && $tail =~ /\^C\s*$/m);
+	return (kind => 'succeeded', message => 'Deployment succeeded.', cleanup_cache => 1)
+		if $exited_zero && !$interrupted && !@open;
+	if (@open) {
+		my ($it, $s) = @open == 1 ? ('it', '') : ('they', 's');
+		return (
+			kind => ($interrupted ? 'interrupted' : 'unfinished'),
+			message => sprintf(
+				"%s before bosh task%s %s reported how %s ended, so %s may still be running on ".
+				"the director, and the deployment cache is kept.  %s",
+				$interrupted ? 'User interrupted deployment (Ctrl-C)' : 'bosh stopped',
+				$s, join(', ', @open), $it, $it,
+				join('  ', map {sprintf("Follow task %s with `genesis %s bosh task %s`.", $_, $self->name, $_)} @open)
+			),
+			cleanup_cache => 0,
+			tasks => [@open],
+		);
+	}
+	# Ctrl-C with no task outstanding can still have reached bosh after it
+	# asked the director for one, so the deployment cache is kept for a
+	# rejoin.
+	return (kind => 'interrupted', message => 'User interrupted deployment (Ctrl-C)', cleanup_cache => 0)
+		if $interrupted;
+	return (kind => 'failed', message => 'Deployment failed.', cleanup_cache => 1);
+}
+
+# }}}
+# _deploy_log_content - what a deploy's saved output log keeps {{{
+#
+# The transcript can carry credentials, in the manifest diff of a deploy
+# run with --no-redact and in any task's error text, so the saved log is
+# built from fixed text and validated fields alone: the tasks bosh ran, the
+# times and final state it reported for each, the exit code, and the
+# outcome.
+my $BOSH_TIME = qr/[A-Z][a-z]{2} [A-Z][a-z]{2} +\d{1,2} \d\d:\d\d:\d\d [A-Z]{1,5} \d{4}/;
+sub _deploy_log_content {
+	my ($self, $out, $rc, $outcome) = @_;
+	my @log;
+	if (!defined($out)) {
+		push @log, 'No output received.';
+	} else {
+		my (%tasks, @order);
+		my $task = sub { push @order, $_[0] unless $tasks{$_[0]}; $tasks{$_[0]} ||= {} };
+		for my $line (split /\n/, decolorize($out) =~ s/\r//gr) {
+			$line =~ s/\s+\z//;
+			if ($line =~ /^Task (\d{1,12})$/) {
+				$task->($1);
+			} elsif ($line =~ /^Task (\d{1,12}) (Started|Finished) +($BOSH_TIME)$/) {
+				$task->($1)->{lc $2} = $3;
+			} elsif ($line =~ /^Task (\d{1,12}) Duration (\d{2,}:\d\d:\d\d)$/) {
+				$task->($1)->{duration} = $2;
+			} elsif ($line =~ /^Task (\d{1,12}) (done|error|cancelled|timeout)$/) {
+				$task->($1)->{state} = $2;
+			}
+		}
+		push @log, 'No bosh tasks were reported.' unless @order;
+		for my $id (@order) {
+			my $t = $tasks{$id};
+			push @log, sprintf("Task %s: %s", $id, $t->{state} // 'no final state reported');
+			push @log, sprintf("Task %s %s: %s", $id, $_, $t->{$_}) for grep {$t->{$_}} qw/started finished duration/;
+		}
+	}
+	push @log, sprintf("bosh exit code: %s", defined($rc) && $rc =~ /^\d+$/ ? $rc : 'unknown');
+	push @log, sprintf("Outcome: %s", $outcome // 'unknown');
+	push @log, '', "[Only the tasks bosh ran and how the deploy ended are kept here, since ".
+		"bosh's own output can carry credential values.]";
+	return join("\n", @log)."\n";
+}
+
+# }}}
+# _save_deploy_log - write a deploy's output log, readable by its owner {{{
+sub _save_deploy_log {
+	my ($self, $path, $out, $rc, $outcome) = @_;
+	my $content = $self->_deploy_log_content(
+		defined($out) ? decode_utf8($out) : undef, $rc, $outcome
+	);
+	my $mask = umask(077);
+	my $ok = eval { mkfile_or_fail($path, 0600, $content); 1 };
+	my $died = $@;
+	umask($mask);
+	die $died unless $ok;
+	return $path;
+}
+
+# }}}
+# _show_create_env_differences - list what a create-env redeploy changes {{{
+#
+# The manifest and vars file of a create-env director hold its own
+# credentials, and a rotated password would show as both its old and new
+# value, so the comparison never shows a value.  Any key or name in them
+# can have come from vault, so the manifest's changes are named by the
+# keys the BOSH manifest schema owns and by list positions, and the vars
+# file's are counted.
+sub _show_create_env_differences {
+	my ($self, $last_manifest, $manifest, $last_vars, $vars, $source) = @_;
+	info("\n[[  - >>comparing against the last deployed manifest...");
+
+	my $load = sub {
+		my ($file, $what) = @_;
+		return {} unless defined($file) && -f $file;
+		my ($data, $rc, $err) = load_yaml_file($file);
+		$self->_cleanup_and_bail(
+			"Failed to read the %s for comparison: spruce exited %d (%s)",
+			$what, $rc, Genesis::failure_summary($err)
+		) if $rc;
+		return $data;
+	};
+	my @changes = changed_paths(
+		$load->($last_manifest, 'last deployed manifest'), $load->($manifest, 'current manifest')
+	);
+	my $var_changes = (defined($vars) && -f $vars) ? Genesis::change_counts(
+		$load->($last_vars, 'last deployed vars file'), $load->($vars, 'current vars file')
+	) : undef;
+	undef $var_changes if ($var_changes // '') eq 'no paths changed';
+
+	if (!@changes && !defined($var_changes)) {
+		info(
+			"[[  - >>#G{no differences found between last deployed and current manifest or bosh variables.}"
+		);
+		return 1;
+	}
+	info(
+		"[[  - >>#y{found differences between last deployed and current manifest at these paths:}\n\n%s\n",
+		join("\n", map {"      $_"} @changes)
+	) if @changes;
+	info(
+		"[[  - >>#y{found differences between last deployed and current bosh variables:} %s\n",
+		$var_changes
+	) if defined($var_changes);
+	info(
+		"[[  - >>#i{Values, and names the BOSH manifest schema does not own, are not shown, since the manifest ".
+		"and variables hold the director's credentials.}"
+	);
+	warning(
+		"\n#y{NOTE}: values from vault have been redacted, so changes to them are not listed."
+	) if ($source // '') eq 'repository';
+	return 1;
+}
+
+# }}}
 sub _cleanup_and_bail {
 	my $self = shift;
 	$self->deployment_cache_cleanup;

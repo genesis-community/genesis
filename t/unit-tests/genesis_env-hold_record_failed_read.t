@@ -91,7 +91,7 @@ subtest 'a refused read is not read as no hold' => sub {
 		q{printf 'Error making API request.\n\nCode: 403. Errors:\n\n* 1 error occurred:\n\t* permission denied\n' >&2; exit 1}
 	);
 	my $record = 'unset';
-	throws_ok { $record = $env->hold_record } qr{\Q$path\E.*Code: 403}s,
+	throws_ok { $record = $env->hold_record } qr{\Q$path\E.*HTTP status 403}s,
 		'the refusal is raised, naming the hold path';
 	isnt($record, undef, 'and the environment is never answered as unheld');
 };
@@ -104,7 +104,7 @@ subtest 'an unreachable vault is not read as no hold' => sub {
 		q{printf '!! dial tcp 10.0.0.1:8200: connect: connection refused\n' >&2; exit 1}
 	);
 	my $record = 'unset';
-	throws_ok { $record = $env->hold_record } qr{\Q$path\E.*connection\s+refused}s,
+	throws_ok { $record = $env->hold_record } qr{\Q$path\E.*connection failed}s,
 		'the failure is raised, naming the hold path';
 	isnt($record, undef, 'and the environment is never answered as unheld');
 };
@@ -133,8 +133,8 @@ subtest 'a hold with every field blank is still a hold, read once' => sub {
 subtest 'a release stops on a check it cannot make, and removes nothing' => sub {
 	plan tests => 4;
 	for my $case (
-		['a refusal', q{printf 'Error making API request.\n\nCode: 403. Errors:\n\n* 1 error occurred:\n\t* permission denied\n' >&2; exit 1}, qr/Code: 403/],
-		['an outage', q{printf '!! dial tcp 10.0.0.1:8200: connect: connection refused\n' >&2; exit 1}, qr/connection\s+refused/],
+		['a refusal', q{printf 'Error making API request.\n\nCode: 403. Errors:\n\n* 1 error occurred:\n\t* permission denied\n' >&2; exit 1}, qr/HTTP status 403/],
+		['an outage', q{printf '!! dial tcp 10.0.0.1:8200: connect: connection refused\n' >&2; exit 1}, qr/connection failed/],
 	) {
 		my ($what, $body, $reason) = @$case;
 		my $env = held_env();

@@ -12,6 +12,7 @@ use Genesis::State;
 use Genesis::Term;
 
 use POSIX qw/strftime/;
+use Fcntl qw/O_WRONLY O_CREAT O_APPEND O_TRUNC/;
 use Cwd ();
 use File::Basename qw/dirname/;
 use File::Spec;
@@ -33,6 +34,7 @@ our @EXPORT = qw/
 
 sub new {
 	my ($class) = @_;
+	return $Genesis::Log::Logger if defined($Genesis::Log::Logger);
 	my $hostname =  (`type -p hostname &>/dev/null`)
 		? `hostname | cut -f 1 -d.`
 		: 'localhost';
@@ -51,8 +53,134 @@ sub new {
 			? "0.0.0-rc.0"
 			: $Genesis::VERSION #FIXME - include dirty indicator
 	}, $class);
+	$Genesis::Log::Logger->_register_env_secrets;
 	return $Genesis::Log::Logger;
 }
+
+# Secret scrubbing {{{
+#
+# Every credential Genesis loads -- a director's client secret, a CredHub
+# password, a vault token -- is registered here, and flush_logs() replaces
+# each registered value before a line is written.  Redacting each call
+# site is the first line of defence; this catches whatever a call site
+# misses.  A value shorter than $MIN_SECRET_LENGTH is still a credential,
+# but scrubbing it inside longer words would mangle the log, so it is
+# matched only where no letter or digit touches it.
+
+our $MIN_SECRET_LENGTH = 6;
+
+# Why _open_log_file last refused or failed to open a log; see there.
+our ($LOG_REFUSED, $LOG_OPEN_ERROR);
+
+# The registry belongs to the package, not the logger object, so that a
+# credential can be registered before any logger exists -- creating one
+# here would skip the terminal setup Genesis::logger does on first use --
+# and so that it outlives a logger being replaced.
+our %SECRETS;
+our $SECRET_PATTERN;  # the compiled scrub pattern, rebuilt when %SECRETS changes
+
+# Credentials a caller can hand Genesis in its environment.  Registering a
+# name here only adds scrubbing; it never makes anything visible.
+our @CREDENTIAL_ENV_VARS = qw(
+	BOSH_CLIENT_SECRET BOSH_PASSWORD
+	CREDHUB_SECRET CREDHUB_PASSWORD
+	VAULT_TOKEN VAULT_AUTH_TOKEN VAULT_PASSWORD VAULT_ROLE_ID VAULT_SECRET_ID
+	VAULT_GITHUB_TOKEN
+);
+
+# Called when a logger is created and again each time logs are flushed,
+# so a credential put in the environment after startup is caught too.
+sub _register_env_secrets {
+	my $self = shift;
+	register_secret($ENV{$_}, lc($_ =~ s/_/-/gr)) for grep {defined $ENV{$_}} @CREDENTIAL_ENV_VARS;
+	return $self;
+}
+
+# register_secret - have every log replace this value before writing it {{{
+#
+# Callable as a method or as Genesis::Log::register_secret($value, $label).
+# The label names the value in the redaction marker, so a trace still says
+# what was there without saying what it was.
+sub register_secret {
+	shift if ref($_[0]) && eval {$_[0]->isa(__PACKAGE__)};
+	shift if defined($_[0]) && !ref($_[0]) && $_[0] eq __PACKAGE__;
+	my ($value, $label) = @_;
+	return unless defined($value) && !ref($value) && length($value);
+	return if exists($SECRETS{$value}); # its forms were registered with it
+	$label = (defined($label) && length($label)) ? $label =~ s/[^\w.:\/-]+/-/gr : 'secret';
+
+	# A value can reach a log escaped as well as raw: Data::Dumper (what
+	# dump_var uses) escapes quotes and backslashes, JSON escapes those and
+	# control characters, ASCII JSON escapes anything outside ASCII, and a
+	# command line quotes it for the shell in one of three ways.  Each form
+	# is registered, so each is caught.
+	require JSON::PP;
+	my @forms = (
+		$value,
+		$value =~ s/([\\'])/\\$1/gr,
+		substr(JSON::PP->new->allow_nonref->ascii(0)->encode($value), 1, -1),
+		substr(JSON::PP->new->allow_nonref->ascii(1)->encode($value), 1, -1),
+		$value =~ s/'/'\\''/gr,
+		$value =~ s/"/"\\""/gr,
+		$value =~ s/(["\\\$`])/\\$1/gr,
+	);
+	for my $form (@forms) {
+		next if exists($SECRETS{$form});
+		$SECRETS{$form} = $label;
+		$SECRET_PATTERN = undef;
+	}
+
+	# A multi-line credential, such as a private key, can be logged a line
+	# at a time, so each line long enough to scrub safely is registered on
+	# its own.  PEM armor lines say what the value is, not what it holds.
+	if ($value =~ /\n/) {
+		register_secret($_, $label)
+			for grep {length($_) >= $MIN_SECRET_LENGTH && !/\A-----(?:BEGIN|END) [A-Z0-9 ]+-----\z/}
+			    map {s/\r\z//r} split /\n/, $value;
+	}
+	return;
+}
+
+# }}}
+# scrub - replace every registered value in a piece of text {{{
+#
+# It also replaces the userinfo of any URL, such as the user:password in
+# https://user:password@vault.example, which is a credential that need
+# not have been registered.  The authority is everything after :// up to
+# the first whitespace, /, ?, or #, and its userinfo runs to the last @
+# in it, so quotes, sub-delims, and an unescaped @ in a password are all
+# caught.  Text that only looks like an authority loses a little more
+# than it needs to, which is the safe way to be wrong.
+#
+# A URL's query and fragment are replaced as well, since a signed URL
+# carries its credential in the query and a token can ride in a fragment.
+# Each runs to the first whitespace or the first character a URL cannot
+# hold unescaped, such as a quote, an angle bracket, or the brace that
+# closes Genesis's colour markup.
+our $URL_CHARS = qr{[^\s"<>\\^`{|}]};
+sub scrub {
+	my ($self, $text) = @_;
+	return $text unless defined($text);
+	# Written whole where the operator has asked for secrets in the trace.
+	return $text if secrets_trace_asked();
+	$text =~ s{\b([A-Za-z][A-Za-z0-9+.-]*://)[^\s/?\#]*\@}{$1<redacted:url-userinfo>\@}g;
+	$text =~ s{(\b[A-Za-z][A-Za-z0-9+.-]*://(?:(?!\#)$URL_CHARS)*)\#$URL_CHARS+}{$1#<redacted:url-fragment>}g;
+	$text =~ s{(\b[A-Za-z][A-Za-z0-9+.-]*://(?:(?![?\#])$URL_CHARS)*)\?(?:(?!\#)$URL_CHARS)+}{$1?<redacted:url-query>}g;
+	return $text unless %SECRETS;
+	$SECRET_PATTERN //= do {
+		my $alternatives = join('|',
+			map {length($_) >= $MIN_SECRET_LENGTH ? quotemeta($_) : '(?<![A-Za-z0-9])'.quotemeta($_).'(?![A-Za-z0-9])'}
+			sort {length($b) <=> length($a) || $a cmp $b}
+			keys %SECRETS
+		);
+		qr/($alternatives)/;
+	};
+	$text =~ s/$SECRET_PATTERN/<redacted:$SECRETS{$1}>/g;
+	return $text;
+}
+
+# }}}
+# }}}
 
 sub configure_log {
 	my $self = shift;
@@ -120,10 +248,9 @@ sub configure_log {
 	unless ($log eq '<terminal>' || in_callback) {
 		if (($options{lifespan}//'') eq 'current') {
 			(my $file = $log) =~ s/^~/$ENV{HOME}/;
-			open my $fh, '>', $file;
-			truncate $fh, 0;
-			close $fh;
-			$self->_owner_only($file);
+			my $fh = _open_log_file($file, 'truncate');
+			close $fh if $fh;
+			$self->_refuse_log($log) if $LOG_REFUSED;
 		}
 		# TODO: time based truncation
 	}
@@ -559,7 +686,55 @@ sub apply_on_reuse {
 }
 
 # Tiny indirections so tests can stub filesystem ops.
+# _open_log_file - open a log file readable by its owner alone {{{
+#
+# A trace holds command lines, vault paths, and environment names even
+# with every credential scrubbed, so a log file is created with mode 0600
+# whatever the umask.  Every open checks the file it actually opened,
+# through its descriptor, so a file put at the same path since the last
+# write is checked too.  A file with group or other bits is narrowed to
+# 0600 through the descriptor.  If it is not a regular file, belongs to
+# another user, or keeps its group or other bits, nothing is written and
+# nothing is truncated: this returns undef and sets $LOG_REFUSED to why.
+# Any other failure to open sets $LOG_OPEN_ERROR instead.
+sub _open_log_file {
+	my ($file, $how) = @_;
+	($LOG_REFUSED, $LOG_OPEN_ERROR) = (undef, undef);
+	sysopen(my $fh, $file, O_WRONLY | O_CREAT | O_APPEND, 0600)
+		or do {$LOG_OPEN_ERROR = "$!"; return};
+	my @st = stat($fh);
+	my $problem = !@st             ? "it cannot be checked: $!"
+	            : !-f _            ? "it is not a regular file"
+	            : !_owner_ok($st[4]) ? "it is owned by another user"
+	            : undef;
+	if (!$problem && ($st[2] & 077)) {
+		_fchmod($fh, 0600);
+		my @now = stat($fh);
+		$problem = sprintf("its mode %04o could not be narrowed to 0600", $st[2] & 07777)
+			if !@now || ($now[2] & 077);
+	}
+	if ($problem) {
+		close $fh;
+		$LOG_REFUSED = $problem;
+		return;
+	}
+	_truncate($fh) if $how eq 'truncate';
+	binmode($fh, ':encoding(UTF-8)') if $how eq 'append';
+	return $fh;
+}
+
+# _refuse_log - stop writing a log that cannot be secured, and say so once
+sub _refuse_log {
+	my ($self, $log) = @_;
+	print STDERR "Genesis will not write to log $log: $LOG_REFUSED\n"
+		unless $self->{refused_logs}{$log}++;
+	return;
+}
+
+# }}}
 sub _truncate { CORE::truncate($_[0], 0) }
+sub _fchmod   { CORE::chmod($_[1], $_[0]) }
+sub _owner_ok { $_[0] == $> }
 sub _rename   { CORE::rename($_[0], $_[1]) }
 
 # Child-process safety: per-index GENESIS_ACTIVE_LOG_<N>.
@@ -819,6 +994,8 @@ sub _log {
 		show_stack => $options->{show_stack},
 		stack      => \@stack,
 		raw        => $options->{raw},
+		private    => $options->{private},
+		data       => $options->{data},
 		context    => $options->{context},
 		paragraph  => $options->{paragraph},
 
@@ -832,15 +1009,6 @@ sub _log {
 	return;
 }
 
-# _owner_only - a log file readable by its owner alone, checked once a process {{{
-sub _owner_only {
-	my ($self, $file) = @_;
-	return if $self->{owner_only}{$file}++;
-	my $mode = (stat $file)[2] // return;
-	chmod 0600, $file if $mode & 077;
-}
-
-# }}}
 # trace_log_files - file-backed logs that actually capture TRACE entries {{{
 #
 # Only these are worth directing an operator to for detail emitted via
@@ -856,12 +1024,23 @@ sub trace_log_files {
 }
 
 # }}}
+# _is_terminal - whether a handle the terminal sink writes to is a terminal {{{
+#
+# Private entries are shown only on a real terminal, so this is the one
+# place that decides it.  Tests replace it to stand in for a terminal.
+sub _is_terminal {
+	my ($fh) = @_;
+	return -t $fh ? 1 : 0;
+}
+
+# }}}
 my $flushing=0;
 sub flush_logs {
 	my $self = shift;
 	my $last_line = $#{$self->{buffer}};
 
 	return if $flushing; $flushing = 1;
+	$self->_register_env_secrets;
 
 	my ($s,$us) = gettimeofday;
 	my $ms = $s * 1000 + int($us/1000);
@@ -889,15 +1068,17 @@ sub flush_logs {
 	# Process realized logs from templates (no need to do anything here, they're already configured)
 
 	for my $log (keys %{$self->{logs}}) {
+		next if $self->{refused_logs}{$log}; # see _open_log_file
 		my $config = $self->{logs}{$log};
 		for my $line_number ($config->{next_entry}..$last_line) {
 			my (
-					$level, $ts,      $label, $colors, $emoji, $priority, $contents, $show_stack, $stack, $pending, $reset, $raw, $term_prefix, $term_style, $paragraph
+					$level, $ts,      $label, $colors, $emoji, $priority, $contents, $show_stack, $stack, $pending, $reset, $raw, $private, $term_prefix, $term_style, $paragraph
 			)	= @{@{$self->{buffer}}[$line_number]}{
-				qw/level   timestamp label   colors   emoji   priority   contents   show_stack   stack   pending   reset   raw   prefix        style        paragraph/
+				qw/level   timestamp label   colors   emoji   priority   contents   show_stack   stack   pending   reset   raw   private   prefix        style        paragraph/
 			};
 
 			next unless meets_level($config->{level},$level);
+			my $data = $self->{buffer}[$line_number]{data};
 
 			# Per-target context filtering: skip this entry for this target
 			# if its context (e.g. 'deprecation') is suppressed.  Other
@@ -981,6 +1162,29 @@ sub flush_logs {
 					$show_stack = 'full';
 					#TODO: log error without trigging another error in the log system...
 				}
+				# Scrub before wrapping: wrap() can break a value across lines,
+				# and a broken value no longer matches.  The terminal keeps its
+				# OUTPUT and INFO lines, which are where commands print what the
+				# operator asked to see.
+				$content = $self->scrub($content)
+					unless $log eq '<terminal>' && ($level eq 'OUTPUT' || $level eq 'INFO');
+				# A private entry is what an operator asked to see, such as a
+				# looked-up credential: the terminal shows it, and a log file
+				# records only that it was withheld.  Neither is withheld where
+				# the operator has asked for secrets in the trace.
+				$private = 0 if $private && secrets_trace_asked();
+				$content = sprintf("<%d bytes of output withheld from this log>", length($content))
+					if $private && $log ne '<terminal>';
+				# The terminal sink shows a private entry only when it really is
+				# a terminal.  Redirected, as in CI, it is a file or a pipe that
+				# someone keeps, so a one-line note stands in for the detail.  A
+				# data entry, which is what a command such as lookup was asked
+				# to print on stdout, still goes wherever stdout goes.
+				$content = sprintf(
+					"<%d bytes of detail withheld because this output is not a terminal>",
+					length($content)
+				) if $private && !$data && $log eq '<terminal>'
+				  && !_is_terminal($level eq 'OUTPUT' ? \*STDOUT : \*STDERR);
 				my ($pre_pad, $post_pad) = ("","");
 				($pre_pad, $content)  = $content =~ m/\A([\r\n]*)(.*)\z/s;
 				($content, $post_pad) = $content =~ m/\A(.*?)([\r\n]*)\z/s unless $pending;
@@ -1012,13 +1216,16 @@ sub flush_logs {
 				} else {
 					my $file = $log;
 					$file =~ s/^~/$ENV{HOME}/;
-					open $fh, '>>:encoding(UTF-8)', $file
-						or die "Could not open $log for writing logs: $!\n";
-					$self->_owner_only($file);
+					$fh = _open_log_file($file, 'append');
+					unless ($fh) {
+						die "Could not open $log for writing logs: $LOG_OPEN_ERROR\n" unless $LOG_REFUSED;
+						$self->_refuse_log($log);
+						last;
+					}
 
 					# Write command line as first entry if this is a new file
 					if ($ENV{GENESIS_FULL_CALL} && !$self->{command_logged}{$log} && -z $file) {
-						print $fh "Command: $ENV{GENESIS_FULL_CALL}\n\n";
+						print $fh "Command: ".$self->scrub($ENV{GENESIS_FULL_CALL})."\n\n";
 						$self->{command_logged}{$log} = 1;
 					}
 				}
@@ -1052,7 +1259,7 @@ sub flush_logs {
 
 				unless ( $show_stack eq 'none' || $show_stack eq 'invalid') {
 					for (@$stack) {
-						my $line = sprintf("#Ki{ %s:L%d%s}", $_->{file}, $_->{line}, $_->{sub} ? " (in $_->{sub})" : " (pid: $$)");
+						my $line = $self->scrub(sprintf("#Ki{ %s:L%d%s}", $_->{file}, $_->{line}, $_->{sub} ? " (in $_->{sub})" : " (pid: $$)"));
 						$out = wrap($line, $columns, $indent."#K\@{^-}");
 						print $fh csprintf("%s\n", $out);
 						last if $show_stack eq 'current';

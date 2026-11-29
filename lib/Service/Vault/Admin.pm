@@ -69,7 +69,7 @@ sub create_policy {
 	);
 
 	if ($rc) {
-		bail("Failed to create policy #C{$policy_name}: $output");
+		bail("Failed to create policy #C{$policy_name}: safe exited %d (%s)", $rc, Genesis::failure_summary($output));
 	}
 
 	info("#G{[OK]} Policy #C{$policy_name} created");
@@ -141,7 +141,7 @@ sub create_approle {
 	my ($output, $rc) = $self->vault->query('vault write', @args);
 
 	if ($rc) {
-		bail("Failed to create AppRole #C{$role_name}: $output");
+		bail("Failed to create AppRole #C{$role_name}: safe exited %d (%s)", $rc, Genesis::failure_summary($output));
 	}
 
 	info("#G{[OK]} AppRole #C{$role_name} created");
@@ -161,12 +161,14 @@ sub get_approle_credentials {
 		'vault read', '-field=role_id', "auth/approle/role/$role_name/role-id"
 	);
 	chomp($role_id) if defined $role_id;
+	Genesis::Log::register_secret($role_id, 'vault-approle-role-id');
 
 	# Generate new secret-id
 	my ($secret_id, $sid_rc) = $self->vault->query(
 		'vault write', '-field=secret_id', '-f', "auth/approle/role/$role_name/secret-id"
 	);
 	chomp($secret_id) if defined $secret_id;
+	Genesis::Log::register_secret($secret_id, 'vault-approle-secret-id');
 
 	if ($rid_rc || $sid_rc) {
 		bail("Failed to retrieve credentials for AppRole #C{$role_name}");

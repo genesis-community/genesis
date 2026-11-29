@@ -452,7 +452,9 @@ Used with the C<addon> hook. The name of the addon script to execute.
 =item C<args>
 
 Used with the C<addon> and C<runtime-config> hooks. An arrayref of
-arguments to pass to the hook.
+arguments to pass to the hook. A bash addon gets each argument exactly,
+but since an operator can pass it a credential, each one is wrapped
+before C<run> sees it, so the trace shows it only by its size.
 
 =item C<purpose>
 
@@ -608,17 +610,19 @@ the kit identity string.
 
 The Perl hook module file could not be loaded via C<require>. The four
 C<%s> placeholders are: module file path, hook name, kit identity, and
-the Perl error from C<$@>.
+where the module died, from C<Genesis::Hook::load_failure>, which never
+repeats what the module said.
 
 =item C<"Could not run '%s' hook successfully!">
 
 A Perl module hook's C<perform> method returned a false value. C<%s>
 is the hook name.
 
-=item C<"Could not create new env #C{%s} (in %s): 'new' hook exited %d">
+=item C<"Could not create new env #C{%s} (in %s): 'new' hook %s">
 
 The C<new> hook exited with a non-zero exit code. The placeholders are the
-environment name, the deployment root path, and the exit code.
+environment name, the deployment root path, and how the hook ended, as
+L</_hook_ended> describes it.
 
 =item C<"Could not create new env #C{%s} (in %s): 'new' hook did not create #M{%1$s}">
 
@@ -626,33 +630,38 @@ The C<new> hook exited successfully but did not create the expected
 C<E<lt>env-nameE<gt>.yml> file. The placeholders are the environment name
 and the deployment root path.
 
-=item C<"Could not determine which YAML files to merge: 'blueprint' hook exited with %d:">
+=item C<"Could not determine which YAML files to merge: 'blueprint' hook %s (%s)">
 
-The C<blueprint> hook exited with a non-zero exit code. C<%d> is the exit
-code, followed by the hook's stdout output.
+The C<blueprint> hook exited with a non-zero exit code. The placeholders
+are how the hook ended, as L</_hook_ended> describes it, and the kind of
+failure C<Genesis::failure_summary> finds in its stdout. The stdout itself
+is not shown, since a hook can print credential values.
 
 =item C<"Could not determine which YAML files to merge: 'blueprint' specified no files">
 
 The C<blueprint> hook succeeded but produced no output.
 
-=item C<"Could not run feature hook in kit %s:">
+=item C<"Could not run feature hook in kit %s: 'features' hook %s (%s)">
 
-The C<features> hook exited non-zero. C<%s> is the kit identity.
+The C<features> hook exited non-zero. The placeholders are the kit
+identity, how the hook ended, and the kind of failure found in its stdout,
+which is not shown.
 
-=item C<"Cannot continue with deployment: 'pre-deploy' hook for #C{%s} environment exited %d.">
+=item C<"Cannot continue with deployment: 'pre-deploy' hook for #C{%s} environment %s.">
 
-The C<pre-deploy> hook failed. The placeholders are the environment name
-and the exit code.
+The C<pre-deploy> hook failed, or it or its shell was killed by a signal.
+The placeholders are the environment name and how the hook ended.
 
-=item C<"Could not run '%s' hook successfully - exited with %d:">
+=item C<"Could not run '%s' hook successfully: it %s (%s)">
 
-A bash hook exited non-zero and produced stdout output. C<%s> is the hook
-name and C<%d> is the exit code, followed by stdout.
+A bash hook exited non-zero and produced stdout. The placeholders are the
+hook name, how it ended, and the kind of failure found in its stdout,
+which is not shown.
 
-=item C<"Could not run '%s' hook successfully - exited with %d">
+=item C<"Could not run '%s' hook successfully: it %s">
 
-A bash hook exited non-zero without stdout. C<%s> is the hook name and
-C<%d> is the exit code.
+A bash hook exited non-zero without stdout. The placeholders are the hook
+name and how it ended.
 
 =back
 
@@ -1294,6 +1303,212 @@ so that the extraction is performed only once.
 
 These methods are internal to the implementation. They may change without
 notice and should not be called directly.
+
+=head2 _xtrace_hook_file
+
+  my $traced = Genesis::Kit::_xtrace_hook_file($hook_file);
+
+Writes C<$hook_file-trace>, a copy of a Bash hook that turns on xtrace,
+when the operator sets C<GENESIS_HOOK_XTRACE>. An xtrace shows every value
+the hook handles, credentials included, so the copy sends it to the
+controlling terminal through C<BASH_XTRACEFD> and never to the hook's
+stderr, which a caller or a CI log can capture. When the hook has no
+terminal, or runs under a bash older than 4.1, the copy prints a note and
+runs untraced. C<run_hook> warns each time it runs a traced copy.
+
+B<Parameters:>
+
+=over 4
+
+=item C<$hook_file>
+
+Path to the hook script.
+
+=back
+
+B<Returns:> The path of the traced copy, or nothing when the hook is not a
+C</bin/bash> script or can't be read.
+
+B<Examples:>
+
+  # with GENESIS_HOOK_XTRACE set
+  my $traced = Genesis::Kit::_xtrace_hook_file($kit->path('hooks/info'));
+  # $traced is ".../hooks/info-trace"
+
+=head2 _show_config_failure
+
+  Genesis::Kit::_show_config_failure($died);
+
+Shows what a Perl hook module listed in C<@Genesis::Kit::CONFIG_HOOKS> died
+with. Those are the C<cloud-config>, C<cpi-config>, and C<runtime-config>
+hooks, which build configs for the director from the environment's
+credentials, so their own messages can quote them. C<run_hook> runs them
+through L</_run_config_hook_module>, which runs every step of the kit's
+code inside an C<eval> with C<$Genesis::BAIL_IS_PRIVATE> set, so a bail in
+the hook leaves the trace only its size, and then bails itself with a fixed
+message naming the hook and the kit and the kind of failure
+C<Genesis::failure_summary> finds. The message the hook died with, with its
+colors and any C<[FATAL]> prefix removed, is logged here as private detail
+at the error level, so only a terminal shows it, and it still does under
+C<--quiet>.
+
+B<Parameters:>
+
+=over 4
+
+=item C<$died>
+
+What the hook died with.
+
+=back
+
+B<Returns:> C<1> when something was shown, and nothing when the message is
+empty or blank.
+
+B<Examples:>
+
+  if (my $died = $@) {
+    _show_config_failure($died);
+    bail("Could not synthesize a config with the #C{%s} hook in kit %s (%s)",
+      $hook, $self->id, Genesis::failure_summary($died));
+  }
+
+=head2 _run_config_hook_module
+
+  my @results = $kit->_run_config_hook_module(
+    $hook, $module, $env, wantarray, %module_options
+  );
+
+Runs a Perl hook module listed in C<@Genesis::Kit::CONFIG_HOOKS> for
+C<run_hook>. The module's initializer, its C<completed> check for cached
+results, its C<perform>, and its C<results> are all kit code, and any of
+them can die with the credentials the config is built from. So all four
+run inside one C<eval> with C<$Genesis::BAIL_IS_PRIVATE> set. When any of
+them dies, L</_show_config_failure> shows what it died with as private
+detail, which only a terminal displays, and Genesis bails with
+C<"Could not synthesize a config with the #C{%s} hook in kit %s (%s)">,
+which names the hook, the kit, and the kind of failure. A caller that
+reports the exception, such as C<genesis bosh-configs>, therefore never
+gets the kit's words.
+
+B<Parameters:>
+
+=over 4
+
+=item C<$hook>
+
+The hook's name, such as C<runtime-config>.
+
+=item C<$module>
+
+The hook's Perl package.
+
+=item C<$env>
+
+The environment the hook runs for.
+
+=item C<$want>
+
+The context C<run_hook> was called in, as C<wantarray> gives it. The
+results are taken in that context.
+
+=item C<%module_options>
+
+The options the module's initializer gets, besides C<env> and C<kit>.
+
+=back
+
+B<Returns:> The module's results, in the caller's context.
+
+B<Errors:>
+
+=over 4
+
+=item C<"Could not synthesize a config with the #C{%s} hook in kit %s (%s)">
+
+A step of the module died. The placeholders are the hook name, the kit
+identity, and the kind of failure C<Genesis::failure_summary> finds.
+
+=item C<"Could not run '%s' hook successfully!">
+
+The module's C<perform> returned a false value.
+
+=back
+
+B<Examples:>
+
+  return $self->_run_config_hook_module(
+    $hook, $hook_module, $opts{env}, wantarray, %module_options
+  ) if grep {$_ eq $hook} @CONFIG_HOOKS;
+
+=head2 _show_hook_stderr
+
+  Genesis::Kit::_show_hook_stderr($hook, $err, $failed);
+
+Shows what a hook listed in C<@Genesis::Kit::CAPTURED_STDERR_HOOKS> printed
+on stderr. Those are the C<blueprint>, C<features>, C<cloud-config>, and
+C<cpi-config> hooks, which run with no terminal and whose stdout Genesis
+parses, so C<run_hook> captures their stderr in memory. It is logged as
+private detail, so a terminal shows it as printed, a redirected stderr gets
+a note that it was withheld, and no log file gets it. A failed hook's
+stderr is why it failed, so it is logged at the error level, which a
+terminal still shows under C<--quiet>, and anything else at the info
+level. The failure itself is described by C<Genesis::failure_summary> of
+both streams.
+
+B<Parameters:>
+
+=over 4
+
+=item C<$hook>
+
+The hook's name.
+
+=item C<$err>
+
+What the hook printed on stderr. Nothing is shown when it is empty or
+blank.
+
+=item C<$failed>
+
+True when the hook failed.
+
+=back
+
+B<Returns:> C<1> when something was shown, and nothing otherwise.
+
+B<Examples:>
+
+  Genesis::Kit::_show_hook_stderr('blueprint', "warning: feature x is deprecated\n");
+
+=head2 _hook_ended
+
+  my $ended = Genesis::Kit::_hook_ended($rc);
+
+Describes how a Bash hook ended, for a failure message. A status from 129
+to 159 is what a shell reports for a command killed by a signal, and what
+C<run> reports for a shell that was killed itself, so it is named as that
+signal. Any other status is given as the exit code. A hook's stdout can
+carry credential values, so failure messages use this description and
+never quote what the hook printed.
+
+B<Parameters:>
+
+=over 4
+
+=item C<$rc>
+
+The exit status C<run> returned.
+
+=back
+
+B<Returns:> A phrase such as C<exited 3>, C<ended with status 143, as it
+does when killed by signal 15>, or C<ended with no exit status>.
+
+B<Examples:>
+
+  Genesis::Kit::_hook_ended(3);    # "exited 3"
+  Genesis::Kit::_hook_ended(143);  # "ended with status 143, as it does when killed by signal 15"
 
 =head2 _deref_metadata
 

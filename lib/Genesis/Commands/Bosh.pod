@@ -51,7 +51,13 @@ Supports two modes of operation:
 =item Normal passthrough mode
 
 Executes C<bosh @bosh_args> interactively against the environment's BOSH
-director, and returns the code that command exited with.
+director, and returns the code that command exited with.  An operator can
+pass a credential as any argument, so the arguments go through
+C<Genesis::passthrough_args> with C<$Genesis::Commands::Bosh::BOSH_ARGS>.
+bosh receives each one whole. The trace shows a bosh command name only as
+the first operand, and a bosh option it knows only where an option can
+stand. Every option value and other operand is shown by its length, and
+so is every word from the first option it does not know.
 
 =item C<--connect> mode
 
@@ -239,7 +245,9 @@ in sequence.
 Fetches the full VM list from the BOSH director (C<bosh vms --json>) and
 matches it against the C<--on> filter option.  If no filter is provided, the
 command is broadcast to all VMs in the deployment.  Each matching instance is
-targeted individually via C<bosh ssh>.
+targeted individually via C<bosh ssh>, with the command after its C<-->.
+That command line can carry a credential, so bosh gets each of its words
+exactly, and the trace shows each by its size alone.
 
 Target matching rules:
 
@@ -290,10 +298,10 @@ B<Errors:>
 
 =over 4
 
-=item C<"Failed to fetch VM list: %s">
+=item C<"Failed to fetch VM list: bosh exited %d (%s)">
 
-Raised (via C<bail()>) when the C<bosh vms --json> call fails.  The C<%s>
-placeholder contains the error output from the BOSH CLI.
+Raised (via C<bail()>) when the C<bosh vms --json> call fails.  The
+placeholders are bosh's exit code and C<Genesis::failure_summary> of its stderr.
 
 =item C<"Failed to parse VM list: %s">
 
@@ -509,11 +517,14 @@ B<Examples:>
 
 Synthesizes the provided configs and uploads those that differ from, or are
 missing on, the director.  For each such config it shows the diff (or the
-whole content when the director has none) and asks for confirmation unless
+whole content when the director has none) on the terminal, logs only the
+config's identity, status, and counts of changed paths, and asks for
+confirmation unless
 C<--yes> was given; outside a controlling terminal C<--yes> is required.
 Configs that are already identical are reported and skipped.  A config
 that spruce could not compare with the director's copy is reported with
-spruce's output and never uploaded, and a runtime config in that state is
+spruce's exit status and kinds of failure, never its output, and is never
+uploaded, and a runtime config in that state is
 excluded from the C<runtime-config> hook's upload.
 
 Cloud configs are handled the way the deploy path handles them: the network
@@ -724,7 +735,10 @@ B<Examples:>
 Synthesizes the provided configs and reports, for each, whether the
 director's copy is identical, different (with the C<spruce diff> output),
 missing (with the synthesized content), or could not be compared (with
-spruce's output, reported as an error).  Honors C<--type> and C<--name>.
+spruce's exit status and kinds of failure, reported as an error).  A diff
+or a synthesized config is shown on the terminal only, and a log records
+the config's identity, status, and counts of changed paths, since a config
+can carry credentials.  Honors C<--type> and C<--name>.
 Nothing is changed on the director.  It takes no network claims lock, even
 for a director's own cloud config, so it is safe to run while a deploy
 holds the lock; the claims it reads may then be about to change.
@@ -821,6 +835,18 @@ B<Examples:>
   # Removes the runtime config without prompting
 
 =head1 INTERNAL FUNCTIONS
+
+=head2 _print_connect_exports($alias, %envs)
+
+Prints an C<export NAME='value'> line for each of the director's
+environment variables, for C<bosh --connect>. Each value is quoted with
+C<Genesis::shell_quote>, so the caller's shell reads it back as the same
+bytes, and never expands a dollar sign or runs a backtick inside it. The
+values carry the director's credentials, so they go straight to stdout,
+where the caller's C<eval> reads them, and never pass through the logger.
+The log line that follows names the variables only.
+
+B<Returns:> Nothing.
 
 Helpers shared by the C<bosh-configs> actions.  A "config record" below is
 the hash the helpers pass around: C<type>, C<name>, C<bosh> (the director
@@ -1082,8 +1108,10 @@ on it: C<unsynthesized> when C<content> is undefined, C<missing> when the
 director has no current config of that type and name, otherwise
 C<identical> or C<different> from C<spruce_diff>, or C<error> when spruce
 exits 2 or higher because it could not compare the two.  Sets C<uploaded>
-and C<diff> on the record when a comparison was made; for C<error>, C<diff>
-holds spruce's output rather than a diff.
+and C<diff> on the record when a comparison was made.  For C<error>, it
+sets C<compare_failure> to the text from C<Genesis::compare_failure>, which
+gives spruce's exit status and kinds of failure, and never keeps what
+spruce printed, since that can quote either config.
 
 B<Parameters:>
 
@@ -1103,7 +1131,45 @@ B<Examples:>
   # Returns: 'different'; $config->{diff} holds the spruce diff output
 
   _bosh_configs_status($unparseable);
-  # Returns: 'error'; $unparseable->{diff} holds spruce's error
+  # Returns: 'error'; $unparseable->{compare_failure} says how spruce failed
+
+=head2 _bosh_configs_show_change($config, $label, $missing_intro)
+
+  _bosh_configs_show_change($config, $label, 'it would be created with');
+
+Describes a config whose status is C<missing> or C<different>.  A config
+can carry credentials, such as a CPI's API key, so the log gets the
+config's label, its status, and the size of the change from
+C<Genesis::change_counts>.  The config's body, for a missing one, or its
+diff, for a different one, goes to the terminal as private output, so a
+log file records only that it was withheld.
+
+B<Parameters:>
+
+=over 4
+
+=item C<$config>
+
+A config record that C<_bosh_configs_status> has compared.
+
+=item C<$label>
+
+The config's label from C<_bosh_configs_label>.
+
+=item C<$missing_intro>
+
+The words that introduce a missing config's body, such as C<it would be
+created with>.
+
+=back
+
+B<Returns:> C<1>.
+
+B<Examples:>
+
+  _bosh_configs_show_change($config, $label, 'the synthesized config is');
+  # Logs: "runtime config x on parent is different from the director's
+  # copy (1 path changed):", and shows the diff on the terminal only
 
 =head2 _bosh_configs_status_label($config)
 
@@ -1464,9 +1530,11 @@ B<Errors:>
 
 Raised (via C<bail()>) when the lock is gone at upload time.
 
-=item C<"Failed to upload cloud config %s to BOSH director: %s\n\nContent:\n%s">
+=item C<"Failed to upload cloud config %s to BOSH director: bosh exited %d (%s)">
 
-Raised (via C<bail()>) when the bosh upload fails.
+Raised (via C<bail()>) when the bosh upload fails.  The placeholders are the
+config name, bosh's exit code, and C<Genesis::failure_summary> of what bosh printed.
+The config itself is left out, since a config can carry credentials.
 
 =item C<"Cloud config %s %s, but the network map could not be updated at %s:\n\n%s\n\n...">
 

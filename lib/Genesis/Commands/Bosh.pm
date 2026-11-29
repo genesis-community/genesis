@@ -8,6 +8,7 @@ use Genesis::State;
 use Genesis::Term;
 use Genesis::Commands;
 use Genesis::Top;
+use Service::BOSH;
 use Genesis::UI;
 use Genesis::Env::NetworkClaims;
 use JSON::PP;
@@ -21,6 +22,52 @@ use IPv4;
 # so the session is still open when the process ends and the last-resort
 # net puts the branch back instead.  The dispatcher exits with what this
 # returns, once the session is closed.
+#
+# The bosh CLI's commands and their aliases, and the options its commands
+# take, split by whether they take a value, for passthrough_args.  A word
+# is shown only in the place it can stand in: a command first among the
+# operands, an option where an option can be.  An option that is not
+# listed may take the next word as its value, so it and everything after
+# it are shown by length.
+our @BOSH_COMMANDS = qw/
+	add-blob alias-env attach-disk blobs cancel-task cancel-tasks clean-up
+	cloud-check cloud-config config configs cpi-config create-env
+	create-recovery-plan create-release curl delete-config
+	delete-deployment delete-disk delete-env delete-network delete-release
+	delete-snapshot delete-snapshots delete-stemcell delete-vm deploy
+	deployment deployments diff-config disks environment environments
+	errand errands event events export-release finalize-release
+	generate-job generate-package help ignore init-release
+	inspect-local-release inspect-local-stemcell inspect-release instances
+	interpolate locks log-in log-out logs manifest networks orphan-disk
+	orphaned-vms recover recreate releases remove-blob repack-stemcell
+	reset-release restart run-errand runtime-config scp ssh start stemcells
+	stop sync-blobs take-snapshot task tasks unignore update-cloud-config
+	update-config update-cpi-config update-resurrection
+	update-runtime-config upload-blobs upload-release upload-stemcell
+	variables vendor-package vms
+	cck cc d dep ds e env envs es is int l r rs ss t ts uc ur vars
+/;
+our $BOSH_ARGS = {
+	commands => \@BOSH_COMMANDS,
+	flags => [keys(%Service::BOSH::BOSH_FLAG_OPTIONS), qw/
+		--details --vitals --ps --failing --fix --recreate --dry-run
+		--no-redact --force --skip-drain --recreate-persistent-disks
+		--converge --no-converge --hard --soft --all -a --recent -r
+		--follow -f --agent --system --keep-alive --when-changed
+		--download-logs --auto --report --results --recursive --rebase
+		--var-errs --var-errs-unused
+	/],
+	options => [keys(%Service::BOSH::BOSH_VALUE_OPTIONS), qw/
+		-v --var --var-file --vars-file -l --vars-env --vars-store -o
+		--ops-file --canaries --max-in-flight --type --name --num --job
+		--only --dir --logs-dir --instance -c --command --opts
+		--gw-host --gw-user --gw-private-key --gw-disable --gw-socks5
+		--resolution --sha1 --version --path --state --event --task
+		--before --after --object-type --object-name --action
+	/],
+};
+
 sub bosh {
 	append_options(redact => ! -t STDOUT);
 
@@ -40,18 +87,34 @@ sub bosh {
 			);
 			return 1;
 		}
-		my %bosh_envs = $bosh->environment_variables
-			unless in_controlling_terminal;
-		for (keys %bosh_envs) {
-			(my $escaped_value = $bosh_envs{$_}||"") =~ s/"/"\\""/g;
-			output 'export %s="%s"', $_, $escaped_value;
-		}
-		info "Exported environmental variables for BOSH director %s", $bosh->{alias};
+		_print_connect_exports($bosh->{alias}, $bosh->environment_variables);
 		return 0;
 	} else {
-		my ($out, $rc) = $bosh->execute({interactive => 1, dir => $ENV{GENESIS_ORIGINATING_DIR}}, @_);
+		# The arguments come from the operator and can carry a credential, so
+		# only flags and bosh's own command names stay in view in the trace.
+		my ($out, $rc) = $bosh->execute(
+			{interactive => 1, passthrough => 1, dir => $ENV{GENESIS_ORIGINATING_DIR}},
+			Genesis::passthrough_args($BOSH_ARGS, @_)
+		);
 		return $rc;
 	}
+}
+
+# }}}
+# _print_connect_exports - print a director's exports for `eval` {{{
+#
+# The exports carry the director's credentials, so they are printed
+# straight to stdout, where the caller's `eval` reads them, and never pass
+# through the logger.  The log names the variables only.  Each value is
+# single-quoted with shell_quote, so the caller's shell takes it as one
+# literal word and never expands a dollar sign or runs a backtick in it.
+sub _print_connect_exports {
+	my ($alias, %envs) = @_;
+	for (sort keys %envs) {
+		print STDOUT "export $_=".Genesis::shell_quote($envs{$_} // '')."\n";
+	}
+	info "Exported environmental variables for BOSH director %s: %s", $alias, join(', ', sort keys %envs);
+	return;
 }
 
 # }}}
@@ -113,7 +176,7 @@ sub credhub {
 	pushd($ENV{GENESIS_ORIGINATING_DIR});
 	$env->notify(
 		"Running #C{credhub %s} against CredHub server on #M{%s} (#C{%s}):\n",
-		$cmd, $credhub->{name}, $credhub->{url}
+		$cmd, $credhub->{name}, Genesis::traced_endpoint($credhub->{url})
 	);
 	my ($out, $rc) = $credhub->execute($cmd, @args);
 	popd();
@@ -154,7 +217,7 @@ sub broadcast {
 	my $env = Genesis::Top->new('.')->load_env($env_name)->with_vault()->with_bosh();
 	my $bosh = $env->bosh;
 	my ($out,$rc, $err) = read_json_from($bosh->execute({interactive => 0}, 'vms', '--json'));
-	bail("Failed to fetch VM list: %s", $err) if $rc;
+	bail("Failed to fetch VM list: bosh exited %d (%s)", $rc, Genesis::failure_summary($err)) if $rc;
 	my @vms = ();
 	eval {
 		@vms = @{$out->{Tables}[0]{Rows}};
@@ -189,8 +252,13 @@ sub broadcast {
 		info("\n" . ('=' x terminal_width()));
 		info("#g{Broadcasting to }#C{%s}#g{...}", $target);
 		info('-' x terminal_width());
-		my ($out, $rc, $err) = $bosh->execute({interactive => 1}, 'ssh', $target, '--', @extra_args);
-		error("Failed to broadcast to %s: %s", $target, $err) if $rc;
+		# What follows -- is a command line for the instance, which can carry
+		# a credential, so each operand is traced as its size alone.
+		my ($out, $rc, $err) = $bosh->execute(
+			{interactive => 1, passthrough => 1},
+			'ssh', $target, '--', map {{redact => $_}} @extra_args
+		);
+		error("Failed to broadcast to %s: bosh exited %d", $target, $rc) if $rc;
 	}
 
 	info("\n" . ('=' x terminal_width()));
@@ -356,7 +424,7 @@ sub bosh_configs_upload {
 				if ($config->{status} eq 'error') {
 					# Excluded from the runtime-config hook's upload as well, which
 					# would otherwise upload every enabled build.
-					error("[[  - >>%s could not be compared with the director's copy:\n\n%s\n", $label, $config->{diff});
+					error("[[  - >>%s could not be compared with the director's copy: %s", $label, $config->{compare_failure});
 					push @runtime_skipped, $config->{build} if $config->{type} eq 'runtime';
 					$compare_failures++;
 					next;
@@ -371,17 +439,7 @@ sub bosh_configs_upload {
 					next;
 				}
 
-				if ($config->{status} eq 'missing') {
-					info(
-						"[[  - >>%s is #R{missing} from the director; it would be created with:\n\n%s",
-						$label, $config->{content}
-					);
-				} else {
-					info(
-						"[[  - >>%s is #Y{different} from the director's copy:\n\n%s\n",
-						$label, $config->{diff}
-					);
-				}
+				_bosh_configs_show_change($config, $label, 'it would be created with');
 
 				unless (_bosh_configs_confirm(sprintf(
 					"Upload %s config #C{%s} to #M{%s} BOSH director? [y|n]",
@@ -571,19 +629,11 @@ sub bosh_configs_compare {
 		if ($config->{status} eq 'unsynthesized') {
 			error("[[  - >>%s could not be synthesized; see the errors above.", $label);
 		} elsif ($config->{status} eq 'error') {
-			error("[[  - >>%s could not be compared with the director's copy:\n\n%s\n", $label, $config->{diff});
-		} elsif ($config->{status} eq 'missing') {
-			info(
-				"[[  - >>%s is #R{missing} from the director; the synthesized config is:\n\n%s",
-				$label, $config->{content}
-			);
+			error("[[  - >>%s could not be compared with the director's copy: %s", $label, $config->{compare_failure});
 		} elsif ($config->{status} eq 'identical') {
 			info("[[  - >>%s is #G{identical} to the director's copy.", $label);
 		} else {
-			info(
-				"[[  - >>%s is #Y{different} from the director's copy:\n\n%s\n",
-				$label, $config->{diff}
-			);
+			_bosh_configs_show_change($config, $label, 'the synthesized config is');
 		}
 	}
 	_bosh_configs_notes($notes);
@@ -868,15 +918,42 @@ sub _bosh_configs_status {
 	);
 	$config->{uploaded} = $uploaded;
 	# spruce exits 2 or more when it cannot compare the two, and its output
-	# is then the reason, not a diff.
+	# is then the reason, not a diff.  The reason can quote either config,
+	# so only its exit status and kinds of failure are kept.
 	if ($rc > 1) {
-		$config->{diff}   = $diff || "spruce diff exited $rc with no output";
+		$config->{compare_failure} = Genesis::compare_failure($rc, $diff);
 		$config->{status} = 'error';
 		return $config->{status};
 	}
 	$config->{diff}     = $diff;
 	$config->{status}   = $rc ? 'different' : 'identical';
 	return $config->{status};
+}
+
+# }}}
+# _bosh_configs_show_change - describe a missing or different config {{{
+#
+# A config can carry credentials, such as a CPI's API key, so the log gets
+# the config's identity, its status, and how many paths differ, and the
+# config or its diff goes only to the terminal, as private output.
+sub _bosh_configs_show_change {
+	my ($config, $label, $missing_intro) = @_;
+	if ($config->{status} eq 'missing') {
+		my $size = Genesis::change_counts(undef, $config->{content});
+		info(
+			"[[  - >>%s is #R{missing} from the director (%s); %s:",
+			$label, $size // 'its paths could not be counted', $missing_intro
+		);
+		info({private => 1}, "\n%s", $config->{content});
+	} else {
+		my $size = Genesis::change_counts($config->{uploaded}, $config->{content});
+		info(
+			"[[  - >>%s is #Y{different} from the director's copy (%s):",
+			$label, $size // 'its changes could not be counted'
+		);
+		info({private => 1}, "\n%s\n", $config->{diff});
+	}
+	return 1;
 }
 
 # }}}
@@ -926,7 +1003,9 @@ sub _bosh_configs_notes {
 sub _bosh_configs_print {
 	my ($config, $content, $source) = @_;
 	info("\n#Cu{%s config %s} #Ki{(%s)}", $config->{type}, $config->{name}, $source);
-	output({raw => 1}, "%s", $content);
+	# Configs can carry credentials, such as a CPI's API key, so the content
+	# goes to stdout and never to a log file.
+	output({raw => 1, private => 1, data => 1}, "%s", $content);
 	return 1;
 }
 
@@ -1069,8 +1148,8 @@ sub _bosh_configs_upload_cloud {
 	if ($rc) {
 		info "#R{failed}";
 		bail(
-			"Failed to upload cloud config %s to BOSH director: %s\n\nContent:\n%s",
-			$config->{name}, fix_wrap($err // $out // ''), $config->{content}
+			"Failed to upload cloud config %s to BOSH director: bosh exited %d (%s)",
+			$config->{name}, $rc, Genesis::failure_summary($err, $out)
 		);
 	}
 	info "#G{done}";
