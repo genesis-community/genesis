@@ -23,6 +23,18 @@ use Encode qw(decode_utf8);
 use Exporter qw/import/;
 our @EXPORT_OK = qw/redeploy_wanted deploy_redacts/;
 
+# _require_root_ca - stop unless the vault holds a certificate authority at a path
+sub _require_root_ca {
+	my ($vault, $path) = @_;
+	# How safe ended is the answer: it reports a failed check on stderr.
+	my ($out, $rc, $err) = $vault->x509_validate($path, ca => 1);
+	bail(
+		"No CA certificate found in vault under '#C{%s}': safe exited %d (%s)",
+		$path, $rc, Genesis::failure_kind($out, $err)
+	) if $rc;
+	return 1;
+}
+
 sub create {
 
 	# WARNING: never default --create-env; its absence means the operator chose nothing.
@@ -85,12 +97,8 @@ sub create {
 	}
 
 	# Check if root ca path exists if specified
-	if (get_options->{'root-ca-path'}) {
-		bail(
-			"No CA certificate found in vault under '#C{%s}'",
-			get_options->{'root-ca-path'}
-		) unless $top->vault->query('x509', 'validate', '-A', get_options->{'root-ca-path'});
-	}
+	_require_root_ca($top->vault, get_options->{'root-ca-path'})
+		if get_options->{'root-ca-path'};
 
 	# check version prereqs
 	$kit->check_prereqs() or exit 86;

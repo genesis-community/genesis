@@ -343,6 +343,7 @@ unit-tests/genesis_log-template_separators.t
 # Commands sub-area tests
 unit-tests/genesis_commands_env_reason-core.t  # deploy-driven reason and cascade
 unit-tests/genesis_commands_env-network_lock.t  # network claims lock around the deploy cloud config check
+unit-tests/genesis_commands_env-root_ca_check.t  # create stops when safe does not confirm a CA at --root-ca-path
 unit-tests/genesis_commands_env-deploy_confirm.t  # deploy questions: --yes answers, a terminal asks, a pipe stops
 unit-tests/genesis_commands_env-deploy_due_prompt.t  # the prompt beside the due-commits warning, and the ancestor that holds everything
 unit-tests/genesis_commands_env-dryrun_cloud_config_warning.t  # dry-run warnings about the director's cloud config
