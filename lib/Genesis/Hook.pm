@@ -320,9 +320,11 @@ sub bosh {
 
 sub read_json_from_bosh {
 	my ($self, @args) = @_;
-	my ($data,$rc,$err) = read_json_from($self->bosh->execute(@args, '--json'));
+	# A kit can ask bosh for anything, so what comes back is concealed.
+	my ($data,$rc,$err) = read_json_from($self->bosh->execute({output => 'conceal'}, @args, '--json'));
 	bail(
-		"Failed to read JSON from BOSH command: %s", $err
+		Genesis::failure_detail('conceal', $err),
+		"Failed to read JSON from BOSH command: bosh exited %d (%s)", $rc, Genesis::failure_kind($err)
 	) if $rc;
 	return $data->{Tables}[0]{Rows};
 }

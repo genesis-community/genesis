@@ -197,4 +197,21 @@ subtest 'the methods that take the place of commands built outside the service' 
 	unlike($r->{log}, qr{/var/vcap/jobs/x/config/secrets}, 'whose words are not traced');
 };
 
+# A kit's hook can ask bosh for anything through read_json_from_bosh, so
+# what comes back is concealed, and so is what bosh says when it fails.
+subtest 'a kit\'s bosh query is concealed, and its failure keeps bosh\'s words out of the message' => sub {
+	require Genesis::Hook;
+	my $hook = bless({__bosh => director}, 'Genesis::Hook');
+	my $r = against_bosh(sub { $hook->read_json_from_bosh('vms') }, json => '{"Tables":[{"Rows":[{"instance":"marker-row"}]}]}');
+	is_deeply(bosh_args(), [qw(vms --json)], 'the command is run with --json');
+	is_deeply($r->{got}[0], [{instance => 'marker-row'}], 'and its rows are given');
+	unlike($r->{log}, qr/marker-row/, 'which the trace does not hold');
+
+	$r = against_bosh(sub { $hook->read_json_from_bosh('vms') }, rc => 1);
+	like("$r->{error}", qr/Failed to read JSON from BOSH command: bosh exited 1/, 'a failure raises with the exit code');
+	unlike("$r->{error}".$r->{log}, qr/\Q$r->{err}\E/, 'and neither the message nor the trace holds what bosh said');
+	like(eval { $r->{error}->detail } // '', qr/\Q$r->{err}\E/, 'which is the error\'s detail');
+	is(eval { $r->{error}->data_for('detail_exposure') }, 'conceal', 'declared conceal');
+};
+
 done_testing;

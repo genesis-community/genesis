@@ -1170,9 +1170,12 @@ B<Errors:>
 
 =item *
 
-C<"Failed to read JSON from BOSH command: %s"> -- raised via C<bail()> if
-the BOSH command exits with a non-zero status. C<%s> is replaced with the
-error output.
+C<"Failed to read JSON from BOSH command: bosh exited %d (%s)"> -- raised
+via C<bail()> if the BOSH command exits with a non-zero status. The
+placeholders are the exit code and the kind of failure found in what bosh
+wrote to standard error. A kit can ask bosh for anything, so the command
+is declared C<conceal>, and what bosh wrote is the error's concealed
+detail.
 
 =back
 
