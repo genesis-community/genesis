@@ -354,6 +354,30 @@ B<Examples:>
 
     my $path = $error->data_for('path');
 
+=head2 detail
+
+    my $said = $error->detail;
+
+What the failed command itself said, where the raise kept that out of the
+message because it may quote a secret. It is the C<detail> of L</data>,
+given to C<bail> as its C<detail> option, and C<run> gives it for a command
+whose error output was declared C<conceal>.
+
+The error as a string, its L</sentence> and its L</rendered> block never
+hold it, so nothing that interpolates the error, stores it or sends it on
+receives the words. C<Genesis::show_error_detail> is what shows it: on the
+console, and not in a log file.
+
+B<Returns:> The detail, or C<undef> where the raise gave none.
+
+B<Errors:> None.
+
+B<Examples:>
+
+    eval { run({output => 'conceal', onfailure => 'Could not write'}, 'safe', 'set', $path, @pairs) };
+    my $said = Genesis::raised($@)->detail;
+    # "STDERR:\n..." , what safe printed
+
 =head2 message_or
 
     my $msg = $error->message_or($default);

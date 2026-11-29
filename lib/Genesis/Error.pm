@@ -93,6 +93,11 @@ sub exitcode { $_[0]{exitcode} }
 sub data     { $_[0]{data} }
 sub data_for { $_[0]{data}{$_[1]} }
 
+# detail - what the failed command itself said, kept out of the message {{{
+sub detail { $_[0]{data}{detail} }
+
+# }}}
+
 # message_or - the message, or what the caller gave where there is none {{{
 sub message_or {
 	return length($_[0]{msg}) ? $_[0]{msg} : $_[1];

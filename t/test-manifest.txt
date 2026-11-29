@@ -191,6 +191,7 @@ unit-tests/genesis_commands-check_version.t  # version comparison, including bui
 unit-tests/genesis_exit-codes.t  # Genesis::Exit holds the named codes, and nothing spends one as a literal
 unit-tests/genesis_error.t       # T493: a raised error reads as its text and keeps its state and its exit code
 unit-tests/genesis-bail_raised.t # T493: bail raises that error in an eval, and a re-raise exits the code the first raise set
+unit-tests/genesis_error-detail.t # a failed command's words travel as the error's detail: console, never the message or a log
 unit-tests/service_vault-read_failure_states.t # T493: a failed vault read is raised in the state that names its cause
 unit-tests/genesis_commands_env-deploy_reading.t # T493: the deploy's pre-flight asks a failed read why, and keeps its state and code
 unit-tests/genesis_ci_walk-unreadable_exit_code.t # T493: the walk records the code a failed read earns beside its reason

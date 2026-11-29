@@ -416,11 +416,17 @@ sub bail {
 	($state, $rc) = ($carried->state, $carried->exitcode)
 		if $carried && defined $carried->exitcode;
 
+	# What a failed command itself said, where that may quote a secret, is
+	# given as detail and kept out of the message.  It stays with the error,
+	# and with one that carries this one on.
+	my $detail = delete($options->{detail}) // ($carried ? $carried->detail : undef);
+
 	# It goes into this message as it was written, so its colours are made
 	# once, with this message's, and it is wrapped once with it.
 	my $msg = fix_wrap(map {raised($_) ? $_->msg : $_} @_)."\n";
 	my $error = Genesis::Error->new(
-		state => $state // 'error', exitcode => $rc, msg => $msg =~ s/\s+\z//r);
+		state => $state // 'error', exitcode => $rc, msg => $msg =~ s/\s+\z//r,
+		(defined($detail) ? (data => {detail => $detail}) : ()));
 
 	# Make sure there's a stderr log running and its level is at least fatal
 	logger->configure_log(level => "FATAL") unless (logger->is_logging("FATAL"));
@@ -442,9 +448,25 @@ sub bail {
 	# log a fatal message and exit
 	$rc = $error->exitcode // 1;
 	logger->fatal({offset=>1},$options, "\n".$msg);
+	show_error_detail($error);
 	show_cursor(); # restore cursor visibility if we hid it
 	exit $rc;
 }
+
+# show_error_detail - show what a failed command said, on the console alone {{{
+#
+# An error's detail is what the command printed, which can quote a secret.
+# It is logged as a private entry at the error level: the console gets it,
+# under --quiet too, and a log file gets a note of its size.
+sub show_error_detail {
+	my ($error) = @_;
+	my $detail = raised($error) ? $error->detail : undef;
+	return unless defined($detail) && $detail =~ /\S/;
+	logger->error({private => 1, raw => 1, offset => 1}, "%s", $detail =~ s/\s+\z//r);
+	return 1;
+}
+
+# }}}
 
 # raised - the error a caught failure is, where bail raised it {{{
 sub raised {
@@ -460,6 +482,7 @@ sub uncaught {
 	return if !defined($^S) || $^S;
 	my $raised = raised($_[0]) or return;
 	print STDERR $raised->rendered;
+	show_error_detail($raised);
 	show_cursor();
 	exit($raised->exitcode // 1);
 }
@@ -804,6 +827,21 @@ our %BOSH_CONFIG_FIELDS = map {($_ => 1)} qw(
 # the terse report is deliberate.  spruce_error_paths() can add the paths
 # of a failed merge, once they are checked against the merged files.
 sub failure_summary {
+	my $kind = failure_kind(@_);
+	# Where secrets are being traced on purpose, what the command said
+	# follows its kind.
+	my @said = map {s/\s+\z//r} grep {defined && /\S/} @_;
+	return $kind.join("\n", '', @said) if @said && secrets_traced();
+	return $kind unless $kind =~ /no known kind of failure\z/;
+	return "$kind; its own messages are withheld, since they can quote credentials";
+}
+
+# failure_kind - the kinds of failure a command's streams name, and no words {{{
+#
+# What failure_summary is made from, for a caller that sends the command's
+# own words on as an error's detail and so has nothing to say about their
+# being withheld.
+sub failure_kind {
 	my $text = join("\n", grep {defined} @_);
 	my %seen;
 	my @found = grep {!$seen{$_}++} map {$text =~ $_->[0] ? $_->[1] : ()} @FAILURE_DIAGNOSTICS;
@@ -821,32 +859,29 @@ sub failure_summary {
 	my @fields = grep {$BOSH_CONFIG_FIELDS{$_} && !$field{$_}++}
 		$text =~ /(?:Required property|Property) '([a-z][a-z0-9_]{0,63})' (?:was not specified|value )/g;
 	push @meta, sprintf("field%s %s", @fields == 1 ? '' : 's', join(', ', @fields)) if @fields;
-	# Where secrets are being traced on purpose, what the command said
-	# follows its kind.
-	my @said = map {s/\s+\z//r} grep {defined && /\S/} @_;
-	my $said = @said && secrets_traced() ? join("\n", '', @said) : '';
-	return join('; ', @found, @meta).$said if @found;
-	return join('; ', @meta, 'no known kind of failure').$said if $said;
-	return join('; ', @meta, 'no known kind of failure; its own messages are withheld, since they can quote credentials');
+	return join('; ', @found, @meta) if @found;
+	return join('; ', @meta, 'no known kind of failure');
 }
+
+# }}}
 
 # _run_failure_message - what run() bails with for a failed onfailure call {{{
 #
 # The caller's message, how the command ended, and the kinds of failure
-# its streams matched.  The streams are quoted where the command's error
-# output was declared `reveal`, or secrets are being traced on purpose;
-# where it was declared `conceal` they contribute their kind of failure and
-# nothing else.
+# its streams matched.  Where the command's error output was declared
+# `reveal` the streams are quoted in the message.  Where it was declared
+# `conceal` the message gives their kind of failure, and the streams come
+# back beside it as the detail the error is to carry.
 sub _run_failure_message {
 	my ($opts, $rc, $signal, $out, $err, $on_failure) = @_;
 	my $ended = $signal ? "killed by signal $signal" : "exited $rc";
-	my $quoted = ($on_failure // 'conceal') eq 'reveal' || secrets_traced();
-	my @concealed = $quoted ? () : grep {defined && length} ($err, $out);
-	my $kind = @concealed ? ': '.failure_summary(@concealed) : '';
-	my $msg = sprintf("#R{%s} (command %s%s)", $opts->{onfailure}, $ended, $kind);
-	$msg .= "\n\nSTDERR:\n$err" if $quoted && defined($err) && length($err);
-	$msg .= "\n\nSTDOUT:\n$out" if $quoted && defined($out) && length($out);
-	return $msg;
+	my $said = join("\n\n",
+		(defined($err) && length($err) ? "STDERR:\n$err" : ()),
+		(defined($out) && length($out) ? "STDOUT:\n$out" : ()));
+	return sprintf("#R{%s} (command %s)%s", $opts->{onfailure}, $ended, length($said) ? "\n\n$said" : '')
+		if ($on_failure // 'conceal') eq 'reveal';
+	my $kind = length($said) ? ': '.failure_kind($err, $out) : '';
+	return (sprintf("#R{%s} (command %s%s)", $opts->{onfailure}, $ended, $kind), length($said) ? $said : undef);
 }
 
 # }}}
@@ -1431,8 +1466,10 @@ qtrace("command duration: %s", pretty_duration($duration, undef,undef,'','',unde
 		}
 	}
 	if ($rc) {
-		bail({raw => 1}, "%s", _run_failure_message(\%opts, $rc, $signal, $out, $err, $on_failure))
-			if ($opts{onfailure});
+		if ($opts{onfailure}) {
+			my ($msg, $detail) = _run_failure_message(\%opts, $rc, $signal, $out, $err, $on_failure);
+			bail({raw => 1, detail => $detail}, "%s", $msg);
+		}
 		trace("command %s (rc %d)",
 			$signal ? "killed by signal $signal" : sprintf("exited with status %x", $exit_status), $rc);
 	} else {

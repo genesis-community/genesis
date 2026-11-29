@@ -107,27 +107,30 @@ subtest 'a public onfailure message keeps the public stream' => sub {
 	unlike((split /STDOUT/, $died // '')[0] // '', qr/\Q$out_secret\E/, 'the private output is not');
 };
 
-# Setting GENESIS_TRACE_SECRETS is a deliberate act, and it is how an
-# operator sees what a failed command said when its kind is not enough.
-subtest 'GENESIS_TRACE_SECRETS shows what a failed command said' => sub {
+# What a concealed command printed when it failed travels with the error as
+# its detail and is not in the message (see genesis_error-detail.t), so the
+# console can be shown it and a log file not.  Setting GENESIS_TRACE_SECRETS
+# is a deliberate act, and it is how the words get into the log as well.
+subtest 'a failed command\'s words are the error\'s detail, which GENESIS_TRACE_SECRETS logs' => sub {
 	local $ENV{GENESIS_TRACE_SECRETS} = 1;
-	my $died;
+	my ($error, $died);
 	capture_trace {
 		eval { run({stderr => 0, onfailure => 'Could not do the fake thing', speaking}, "$speak; exit 3"); 1 }
-			or $died = "$@";
+			or $error = $@;
 	};
-	like($died // '', qr/Could not do the fake thing/, 'the caller\'s message leads');
-	like($died // '', qr/STDERR:\n\Q$err_secret\E/, 'the private stderr is shown');
-	like($died // '', qr/STDOUT:\n\Q$out_secret\E/, 'and so is the private output');
+	like("$error", qr/Could not do the fake thing/, 'the caller\'s message leads');
+	unlike("$error", qr/\Q$err_secret\E|\Q$out_secret\E/, 'and quotes neither stream, switch or no switch');
+	like($error->detail // '', qr/STDERR:\n\Q$err_secret\E/, 'the stderr is in the error\'s detail');
+	like($error->detail // '', qr/STDOUT:\n\Q$out_secret\E/, 'and so is the output');
+	my ($log) = capture_trace { Genesis::show_error_detail($error) };
+	like($log, qr/\Q$err_secret\E/, 'which the switch has written to the log when the error is reported');
 
-	undef $died;
 	capture_trace {
 		eval { run({stderr => 0, redact => 1, onfailure => 'Could not do the fake thing', speaking}, "$speak; exit 3"); 1 }
-			or $died = "$@";
+			or $error = $@;
 	};
-	like($died // '', qr/\Q$err_secret\E/, 'a redacted command\'s stderr is shown as well');
+	like($error->detail // '', qr/\Q$err_secret\E/, 'a redacted command\'s stderr is in its detail as well');
 
-	undef $died;
 	capture_trace {
 		eval { read_json_from(run({stderr => 0, speaking}, "$speak; exit 2")); 1 } or $died = "$@";
 	};

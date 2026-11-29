@@ -849,6 +849,15 @@ it earns none.
 The kind of failure, one of the states L<Genesis::Error> lists: C<refused>,
 C<unreachable>, C<unread>, C<invalid>, or C<error>, which is the default.
 
+=item C<detail>
+
+What a failed command itself said, where that may quote a secret and so is
+kept out of the message. It stays with the error as its C<detail>, and
+with one that carries this error on by taking it as an argument. The error
+as a string never holds it. When the failure is reported, by this C<bail>
+outside an C<eval> or by L</uncaught>, L</show_error_detail> prints it
+after the message: on the console, and not in a log file.
+
 =item C<offset>
 
 Stack-frame offset used when reporting the call site. Defaults to 0.
@@ -927,8 +936,9 @@ B<Examples:>
 A C<__DIE__> handler for the top of a program. An error C<bail> raised
 inside an C<eval>, caught, and raised again with C<die> where nothing is
 left to catch it, would leave as any uncaught C<die> does, with whatever
-status perl makes of it. This prints the error's C<rendered> block and exits
-with the code it names, or with 1 where it names none.
+status perl makes of it. This prints the error's C<rendered> block, then its
+detail through L</show_error_detail> where it carries one, and exits with
+the code it names, or with 1 where it names none.
 
 It does nothing inside an C<eval>, where something is there to catch the
 error, and nothing for a failure that is not one of these, which dies as
@@ -955,6 +965,47 @@ B<Examples:>
     eval { bail({state => 'refused'}, "Could not read the record") };
     die $@;
     # prints the message once and exits Genesis::Exit::NOPERM
+
+=head2 show_error_detail
+
+    show_error_detail($@);
+
+Shows what a failed command itself said, for an error that carries it as
+its detail. A command's own words can quote a secret, so where its error
+output was declared C<conceal> they are kept out of the failure's message
+and travel with the error. This logs them as a private entry at the error
+level: the console gets them, terminal or pipeline, and under C<--quiet>
+too; a log file gets a note of their size; and registered credentials are
+scrubbed from them as from any entry. C<GENESIS_TRACE_SECRETS> writes them
+to the log files as well.
+
+C<bail> calls it when it reports a failure and exits, and L</uncaught> does
+for an error nothing caught. A caller that catches an error and reports it
+in its own words calls it after its message, or the operator is not shown
+why the command failed.
+
+B<Parameters:>
+
+=over 4
+
+=item C<$error>
+
+The caught error, normally C<$@>.
+
+=back
+
+B<Returns:> 1 where it showed a detail. Nothing where C<$error> is not an
+error C<bail> raised, or carries no detail, or only blank space.
+
+B<Errors:> None.
+
+B<Examples:>
+
+    eval { $vault->write($path, %pairs) };
+    if (my $error = raised($@)) {
+        error("Could not store the credentials: %s", $error);
+        show_error_detail($error);
+    }
 
 =head2 bug
 
@@ -1725,6 +1776,36 @@ B<Examples:>
 
   Genesis::traced_arg({redact => 'password=abcdef', prefix => 'password='});
   # Returns: 'password=<redacted:6 bytes>'
+
+=head2 failure_kind
+
+  my $kind = Genesis::failure_kind($out, $err);
+
+Names the kinds of failure a command's output and stderr match, and repeats
+none of their words: the fixed descriptions of
+C<@Genesis::FAILURE_DIAGNOSTICS>, then a bosh task, an HTTP status, the
+director's error code and the config fields it named, as
+L</failure_summary> describes them. Where nothing matched it answers
+C<no known kind of failure>.
+
+It is what C<failure_summary> is made from. Use it where the command's own
+words are sent on as an error's detail, so the message has no need to say
+anything was withheld: C<run> does for a call whose error output was
+declared C<conceal>.
+
+B<Parameters:> C<@texts>, the command's streams; undefined ones are skipped.
+
+B<Returns:> A string.
+
+B<Errors:> None.
+
+B<Examples:>
+
+  Genesis::failure_kind('', "Error: permission denied on secret/x:password=abc");
+  # Returns: 'permission denied'
+
+  Genesis::failure_kind("something nobody has seen before");
+  # Returns: 'no known kind of failure'
 
 =head2 failure_summary
 
@@ -4525,16 +4606,26 @@ B<Examples:>
 
 =head2 _run_failure_message
 
-    my $msg = _run_failure_message(\%opts, $rc, $signal, $out, $err, $on_failure);
+    my ($msg, $detail) = _run_failure_message(\%opts, $rc, $signal, $out, $err, $on_failure);
 
-Builds the message C<run> bails with when a command given C<onfailure>
-fails. It holds the caller's message and how the command ended, as
-C<exited N> or C<killed by signal N>. Where C<$on_failure> is C<reveal>,
-or C<GENESIS_TRACE_SECRETS> is set, both streams are appended as they were
-printed. Otherwise the message adds C<failure_summary> of the streams and
-none of their text.
+Builds what C<run> bails with when a command given C<onfailure> fails. The
+message holds the caller's words and how the command ended, as C<exited N>
+or C<killed by signal N>. Where C<$on_failure> is C<reveal>, both streams
+are appended to it as they were printed, under C<STDERR:> and C<STDOUT:>.
+Where it is C<conceal>, the message adds L</failure_kind> of the streams
+and none of their text, and the streams come back as C<$detail>, laid out
+the same way, for the error to carry.
 
-B<Returns:> The message string.
+B<Returns:> A list of the message and, for a concealed failure that printed
+anything, the detail.
+
+B<Errors:> None.
+
+B<Examples:>
+
+    my ($msg, $detail) = _run_failure_message({onfailure => 'Could not list'}, 2, 0, '', "denied\n", 'conceal');
+    # $msg:    '#R{Could not list} (command exited 2: permission denied)'
+    # $detail: "STDERR:\ndenied\n"
 
 =head2 _declared_exposure
 
