@@ -1,8 +1,10 @@
 #!/usr/bin/env perl
 # What safe prints when a read, a write, or a request fails can quote any
 # value in vault, and so can a YAML parser that could not read what safe
-# printed.  Each of these failures is described by how safe ended, the
-# kind of failure it reported, and the HTTP status, never by the text.
+# printed.  The message of each of these failures gives how safe ended, the
+# kind of failure it reported, and the HTTP status, never the text.  The
+# text travels with the error as its detail, concealed or revealed as the
+# method that built the command declares.
 use strict;
 use warnings;
 
@@ -68,26 +70,52 @@ subtest 'a lenient read logs no part of what safe said' => sub {
 	unlike($log.$err, qr/\Q$secret\E/, 'without anything safe printed');
 };
 
-subtest 'a failed clear is described without what safe said' => sub {
-	my $secret = fake_secret('clear');
-	local $ENV{FAKE_OUT} = "removing $secret";
-	local $ENV{FAKE_ERR} = "!! permission denied $secret";
+# A clear and a change of target hand safe no secret: a path, a name.  The
+# method that builds each declares its error output `reveal`, so what safe
+# said travels with the error as its detail and is logged as any entry is.
+# The message itself still gives the exit code and the kind alone.
+subtest 'a failed clear carries what safe said as its detail' => sub {
+	my $said = fake_secret('clear');
+	local $ENV{FAKE_OUT} = "removing $said";
+	local $ENV{FAKE_ERR} = "!! permission denied $said";
 	local $ENV{FAKE_RC} = 2;
 	my $error;
 	my ($log, $err) = capture_trace { eval { $vault->clear('secret/fake', 1) }; $error = $@ };
 	like(first_line($error), qr/Could not clear secret\/fake in vault at https:\/\/10\.0\.0\.5: safe exited 2 \(permission denied\)/,
 		'the error gives the exit code and the kind of failure');
-	unlike($error.$log.$err, qr/\Q$secret\E/, 'and nothing safe printed');
+	unlike("$error", qr/\Q$said\E/, 'and its message holds none of safe\'s words');
+	like($error->detail, qr/permission denied \Q$said\E/, 'which are its detail');
+	is($error->data_for('detail_exposure'), 'reveal', 'declared reveal, safe having been handed no secret');
+	like($log, qr/\Q$said\E/, 'so the trace has what safe printed');
 };
 
-subtest 'a failed default target is described without what safe said' => sub {
-	my $secret = fake_secret('target');
-	local $ENV{FAKE_ERR} = "!! could not find target $secret";
+subtest 'a failed default target carries what safe said as its detail' => sub {
+	my $said = fake_secret('target');
+	local $ENV{FAKE_ERR} = "!! could not find target $said";
 	local $ENV{FAKE_RC} = 1;
 	my $error;
 	my ($log, $err) = capture_trace { eval { Service::Vault->set_default($vault) }; $error = $@ };
 	like(first_line($error), qr/Could not set default vault to fake: safe exited 1/, 'the error gives the exit code');
-	unlike($error.$log.$err, qr/\Q$secret\E/, 'and nothing safe printed');
+	unlike("$error", qr/\Q$said\E/, 'and its message holds none of safe\'s words');
+	like($error->detail, qr/could not find target \Q$said\E/, 'which are its detail');
+	is($error->data_for('detail_exposure'), 'reveal', 'declared reveal');
+};
+
+# A write hands safe the values, and safe echoes them when it succeeds and
+# can quote them when it fails, so both are concealed: the words are the
+# error's detail, the console's alone, and no log holds them.
+subtest 'a failed write conceals what safe said' => sub {
+	my $said = fake_secret('write');
+	local $ENV{FAKE_OUT} = "password: $said";
+	local $ENV{FAKE_ERR} = "!! permission denied writing $said";
+	local $ENV{FAKE_RC} = 2;
+	my $error;
+	my ($log, $err) = capture_trace { eval { $vault->_write_batch('secret/fake', ["password=$said"], {}) }; $error = $@ };
+	like(first_line($error), qr/Could not write secret\/fake to vault at https:\/\/10\.0\.0\.5: safe exited 2 \(permission denied\)/,
+		'the error gives the exit code and the kind of failure');
+	unlike("$error".$log.$err, qr/\Q$said\E/, 'and neither the message nor any log holds safe\'s words');
+	like($error->detail, qr/permission denied writing \Q$said\E/, 'which are its detail');
+	is($error->data_for('detail_exposure'), 'conceal', 'declared conceal');
 };
 
 # Upstream's two rows on _kv_curl are not here: the direct KV requests went

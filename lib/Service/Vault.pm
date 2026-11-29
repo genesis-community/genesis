@@ -84,7 +84,7 @@ sub strongbox_intent {
 sub all_vaults {
 	my @available_vaults;
 	my @targets = sort {$a->{name} cmp $b->{name}} @{
-		read_json_from(run({env => {VAULT_ADDR => undef, SAFE_TARGET => undef}}, "safe targets --json"))
+		read_json_from(run({output => 'reveal', env => {VAULT_ADDR => undef, SAFE_TARGET => undef}}, "safe targets --json"))
 	};
 	require Service::Vault::Local;
 	require Service::Vault::Remote;
@@ -133,7 +133,7 @@ sub find_by_target {
 sub default {
 	my ($class,$refresh) = @_;
 	unless ($default_vault && !$refresh) {
-		my $json = read_json_from(run({env => {VAULT_ADDR => "", SAFE_TARGET => ""}},"safe target --json"));
+		my $json = read_json_from(run({output => 'reveal', env => {VAULT_ADDR => "", SAFE_TARGET => ""}},"safe target --json"));
 		$default_vault = (Service::Vault->find(name => $json->{name}))[0];
 	}
 	return $default_vault;
@@ -173,10 +173,11 @@ sub target {
 # set_default - set the default vault (targeted by system) {{{
 sub set_default {
 	my ($class, $vault) = @_;
-	my ($out, $rc, $err) = run({env => {VAULT_ADDR => "", SAFE_TARGET => ""}},"safe", "target", $vault->name);
+	my ($out, $rc, $err) = run({output => 'reveal', env => {VAULT_ADDR => "", SAFE_TARGET => ""}},"safe", "target", $vault->name);
 	bail(
+		Genesis::failure_detail('reveal', $out, $err),
 		"Could not set default vault to #C{%s}: safe exited %d (%s)",
-		$vault->name, $rc, Genesis::failure_summary($out, $err)
+		$vault->name, $rc, Genesis::failure_kind($out, $err)
 	) unless $rc == 0;
 	return $vault;
 }
@@ -433,7 +434,7 @@ sub authenticated {
 	my $self = shift;
 	delete($self->{_env}); # Force a fresh token retrieval
 	return unless $self->token;
-	my ($auth,$rc,$err) = read_json_from($self->query({stderr => '/dev/null'},'safe auth status --json'));
+	my ($auth,$rc,$err) = read_json_from($self->query({output => 'reveal', stderr => '/dev/null'},'safe auth status --json'));
 	return $rc == 0 && $auth->{valid};
 }
 
@@ -445,7 +446,7 @@ sub initialized {
 	# A probe, not a read: whether this vault answers for a handshake at all
 	# is the question, so a check that fails is the answer no, and has, which
 	# raises on one, is not what is asked.
-	my $probe = sub {$self->query({passfail => 1}, 'exists', $_[0] =~ s/\/{2,}/\//gr)};
+	my $probe = sub {$self->query({output => 'reveal', passfail => 1}, 'exists', $_[0] =~ s/\/{2,}/\//gr)};
 	$probe->($secrets_mount.'handshake') || ($secrets_mount ne '/secret/' && $probe->('/secret/handshake'))
 }
 
@@ -744,7 +745,7 @@ sub get_path_strict {
 	$path =~ s{(^/*|/*$)}{}; # Trim preceeding and trailing / as safe doesn't honour it
 	# When safe exited cleanly, only an unparseable payload is an error.
 	my ($data,$rc,$err) = read_json_from(
-		$self->query({stderr => 0, exact => 1}, 'export', $path)
+		$self->query({output => 'conceal', stderr => 0, exact => 1}, 'export', $path)
 	);
 	if ($rc || $err) {
 		my ($reason) = $rc ? read_failure($rc, $err) : ($err);
@@ -853,8 +854,8 @@ sub read_flattened_secret {
 	# newline of a literal block that ends the output, and it reports a safe
 	# killed by a signal rather than reading what it printed as finished.
 	my $start = gettimeofday();
-	my ($yaml,$rc,$err) = $self->query({stderr => 0, exact => 1}, 'get', $arg);
-	my $values;
+	my ($yaml,$rc,$err) = $self->query({output => 'conceal', stderr => 0, exact => 1}, 'get', $arg);
+	my ($values, $said);
 	unless ($rc) {
 		if (defined($yaml) && length($yaml)) {
 			my ($json, $yrc, $yerr) = eval {load_yaml($yaml)};
@@ -1055,10 +1056,11 @@ sub _write_batch {
 
 	# What safe prints on a failed write can echo the pairs it was given,
 	# so the error reports the exit status and a safe diagnostic only.
-	my ($out,$rc,$err) = $self->query('set', $path, @$batch);
+	my ($out,$rc,$err) = $self->query({output => 'conceal'}, 'set', $path, @$batch);
 	bail(
+		Genesis::failure_detail('conceal', $out, $err),
 		"Could not write #C{%s} to vault at #M{%s}: safe exited %d (%s)",
-		$path,$self->endpoint,$rc,Genesis::failure_summary($out,$err)
+		$path,$self->endpoint,$rc,Genesis::failure_kind($out,$err)
 	) unless $rc == 0;
 
 	# Confirm everything written so far, not just this batch: a batch that
@@ -1174,7 +1176,7 @@ sub clear {
 	my ($out,$rc,$err) = ('',0,'');
 	if ($recursive) {
 		debug("Clearing #C{%s} and all subpaths in vault at #M{%s}", $path, $self->endpoint);
-		($out,$rc,$err) = $self->query('rm', '-rf', $path);
+		($out,$rc,$err) = $self->query({output => 'reveal'}, 'rm', '-rf', $path);
 	} elsif (!$self->has($path)) {
 		debug("Path #C{%s} does not exist in vault at #M{%s} - no need to clear", $path, $self->endpoint);
 		# A stale read can call a path absent while its keys are still there
@@ -1183,11 +1185,12 @@ sub clear {
 		return;
 	} else {
 		debug("Clearing #C{%s} in vault at #M{%s}", $path, $self->endpoint);
-		($out,$rc,$err) = $self->query('rm', '-f', $path);
+		($out,$rc,$err) = $self->query({output => 'reveal'}, 'rm', '-f', $path);
 	}
 	bail(
+		Genesis::failure_detail('reveal', $out, $err),
 		"Could not clear #C{%s} in vault at #M{%s}: safe exited %d (%s)",
-		$path, $self->endpoint, $rc, Genesis::failure_summary($out, $err)
+		$path, $self->endpoint, $rc, Genesis::failure_kind($out, $err)
 	) unless $rc == 0;
 	$self->_confirm_cleared($path);
 	return 1;
@@ -1261,11 +1264,11 @@ sub paths {
 	# TODO: Once safe stops returning invalid pathts, the following will work:
 	# return lines($self->query('paths', @prefixes));
 	# instead, we have to do this less efficient routine
-	return lines($self->query('paths')) unless scalar(@prefixes);
+	return lines($self->query({output => 'reveal'}, 'paths')) unless scalar(@prefixes);
 
 	my @all_paths=();
 	for my $prefix (@prefixes) {
-		my @paths = lines($self->query('paths', $prefix));
+		my @paths = lines($self->query({output => 'reveal'}, 'paths', $prefix));
 		if (scalar(@paths) == 1 && $paths[0] eq $prefix) {
 			next unless $self->has($prefix);
 		}
@@ -1278,11 +1281,11 @@ sub paths {
 # keys - return all path:key pairs under the given prefixes (or all if no prefix given) {{{
 sub keys {
 	my ($self, @prefixes) = @_;
-	return lines($self->query('paths','--keys')) unless scalar(@prefixes);
+	return lines($self->query({output => 'reveal'}, 'paths','--keys')) unless scalar(@prefixes);
 
 	my @all_paths=();
 	for my $prefix (@prefixes) {
-		my @paths = lines($self->query('paths', '--keys', $prefix));
+		my @paths = lines($self->query({output => 'reveal'}, 'paths', '--keys', $prefix));
 		next if (scalar(@paths) == 1 && $paths[0] eq $prefix);
 		push(@all_paths, @paths);
 	}
@@ -1302,7 +1305,7 @@ sub status {
 	my $status = tcp_listening($ip,$port);
 	return "unreachable - $status" unless $status eq 'ok';
 
-	my ($out,$rc) = $self->query({stderr => "&1"}, "vault", "status");
+	my ($out,$rc) = $self->query({output => 'reveal', stderr => "&1"}, "vault", "status");
 	if ($rc != 0) {
 		if ($out =~ /More than one target for Vault at '(.*)'/) {
 			return "ambiguous - multiple targets for $1";
@@ -1338,7 +1341,7 @@ sub max_json_string_value_length {
 	# (request_id, data, ...) is preserved, so the actual content lives
 	# at $decoded->{data}->...
 	my ($out, $rc, $err) = $self->query(
-		{stderr => 0},
+		{output => 'reveal', stderr => 0},
 		'curl', '--data-only', '/sys/config/state/sanitized'
 	);
 	if ($rc == 0 && defined($out) && length($out)) {
@@ -1376,7 +1379,7 @@ sub needs_write_confirmation {
 	# ha_enabled decides it, never is_self: leadership fails over, and the
 	# target is usually a load balancer fronting more than one node.
 	my ($out, $rc, $err) = $self->query(
-		{stderr => 0},
+		{output => 'reveal', stderr => 0},
 		'curl', '--data-only', '/sys/leader'
 	);
 	if ($rc == 0 && defined($out) && length($out)) {
@@ -1402,7 +1405,10 @@ sub needs_write_confirmation {
 sub token_info {
 	my $self = shift;
 	# The lookup returns the token itself as its id.
-	my ($out,$rc, $err) = $self->query('vault', 'token', 'lookup', '-format=json');
+	my ($out,$rc, $err) = $self->query(
+		{on_success => 'conceal', on_failure => 'reveal'},
+		'vault', 'token', 'lookup', '-format=json'
+	);
 	return read_json_from($out) if $rc == 0;
 	debug(
 		"#R{[ERROR]} Could not get token information from vault at #M{%s}",
@@ -1426,6 +1432,7 @@ sub env {
 		# The output holds the vault token, so it stays out of the trace.
 		$self->{_env} = read_json_from(
 			run({
+					on_success => 'conceal', on_failure => 'reveal',
 					stderr =>'/dev/null',
 					env => {SAFE_TARGET => $self->ref }
 				},'safe', 'env', '--json')
@@ -1550,7 +1557,9 @@ sub unseal {
 	my ($out, $rc, $err);
 	my ($tries, $max_tries) = (0, 3);
 	while ($tries++ < $max_tries) {
-		($out, $rc, $err) = $self->query({stdin => $keys_input}, 'unseal');
+		($out, $rc, $err) = $self->query(
+			{on_success => 'reveal', on_failure => 'conceal', stdin => $keys_input}, 'unseal'
+		);
 		if (($rc == 0) || ($out =~ /Vault is already unsealed/)) {
 			# A success here may only cover one node.  The caller checks
 			# status next, which also sees only that node, so nothing
@@ -1847,7 +1856,11 @@ sub _node_request {
 	);
 	push @args, '-k' unless $self->verify;
 
+	# A request that carries a payload is handed the unseal keys on its
+	# input, so what it prints on failing is concealed.
 	my $opts = {
+		on_success => 'reveal',
+		on_failure => defined($payload) ? 'conceal' : 'reveal',
 		stderr => 0,
 		env => {CURL_HOME => undef, SSLKEYLOGFILE => undef},
 	};

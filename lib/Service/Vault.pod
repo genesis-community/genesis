@@ -457,8 +457,9 @@ B<Errors:>
 
 Dies with C<"Could not set default vault to #C{%s}: safe exited %d (%s)"> if
 the C<safe target> command fails. The placeholders are the vault name, the
-exit code, and the kind of failure C<Genesis::failure_summary> finds in what
-safe printed, which is not shown.
+exit code, and the kind of failure C<Genesis::failure_kind> finds in what
+safe printed. The command is handed no secret, so what safe printed is the
+error's detail, declared C<reveal>.
 
 B<Examples:>
 
@@ -940,12 +941,13 @@ those that name paths, keys, and sizes are shown by their length, keeping
 the command words, the flags that cannot be an option's value, and the key
 of each C<key=value> in view. See C<_private_query_args>.
 
-What safe prints can be any secret in vault, so a query is private by
-default, as every C<run> is, so the trace shows a byte count in place of
-either stream. A caller that needs a stream traced, which is only for
-output that provably holds no secret, passes C<public_output =E<gt> 1> or
-C<public_stderr =E<gt> 1>. The streams are returned to the caller either
-way.
+C<query> runs whatever it is handed and cannot know what that prints, so
+the method that assembles the command declares it, with C<run>'s
+C<output>, C<on_success>, and C<on_failure> options, each C<reveal> or
+C<conceal>. A command that reads values, or is handed one, is declared
+C<conceal> for the outcome that can print it, and the trace then shows a
+byte count in place of the stream. The streams are returned to the caller
+either way.
 
 B<Parameters:>
 
@@ -953,9 +955,10 @@ B<Parameters:>
 
 =item \%opts
 
-Optional hash reference of options passed to the C<run> helper. The C<env>
-key may be provided to supply additional environment variables, though
-C<SAFE_TARGET> and C<DEBUG> are always overridden.
+Optional hash reference of options passed to the C<run> helper, the
+declaration of exposure among them. The C<env> key may be provided to
+supply additional environment variables, though C<SAFE_TARGET> and
+C<DEBUG> are always overridden.
 
 =item @cmd
 
@@ -968,11 +971,11 @@ B<Returns:> A three-element list C<($output, $exit_code, $stderr)>.
 
 B<Examples:>
 
-  my ($out, $rc) = $vault->query('get', 'secret/myapp:password');
+  my ($out, $rc) = $vault->query({output => 'conceal'}, 'get', 'secret/myapp:password');
   die "Failed" unless $rc == 0;
 
   # With options
-  my $exists = $vault->query({passfail => 1}, 'exists', 'secret/myapp');
+  my $exists = $vault->query({output => 'reveal', passfail => 1}, 'exists', 'secret/myapp');
   # Returns: 1 when the path exists, '' when it does not
 
 =head2 get
@@ -1751,7 +1754,9 @@ B<Errors:>
 
 Dies with C<"Could not clear #C{%s} in vault at #M{%s}: safe exited %d (%s)">
 if the removal fails. The placeholders are the path, the vault URL, the exit
-code, and the kind of failure found in what safe printed, which is not shown.
+code, and the kind of failure found in what safe printed. A removal is
+handed no secret, so what safe printed is the error's detail, declared
+C<reveal>.
 
 May also die from the read-back confirmation; see L</_confirm_cleared>.
 
@@ -2136,6 +2141,10 @@ structure mirrors the Vault API response (e.g. C<$info-E<gt>{data}{meta}{usernam
 
 Returns an empty hash reference C<{}> if the lookup fails.
 
+The lookup returns the token itself as its id, so its output is declared
+C<conceal>. It is handed no secret as an argument, so what it prints on
+failing is declared C<reveal>.
+
 B<Returns:> A hash reference.
 
 B<Examples:>
@@ -2170,6 +2179,9 @@ the C<run> helper.
 
 The result is cached on the object after the first call. The cache is
 cleared by C<authenticated> to force a fresh token check.
+
+What C<safe env> prints holds the token, so its output is declared
+C<conceal>, and what it prints on failing C<reveal>.
 
 B<Returns:> A hash reference with keys such as C<VAULT_ADDR>,
 C<VAULT_TOKEN>, C<VAULT_SKIP_VERIFY>, and C<SAFE_TARGET>.
@@ -2386,7 +2398,8 @@ B<Examples:>
   # Returns: ($output, 0, '') on success
 
 B<Security note:> The keys reach C<safe> on stdin, and never as an argument.
-C<safe>'s output and stderr are kept out of the trace, a failed attempt is
+What C<safe> prints on unsealing is declared C<reveal>, and what it prints
+on failing, which can echo a key, C<conceal>. A failed attempt is
 traced by address only, and any key that C<safe> echoes is replaced with
 C<E<lt>redactedE<gt>> in both C<$output> and C<$error> before either is
 returned. The keys stay at C<E<lt>secrets_mountE<gt>vault/seal/keys> for anyone
@@ -2591,7 +2604,9 @@ reaches the node rather than itself.
 C<-q> comes first, so curl reads no configuration file that could add a trace
 or a key log, and C<CURL_HOME> and C<SSLKEYLOGFILE> are cleared for the same
 reason. A C<$payload> is encoded as JSON and handed to curl on stdin. It never
-appears among curl's arguments, and the reply is kept out of the trace.
+appears among curl's arguments. The reply to a C<sys> request holds no
+secret and is declared C<reveal>; what curl prints on failing is declared
+C<conceal> when the request carried a payload, and C<reveal> otherwise.
 
 B<Parameters:>
 
@@ -2937,9 +2952,11 @@ C<_write_pairs> call, and the confirmation checks that whole accumulation
 rather than just this batch -- a batch that merged into a stale base drops
 its predecessors, not itself, so checking only the newest would not notice.
 
-If safe fails, this bails with the path, safe's exit status, and
-C<Genesis::failure_summary> of what it printed, never the output itself,
-which can echo the pairs it was given.
+C<safe set> echoes the pairs it wrote and can quote them when it fails, so
+both outcomes are declared C<conceal>. If safe fails, this bails with the
+path, safe's exit status, and C<Genesis::failure_kind> of what it printed.
+The output itself is the error's detail, which the console shows and no
+log file holds.
 
 B<Parameters:>
 
