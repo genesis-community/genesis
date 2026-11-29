@@ -66,17 +66,13 @@ sub create {
 	push(@cmd, '-n', $opts{namespace}) if $opts{namespace};
 	push(@cmd, $strongbox ? '--strongbox' : '--no-strongbox')
 		if defined($strongbox);
-	# A target is a name and an address, and safe is handed no secret unless
-	# the URL carries a username and password, which safe can quote back
-	# when it fails.
-	my $on_failure = $shown eq $url ? 'reveal' : 'conceal';
-	my ($out,$rc,$err) = run(
-		{on_success => 'reveal', on_failure => $on_failure, stderr => 0, env => {VAULT_ADDR => "", SAFE_TARGET => ""}},
-		@cmd
-	);
+	# A target is a name and an address.  A URL can carry a username and
+	# password, and the logger strikes those from every URL it writes, so
+	# what safe says is revealed and nothing is concealed whole.
+	my ($out,$rc,$err) = run({output => 'reveal', stderr => 0, env => {VAULT_ADDR => "", SAFE_TARGET => ""}}, @cmd);
 	run({output => 'reveal'}, 'safe','target',$default->{name}) if $default; # restore original system target if there was one
 	bail(
-		Genesis::failure_detail($on_failure, $out, $err),
+		Genesis::failure_detail('reveal', $out, $err),
 		"Could not create new Safe target #C{%s} pointing at #M{%s}: safe exited %d (%s)",
 		$name, $shown, $rc, Genesis::failure_kind($out, $err)
 	) if $rc;

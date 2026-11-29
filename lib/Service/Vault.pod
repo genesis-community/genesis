@@ -2971,9 +2971,10 @@ reaches the node rather than itself.
 C<-q> comes first, so curl reads no configuration file that could add a trace
 or a key log, and C<CURL_HOME> and C<SSLKEYLOGFILE> are cleared for the same
 reason. A C<$payload> is encoded as JSON and handed to curl on stdin. It never
-appears among curl's arguments. The reply to a C<sys> request holds no
-secret and is declared C<reveal>; what curl prints on failing is declared
-C<conceal> when the request carried a payload, and C<reveal> otherwise.
+appears among curl's arguments. The request is declared C<reveal> for both
+outcomes. The reply to a C<sys> request holds no secret, and the unseal
+keys a payload carries are registered with the logger, which strikes them
+from every entry, so nothing is concealed whole.
 
 B<Parameters:>
 

@@ -2002,11 +2002,11 @@ sub _node_request {
 	);
 	push @args, '-k' unless $self->verify;
 
-	# A request that carries a payload is handed the unseal keys on its
-	# input, so what it prints on failing is concealed.
+	# A payload carries an unseal key to curl on its input.  The keys are
+	# registered with the logger, which strikes them from every entry, so
+	# what curl prints is revealed and nothing is concealed whole.
 	my $opts = {
-		on_success => 'reveal',
-		on_failure => defined($payload) ? 'conceal' : 'reveal',
+		output => 'reveal',
 		stderr => 0,
 		env => {CURL_HOME => undef, SSLKEYLOGFILE => undef},
 	};

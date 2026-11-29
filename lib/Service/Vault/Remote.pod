@@ -133,10 +133,10 @@ Raised if C<safe target> exits with a non-zero status. The first C<%s> is
 the target name, and the second is the URL's scheme, host, and port from
 C<Genesis::traced_endpoint>, since a URL can carry a username and
 password. Then come safe's exit status and the kind of failure from
-C<Genesis::failure_kind>. What safe printed is the error's detail. It is
-declared C<reveal> for a plain URL, where safe is handed no secret, and
-C<conceal> for a URL that carries a username and password, which safe can
-quote back.
+C<Genesis::failure_kind>. What safe printed is the error's detail, declared
+C<reveal>. Where the URL carries a username and password and safe quotes
+it back, the logger strikes them from the URL in every entry it writes,
+so nothing is concealed whole.
 
 =back
 
