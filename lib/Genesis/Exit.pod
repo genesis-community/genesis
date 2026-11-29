@@ -70,6 +70,14 @@ C<70>.  An internal software error, which is the one non-zero exit that
 follows a success: the deployment worked and something wrote into the
 repository behind it.
 
+=head2 NOTFOUND
+
+C<127>.  A command Genesis was to run is not there to run.  It is the code
+a shell gives for "command not found", so a launcher that stands in for a
+command exits with it where the command cannot be started, as the C<bosh>
+launcher does.  Genesis may also spend it wherever it looks for a command
+before running one and does not find it.
+
 =head1 EXPORTS
 
 Nothing is exported by default.  Import the codes you spend by name, or ask

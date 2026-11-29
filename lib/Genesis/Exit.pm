@@ -8,7 +8,7 @@ package Genesis::Exit;
 # The numbers come from sysexits.h where that file has the meaning, and from
 # shell convention where it does not: nothing in sysexits names a deliberate
 # decline, and 130 is the one number every shell user reads as "the user
-# stopped it".
+# stopped it", as 127 is the one they read as "command not found".
 #
 # Three numbers are deliberately absent.  A fatal system error stays a bare 1,
 # usage and option errors stay 2, and the prerequisites check stays 86, all
@@ -30,6 +30,7 @@ our @EXPORT_OK = qw/
 	CONFIG
 	UNAVAILABLE
 	SOFTWARE
+	NOTFOUND
 /;
 our %EXPORT_TAGS = (all => [@EXPORT_OK]);
 
@@ -43,6 +44,7 @@ use constant {
 	CONFIG      => 78,
 	UNAVAILABLE => 69,
 	SOFTWARE    => 70,
+	NOTFOUND    => 127,
 };
 
 # }}}

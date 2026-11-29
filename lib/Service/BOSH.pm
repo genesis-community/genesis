@@ -8,6 +8,7 @@ use Genesis qw/
 /;
 use Genesis::Term ();
 use Genesis::State qw/envset/;
+use Genesis::Exit qw/NOTFOUND/;
 
 ## Class Variables {{{
 my ($bosh_cmd);
@@ -236,7 +237,7 @@ sub exec_managed {
 	}
 	{ no warnings 'exec'; exec {$argv[0]} @argv; }
 	printf STDERR "Could not run %s: %s\n", $argv[0], $!;
-	exit 127;
+	exit NOTFOUND;
 }
 
 # }}}

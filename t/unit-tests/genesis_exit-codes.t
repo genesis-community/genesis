@@ -1,6 +1,6 @@
 #!perl
 # Proves T7: Genesis::Exit is the one home of the named codes, it holds the
-# seven values the design fixes, and no other file in the tree exits with one
+# eight values the design fixes, and no other file in the tree exits with one
 # of those numbers written as a bare literal.
 use strict;
 use warnings;
@@ -53,9 +53,10 @@ sub bare_exits_of {
 	return @found;
 }
 
-subtest 'the seven codes hold the values the design fixes' => sub {
-	plan tests => 7;
+subtest 'the eight codes hold the values the design fixes' => sub {
+	plan tests => 8;
 
+	is(Genesis::Exit::NOTFOUND(), 127, 'NOTFOUND is 127, the command that is not there to run');
 	is(TEMPFAIL,    75,  'TEMPFAIL is 75, the partial propagation a retry repairs');
 	is(DATAERR,     65,  'DATAERR is 65, the illegal initial state');
 	is(ABORTED,     130, 'ABORTED is 130, the run the operator declined');
@@ -65,30 +66,32 @@ subtest 'the seven codes hold the values the design fixes' => sub {
 	is(SOFTWARE,    70,  'SOFTWARE is 70, the tracked modification after a success');
 };
 
-subtest 'the module exports the seven on request' => sub {
+subtest 'the module exports the eight on request' => sub {
 	plan tests => 3;
 
 	is_deeply([sort @Genesis::Exit::EXPORT_OK],
-		[sort qw/TEMPFAIL DATAERR ABORTED NOPERM CONFIG UNAVAILABLE SOFTWARE/],
+		[sort qw/TEMPFAIL DATAERR ABORTED NOPERM CONFIG UNAVAILABLE SOFTWARE NOTFOUND/],
 		'every code is exportable by name');
 	is_deeply([sort @{$Genesis::Exit::EXPORT_TAGS{all}}],
 		[sort @Genesis::Exit::EXPORT_OK],
-		'the :all tag carries the same seven');
+		'the :all tag carries the same eight');
 	is_deeply(\@Genesis::Exit::EXPORT, [],
 		'and nothing is exported by default, since CONFIG is an ordinary word');
 };
 
-# A guard rather than a row that starts red: nothing in the tree spends one of
-# the seven today, so this subtest is green the moment the module exists, and
-# its job is to stay green as the steps below reach for the constants.  Its
-# red was shown by hand before the commit, by writing one bare literal into a
-# file under lib/ and watching the sweep name the file and the line.
-subtest 'nothing else in the tree writes one of the seven as a bare literal' => sub {
+# A guard rather than a row that starts red: nothing in the tree spent one of
+# the first seven when the module was written, so this subtest was green the
+# moment it existed, and its job is to stay green as the steps below reach for
+# the constants.  Its red was shown by hand before the commit, by writing one
+# bare literal into a file under lib/ and watching the sweep name the file and
+# the line.  The eighth, 127, was seen red for real: the bosh launcher wrote
+# it as a literal before it had a name.
+subtest 'nothing else in the tree writes one of the eight as a bare literal' => sub {
 	plan tests => 1;
 
-	my @offenders = bare_exits_of(qw/75 65 130 77 78 69 70/);
+	my @offenders = bare_exits_of(qw/75 65 130 77 78 69 70 127/);
 	is_deeply(\@offenders, [],
-		'every one of the seven codes is spent through its constant')
+		'every one of the eight codes is spent through its constant')
 		or diag(join("\n", map {"  $_"} @offenders));
 };
 

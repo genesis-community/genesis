@@ -237,7 +237,7 @@ Replaces the current process with a bosh command run in the environment C<manage
 
 The arguments are the command and its arguments exactly as they are to be run, starting with the bosh executable, which is looked up on C<PATH> when it has no slash. Nothing is traced, and no shell reinterprets any argument.
 
-B<Returns:> Nothing on success, since the process becomes bosh. Exits 2 when given no command, and 127 after printing why to stderr when the command cannot be started.
+B<Returns:> Nothing on success, since the process becomes bosh. Exits 2 when given no command, and C<NOTFOUND> (127, see L<Genesis::Exit>) after printing why to stderr when the command cannot be started.
 
 =head1 INSTANCE METHODS
 
