@@ -407,18 +407,21 @@ B<Examples:>
 
 =head2 fly(\%opts, @args)
 
-    my ($out, $rc) = $provider->fly({target => $target},
-        'get-pipeline', '-p', $name);
+    my ($out, $rc) = $provider->fly({target => $target, output => 'reveal'},
+        'pipelines', '--json');
 
 Runs one C<fly> command. Every C<fly> this provider runs goes through
 here, so the binary is the one L</fly_command()> names and C<-k> follows
 the insecure setting in one place. The arguments reach the shell as a
 list and never as a string, so a path with a space in it and a team an
-operator named both survive. What C<fly> prints is marked public for
-C<run>, so it is in the trace and in the message of a call given
-C<onfailure>; a pipeline's credentials are references Concourse resolves,
-and C<fly> never prints their values. C<< public => 0 >> keeps one call's
-output private.
+operator named both survive.
+
+C<fly> runs whatever it is handed and cannot know what that prints, so it
+says nothing of it: the method that assembles the command declares its
+exposure, with C<run>'s C<output>, C<on_success> and C<on_failure>
+options. Those methods follow, from L</fly_version()> on, and code outside
+this provider calls them and not C<fly>. A call that declares nothing is
+concealed.
 
 B<Parameters:>
 
@@ -449,10 +452,304 @@ of its own, and C<onfailure> in C<\%opts> is honoured as C<run> honours it.
 
 B<Examples:>
 
-    $provider->fly({stderr => 0}, '--version');
+    $provider->fly({output => 'reveal', stderr => 0}, '--version');
     $provider->fly({target => 'lab', interactive => 1,
                     onfailure => 'Could not pause the pipeline'},
                    'pause-pipeline', '-p', 'bosh');
+
+=head2 fly_version()
+
+    my ($out, $rc) = $provider->fly_version;
+
+Asks C<fly> its version. It takes no target, and is declared C<reveal>.
+
+B<Returns:> what L</fly(\%opts, @args)> returns, the output, the exit
+status and standard error.
+
+B<Errors:> none of its own.
+
+B<Examples:>
+
+    my ($version) = $provider->fly_version;
+    # Returns: '7.11.2'
+
+=head2 fly_targets()
+
+    my ($table) = $provider->fly_targets;
+
+Asks C<fly> for its table of targets, with its headers, which
+L</_load_fly_targets()> parses. It takes no target, never passes C<-k>,
+and is declared C<reveal>: the table holds names, URLs, teams and expiry
+times.
+
+B<Returns:> what L</fly(\%opts, @args)> returns.
+
+B<Errors:> none of its own.
+
+B<Examples:>
+
+    my ($table) = $provider->fly_targets;
+
+=head2 fly_login(\%at, @args)
+
+    $provider->fly_login({target => 'lab', insecure => 0}, '-c', $url, '-n', $team);
+
+Logs the operator in to a target, on their terminal. Nothing is captured,
+so it declares nothing.
+
+B<Parameters:>
+
+=over 4
+
+=item C<\%at>
+
+The target options, as L</fly(\%opts, @args)> takes them: C<target>, and
+C<insecure> where the wizard knows it before it is stored.
+
+=item C<@args>
+
+The arguments of C<fly login>.
+
+=back
+
+B<Returns:> what an interactive C<run> returns.
+
+B<Errors:> C<"fly login failed for target '%s'"> when C<fly> fails.
+
+B<Examples:>
+
+    $provider->fly_login({target => 'lab'}, '-n', 'main');
+
+=head2 validate_pipeline(\%at, $file)
+
+    $provider->validate_pipeline({target => 'lab'}, "$dir/pipeline.yml");
+
+Stops unless Concourse would take the pipeline in a file. C<fly> is
+handed the pipeline, and its reason for refusing one quotes it, so what
+it prints on failing is declared C<conceal> (D198).
+
+B<Parameters:>
+
+=over 4
+
+=item C<\%at>
+
+The target options.
+
+=item C<$file>
+
+The compiled pipeline.
+
+=back
+
+B<Returns:> C<1> for a pipeline Concourse would take.
+
+B<Errors:> C<"The compiled pipeline is not one Concourse would accept">,
+at C<Genesis::Exit::CONFIG>, with C<fly>'s reason as the error's concealed
+detail: the console shows it, and no log file holds it.
+
+B<Examples:>
+
+    $provider->validate_pipeline(\%at, "$dir/pipeline.yml");
+    # Returns: 1
+
+=head2 pipeline_diff(\%at, $name, $file, %opts)
+
+    my $diff = $provider->pipeline_diff(\%at, 'deployments', "$dir/pipeline.yml", team => 'main');
+
+Asks C<fly> what setting a pipeline would change, with
+C<set-pipeline --dry-run>. The answer is a diff of pipeline content, and
+both outcomes are declared C<conceal> (D198).
+
+B<Parameters:>
+
+=over 4
+
+=item C<\%at>
+
+The target options.
+
+=item C<$name>
+
+The pipeline.
+
+=item C<$file>
+
+The compiled pipeline.
+
+=item C<team>
+
+Optional. The team, passed as C<--team>.
+
+=back
+
+B<Returns:> the diff as C<fly> printed it, or C<undef> where this C<fly>
+has no C<--dry-run>, which is not a failure.
+
+B<Errors:> C<"Could not compare pipeline %s through fly: fly exited %d (%s)">
+for any other failure, with what C<fly> printed as the error's concealed
+detail.
+
+B<Examples:>
+
+    my $diff = $provider->pipeline_diff(\%at, 'deployments', $file);
+    print "nothing to set\n" if defined($diff) && $diff =~ /no changes to apply/;
+
+=head2 get_pipeline(\%at, $name)
+
+    my ($yaml, $rc) = $provider->get_pipeline(\%at, 'deployments');
+
+Reads the pipeline Concourse holds. Its output is pipeline content and is
+declared C<conceal>; the command is handed none, so what it prints on
+failing is declared C<reveal> (D198).
+
+B<Returns:> what L</fly(\%opts, @args)> returns.
+
+B<Errors:> none of its own.
+
+B<Examples:>
+
+    my ($yaml, $rc) = $provider->get_pipeline({target => 'lab'}, 'deployments');
+
+=head2 pipelines(\%at)
+
+    my ($json, $rc, $err) = $provider->pipelines(\%at);
+
+Lists the team's pipelines as JSON, with standard error apart from it, since
+a C<fly> out of step with its Concourse warns there. A listing is handed
+no secret, and is declared C<reveal>.
+
+B<Returns:> what L</fly(\%opts, @args)> returns.
+
+B<Errors:> none of its own.
+
+B<Examples:>
+
+    my ($json, $rc, $err) = $provider->pipelines({target => 'lab'});
+
+=head2 jobs(\%at, $name)
+
+    my ($json, $rc) = $provider->jobs(\%at, 'deployments');
+
+Lists a pipeline's jobs as JSON. Declared C<reveal>.
+
+B<Returns:> what L</fly(\%opts, @args)> returns.
+
+B<Errors:> none of its own.
+
+B<Examples:>
+
+    my ($json, $rc) = $provider->jobs({target => 'lab'}, 'deployments');
+
+=head2 pause_pipeline(\%at, $name)
+
+    my ($out, $rc) = $provider->pause_pipeline(\%at, 'deployments');
+
+Pauses a pipeline and gives what C<fly> said of it, for a caller that reads
+the answer, as the apply does to tell a pipeline not yet created from a
+failure. Declared C<reveal>. L</set_pipeline_paused(\%at, $name, $paused, %opts)>
+is the one that runs on the operator's terminal.
+
+B<Returns:> what L</fly(\%opts, @args)> returns.
+
+B<Errors:> none of its own.
+
+B<Examples:>
+
+    my ($out, $rc) = $provider->pause_pipeline(\%at, 'deployments');
+
+=head2 set_pipeline(\%at, $name, $file, %opts)
+
+    $provider->set_pipeline(\%at, 'deployments', $file, team => 'main', confirmed => 1);
+
+Uploads a pipeline, on the operator's terminal. Nothing is captured, so it
+declares nothing.
+
+B<Parameters:>
+
+=over 4
+
+=item C<team>
+
+Optional. The team, passed as C<--team>.
+
+=item C<confirmed>
+
+True where the change was already confirmed, so C<fly> is passed C<-n> and
+asks nothing.
+
+=back
+
+B<Returns:> what an interactive C<run> returns.
+
+B<Errors:> C<"Could not upload pipeline %s"> when C<fly> fails.
+
+B<Examples:>
+
+    $provider->set_pipeline(\%at, 'deployments', "$dir/pipeline.yml", team => 'main');
+
+=head2 set_pipeline_paused(\%at, $name, $paused, %opts)
+
+    $provider->set_pipeline_paused(\%at, 'deployments', 0);
+
+Pauses or unpauses a pipeline, on the operator's terminal.
+
+B<Parameters:>
+
+=over 4
+
+=item C<$paused>
+
+True to pause, false to unpause.
+
+=item C<onfailure>
+
+Optional. The caller's own message for a failure.
+
+=back
+
+B<Returns:> what an interactive C<run> returns.
+
+B<Errors:> C<onfailure>, or C<"Could not pause pipeline %s"> or
+C<"Could not unpause pipeline %s">, when C<fly> fails.
+
+B<Examples:>
+
+    $provider->set_pipeline_paused(\%at, 'deployments', 1,
+        onfailure => "Could not pause pipeline 'deployments'");
+
+=head2 set_job_paused(\%at, $name, $job, $paused, %opts)
+
+    $provider->set_job_paused(\%at, 'deployments', 'lab', 1);
+
+Pauses or unpauses one job of a pipeline, on the operator's terminal. Its
+parameters are those of L</set_pipeline_paused(\%at, $name, $paused, %opts)>,
+with the job after the pipeline.
+
+B<Returns:> what an interactive C<run> returns.
+
+B<Errors:> C<onfailure>, or C<"Could not pause job %s in pipeline %s"> or
+its unpause form, when C<fly> fails.
+
+B<Examples:>
+
+    $provider->set_job_paused(\%at, 'deployments', 'lab', 0,
+        onfailure => "Could not resume job 'lab' in pipeline 'deployments'");
+
+=head2 set_pipeline_exposed(\%at, $name, $exposed)
+
+    $provider->set_pipeline_exposed(\%at, 'deployments', 0);
+
+Exposes or hides a pipeline, on the operator's terminal.
+
+B<Returns:> what an interactive C<run> returns.
+
+B<Errors:> C<"Could not expose pipeline %s"> or C<"Could not hide pipeline %s">
+when C<fly> fails.
+
+B<Examples:>
+
+    $provider->set_pipeline_exposed(\%at, 'deployments', 1);
 
 =head2 target_found()
 

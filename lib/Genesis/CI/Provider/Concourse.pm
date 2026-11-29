@@ -131,11 +131,131 @@ sub fly {
 
 	# Resolving is judging (D86): the first fly that needs a target finds it.
 	$target //= $self->resolve_target if ref($self) && !$UNTARGETED{$args[0] // ''};
-	return run({public => 1, %opts}, '"$@"',
+	return run({%opts}, '"$@"',
 		$self->fly_command,
 		($insecure ? ('-k') : ()),
 		(defined $target ? ('-t', $target) : ()),
 		@args);
+}
+
+# }}}
+# The fly commands Genesis runs, each declaring what it may expose.  fly's
+# own answers and its listings are handed no secret.  Pipeline content is
+# concealed (D198): what a dry run of set-pipeline and get-pipeline print,
+# and what fly says on failing a command it was handed the pipeline file
+# for.  $at is the caller's target options, as fly() takes them.
+#
+# fly_version - what `fly --version` prints {{{
+sub fly_version {
+	my ($self) = @_;
+	return $self->fly({output => 'reveal', stderr => 0}, '--version');
+}
+
+# }}}
+# fly_targets - fly's own table of its targets, with its headers {{{
+sub fly_targets {
+	my ($self) = @_;
+	return $self->fly({output => 'reveal', stderr => '/dev/null', insecure => 0}, 'targets', '--print-table-headers');
+}
+
+# }}}
+# fly_login - log the operator in to a target, on their terminal {{{
+sub fly_login {
+	my ($self, $at, @args) = @_;
+	return $self->fly(
+		{%$at, interactive => 1, onfailure => "fly login failed for target '$at->{target}'"}, 'login', @args
+	);
+}
+
+# }}}
+# validate_pipeline - stop unless Concourse would take the pipeline in a file {{{
+sub validate_pipeline {
+	my ($self, $at, $file) = @_;
+	my ($out, $rc, $err) = $self->fly(
+		{%$at, on_success => 'reveal', on_failure => 'conceal'}, 'validate-pipeline', '-c', $file
+	);
+	bail({exitcode => CONFIG}, Genesis::failure_detail('conceal', $out, $err),
+		"The compiled pipeline is not one Concourse would accept") if $rc;
+	return 1;
+}
+
+# }}}
+# pipeline_diff - what setting a pipeline would change, or undef where fly has no dry run {{{
+sub pipeline_diff {
+	my ($self, $at, $name, $file, %opts) = @_;
+	my ($out, $rc, $err) = $self->fly({%$at, output => 'conceal'}, 'set-pipeline',
+		(defined($opts{team}) ? ('--team', $opts{team}) : ()),
+		'-p', $name, '-c', $file, '--dry-run');
+	return undef if $rc && ($out // '') =~ /unknown flag/;
+	bail(Genesis::failure_detail('conceal', $out, $err),
+		"Could not compare pipeline %s through fly: fly exited %d (%s)",
+		$name, $rc, Genesis::failure_kind($out, $err)) if $rc;
+	return $out // '';
+}
+
+# }}}
+# get_pipeline - the pipeline Concourse holds, as fly prints it {{{
+sub get_pipeline {
+	my ($self, $at, $name) = @_;
+	return $self->fly({%$at, on_success => 'conceal', on_failure => 'reveal'}, 'get-pipeline', '-p', $name);
+}
+
+# }}}
+# pipelines - fly's list of the team's pipelines, as JSON {{{
+sub pipelines {
+	my ($self, $at) = @_;
+	return $self->fly({%$at, output => 'reveal', stderr => 0}, 'pipelines', '--json');
+}
+
+# }}}
+# jobs - fly's list of a pipeline's jobs, as JSON {{{
+sub jobs {
+	my ($self, $at, $name) = @_;
+	return $self->fly({%$at, output => 'reveal'}, 'jobs', '-p', $name, '--json');
+}
+
+# }}}
+# pause_pipeline - pause a pipeline, and give what fly said of it {{{
+sub pause_pipeline {
+	my ($self, $at, $name) = @_;
+	return $self->fly({%$at, output => 'reveal'}, 'pause-pipeline', '-p', $name);
+}
+
+# }}}
+# set_pipeline - upload a pipeline, on the operator's terminal {{{
+sub set_pipeline {
+	my ($self, $at, $name, $file, %opts) = @_;
+	return $self->fly({%$at, interactive => 1, onfailure => "Could not upload pipeline $name"},
+		'set-pipeline', ($opts{confirmed} ? ('-n') : ()),
+		(defined($opts{team}) ? ('--team', $opts{team}) : ()),
+		'-p', $name, '-c', $file);
+}
+
+# }}}
+# set_pipeline_paused - pause or unpause a pipeline, on the operator's terminal {{{
+sub set_pipeline_paused {
+	my ($self, $at, $name, $paused, %opts) = @_;
+	my $verb = $paused ? 'pause' : 'unpause';
+	return $self->fly({%$at, interactive => 1, onfailure => $opts{onfailure} // "Could not $verb pipeline $name"},
+		"$verb-pipeline", '-p', $name);
+}
+
+# }}}
+# set_job_paused - pause or unpause one job of a pipeline, on the operator's terminal {{{
+sub set_job_paused {
+	my ($self, $at, $name, $job, $paused, %opts) = @_;
+	my $verb = $paused ? 'pause' : 'unpause';
+	return $self->fly({%$at, interactive => 1, onfailure => $opts{onfailure} // "Could not $verb job $job in pipeline $name"},
+		"$verb-job", '-p', $name, '-j', $job);
+}
+
+# }}}
+# set_pipeline_exposed - expose or hide a pipeline, on the operator's terminal {{{
+sub set_pipeline_exposed {
+	my ($self, $at, $name, $exposed) = @_;
+	my $action = $exposed ? 'expose' : 'hide';
+	return $self->fly({%$at, interactive => 1, onfailure => "Could not $action pipeline $name"},
+		"$action-pipeline", '-p', $name);
 }
 
 # }}}
@@ -216,7 +336,7 @@ sub check_prereqs {
 	my ($self) = @_;
 
 	my $fly = $self->fly_command;
-	my ($fly_path) = run({ stderr => 0 }, 'type -p "$1"', $fly);
+	my ($fly_path) = run({ output => 'reveal', stderr => 0 }, 'type -p "$1"', $fly);
 	chomp($fly_path //= '');
 	unless ($fly_path) {
 		error(
@@ -229,7 +349,7 @@ sub check_prereqs {
 	}
 
 	if ($self->{min_fly_version}) {
-		my ($ver_out) = $self->fly({ stderr => 0 }, '--version');
+		my ($ver_out) = $self->fly_version;
 		chomp($ver_out //= '');
 
 		# A floor that cannot be compared against is a floor that is not
@@ -435,8 +555,11 @@ sub request_branch_checks {
 	info("\n#G{Asking Concourse} to check what was pushed...");
 	for my $resource (@resources) {
 		my $url = "$base/" . $escape->($resource) . '/check/webhook';
-		# The URL carries the token, so it reaches the trace log redacted.
-		my ($code, $rc) = run({stderr => 0}, 'curl', '-sS', '-o', '/dev/null', '-w', '%{http_code}',
+		# The URL carries the token, so it reaches the trace log redacted, and
+		# what curl says of a request that failed is concealed.  What it
+		# prints of one that worked is the HTTP status alone.
+		my ($code, $rc) = run({on_success => 'reveal', on_failure => 'conceal', stderr => 0},
+			'curl', '-sS', '-o', '/dev/null', '-w', '%{http_code}',
 			'-X', 'POST', ($ENV{GENESIS_CONCOURSE_INSECURE} ? '-k' : ()),
 			{redact => "$url?webhook_token=" . $escape->($ci{WEBHOOK_TOKEN})});
 		if (!$rc && ($code // '') =~ /^2\d\d$/) {
@@ -551,9 +674,7 @@ sub interactive_wizard {
 			# Re-authenticate if the token has expired
 			if ($selected->{expired}) {
 				info "\nRe-authenticating expired target #C{%s}...\n", $target;
-				$self->fly({ interactive => 1, target => $target, insecure => $insecure,
-					  onfailure   => "fly login failed for target '$target'" },
-					'login', '-n', $team);
+				$self->fly_login({target => $target, insecure => $insecure}, '-n', $team);
 			}
 		}
 	}
@@ -575,9 +696,7 @@ sub interactive_wizard {
 
 		info "\nLogging in to #C{%s} as team #C{%s} (target: #C{%s})...\n",
 			$url, $team, $target;
-		$self->fly({ interactive => 1, target => $target, insecure => $insecure,
-			  onfailure   => "fly login failed for target '$target'" },
-			'login', '-c', $url, '-n', $team);
+		$self->fly_login({target => $target, insecure => $insecure}, '-c', $url, '-n', $team);
 	}
 
 	return $self->new(
@@ -605,8 +724,7 @@ sub _load_fly_targets {
 		}
 	}
 
-	my ($fly_out) = $self->fly({ stderr => '/dev/null', insecure => 0 },
-		'targets', '--print-table-headers');
+	my ($fly_out) = $self->fly_targets;
 	if ($fly_out && $fly_out =~ /\S/) {
 		my @lines = split /\n/, $fly_out;
 		my @rows = parse_fixed_width_table(@lines);

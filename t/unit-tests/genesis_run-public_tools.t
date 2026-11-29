@@ -69,7 +69,11 @@ subtest 'the git service and the branch session mark every command public' => su
 	}
 };
 
-subtest 'what fly prints reaches the trace and a failure\'s message' => sub {
+# fly() itself says nothing of what a command prints: the provider method
+# that assembles the command declares it.  A listing is revealed, and
+# pipeline content is concealed.  genesis_ci_provider_concourse-exposure.t
+# has a row for each method.
+subtest 'what fly prints reaches the trace where its method declares it' => sub {
 	my $marker = fake_secret('fly');
 	mkdir_or_fail("$home/bin");
 	mkfile_or_fail("$home/bin/fly", 0755,
@@ -80,19 +84,23 @@ subtest 'what fly prints reaches the trace and a failure\'s message' => sub {
 		type => 'concourse', url => 'https://ci.example.com/', team => 'main', target => 'ci');
 
 	my ($out, $rc);
-	my ($log) = capture_trace { ($out, $rc) = $provider->fly({stderr => 0}, 'pipelines') };
-	is($out, $marker, 'the caller gets the output');
+	my ($log) = capture_trace { ($out, $rc) = $provider->pipelines({}) };
+	is($out, $marker, 'the caller of a listing gets the output');
 	like($log, qr/\Q$marker\E/, 'and it is in the trace');
 
 	my $died;
 	capture_trace {
-		eval { $provider->fly({stderr => 0, onfailure => 'Could not ask Concourse'}, 'fail'); 1 } or $died = "$@";
+		eval { $provider->fly({output => 'reveal', stderr => 0, onfailure => 'Could not ask Concourse'}, 'fail'); 1 } or $died = "$@";
 	};
-	like($died // '', qr/Could not ask Concourse/, 'a failure leads with the caller\'s message');
+	like($died // '', qr/Could not ask Concourse/, 'a failure declared reveal leads with the caller\'s message');
 	like($died // '', qr/not authorized/, 'and quotes what fly said');
 
-	($log) = capture_trace { $provider->fly({stderr => 0, public => 0}, 'pipelines') };
-	unlike($log, qr/\Q$marker\E/, 'a call marked private stays out of the trace');
+	($log) = capture_trace { ($out) = $provider->get_pipeline({}, 'deployments') };
+	is($out, $marker, 'the caller of get-pipeline gets the pipeline');
+	unlike($log, qr/\Q$marker\E/, 'which stays out of the trace');
+
+	($log) = capture_trace { $provider->fly({stderr => 0}, 'pipelines') };
+	unlike($log, qr/\Q$marker\E/, 'and a call that declares nothing is concealed');
 };
 
 done_testing;

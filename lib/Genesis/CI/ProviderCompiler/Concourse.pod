@@ -318,6 +318,11 @@ then is the pipeline paused, set with C<fly set-pipeline -n>, left in its
 end state, and exposed or hidden.  A C<fly> with no C<--dry-run> keeps the
 old path, with C<fly>'s own confirmation.
 
+Each C<fly> command is run through the provider method that assembles it
+and declares what it may expose.  The diff and Concourse's errors are
+pipeline content: the console shows them, the diff as a private entry and
+the errors as the error's concealed detail, and no log file holds either.
+
 Each option resolves from the caller's C<%opts>, given in the configuration
 file's spelling (the caller normalises any CLI spelling first), then the
 C<pipeline.provider> options held on the compiler, then the legacy layout, then

@@ -1080,14 +1080,10 @@ sub diff {
 
 	# Concourse is asked first whether it would take the pipeline at all, so
 	# one it would refuse is never reported as a difference (T439).
-	my ($valid, $vrc) = $result->{provider}->fly({target => $target},
-		'validate-pipeline', '-c', "$dir/compiled.yml");
-	bail({exitcode => CONFIG},
-		"The compiled pipeline is not one Concourse would accept:\n\n%s",
-		$valid // 'fly gave no reason') if $vrc;
+	my %at = (target => $target);
+	$result->{provider}->validate_pipeline(\%at, "$dir/compiled.yml");
 
-	my ($live, $rc) = $result->{provider}->fly({target => $target},
-		'get-pipeline', '-p', $name);
+	my ($live, $rc) = $result->{provider}->get_pipeline(\%at, $name);
 	if ($rc != 0) {
 		info("#Y{Pipeline '%s' does not exist on target '%s', so there is ".
 			"nothing to diff against.}",
@@ -1099,17 +1095,17 @@ sub diff {
 
 	# Concourse's own comparison, which knows its normalisation of what it
 	# stores; spruce over the raw YAML reads that as differences (T439).
-	my ($dry, $drc) = $result->{provider}->fly({target => $target},
-		'set-pipeline', '-p', $name, '-c', "$dir/compiled.yml", '--dry-run');
-	unless ($drc && ($dry // '') =~ /unknown flag/) {
-		bail("Could not compare the pipeline through fly: %s", $dry // 'no reason given')
-			if $drc;
-		if (($dry // '') =~ /no changes to apply/) {
+	# undef where this fly has no dry run to ask.
+	my $dry = $result->{provider}->pipeline_diff(\%at, $name, "$dir/compiled.yml");
+	if (defined($dry)) {
+		if ($dry =~ /no changes to apply/) {
 			info("#G{No differences}.  The compiled pipeline matches the live ".
 				"pipeline.");
 		} else {
-			(my $shown = $dry // '') =~ s/\n*\S*pipeline name:.*\z//s;
-			output({raw => 1}, "$shown\n");
+			# The diff is pipeline content the operator asked for: stdout
+			# has it, and no log file does.
+			(my $shown = $dry) =~ s/\n*\S*pipeline name:.*\z//s;
+			output({raw => 1, private => 1}, "$shown\n");
 		}
 		exit 0;
 	}
@@ -1119,19 +1115,22 @@ sub diff {
 
 	# The fallback compares as data, since fly returns the pipeline in its own key order and
 	# spells null its own way; JSON spells both sides alike.
+	# Both sides are pipeline content, and so is a diff of them.
 	for my $side (qw/live compiled/) {
-		my ($json, $rc, $err) = run({stderr => 0}, 'spruce json "$1"', "$dir/$side.yml");
-		bail("Could not read the %s pipeline as data: %s", $side, $err // $json) if $rc;
+		my ($json, $rc, $err) = run({output => 'conceal', stderr => 0}, 'spruce json "$1"', "$dir/$side.yml");
+		bail(Genesis::failure_detail('conceal', $err, $json),
+			"Could not read the %s pipeline as data: spruce exited %d (%s)",
+			$side, $rc, Genesis::failure_kind($err, $json)) if $rc;
 		mkfile_or_fail("$dir/$side.json", $json);
 	}
-	my ($diff_out, $diff_rc) = run('spruce diff "$1" "$2"',
+	my ($diff_out, $diff_rc) = run({output => 'conceal'}, 'spruce diff "$1" "$2"',
 		"$dir/live.json", "$dir/compiled.json");
 
 	if ($diff_rc == 0 && ($diff_out // '') !~ /\S/) {
 		info("#G{No differences}.  The compiled pipeline matches the live ".
 			"pipeline.");
 	} else {
-		output({raw => 1}, $diff_out);
+		output({raw => 1, private => 1}, $diff_out);
 	}
 	exit 0;
 }
@@ -1149,8 +1148,7 @@ sub status {
 		or bail("Pipeline AST has no name defined");
 	my $target = _concourse_target($result, $opts);
 
-	my ($json_out, $rc) = $result->{provider}->fly({target => $target},
-		'jobs', '-p', $name, '--json');
+	my ($json_out, $rc) = $result->{provider}->jobs({target => $target}, $name);
 	bail("Could not get jobs for pipeline '%s' on target '%s': %s", $name, $target, $json_out)
 		unless $rc == 0;
 
@@ -1210,14 +1208,12 @@ sub pause {
 	my $target = _concourse_target($result, $opts);
 
 	if ($env) {
-		$result->{provider}->fly({ interactive => 1, target => $target,
-		      onfailure => "Could not pause job '$env' in pipeline '$name'" },
-			'pause-job', '-p', $name, '-j', $env);
+		$result->{provider}->set_job_paused({target => $target}, $name, $env, 1,
+			onfailure => "Could not pause job '$env' in pipeline '$name'");
 		info("Paused job #C{%s} in pipeline #C{%s}", $env, $name);
 	} else {
-		$result->{provider}->fly({ interactive => 1, target => $target,
-		      onfailure => "Could not pause pipeline '$name'" },
-			'pause-pipeline', '-p', $name);
+		$result->{provider}->set_pipeline_paused({target => $target}, $name, 1,
+			onfailure => "Could not pause pipeline '$name'");
 		info("Paused pipeline #C{%s}", $name);
 	}
 	exit 0;
@@ -1237,14 +1233,12 @@ sub resume {
 	my $target = _concourse_target($result, $opts);
 
 	if ($env) {
-		$result->{provider}->fly({ interactive => 1, target => $target,
-		      onfailure => "Could not resume job '$env' in pipeline '$name'" },
-			'unpause-job', '-p', $name, '-j', $env);
+		$result->{provider}->set_job_paused({target => $target}, $name, $env, 0,
+			onfailure => "Could not resume job '$env' in pipeline '$name'");
 		info("Resumed job #C{%s} in pipeline #C{%s}", $env, $name);
 	} else {
-		$result->{provider}->fly({ interactive => 1, target => $target,
-		      onfailure => "Could not resume pipeline '$name'" },
-			'unpause-pipeline', '-p', $name);
+		$result->{provider}->set_pipeline_paused({target => $target}, $name, 0,
+			onfailure => "Could not resume pipeline '$name'");
 		info("Resumed pipeline #C{%s}", $name);
 	}
 	exit 0;

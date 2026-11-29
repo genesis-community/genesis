@@ -1253,8 +1253,11 @@ B<Examples:>
   #   + - get: run_qa-bosh ...
 
   genesis pipeline-diff
-  # The compiled pipeline is not one Concourse would accept:
-  #   jobs.redeploy-qa.plan.do[0].on_error...get(run_qa-bosh): repeated name
+  # The compiled pipeline is not one Concourse would accept
+  # jobs.redeploy-qa.plan.do[0].on_error...get(run_qa-bosh): repeated name
+  #
+  # fly's reason follows the message on the console, and no log file holds
+  # it: it is pipeline content, and so is the diff above.
 
 =head2 status([$env])
 

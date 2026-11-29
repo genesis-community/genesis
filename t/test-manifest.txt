@@ -455,6 +455,7 @@ unit-tests/genesis_top-config_writers.t           # a writer saves only what the
 unit-tests/genesis_top-repository_judged.t         # the repository's syntax at load, the clone's checks at first use
 unit-tests/genesis_top-credential_blocks.t         # a credential block names a type and every component's path
 unit-tests/genesis_ci_provider_concourse-target.t  # each operator's fly target resolved where fly needs one
+unit-tests/genesis_ci_provider_concourse-exposure.t  # each fly method runs what it should and declares its exposure
 unit-tests/genesis_ui-prompt_for_password.t  # password prompt
 unit-tests/genesis_ui-prompt_output_stream.t  # prompts write to stderr and the terminal, never stdout
 unit-tests/genesis_ui-prompt_timeout.t        # a prompt asked under the switch lock gives up when its time is up

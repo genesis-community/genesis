@@ -295,16 +295,11 @@ sub deploy {
 	# the terminal, so its answer cannot be read back (T440).  Concourse is
 	# asked whether it would take the pipeline, then what setting it would
 	# change.
-	my ($valid, $vrc) = $provider->fly({%at}, 'validate-pipeline', '-c', "$dir/pipeline.yml");
-	bail({exitcode => Genesis::Exit::CONFIG},
-		"The compiled pipeline is not one Concourse would accept:\n\n%s",
-		$valid // 'fly gave no reason') if $vrc;
+	$provider->validate_pipeline(\%at, "$dir/pipeline.yml");
 
-	my ($dry, $drc) = $provider->fly({%at}, 'set-pipeline', '--team', $team,
-		'-p', $pipeline_name, '-c', "$dir/pipeline.yml", '--dry-run');
-	my $asked = !($drc && ($dry // '') =~ /unknown flag/);
-	bail("Could not compare pipeline %s through fly: %s", $pipeline_name,
-		$dry // 'no reason given') if $asked && $drc;
+	# undef where this fly has no dry run to ask.
+	my $dry = $provider->pipeline_diff(\%at, $pipeline_name, "$dir/pipeline.yml", team => $team);
+	my $asked = defined($dry);
 
 	# Read ahead of the pause below, which would otherwise be all there is to find.
 	my %pause = (state => $state, why => $state_why);
@@ -318,8 +313,10 @@ sub deploy {
 			$self->_settle_pause_state(\%at, $pipeline_name, %pause, set => 0);
 			return;
 		}
+		# The diff is pipeline content the operator is asked to confirm:
+		# the console shows it, and no log file holds it.
 		(my $shown = $dry // '') =~ s/\n*\S*pipeline name:.*\z//s;
-		info({raw => 1}, "%s\n", $shown);
+		info({raw => 1, private => 1}, "%s\n", $shown);
 
 		unless ($yes) {
 			bail({exitcode => Genesis::Exit::ABORTED},
@@ -333,24 +330,19 @@ sub deploy {
 	}
 
 	# Pause pipeline before updating (safe to do even when not found yet)
-	my ($out, $rc) = $provider->fly({%at}, 'pause-pipeline', '-p', $pipeline_name);
+	my ($out, $rc) = $provider->pause_pipeline(\%at, $pipeline_name);
 	bail("Could not pause pipeline '%s': %s", $pipeline_name, $out)
 		unless $rc == 0 || $out =~ /pipeline '.*' not found/;
 
 	# Upload pipeline: confirmed above, so fly asks nothing; a fly with no
 	# --dry-run still asks itself, as before.
-	$provider->fly({%at, interactive => 1,
-		onfailure => "Could not upload pipeline $pipeline_name"},
-		'set-pipeline', (($yes || $asked) ? ('-n') : ()), '--team', $team,
-		'-p', $pipeline_name, '-c', "$dir/pipeline.yml");
+	$provider->set_pipeline(\%at, $pipeline_name, "$dir/pipeline.yml",
+		team => $team, confirmed => ($yes || $asked));
 
 	$self->_settle_pause_state(\%at, $pipeline_name, %pause, set => 1);
 
 	# Set visibility (expose vs hide)
-	my $action = $expose ? 'expose' : 'hide';
-	$provider->fly({%at, interactive => 1,
-		onfailure => "Could not $action pipeline $pipeline_name"},
-		"$action-pipeline", '-p', $pipeline_name);
+	$provider->set_pipeline_exposed(\%at, $pipeline_name, $expose);
 
 	return;
 }
@@ -361,7 +353,7 @@ sub _found_pause_state {
 	my ($self, $at, $name, $team) = @_;
 
 	# Apart from stdout, where a fly out of step with its Concourse warns.
-	my ($out, $rc, $err) = $self->provider->fly({%$at, stderr => 0}, 'pipelines', '--json');
+	my ($out, $rc, $err) = $self->provider->pipelines($at);
 	my $list = $rc ? undef : eval {JSON::PP->new->decode($out // '')};
 	bail(
 		"Could not read whether pipeline #C{%s} is paused, which leaving it ".
@@ -395,10 +387,7 @@ sub _settle_pause_state {
 	# A run that set the pipeline paused it first; one that did not left it as found.
 	my $act = $is{set} ? $end eq 'unpaused' : $state ne 'unchanged';
 	if ($act) {
-		my $verb = $end eq 'paused' ? 'pause' : 'unpause';
-		$self->provider->fly({%$at, interactive => 1,
-			onfailure => "Could not $verb pipeline $name"},
-			"$verb-pipeline", '-p', $name);
+		$self->provider->set_pipeline_paused($at, $name, $end eq 'paused');
 	}
 
 	my $because =
