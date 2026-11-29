@@ -608,9 +608,7 @@ sub _get_exodus_secret {
 # _get_runtime_configs - Get runtime configs from BOSH {{{
 sub _get_runtime_configs {
 	my ($self, $name) = @_;
-	my @cmd = ('configs', '--type=runtime', '--json');
-	push @cmd, '--name='.$name if $name;
-	my ($data, $rc, $err) = read_json_from($self->bosh->execute(@cmd));
+	my ($data, $rc, $err) = $self->bosh->runtime_configs($name);
 	bail("Failed to get runtime configs: bosh exited %d (%s)", $rc, Genesis::failure_summary($err)) if $rc;
 	return $data->{Tables}[0]{Rows};
 }

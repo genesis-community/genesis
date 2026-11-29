@@ -5081,13 +5081,7 @@ sub vars_file {
 	# So, we'll have to resolve it for them.
 	my $tries = 0;
 	while (1) {
-		my ($int_vars, $rc, $err) = $self->bosh->execute(
-			'interpolate -l "$1" "$1"', $file
-		);
-		bail(
-			"Failed to interpolate BOSH variables: %s",
-			$err||$int_vars
-		) if $rc;
+		my $int_vars = $self->bosh->interpolate_vars($file);
 		last if digest_file_hex($file, 'SHA-1') eq sha1_hex($int_vars);
 		mkfile_or_fail($file, $int_vars);
 		last if ++$tries >= 10;
@@ -7254,7 +7248,7 @@ sub bosh_logs {
 		info("\nFetching help for 'bosh logs'...\n");
 		# Help is output the operator asked for, so it goes to stdout as bosh
 		# prints it, terminal or not, and bosh's exit status is ours.
-		my (undef, $rc) = $self->bosh->execute({interactive => 1, passthrough => 1}, "logs", "--help");
+		my (undef, $rc) = $self->bosh->logs_help;
 		exit($rc // 1);
 	}
 
@@ -7286,7 +7280,7 @@ sub bosh_logs {
 	info("- fetching logs...\n");
 	pushd($log_path);
 	my $bosh = $self->bosh;
-	my ($out, $rc, $err) = $bosh->execute({interactive => 1}, "logs", @extra_opts);
+	my ($out, $rc, $err) = $bosh->logs(@extra_opts);
 	info("");
 	if ($rc) {
 		bail("Failed to fetch logs: bosh exited %d", $rc);

@@ -234,7 +234,8 @@ sub upload {
 		return wantarray ? (undef, 0, undef) : 1;
 	}
 
-	my ($out, $rc, $err) = $bosh->execute({interactive => ($opts{silent} ? 0 : 1)}, @cmd);
+	# An upload names a stemcell and where it is fetched from.
+	my ($out, $rc, $err) = $bosh->execute({output => 'reveal', interactive => ($opts{silent} ? 0 : 1)}, @cmd);
 	return wantarray ? ($out, $rc, $err) : $rc ? 0 : 1;
 }
 

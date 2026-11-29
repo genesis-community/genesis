@@ -43,7 +43,9 @@ sub create_env {
 		return wantarray ? (undef, 0, undef) : 1;
 	}
 
-	my ($out, $rc) = $self->execute( { interactive => 1},
+	# create-env is handed the manifest and its variables, and prints what
+	# the CPI says of them.
+	my ($out, $rc) = $self->execute( {output => 'conceal', interactive => 1},
 		'create-env', @{$opts{flags}}, $manifest
 	);
 	return wantarray ? ($out, $rc, undef) : $rc ? 0 : 1;
@@ -68,7 +70,7 @@ sub delete_env {
 		return wantarray ? (undef, 0, undef) : 1;
 	}
 
-	my ($out, $rc) = $self->execute( { interactive => 1},
+	my ($out, $rc) = $self->execute( {output => 'conceal', interactive => 1},
 		'delete-env', @{$opts{flags}}, $manifest
 	);
 	return wantarray ? ($out, $rc, undef) : $rc ? 0 : 1;

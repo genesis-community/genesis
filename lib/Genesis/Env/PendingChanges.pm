@@ -572,8 +572,7 @@ sub _spruce {
 sub _director_manifest {
 	my ($self) = @_;
 	my $env = $self->{env};
-	my ($out, $rc) = $env->with_bosh->bosh->execute(
-		{interactive => 0, deployment => $env->deployment_name}, 'manifest');
+	my ($out, $rc) = $env->with_bosh->bosh->manifest($env->deployment_name);
 	return undef if $rc || !defined $out || $out !~ /\S/;
 	my $manifest = eval {load_yaml($out)};
 	return ref($manifest) eq 'HASH' ? $manifest : undef;
@@ -683,7 +682,7 @@ sub _yaml_artifact {
 # _json - a director API answer, decoded, or undef {{{
 sub _json {
 	my ($bosh, $path) = @_;
-	my ($out, $rc) = $bosh->execute({interactive => 0}, 'curl', $path);
+	my ($out, $rc) = $bosh->api_get($path);
 	return undef if $rc || !defined $out || $out !~ /\S/;
 	return eval {JSON::PP->new->decode($out)};
 }

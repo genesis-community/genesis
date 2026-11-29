@@ -92,8 +92,8 @@ sub bosh {
 	} else {
 		# The arguments come from the operator and can carry a credential, so
 		# only flags and bosh's own command names stay in view in the trace.
-		my ($out, $rc) = $bosh->execute(
-			{interactive => 1, passthrough => 1, dir => $ENV{GENESIS_ORIGINATING_DIR}},
+		my ($out, $rc) = $bosh->passthrough(
+			{dir => $ENV{GENESIS_ORIGINATING_DIR}},
 			Genesis::passthrough_args($BOSH_ARGS, @_)
 		);
 		return $rc;
@@ -216,7 +216,7 @@ sub broadcast {
 
 	my $env = Genesis::Top->new('.')->load_env($env_name)->with_vault()->with_bosh();
 	my $bosh = $env->bosh;
-	my ($out,$rc, $err) = read_json_from($bosh->execute({interactive => 0}, 'vms', '--json'));
+	my ($out,$rc, $err) = $bosh->vms;
 	bail("Failed to fetch VM list: bosh exited %d (%s)", $rc, Genesis::failure_summary($err)) if $rc;
 	my @vms = ();
 	eval {
@@ -252,12 +252,7 @@ sub broadcast {
 		info("\n" . ('=' x terminal_width()));
 		info("#g{Broadcasting to }#C{%s}#g{...}", $target);
 		info('-' x terminal_width());
-		# What follows -- is a command line for the instance, which can carry
-		# a credential, so each operand is traced as its size alone.
-		my ($out, $rc, $err) = $bosh->execute(
-			{interactive => 1, passthrough => 1},
-			'ssh', $target, '--', map {{redact => $_}} @extra_args
-		);
+		my ($out, $rc, $err) = $bosh->broadcast_ssh($target, @extra_args);
 		error("Failed to broadcast to %s: bosh exited %d", $target, $rc) if $rc;
 	}
 

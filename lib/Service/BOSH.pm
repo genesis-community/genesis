@@ -26,7 +26,7 @@ sub command {
 	$min_version ||= '0.0.0';
 	my %versions;
 	foreach my $boshcmd (qw(bosh-cli bosh2 boshv2 bosh)) {
-		my ($version, undef) = run({public_output => 1}, "$boshcmd -v 2>&1 | grep version | head -n1");
+		my ($version, undef) = run({output => 'reveal'}, "$boshcmd -v 2>&1 | grep version | head -n1");
 		trace("Version for $boshcmd: '$version'");
 		next unless defined($version) && $version =~ /version (\S+?)(-.*)?$/;
 		$version = $1;
@@ -288,8 +288,9 @@ sub execute {
 		# An interactive command runs on a pseudo-terminal, through script(1),
 		# so that bosh prompts and shows progress as it would for an operator.
 		# What it prints is read from the pipe, in memory, and no typescript
-		# is written.  It merges bosh's stdout and stderr, and either can
-		# quote a credential, so none of it is traced, whatever the command.
+		# is written.  It merges bosh's stdout and stderr, and whether that
+		# is traced is for the method that built the command to declare, as
+		# it is for any other.
 		#
 		# A passthrough command is one whose output the operator asked for,
 		# such as `genesis <env> bosh vms`.  Off a terminal, it needs no
@@ -301,7 +302,6 @@ sub execute {
 			$watch = _interactive_watch();
 			$opts->{stream}    = $watch->{chunk};
 			$opts->{on_signal} = $watch->{signal};
-			delete @{$opts}{qw/public public_output public_stderr/};
 		}
 	}
 
@@ -422,6 +422,29 @@ sub _interrupt_exit {
 	return 1 if $rc > 128 && $rc < 160;
 	return 1 if $^O eq 'darwin' && ($rc == 2 || $rc == 15);
 	return 0;
+}
+
+# }}}
+# interpolate_vars - have bosh interpolate a variables file against itself {{{
+sub interpolate_vars {
+	my ($self, $file) = @_;
+	# The file holds a deployment's variables, and so does what bosh prints.
+	my ($out, $rc, $err) = $self->execute({output => 'conceal'}, 'interpolate -l "$1" "$1"', $file);
+	bail(
+		Genesis::failure_detail('conceal', $err, $out),
+		"Failed to interpolate BOSH variables: bosh exited %d (%s)", $rc, Genesis::failure_kind($err, $out)
+	) if $rc;
+	return $out;
+}
+
+# }}}
+# passthrough - run the operator's own bosh command, for the operator {{{
+sub passthrough {
+	my ($self, @args) = @_;
+	my $opts = ref($args[0]) eq 'HASH' ? shift @args : {};
+	# What the operator asked for is theirs to read, and can be anything,
+	# so where it is read through the pseudo-terminal it is concealed.
+	return $self->execute({%$opts, output => 'conceal', interactive => 1, passthrough => 1}, @args);
 }
 
 # }}}

@@ -1131,9 +1131,10 @@ redundant config or renaming the cpi entry.
 Dies with C<"Failed to converge the active %s configurations: spruce exited
 %d (%s)"> when C<spruce merge> fails while merging multiple non-cpi
 configs. The placeholders are the config type, the exit status, and the
-C<Genesis::failure_summary> of spruce's output. Configs can carry
-credentials, so the contents, the merged result, and spruce's own errors
-stay out of the trace.
+C<Genesis::failure_kind> of spruce's output. Configs can carry
+credentials, so the merge is declared C<conceal>: the contents and the
+merged result stay out of the trace, and spruce's own errors are the
+error's concealed detail.
 
 B<Examples:>
 
@@ -1252,8 +1253,9 @@ B<Errors:>
 Dies with C<"Failed to upload %s configuration to '#M{%s}' BOSH director:
 bosh exited %d (%s)"> in scalar context when the upload fails. The
 placeholders are the config name, the director alias, the exit status, and
-the C<Genesis::failure_summary> of bosh's output, since bosh can quote the
-config it was given.
+the C<Genesis::failure_kind> of bosh's output. bosh shows a diff of the
+config it was given and can quote it when it fails, so both outcomes are
+declared C<conceal>, and what bosh printed is the error's concealed detail.
 
 B<Examples:>
 
@@ -1300,7 +1302,8 @@ B<Errors:>
 Dies with C<"Failed to delete %s configuration from '#M{%s}' BOSH director:
 bosh exited %d (%s)"> when the delete command fails. The placeholders are
 the config name, the director alias, the exit status, and the
-C<Genesis::failure_summary> of bosh's output.
+C<Genesis::failure_kind> of bosh's output. A deletion is handed no config,
+so what bosh printed is the error's detail, declared C<reveal>.
 
 B<Examples:>
 
@@ -2076,6 +2079,179 @@ B<Examples:>
   $director->release_network_lock();
   # Returns: 1, 0 when there was nothing of ours to release, or undef on a logged failure
 
+=head2 manifest
+
+  my ($out, $rc, $err) = $director->manifest($deployment);
+
+Reads the manifest the director holds for a deployment, with
+C<bosh manifest>. A deployed manifest holds its credentials in the clear,
+so what bosh prints is declared C<conceal>. The command is handed no
+secret, so what it prints on failing is declared C<reveal>.
+
+B<Parameters:>
+
+=over 4
+
+=item $deployment
+
+Optional. The deployment to read. Without it, the director's own.
+
+=back
+
+B<Returns:> C<($out, $rc, $err)>.
+
+B<Errors:> None raised.
+
+B<Examples:>
+
+  my ($yaml, $rc) = $director->manifest('lab-vault');
+
+=head2 api_get
+
+  my ($out, $rc, $err) = $director->api_get($path);
+
+Asks the director's API for a path, with C<bosh curl>. The answer is
+whatever the path holds, a deployment's variables among them, so it is
+declared C<conceal>, and what bosh prints on failing C<reveal>.
+
+B<Parameters:>
+
+=over 4
+
+=item $path
+
+The API path, such as C</deployments/lab-vault/variables>.
+
+=back
+
+B<Returns:> C<($out, $rc, $err)>.
+
+B<Errors:> None raised.
+
+B<Examples:>
+
+  my ($json, $rc) = $director->api_get('/deployments/lab-vault/variables');
+
+=head2 vms
+
+  my ($data, $rc, $err) = $director->vms();
+
+Lists the instances of the deployment, with C<bosh vms --json>, decoded.
+A listing is handed no secret, and is declared C<reveal>.
+
+B<Returns:> C<($data, $rc, $err)>, as C<Genesis::read_json_from> gives them
+in list context. The rows are at C<< $data->{Tables}[0]{Rows} >>.
+
+B<Errors:> None raised.
+
+B<Examples:>
+
+  my ($data, $rc, $err) = $director->vms;
+  my @instances = map {$_->{instance}} @{$data->{Tables}[0]{Rows}};
+
+=head2 runtime_configs
+
+  my ($data, $rc, $err) = $director->runtime_configs($name);
+
+Lists the director's runtime configs, with
+C<bosh configs --type=runtime --json>, decoded. The listing names configs
+and holds none of their content, so it is declared C<reveal>.
+
+B<Parameters:>
+
+=over 4
+
+=item $name
+
+Optional. The one config name to list.
+
+=back
+
+B<Returns:> C<($data, $rc, $err)>, as C<Genesis::read_json_from> gives them
+in list context.
+
+B<Errors:> None raised.
+
+B<Examples:>
+
+  my ($data, $rc) = $director->runtime_configs('dns');
+
+=head2 logs
+
+  my ($out, $rc, $err) = $director->logs(@opts);
+
+Fetches the deployment's logs, with C<bosh logs> and the operator's
+options, on the pseudo-terminal. bosh names the instances and the archive
+it wrote and prints none of their content, so it is declared C<reveal>.
+
+B<Parameters:>
+
+=over 4
+
+=item @opts
+
+Options and instance names for C<bosh logs>.
+
+=back
+
+B<Returns:> C<($out, $rc, $err)>, as an interactive C<execute> gives them.
+
+B<Errors:> None raised.
+
+B<Examples:>
+
+  my ($out, $rc) = $director->logs('--dir', '/tmp/logs', 'vault/0');
+
+=head2 logs_help
+
+  my (undef, $rc) = $director->logs_help();
+
+Shows the operator bosh's own help for its C<logs> command, as output they
+asked for: off a terminal bosh writes it to stdout itself. Declared
+C<reveal>.
+
+B<Returns:> C<($out, $rc)>. C<$out> is undefined off a terminal.
+
+B<Errors:> None raised.
+
+B<Examples:>
+
+  my (undef, $rc) = $director->logs_help;
+  exit($rc // 1);
+
+=head2 broadcast_ssh
+
+  my ($out, $rc, $err) = $director->broadcast_ssh($target, @command);
+
+Runs the operator's command line on one instance, with
+C<bosh ssh $target -- @command>, as C<genesis E<lt>envE<gt> broadcast>
+does for each instance in turn. The command line can carry a credential
+and print one, so each of its words is traced by its size alone and what
+comes back through the pseudo-terminal is declared C<conceal>.
+
+B<Parameters:>
+
+=over 4
+
+=item $target
+
+The instance, as C<group/id>.
+
+=item @command
+
+The words of the command line to run there.
+
+=back
+
+B<Returns:> C<($out, $rc, $err)>, as an interactive C<execute> with
+C<passthrough> gives them.
+
+B<Errors:> None raised.
+
+B<Examples:>
+
+  my (undef, $rc) = $director->broadcast_ssh('vault/0', 'sudo', 'monit', 'summary');
+
 =head2 run_on_instance
 
   my ($result, $rc, $err) = $director->run_on_instance($command, %opts);  # list, non-interactive
@@ -2124,6 +2300,13 @@ to the terminal. Defaults to C<0>.
 
 Boolean. When true, standard error is captured separately. Defaults to
 C<0>. Only used in non-interactive mode.
+
+=item output, on_success, on_failure
+
+What the command may expose, each C<reveal> or C<conceal>, as
+C<Genesis::run> takes them. Only the caller knows what its command prints,
+so the caller declares it. L</run_on_instances> and
+L</upload_to_instances> take the same three.
 
 =back
 
@@ -2552,6 +2735,35 @@ B<Examples:>
 
   $self->_refuse_legacy_network_lock(1800);
   # Dies: Cannot take the network claims lock on the lab BOSH director: an older Genesis appears to be deploying against it. ...
+
+=head2 _declared_by
+
+  my %declaration = Service::BOSH::Director::_declared_by(%opts);
+
+Picks the declaration of exposure out of a caller's options, for
+L</run_on_instance>, L</run_on_instances>, and L</upload_to_instances>,
+which run a command, or carry a file, that only their caller knows the
+contents of. It is a function, not a method.
+
+B<Parameters:>
+
+=over 4
+
+=item %opts
+
+The caller's options.
+
+=back
+
+B<Returns:> The C<output>, C<on_success>, and C<on_failure> pairs that
+were given, and nothing where none was.
+
+B<Errors:> None raised.
+
+B<Examples:>
+
+  my %declaration = _declared_by(target => 'api/0', output => 'conceal');
+  # Returns: (output => 'conceal')
 
 =head2 _network_lock_token
 

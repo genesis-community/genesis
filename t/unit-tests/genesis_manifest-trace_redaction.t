@@ -141,9 +141,10 @@ subtest 'the BOSH variables file is traced by key only' => sub {
 	local *FakeProvider::deployment = sub {
 		FakeManifest->new(file => "$dir/vars.yml", data => {admin_password => $value})
 	};
-	# bosh interpolate is covered by service_bosh-trace_redaction.t.
+	# bosh interpolate is covered by service_bosh-exposure.t.  The stand-in
+	# answers as interpolate_vars does, with the file as bosh would print it.
 	local *Genesis::Env::bosh = sub { bless({}, 'FakeBosh') };
-	local *FakeBosh::execute = sub { (Genesis::slurp($_[2]), 0, '') };
+	local *FakeBosh::interpolate_vars = sub { Genesis::slurp($_[1]) };
 	my $log = capture_trace { bless({}, 'Genesis::Env')->vars_file(0, "$dir/vars-out.yml") };
 	unlike($log, qr/\Q$value\E/, 'the value is absent from the trace');
 	like($log, qr/admin_password/, 'the variable is still named');

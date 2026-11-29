@@ -300,8 +300,9 @@ whether that is a terminal or a pipeline's build log, since it is where an
 operator reads how a deploy is going and why one failed.  See
 C<_interactive_watch>.  C<last_interactive_status> afterwards
 reports the tasks bosh named, the final state of each, the exit code, and
-whether the run was interrupted, and the trace records the same facts and
-nothing bosh printed.
+whether the run was interrupted, and the trace records the same facts.
+Whether the trace also holds what bosh printed is declared, as it is for a
+command that runs off the pseudo-terminal.
 
 A command whose output the operator asked for, such as C<genesis E<lt>envE<gt>
 bosh vms>, passes C<passthrough>.  Off a terminal, it runs without a
@@ -314,24 +315,27 @@ whatever bosh did, so C<run()> never fires an C<onfailure> message.  macOS
 C<script> always exits with the child's code.  C<deploy> and C<run_errand>
 in L<Service::BOSH::Director> depend on it.
 
-Much of what bosh prints carries credentials, so C<execute> keeps it out of
-the trace. Even a read-only listing holds text the director controls, such
-as a failed task's result in C<bosh tasks>, so no stdout is traced
-verbatim, and each stream leaves a byte count. For the listings in
+C<execute> runs whatever it is handed and cannot know what that prints, so
+the method that assembles the command declares it, with C<run>'s
+C<output>, C<on_success>, and C<on_failure> options, each C<reveal> or
+C<conceal>. A command that is handed a manifest, a config, or a variable,
+or that prints one, is declared C<conceal> for the outcome that can show
+it, and the trace then holds a byte count in place of the stream. A
+command handed none, such as a listing or a deletion, is declared
+C<reveal>. The declaration holds on the pseudo-terminal too, where one
+transcript carries both of bosh's streams. A call that declares nothing is
+concealed.
+
+For the listings in
 C<%Service::BOSH::SUMMARIZED_LISTINGS> (C<deployments>, C<env>, C<errands>,
 C<instances>, C<locks>, C<releases>, C<stemcells>, C<tasks>, and C<vms>),
 a successful run also traces what its parsed output measures; see
 C<_trace_listing_summary>. C<events> is not among them, since an event's
-context can carry a task's error text. Stderr is never traced, since a
-failing command can quote credentials there, and a command whose
+context can carry a task's error text. A command whose
 subcommand cannot be identified is not a listing.
 A shell command that pipes, chains, quotes, or substitutes anything counts
 as unidentified, and so does a command with an option C<_subcommand> does
-not know. An interactive transcript is never traced, whatever the
-command, and a C<public_output> mark on an interactive call is ignored.
-Otherwise a caller can still mark a call's output public with
-C<public_output>, as C<run> allows, and it is traced only when the command
-succeeds.
+not know.
 
 bosh's own debug logging writes whole director requests and responses,
 tokens included, to its output or to the file C<BOSH_LOG_PATH> names.
@@ -459,6 +463,76 @@ C<1> when a signal was passed on, or the exit code is one a command
 stopped by a signal ends with; see C<_interrupt_exit>.  C<0> otherwise.
 
 =back
+
+=head2 interpolate_vars
+
+  my $interpolated = $bosh->interpolate_vars($file);
+
+Has bosh interpolate a variables file against itself, with
+C<bosh interpolate -l $file $file>, and returns what bosh printed. A
+variable that refers to another is resolved one level by each run.
+
+The file holds a deployment's variables, and so does what bosh prints, so
+both outcomes are declared C<conceal>.
+
+B<Parameters:>
+
+=over 4
+
+=item $file
+
+The variables file.
+
+=back
+
+B<Returns:> The interpolated file, as bosh printed it.
+
+B<Errors:>
+
+Dies with C<"Failed to interpolate BOSH variables: bosh exited %d (%s)">
+when bosh fails. The placeholders are the exit code and the kind of
+failure found in what bosh printed, which is the error's concealed detail.
+
+B<Examples:>
+
+  my $interpolated = $bosh->interpolate_vars('/tmp/vars.yml');
+
+=head2 passthrough
+
+  my ($out, $rc) = $bosh->passthrough(@args);
+  my ($out, $rc) = $bosh->passthrough(\%opts, @args);
+
+Runs the operator's own bosh command for them, as C<genesis E<lt>envE<gt>
+bosh> does. It is an interactive C<execute> with C<passthrough>: on a
+terminal bosh runs on the pseudo-terminal, and off one it writes to the
+operator's stdout itself.
+
+What the operator asked for can be anything, so where it is read through
+the pseudo-terminal it is declared C<conceal>.
+
+B<Parameters:>
+
+=over 4
+
+=item \%opts
+
+Optional. Options for C<execute>, such as C<dir>.
+
+=item @args
+
+The command and its arguments, as C<execute> takes them. An argument that
+can carry a credential is wrapped by the caller, with
+C<Genesis::passthrough_args>.
+
+=back
+
+B<Returns:> C<($out, $rc)>. C<$out> is undefined off a terminal.
+
+B<Errors:> None raised.
+
+B<Examples:>
+
+  my ($out, $rc) = $bosh->passthrough({dir => $ENV{GENESIS_ORIGINATING_DIR}}, 'vms');
 
 =head2 dryrun_of
 

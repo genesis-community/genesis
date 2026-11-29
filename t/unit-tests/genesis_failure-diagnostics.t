@@ -81,6 +81,28 @@ sub fails_privately {
 	like($error.$stderr, qr/permission denied/, "$what: with a diagnostic that is safe to show");
 }
 
+# fails_revealed - run $code, which must fail a command handed no secret
+#
+# Its error output is declared reveal (D198): the message keeps to the exit
+# code and the kind of failure, and what the command printed is the error's
+# detail, logged as any entry is.
+sub fails_revealed {
+	my ($what, $code) = @_;
+	my ($out_marker, $err_marker) = map {fake_secret("$what-$_")} qw/out err/;
+	local $ENV{FAKE_OUT} = $out_marker;
+	local $ENV{FAKE_ERR} = $err_marker;
+	local $ENV{PATH} = "$dir/bin:$ENV{PATH}";
+	my $error;
+	capture_trace { eval { $code->(); 1 } or $error = $@ };
+	ok($error, "$what: the failure is reported");
+	my ($msg) = grep {/\S/} split /\n/, "$error";
+	unlike($msg, qr/\Q$out_marker\E|\Q$err_marker\E/, "$what: the message leaves out what the command printed");
+	like($msg, qr/exit(?:ed)? (?:code |status )?2/, "$what: the exit status is reported");
+	like($msg, qr/permission denied/, "$what: with the kind of failure");
+	like($error->detail, qr/\Q$out_marker\E.*\Q$err_marker\E/s, "$what: what it printed is the error's detail");
+	is($error->data_for('detail_exposure'), 'reveal', "$what: declared reveal, the command being handed no secret");
+}
+
 fails_privately('full merge', sub {
 	$provider->merge(FakeManifest->new(file => "$dir/merged.yml"), ["$dir/source.yml"], {}, {});
 });
@@ -159,7 +181,8 @@ fails_privately('bosh update-config', sub {
 	$director->upload_config_from_file("$dir/cloud.yml", 'cloud', 'fake');
 });
 
-fails_privately('bosh delete-config', sub {
+# A deletion names a config and is handed none of its content.
+fails_revealed('bosh delete-config', sub {
 	$director->delete_config('cloud', 'fake');
 });
 

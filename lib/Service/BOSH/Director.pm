@@ -380,7 +380,7 @@ sub status {
 		eval {
 			local $SIG{ALRM} = sub {die "timeout\n"; };
 			alarm $timeout;
-			($out,$rc,$err) = $self->execute('env','--json');
+			($out,$rc,$err) = $self->execute({output => 'reveal'}, 'env','--json');
 			alarm 0;
 		};
 		alarm 0;
@@ -398,7 +398,7 @@ sub status {
 	} else {
 		my $status = tcp_listening($self->{host},$self->{port});
 		return {status => 'unreachable', msg => $status} unless ($status eq 'ok');
-		($out,$rc,$err) = eval{$self->execute('env','--json')};
+		($out,$rc,$err) = eval{$self->execute({output => 'reveal'}, 'env','--json')};
 	}
 
 	($err,$rc) = ($@,70)if ($@); # 70 is EX_SOFTWARE in sysexits.h,denoting internal software error
@@ -430,7 +430,7 @@ sub configs {
 	delete $self->{_configs_cache} if $opts{refresh};
 	if (!$self->{_configs_cache}) {
 		my $configs_raw = read_json_from(
-			$self->execute({interactive => 0}, 'configs', '-r=99999', '--json')
+			$self->execute({output => 'reveal', interactive => 0}, 'configs', '-r=99999', '--json')
 		);
 		my %configs = ();
 		for my $config (@{$configs_raw->{Tables}[0]{Rows}}) {
@@ -493,8 +493,12 @@ sub get_config {
 	$self->{_config_content_cache} //= {};
 	delete $self->{_config_content_cache}{$key} if $opts{refresh};
 	if (!exists $self->{_config_content_cache}{$key}) {
+		# A config's content can hold credentials, such as a CPI's API key.
 		my $config_raw = read_json_from(
-			$self->execute({interactive => 0}, 'config', "--type=$type", "--name=$name", '--json')
+			$self->execute(
+				{on_success => 'conceal', on_failure => 'reveal', interactive => 0},
+				'config', "--type=$type", "--name=$name", '--json'
+			)
 		);
 		$self->{_config_content_cache}{$key} =
 			$config_raw->{Tables}[0]{Rows}[0]
@@ -602,13 +606,14 @@ sub download_configs {
 		# contents, the merged result, and spruce's errors stay out of the
 		# trace, and a failure names the exit status and kind of failure.
 		my ($out, $rc, $err) = run(
-			{interactive => 0, stderr=>0},
+			{output => 'conceal', interactive => 0, stderr=>0},
 			'spruce merge --multi-doc --go-patch --fallback-append <(echo "$1")',
 			{redact => join("\n---\n", @config_contents)}
 		);
 		bail(
+			Genesis::failure_detail('conceal', $out, $err),
 			"Failed to converge the active %s configurations: spruce exited %d (%s)",
-			$type, $rc, Genesis::failure_summary($out, $err)
+			$type, $rc, Genesis::failure_kind($out, $err)
 		) if $rc;
 		$assembled = $out;
 	} else {
@@ -663,11 +668,13 @@ sub upload_config_from_file {
 		? ('update-runtime-config', "--name=$name", $path) # runtime configs needs to do it this ways to upload releases
 		: ('update-config', "--type=$type", "--name=$name", $path);
 	push @commands, '-n' unless $confirm;
-	my ($out, $rc, $err) = $self->execute({interactive => $confirm}, @commands);
-	# bosh can quote the config it was given, so neither stream is shown.
+	# bosh shows a diff of the config it was given and can quote it when it
+	# fails, and a config can hold credentials, so both outcomes are concealed.
+	my ($out, $rc, $err) = $self->execute({output => 'conceal', interactive => $confirm}, @commands);
 	bail(
+		Genesis::failure_detail('conceal', $out, $err),
 		"Failed to upload %s configuration to '#M{%s}' BOSH director: bosh exited %d (%s)",
-		$name, $self->alias, $rc, Genesis::failure_summary($out, $err)
+		$name, $self->alias, $rc, Genesis::failure_kind($out, $err)
 	) if $rc && !wantarray;
 	return wantarray ? ($out, $rc, $err) : $rc ? 0 : 1;
 }
@@ -677,10 +684,12 @@ sub delete_config {
 	local $ENV{BOSH_NON_INTERACTIVE} = undef;
 	my @commands = ('delete-config', "--type=$type", "--name=$name");
 	push @commands, '-n' unless $confirm;
-	my ($out, $rc, $err) = $self->execute({interactive => $confirm}, @commands);
+	# A deletion names a config and is handed none.
+	my ($out, $rc, $err) = $self->execute({output => 'reveal', interactive => $confirm}, @commands);
 	bail(
+		Genesis::failure_detail('reveal', $out, $err),
 		"Failed to delete %s configuration from '#M{%s}' BOSH director: bosh exited %d (%s)",
-		$name, $self->alias, $rc, Genesis::failure_summary($out, $err)
+		$name, $self->alias, $rc, Genesis::failure_kind($out, $err)
 	) if $rc;
 	return 1;
 }
@@ -700,7 +709,10 @@ sub deploy {
 	bug("Missing manifest in call to deploy()")
 		unless $manifest;
 
-	return $self->execute( {interactive => 1},
+	# A deploy is handed the manifest, and bosh prints a diff of it, in the
+	# clear under --no-redact.  The operator watches it on the console; no
+	# log file is given it.
+	return $self->execute( {output => 'conceal', interactive => 1},
 		'deploy', @{$opts{flags}}, $manifest
 	);
 }
@@ -716,7 +728,8 @@ sub run_errand {
 	bug("Missing errand name in call to deploy()")
 		unless $errand;
 
-	my (undef, $rc) = $self->execute({interactive => 1}, '-n', 'run-errand', $errand);
+	# An errand prints whatever its job prints, which can be a credential.
+	my (undef, $rc) = $self->execute({output => 'conceal', interactive => 1}, '-n', 'run-errand', $errand);
 	bail(
 		"Failed to run errand '%s' (%s deployment on '#M{%s}' BOSH director): bosh exited %s",
 		$errand, $self->{deployment}, $self->{alias}, $rc
@@ -728,7 +741,7 @@ sub run_errand {
 # }}}
 # releases - the releases the director holds, each a name and version {{{
 sub releases {
-	my $rows = read_json_from($_[0]->execute('releases', '--json'))->{Tables}[0]{Rows} || [];
+	my $rows = read_json_from($_[0]->execute({output => 'reveal'}, 'releases', '--json'))->{Tables}[0]{Rows} || [];
 	return map {{name => $_->{name}, version => $_->{version} =~ s/\*$//r}} @$rows;
 }
 
@@ -737,7 +750,7 @@ sub releases {
 sub stemcells {
 	my %stemcells;
 	my $stemcell_rows = read_json_from(
-		$_[0]->execute('stemcells', '--json')
+		$_[0]->execute({output => 'reveal'}, 'stemcells', '--json')
 	)->{Tables}[0]{Rows};
 	for my $stemcell (@$stemcell_rows) {
 		my $id = sprintf('%s@%s', $stemcell->{os}, $stemcell->{version}) =~ s/\*$//r;
@@ -802,7 +815,7 @@ sub vault {
 # }}}
 # deployments - list the deployments on the BOSH director {{{
 sub deployments {
-	my $deployment_rows = read_json_from($_[0]->execute('deployments','--json'))->{Tables}[0]{Rows};
+	my $deployment_rows = read_json_from($_[0]->execute({output => 'reveal'}, 'deployments','--json'))->{Tables}[0]{Rows};
 	my $deployments = {};
 	for my $deployment (@$deployment_rows) {
 		# Clean up
@@ -839,7 +852,8 @@ sub delete_deployment {
 		return wantarray ? (undef, 0, undef) : 1;
 	}
 
-	my ($out, $rc, $err) = $self->execute({interactive => 1}, @cmd);
+	# A deletion names the deployment and is handed nothing of it.
+	my ($out, $rc, $err) = $self->execute({output => 'reveal', interactive => 1}, @cmd);
 	return wantarray ? ($out, $rc, $err) : !$rc;
 }
 
@@ -855,6 +869,7 @@ sub cleanup {
 	if ($opts{dryrun}) {
 		my ($out, $rc, $err) =  $self->dryrun_of(
 			{
+				output => 'reveal', # a clean-up lists releases, stemcells and disks
 				exec_msg => 'the removal of the following resources',
 				execute => [qw/--dry-run --tty/],
 				interactive => 0
@@ -943,7 +958,7 @@ sub cleanup {
 		return wantarray ? ($new_output, $rc, $err) : !$rc;
 	}
 
-	my ($out, $rc, $err) = $self->execute({interactive => 1},@cmd);
+	my ($out, $rc, $err) = $self->execute({output => 'reveal', interactive => 1},@cmd);
 	return wantarray ? ($out, $rc, $err) : !$rc;
 }
 
@@ -1338,6 +1353,79 @@ sub _same_network_lock {
 }
 # }}}
 
+# manifest - the manifest the director holds for a deployment, as bosh prints it {{{
+sub manifest {
+	my ($self, $deployment) = @_;
+	# A deployed manifest holds its credentials in the clear.
+	return $self->execute({
+		on_success => 'conceal', on_failure => 'reveal', interactive => 0,
+		(defined($deployment) ? (deployment => $deployment) : ()),
+	}, 'manifest');
+}
+
+# }}}
+# api_get - what the director's API answers for a path {{{
+sub api_get {
+	my ($self, $path) = @_;
+	# The API answers with whatever the path holds, variables among them.
+	return $self->execute({on_success => 'conceal', on_failure => 'reveal', interactive => 0}, 'curl', $path);
+}
+
+# }}}
+# vms - the instances of the deployment, as bosh lists them {{{
+sub vms {
+	my ($self) = @_;
+	return read_json_from($self->execute({output => 'reveal', interactive => 0}, 'vms', '--json'));
+}
+
+# }}}
+# runtime_configs - the runtime configs the director lists, of one name or all {{{
+sub runtime_configs {
+	my ($self, $name) = @_;
+	return read_json_from($self->execute(
+		{output => 'reveal'}, 'configs', '--type=runtime', '--json', ($name ? "--name=$name" : ())
+	));
+}
+
+# }}}
+# logs - fetch the deployment's logs, with the operator's options {{{
+sub logs {
+	my ($self, @opts) = @_;
+	# bosh names the instances and the archive it wrote, and no content.
+	return $self->execute({output => 'reveal', interactive => 1}, 'logs', @opts);
+}
+
+# }}}
+# logs_help - show the operator bosh's own help for its logs command {{{
+sub logs_help {
+	my ($self) = @_;
+	return $self->execute({output => 'reveal', interactive => 1, passthrough => 1}, 'logs', '--help');
+}
+
+# }}}
+# broadcast_ssh - run the operator's command line on one instance {{{
+sub broadcast_ssh {
+	my ($self, $target, @command) = @_;
+	# What follows -- is a command line for the instance, which can carry a
+	# credential and print one, so each word is traced by its size alone and
+	# what comes back is concealed.
+	return $self->execute(
+		{output => 'conceal', interactive => 1, passthrough => 1},
+		'ssh', $target, '--', map {{redact => $_}} @command
+	);
+}
+
+# }}}
+# _declared_by - the declaration of exposure a caller gave among its options {{{
+#
+# For the methods that run a command, or carry a file, that only their
+# caller knows the contents of.
+sub _declared_by {
+	my (%opts) = @_;
+	return map {exists $opts{$_} ? ($_ => $opts{$_}) : ()} qw/output on_success on_failure/;
+}
+
+# }}}
 # run_on_instance - run command on a single instance {{{
 sub run_on_instance {
 	my ($self, $command, %opts) = @_;
@@ -1361,7 +1449,7 @@ sub run_on_instance {
 		# Interactive mode: direct streaming, no JSON parsing
 		my $err = '';
 		my ($out, $rc) = $self->execute(
-			{ interactive => 1 },
+			{ _declared_by(%opts), interactive => 1 },
 			'ssh', $instance, '--command', {redact => $command}
 		);
 		return { stdout => $out, exit_code => $rc, instance => $instance, interactive => 1 };
@@ -1369,7 +1457,7 @@ sub run_on_instance {
 
 	# Non-interactive mode: use --json --results for structured output
 	my ($out, $rc, $err) = $self->execute(
-		{ interactive => 0, stderr => $opts{stderr} // 0 },
+		{ _declared_by(%opts), interactive => 0, stderr => $opts{stderr} // 0 },
 		'ssh', $instance, '--command', {redact => $command}, '--json', '--results'
 	);
 
@@ -1396,7 +1484,7 @@ sub run_on_instances {
 	if (!@$targets) {
 		debug("No targets specified - running on all VMs in deployment");
 		my ($out, $rc, $err) = $self->execute(
-			{ interactive => 0, stderr => $opts{stderr} // 0 },
+			{ _declared_by(%opts), interactive => 0, stderr => $opts{stderr} // 0 },
 			'ssh', '--command', {redact => $command}, '--json', '--results'
 		);
 
@@ -1410,7 +1498,7 @@ sub run_on_instances {
 		debug("Running command on target '%s'", $target);
 
 		my ($out, $rc, $err) = $self->execute(
-			{ interactive => 0, stderr => $opts{stderr} // 0 },
+			{ _declared_by(%opts), interactive => 0, stderr => $opts{stderr} // 0 },
 			'ssh', $target, '--command', {redact => $command}, '--json', '--results'
 		);
 
@@ -1456,7 +1544,7 @@ sub upload_to_instances {
 		debug("Uploading '%s' to '%s:%s'", $local_path, $instance, $remote_path);
 
 		my ($out, $rc, $err) = $self->execute(
-			{ interactive => $opts{interactive} // 1 },
+			{ _declared_by(%opts), interactive => $opts{interactive} // 1 },
 			'scp', $local_path, "$instance:$remote_path",
 			$opts{recursive} ? '--recursive' : ()
 		);
