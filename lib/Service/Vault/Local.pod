@@ -114,12 +114,14 @@ B<Errors:>
 
 =over 4
 
-=item C<"Could not start local memory-backed vault:\n%s">
+=item C<"Could not start local memory-backed vault">
 
 Raised when the C<safe local> process fails to appear after launch, or
 when the child C<vault server> process cannot be found or has the wrong
-parent PID. C<%s> is the contents of the vault's log file, which may
-contain error output from safe or vault.
+parent PID. The contents of the vault's log file, which holds what safe
+and vault wrote and can hold the new vault's keys and token, are the
+error's detail, declared C<conceal>: the console shows them, and no log
+file holds them.
 
 =item C<"Failed to find vault alias after starting local vault.">
 
@@ -303,6 +305,10 @@ late cannot evict a newer vault that took over the alias. When safe exits
 cleanly it removes its C<~/.saferc> target, so the vault a later C<create>
 starts registers the same alias without leaving a second target behind.
 The two skip cases above leave the cache unchanged.
+
+The trace notes the shutdown and the size of what the vault wrote to its
+log file. The contents are logged at the C<CONCEALED> level, which a log
+records only when secrets are being traced on purpose.
 
 B<Note:> This method does not raise errors. If a process cannot be killed
 (for example, because it has already exited by the time the signal is sent),

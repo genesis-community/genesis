@@ -54,12 +54,15 @@ sub create {
 		my $default_vault = $class->default;
 		my $port = _find_free_port();
 		debug "Starting local vault $alias on port $port";
-		run("safe local -m --as '$alias' --port $port &>$logfile &");
+		# What safe writes goes to the log file, which can hold the new
+		# vault's keys and token, so it is concealed wherever it is shown.
+		run({on_success => 'reveal', on_failure => 'conceal'},
+			"safe local -m --as '$alias' --port $port &>$logfile &");
 		trace "Looking for new process";
 		$safe_process = _get_safe_process($alias,1);
 		bail(
-			"Could not start local memory-backed vault:\n%s",
-			slurp($logfile)
+			Genesis::failure_detail('conceal', slurp($logfile)),
+			"Could not start local memory-backed vault"
 		) unless $safe_process;
 		# Deliberately NOT restoring the default target here: see the
 		# restore below, after the vault has settled.
@@ -68,8 +71,8 @@ sub create {
 
 	my $vault_process = _get_vault_process($safe_process->{pid}, 1);
 	bail(
-		"Could not start local memory-backed vault:\n%s",
-		slurp($logfile)
+		Genesis::failure_detail('conceal', slurp($logfile)),
+		"Could not start local memory-backed vault"
 	) unless $vault_process && $vault_process->{ppid} == $safe_process->{pid};
 
 	# Restore default vault target?
@@ -264,10 +267,10 @@ sub shutdown {
 			$signal = 'KILL' if ($tries > 20);
 		}
 	}
-	trace(
-		"Shut down local vault %s - Output:\n%s",
-		$self->{name}, slurp($self->{logfile})
-	);
+	# What the vault wrote is concealed, as it is when the vault fails to start.
+	my $output = slurp($self->{logfile}) // '';
+	trace("Shut down local vault %s [%db of concealed output]", $self->{name}, length($output));
+	logger->concealed("Output of local vault %s:\n%s", $self->{name}, $output);
 	$self->{safe_pid} = $self->{vault_pid} = undef;
 
 	# The cache holds running vaults only.  Left in it, this stopped one is
@@ -426,7 +429,7 @@ sub _lookup_vault_target {
 
 	my $vault_info;
 	for my $attempt (1..$tries) {
-		my $raw = run({env => {SAFE_TARGET => undef}},
+		my $raw = run({output => 'reveal', env => {SAFE_TARGET => undef}},
 			"safe targets --json | jq '.[] | select(.name==\"$alias\")'"
 		);
 		$vault_info = eval {read_json_from($raw)}

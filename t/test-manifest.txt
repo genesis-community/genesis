@@ -405,6 +405,7 @@ unit-tests/service_vault_local-port_selection.t            # Local vault free-po
 unit-tests/service_vault_local-process_matching.t          # Local vault safe/vault process matching
 unit-tests/service_vault_local-process_table.t             # the process table read from /proc, no ps needed
 unit-tests/service_vault_local-recreate.t                  # Local vault started again after a shutdown
+unit-tests/service_vault_local-startup_failure.t           # a local vault's own output stays out of errors and logs
 
 # Other unit tests not yet in any thematic block
 unit-tests/genesis-init_forked_child.t       # forked-child defensive init
