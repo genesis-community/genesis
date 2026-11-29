@@ -108,7 +108,9 @@ B<Examples:>
 Runs C<bosh create-env> interactively against the given manifest, building
 the BOSH director from scratch or updating it in place. The state file is
 always passed via C<--state>. An optional vars store and vars file may also
-be supplied. Supports dryrun mode.
+be supplied. Supports dryrun mode. What bosh prints is the record of the
+deploy, so it is declared C<reveal> and is in the trace, as it is for
+L</delete_env>.
 
 In list context, returns a three-element list. The third element is always
 C<undef>.

@@ -318,13 +318,20 @@ in L<Service::BOSH::Director> depend on it.
 C<execute> runs whatever it is handed and cannot know what that prints, so
 the method that assembles the command declares it, with C<run>'s
 C<output>, C<on_success>, and C<on_failure> options, each C<reveal> or
-C<conceal>. A command that is handed a manifest, a config, or a variable,
-or that prints one, is declared C<conceal> for the outcome that can show
-it, and the trace then holds a byte count in place of the stream. A
-command handed none, such as a listing or a deletion, is declared
-C<reveal>. The declaration holds on the pseudo-terminal too, where one
-transcript carries both of bosh's streams. A call that declares nothing is
-concealed.
+C<conceal>. A command that prints a config's content, a deployed manifest,
+or a variable is declared C<conceal> for the outcome that can show it, and
+the trace then holds a byte count in place of the stream. A listing or a
+deletion is declared C<reveal>. A call that declares nothing is concealed.
+
+The declaration holds on the pseudo-terminal too, where one transcript
+carries both of bosh's streams. bosh is run there so that its transcript
+can be captured and logged, so a deploy, an errand, C<create-env> and
+C<delete-env> are declared C<reveal>. Two things are kept out of the
+trace: the manifest diff of a deploy run with C<--no-redact>, which shows
+the manifest's values (see L<Service::BOSH::Director/deploy>), and the
+operator's own commands run through L</passthrough> and
+L<Service::BOSH::Director/broadcast_ssh>, which can be an interactive
+session.
 
 For the listings in
 C<%Service::BOSH::SUMMARIZED_LISTINGS> (C<deployments>, C<env>, C<errands>,

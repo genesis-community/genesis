@@ -709,12 +709,20 @@ sub deploy {
 	bug("Missing manifest in call to deploy()")
 		unless $manifest;
 
-	# A deploy is handed the manifest, and bosh prints a diff of it, in the
-	# clear under --no-redact.  The operator watches it on the console; no
-	# log file is given it.
-	return $self->execute( {output => 'conceal', interactive => 1},
+	# bosh runs under script(1) so that its transcript can be logged, and it
+	# is.  The one part kept out is the manifest diff of a deploy run with
+	# --no-redact, which shows the manifest's values: run() conceals that
+	# transcript whole, and what follows its first task is traced here.
+	my $unredacted = grep {$_ eq '--no-redact'} @{$opts{flags}};
+	my @results = $self->execute(
+		{output => $unredacted ? 'conceal' : 'reveal', interactive => 1},
 		'deploy', @{$opts{flags}}, $manifest
 	);
+	trace(
+		"bosh deploy, from its first task on (the manifest diff of an unredacted deploy is left out):\n%s",
+		Service::BOSH::task_output($results[0]) // ''
+	) if $unredacted;
+	return wantarray ? @results : $results[1];
 }
 
 # }}}
@@ -728,8 +736,8 @@ sub run_errand {
 	bug("Missing errand name in call to deploy()")
 		unless $errand;
 
-	# An errand prints whatever its job prints, which can be a credential.
-	my (undef, $rc) = $self->execute({output => 'conceal', interactive => 1}, '-n', 'run-errand', $errand);
+	# What an errand prints is the record of the errand, and is logged.
+	my (undef, $rc) = $self->execute({output => 'reveal', interactive => 1}, '-n', 'run-errand', $errand);
 	bail(
 		"Failed to run errand '%s' (%s deployment on '#M{%s}' BOSH director): bosh exited %s",
 		$errand, $self->{deployment}, $self->{alias}, $rc

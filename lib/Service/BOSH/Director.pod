@@ -1317,6 +1317,14 @@ B<Examples:>
 Deploys the given manifest file against the director's current deployment.
 Runs interactively so BOSH output is streamed to the terminal.
 
+bosh runs under C<script(1)> so that its transcript can be logged, and it
+is: the deploy is declared C<reveal>, and the trace holds the transcript,
+scrubbed as every entry is. One part is kept out. A deploy whose flags
+include C<--no-redact> shows the manifest diff with its values, so it is
+declared C<conceal>, and what follows its first task line
+(L<Service::BOSH/task_output>) is traced once bosh has returned. The
+caller is given the whole transcript either way.
+
 B<Parameters:>
 
 =over 4
@@ -1369,7 +1377,8 @@ B<Examples:>
   $director->run_errand($errand);
 
 Runs the named BOSH errand against the director's current deployment.
-Runs interactively and streams output to the terminal.
+Runs interactively and streams output to the terminal. What the errand
+prints is its record, so it is declared C<reveal> and is in the trace.
 
 Bails when bosh exits nonzero, so a caller can report success once this
 returns.  The check reads the exit code that C<execute> returns, rather

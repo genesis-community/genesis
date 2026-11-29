@@ -112,12 +112,17 @@ subtest 'an upload is handed the config, and both outcomes are concealed' => sub
 	is($r->{error}->data_for('detail_exposure'), 'conceal', 'declared conceal');
 };
 
-subtest 'a command on the pseudo-terminal is declared as any other is' => sub {
+# bosh is run under script(1) so that what it prints can be captured and
+# logged, so the transcript of a command on the pseudo-terminal is in the
+# trace, scrubbed as every entry is.  One part is kept out: a deploy run
+# with --no-redact shows the manifest diff with its values, so its trace
+# starts at the first task.
+subtest 'a command on the pseudo-terminal has its transcript in the trace' => sub {
 	my $r = against_bosh(sub { director->deploy('manifest.yml') });
 	is_deeply(bosh_args(), [qw(deploy manifest.yml)], 'deploy runs bosh deploy');
 	like($r->{got}[0], qr/\Q$r->{out}\E/, 'its caller is given the transcript');
-	concealed($r, 'out');
-	concealed($r, 'err');
+	revealed($r, 'out');
+	revealed($r, 'err');
 
 	$r = against_bosh(sub { director->delete_deployment });
 	is_deeply(bosh_args(), [qw(delete-deployment -d some-deployment)], 'delete_deployment runs bosh delete-deployment');
@@ -125,19 +130,30 @@ subtest 'a command on the pseudo-terminal is declared as any other is' => sub {
 
 	$r = against_bosh(sub { director->run_errand('smoke') });
 	is_deeply(bosh_args(), [qw(-n run-errand smoke)], 'run_errand runs the errand');
-	concealed($r, 'out');
+	revealed($r, 'out');
 
 	$r = against_bosh(sub { director->cleanup(all => 1) });
 	is_deeply(bosh_args(), [qw(clean-up --all)], 'cleanup runs bosh clean-up');
 	revealed($r, 'out');
 };
 
-subtest 'create-env and delete-env are handed the manifest, and are concealed' => sub {
+subtest 'an unredacted deploy is traced from its first task on' => sub {
+	my $value = fake_secret('manifest-value');
+	my $r = against_bosh(sub { director->deploy('manifest.yml', flags => ['--no-redact']) },
+		json => "+     password: $value\nContinue? [yN]: y\n\nTask 12\nTask 12 | 12:00:00 | Updating instance web/0\nTask 12 done");
+	is_deeply(bosh_args(), [qw(deploy --no-redact manifest.yml)], 'deploy passes --no-redact on');
+	like($r->{got}[0], qr/\Q$value\E/, 'its caller is given the whole transcript');
+	unlike($r->{log}, qr/\Q$value\E/, 'the trace holds no value from the manifest diff');
+	like($r->{log}, qr/Task 12 \| 12:00:00 \| Updating instance web\/0/, 'and holds the task output');
+	like($r->{log}, qr/Task 12 done/, 'to its end');
+};
+
+subtest 'create-env and delete-env have their transcript in the trace' => sub {
 	my $proxy = Service::BOSH::CreateEnvProxy->new();
 	for my $action (qw/create_env delete_env/) {
 		my $r = against_bosh(sub { $proxy->$action('manifest.yml', state => "$dir/state.json") });
 		is(bosh_args()->[0], $action =~ s/_/-/r, "$action runs bosh ".($action =~ s/_/-/r));
-		concealed($r, 'out');
+		revealed($r, 'out');
 	}
 };
 
