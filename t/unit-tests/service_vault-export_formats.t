@@ -152,7 +152,7 @@ subtest 'store_data reads a plain export, and refuses any other' => sub {
 		return Genesis::Env::Secrets::Store::Vault->new(
 			ExportMockEnv->new,
 			service => Mock->new(
-				query => sub { my (undef, undef, @cmd) = @_; push @$commands, $cmd[0]; ($json, 0, '') },
+				export => sub { push @$commands, 'export'; Genesis::read_json_from($json, 0, '') },
 				url   => sub { 'https://vault.example.com:8200' },
 			),
 			mount_override => '/secret/',
@@ -254,7 +254,12 @@ sub vault_store {
 	my $env = delete($opts{env}) // ExportMockEnv->new;
 	return Genesis::Env::Secrets::Store::Vault->new(
 		$env,
-		service        => Mock->new(query => $query),
+		# The store reads through the service's export, which decodes what
+		# the safe command the query stands in for printed.
+		service        => Mock->new(export => sub {
+			my ($self, @paths) = @_;
+			Genesis::read_json_from($query->($self, {stderr => 0, exact => 1}, 'export', @paths));
+		}),
 		mount_override => '/secret/',
 		slug_override  => 'myapp',
 		%opts,

@@ -114,7 +114,8 @@ through the same steps.
 
 =item 2. Export the referenced paths
 
-One C<safe export> names every referenced path, and the export is checked
+One C<safe export>, run through L<Service::Vault/export>, names every
+referenced path, and the export is checked
 and copied by L<Service::Vault/plain_export>. It reads the form C<safe>
 writes unasked, in which every value is a string, so a value stored as a
 number or a boolean arrives as the text C<safe> gives it. A versioned or

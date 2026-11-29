@@ -70,9 +70,7 @@ sub _entomb_secrets {
 		# or finds nothing stored.  An export that worked is read as the plain
 		# form or refused, before anything is started or written.
 		my @paths = uniq(sort values %canonical);
-		my ($export, $rc, $err) = read_json_from($src_vault->query(
-			{stderr => 0, exact => 1}, "export", keys %secret_keys
-		));
+		my ($export, $rc, $err) = $src_vault->export(keys %secret_keys);
 		my $exported = @paths > 3
 			? sprintf("%s and %d more paths", $paths[0], @paths - 1)
 			: join(' and ', @paths);

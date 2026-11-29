@@ -40,7 +40,7 @@ sub make_store {
 		has   => sub { 1 },
 		paths => sub { () },
 		keys  => sub { () },
-		query => sub { ('{}', 0, '') },
+		export => sub { ({}, 0, '') },
 		set   => sub { 1 },
 	);
 	return Genesis::Env::Secrets::Store::Vault->new(
@@ -72,7 +72,7 @@ subtest 'Defect 1: check() uses read(), not get()' => sub {
 		has   => sub { 1 },
 		paths => sub { () },
 		keys  => sub { () },
-		query => sub { ('{}', 0, '') },
+		export => sub { ({}, 0, '') },
 		set   => sub { 1 },
 	);
 
@@ -118,7 +118,7 @@ subtest 'Defect 1b: validate() uses read(), not get()' => sub {
 		has   => sub { 1 },
 		paths => sub { () },
 		keys  => sub { () },
-		query => sub { ('{}', 0, '') },
+		export => sub { ({}, 0, '') },
 		set   => sub { 1 },
 	);
 
@@ -194,20 +194,11 @@ subtest 'Defect 3: stubs accept $self correctly' => sub {
 subtest 'Defect 4: store_data() handles undef export safely' => sub {
 	my $read_json_calls = 0;
 
-	my $store = make_store();
-
-	# Monkey-patch read_json_from in the Vault package namespace to simulate
-	# vault export decoding to undef (the function is imported, so we must
-	# override it in the consuming package's symbol table).  `once` is
-	# suppressed because this file references the fully-qualified name
-	# exactly once (at the assignment below), which would otherwise trip the
-	# "used only once: possible typo" warning.
-	no warnings qw/redefine once/;
-	local *Genesis::Env::Secrets::Store::Vault::read_json_from = sub {
-		$read_json_calls++;
-		return undef;
-	};
-	use warnings qw/redefine once/;
+	# The service's export decodes what safe printed, so an export that
+	# decodes to undef is what the service hands back.
+	my $store = make_store(service => Mock->new(
+		export => sub { $read_json_calls++; return (undef, 0, '') },
+	));
 
 	# (1) undef JSON → returns {} without caching
 	my $data = $store->store_data();
@@ -216,7 +207,7 @@ subtest 'Defect 4: store_data() handles undef export safely' => sub {
 	# (2) cache must remain unset so paths/keys delegate to service
 	ok(!exists $store->{__data}, "cache not populated after undef export");
 
-	# (3) subsequent call retries (read_json_from called again)
+	# (3) subsequent call retries (the export is run again)
 	$store->store_data();
 	is($read_json_calls, 2, "store_data() retries export after undef result");
 };
@@ -303,7 +294,7 @@ subtest 'an export with nothing under the base warns, whatever the KV version' =
 		my ($json) = @_;
 		$export = $json;
 		make_store(env => MockLiveEnv->new(), service => Mock->new(
-			query => sub { ($export, 0, '') },
+			export => sub { Genesis::read_json_from($export, 0, '') },
 		));
 	};
 

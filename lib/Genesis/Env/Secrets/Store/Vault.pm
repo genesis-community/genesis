@@ -123,10 +123,7 @@ sub store_data {
 		my $canonical = sub {($_[0] // '') =~ s{/+}{/}gr =~ s{^/|/$}{}gr}; # as safe names a path
 		my $data;
 		while (@paths) {
-			my ($json, $rc, $err) = read_json_from($self->service->query(
-				{stderr => 0, exact => 1},
-				'export', @paths
-			));
+			my ($json, $rc, $err) = $self->service->export(@paths);
 			unless ($rc || $err) {
 				$data = Service::Vault::plain_export($json, join(' and ', map {$canonical->($_)} @paths));
 				last;
@@ -139,7 +136,8 @@ sub store_data {
 					eval {$self->service->endpoint} // 'the vault',
 					join(' and ', map {$canonical->($_)} @paths),
 					$reason // "safe said #C{".join(', ', @absent)."} held nothing, which it was not asked to read",
-					join(' ', 'export', map {$canonical->($_)} @paths)
+					join(' ', 'export', map {$canonical->($_)} @paths),
+					$rc ? $err : undef
 				);
 			}
 			@paths = @rest;
@@ -253,7 +251,7 @@ sub write   {
 		my %values = %{$secret->value};
 		for my $key ( map {(split ':', $_, 2 )[1]} $self->service->keys($self->path($secret->path))) {
 			next if exists($secret->value->{$key});
-			$self->service->query('rm', join(":", ($self->path($secret->path),$key)));
+			$self->service->remove_key($self->path($secret->path), $key);
 		}	;
 		$self->service->set($self->path($secret->path), $_, $values{$_}) for CORE::keys %values;
 	} else {

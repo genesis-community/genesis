@@ -1552,7 +1552,7 @@ subtest 'the entombed manifest deploy rebuilds after an upload resolves its vaul
 	local $ENV{SAFE_TARGET};
 	my %credhub;
 	no warnings qw(redefine once);
-	local *Test::Fake::Vault::query = sub { ('', 1, 'no export from the fake vault') };
+	local *Test::Fake::Vault::export = sub { (undef, 1, 'no export from the fake vault') };
 	local *Test::Fake::Vault::read_flattened_secret = sub { $_[1] eq 'secret/child/pve' ? {password => 'sekrit'} : undef };
 	local *Test::Fake::Credhub::is_preloaded = sub { 1 };
 	local *Test::Fake::Credhub::get = sub { $credhub{$_[1]} };
