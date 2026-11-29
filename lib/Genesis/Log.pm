@@ -165,7 +165,12 @@ sub scrub {
 	return $text if secrets_trace_asked();
 	$text =~ s{\b([A-Za-z][A-Za-z0-9+.-]*://)[^\s/?\#]*\@}{$1<redacted:url-userinfo>\@}g;
 	$text =~ s{(\b[A-Za-z][A-Za-z0-9+.-]*://(?:(?!\#)$URL_CHARS)*)\#$URL_CHARS+}{$1#<redacted:url-fragment>}g;
-	$text =~ s{(\b[A-Za-z][A-Za-z0-9+.-]*://(?:(?![?\#])$URL_CHARS)*)\?(?:(?!\#)$URL_CHARS)+}{$1?<redacted:url-query>}g;
+	# A query that is one parameter name, with a <placeholder> standing where
+	# its value goes, is a template for an operator to fill in and is left.
+	$text =~ s{(\b[A-Za-z][A-Za-z0-9+.-]*://(?:(?![?\#])$URL_CHARS)*)\?((?:(?!\#)$URL_CHARS)+)(?=(<[A-Za-z][\w-]*>)?)}{
+		my ($url, $query, $placeholder) = ($1, $2, $3);
+		defined($placeholder) && $query =~ /\A[A-Za-z0-9_.~-]+=\z/ ? "$url?$query" : "$url?<redacted:url-query>"
+	}ge;
 	return $text unless %SECRETS;
 	$SECRET_PATTERN //= do {
 		my $alternatives = join('|',

@@ -308,6 +308,21 @@ C<https://user:password@vault.example>, is replaced by
 C<E<lt>redacted:url-userinfoE<gt>> too, whether or not it was registered,
 since a URL can carry a credential Genesis never loaded as one. The authority is read as everything after C<://> up to the first whitespace, C</>, C<?>, or C<#>, and the userinfo as everything in it up to its last C<@>, so a password holding a quote, a sub-delimiter, or an unescaped C<@> is caught.
 
+A URL's query and its fragment are replaced too, by
+C<E<lt>redacted:url-queryE<gt>> and C<E<lt>redacted:url-fragmentE<gt>>,
+since a signed URL carries its credential in the one and a token can ride
+in the other. One query is left as written: a single parameter name with a
+C<E<lt>placeholderE<gt>> standing where its value goes, as in
+C<https://ci.example/check/webhook?webhook_token=E<lt>tokenE<gt>>. That is a
+template printed for an operator to fill in, and it holds no credential. A
+query that carries any value of its own is replaced whole, placeholder
+after it or not.
+
+B<Limit:> a URL's path is never scrubbed for being a path. An address whose
+path is itself confidential, such as one holding a secret identifier, is
+struck out only where that value was registered as a credential. Nothing is
+scrubbed where C<GENESIS_TRACE_SECRETS> or C<GENESIS_DEV_MODE> is set.
+
 B<Parameters:>
 
 =over 4

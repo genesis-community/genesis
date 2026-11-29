@@ -106,6 +106,22 @@ subtest 'the scrubber drops the query and fragment of a URL' => sub {
 	like($log, qr{ops\@example\.com about https://vault\.example:8200/ui\?<redacted:url-query>}, 'an at sign in a query is no userinfo');
 };
 
+# A URL printed for an operator to copy names its parameter and stands a
+# placeholder where the value goes.  That is a template and holds no
+# credential, so it is left as written; a query that carries a value of its
+# own before the placeholder is still dropped whole.
+subtest 'the scrubber leaves a query that ends at a placeholder' => sub {
+	my $sig = fake_secret('query');
+	my ($log, $stderr) = capture_trace {
+		warning("configure a hook calling https://ci.example/check/webhook?webhook_token=<token>");
+		warning("or https://ci.example/check/webhook?sig=$sig&webhook_token=<token>");
+		warning("but not https://ci.example/check/webhook?webhook_token=$sig");
+	};
+	like($log.$stderr, qr{https://ci\.example/check/webhook\?webhook_token=<token>}, 'the parameter name and its placeholder are kept');
+	unlike($log.$stderr, qr/\Q$sig\E/, 'a value in a query is still dropped, with a placeholder after it or without');
+	like($stderr, qr{or https://ci\.example/check/webhook\?<redacted:url-query><token>}, 'the mixed query is marked as any other is');
+};
+
 subtest 'a rejected vault target is named by its endpoint' => sub {
 	my $token = fake_secret('signed');
 	my $error;
