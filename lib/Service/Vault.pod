@@ -1961,6 +1961,356 @@ B<Examples:>
   my @all = $vault->keys('secret/myapp');
   # Returns: ('secret/myapp:password', 'secret/myapp:username')
 
+=head2 export
+
+  my ($data, $rc, $err) = $vault->export(@paths);
+
+Runs C<safe export> on the paths and gives what it printed, decoded, with
+how it ended. It reads no meaning into the answer: L</get_path_strict>, the
+secrets store, and entombment each decide for themselves what an absent
+path or a failure means, through L</read_failure> and
+L</bail_read_failure>.
+
+An export is every value under its paths, and what C<safe> says of one that
+failed can quote a value, so both outcomes are declared C<conceal>.
+
+B<Parameters:>
+
+=over 4
+
+=item @paths
+
+The paths to export, as C<safe> takes them.
+
+=back
+
+B<Returns:> C<($data, $rc, $err)>, as C<Genesis::read_json_from> gives them
+in list context. C<$data> is the decoded export when C<safe> exited zero.
+C<$err> is what C<safe> wrote to standard error when it failed, and
+otherwise the JSON parser's error, or the empty string.
+
+B<Errors:> None raised.
+
+B<Examples:>
+
+  my ($data, $rc, $err) = $vault->export('secret/myapp', 'secret/ca');
+  # Returns: ({'secret/myapp' => {password => '...'}}, 0, '')
+
+=head2 nodes
+
+  my @urls = $vault->nodes();
+
+Returns the URL of each node C<safe status> lists for this vault. With
+Strongbox that is every node with its port, and without it the target
+alone. A status that failed lists none.
+
+The command is handed no secret and prints addresses and seal states, so
+it is declared C<reveal>.
+
+B<Returns:> A list of URLs, in the order C<safe> printed them.
+
+B<Errors:> None raised.
+
+B<Examples:>
+
+  my @urls = $vault->nodes();
+  # Returns: ('https://10.0.0.5:8200', 'https://10.0.0.6:8200')
+
+=head2 replace
+
+  $vault->replace($path, \%pairs, remove => 1);
+
+Removes what a path holds and writes pairs in its place, in one C<safe>
+run, so no reader sees the path between the two. It is how a deployment's
+exodus data is rewritten. The write is not read back; L</set_path>
+confirms one that must be.
+
+C<safe set> echoes the pairs it wrote, so a run that writes is declared
+C<conceal> for both outcomes. A removal alone is handed no secret and is
+declared C<reveal>.
+
+B<Parameters:>
+
+=over 4
+
+=item $path
+
+The path to rewrite.
+
+=item \%pairs
+
+The keys and values to write. A key whose value is C<undef> is left out.
+With none to write, nothing is written.
+
+=item remove
+
+True to remove what the path holds first, with C<safe rm -f>.
+
+=back
+
+B<Returns:> C<1>. With nothing to remove and nothing to write, C<safe> is
+not run.
+
+B<Errors:>
+
+Dies with C<"Could not replace #C{%s} in vault at #M{%s}: safe exited %d (%s)">
+when C<safe> fails. The placeholders are the path, the vault URL, the exit
+code, and the kind of failure found in what C<safe> printed. What it
+printed is the error's detail, with the declaration the run was given.
+
+B<Examples:>
+
+  $vault->replace('secret/exodus/lab/bosh', {url => 'https://10.0.0.6:25555'}, remove => 1);
+  # Runs: safe rm secret/exodus/lab/bosh -f -- set secret/exodus/lab/bosh url=...
+
+  $vault->replace('secret/exodus/lab/bosh', {}, remove => 1);
+  # Runs: safe rm secret/exodus/lab/bosh -f
+
+=head2 set_with_files
+
+  $vault->set_with_files($path, \%pairs, \%files);
+
+Writes pairs to a path, with keys whose values C<safe> reads from files,
+in one C<safe set>. A value too large for an argument is written this way.
+
+Both outcomes are declared C<conceal>, as they are for every write.
+
+B<Parameters:>
+
+=over 4
+
+=item $path
+
+The path to write.
+
+=item \%pairs
+
+The keys and values to write as C<key=value>.
+
+=item \%files
+
+Keys, each with the path of the file that holds its value, written as
+C<key@file>.
+
+=back
+
+B<Returns:> C<1>.
+
+B<Errors:>
+
+Dies with C<"Could not write #C{%s} to vault at #M{%s}: safe exited %d (%s)">
+when C<safe> fails, with what it printed as the error's concealed detail.
+
+B<Examples:>
+
+  $vault->set_with_files('secret/exodus/lab/bosh/deployments/2026',
+    {sequence => 4}, {'artifacts[0]' => '/tmp/chunk0'});
+  # Returns: 1
+
+=head2 set_from_file
+
+  $vault->set_from_file($path, $key, $file);
+
+Writes one key of a path from the contents of a file, with
+C<safe set $path $key@$file>. Both outcomes are declared C<conceal>.
+
+B<Parameters:>
+
+=over 4
+
+=item $path
+
+The path to write.
+
+=item $key
+
+The key to write.
+
+=item $file
+
+The file that holds the value.
+
+=back
+
+B<Returns:> C<1>.
+
+B<Errors:>
+
+Dies with C<"Could not write #C{%s:%s} to vault at #M{%s}: safe exited %d (%s)">
+when C<safe> fails, with what it printed as the error's concealed detail.
+
+B<Examples:>
+
+  $vault->set_from_file('secret/lab/bosh/ssl', 'certificate', '/tmp/param');
+  # Returns: 1
+
+=head2 prompt_set
+
+  $vault->prompt_set($prompt, $path, $key, echo => 1);
+
+Has C<safe> ask the operator for one key's value and store it. The command
+runs on the operator's terminal and nothing is captured, so it takes no
+declaration.
+
+B<Parameters:>
+
+=over 4
+
+=item $prompt
+
+The text C<safe> shows before asking.
+
+=item $path
+
+The path to write.
+
+=item $key
+
+The key to write.
+
+=item echo
+
+True to show what is typed, with C<safe ask>. Without it C<safe set> asks
+twice and shows nothing.
+
+=back
+
+B<Returns:> C<(undef, $rc)> in list context, as an interactive C<run> does.
+
+B<Errors:>
+
+Dies with C<"Failed to save data to #C{%s:%s} in vault"> when C<safe>
+fails.
+
+B<Examples:>
+
+  $vault->prompt_set('Admin password', 'secret/lab/bosh/admin', 'password');
+
+=head2 remove_key
+
+  my ($out, $rc, $err) = $vault->remove_key($path, $key);
+
+Removes one key of a path with C<safe rm $path:$key>. The command is
+handed no secret, so it is declared C<reveal>.
+
+B<Parameters:>
+
+=over 4
+
+=item $path
+
+The path that holds the key.
+
+=item $key
+
+The key to remove.
+
+=back
+
+B<Returns:> C<($out, $rc, $err)>.
+
+B<Errors:> None raised.
+
+B<Examples:>
+
+  $vault->remove_key('secret/lab/bosh/ssl', 'combined');
+
+=head2 delete_path
+
+  my ($out, $rc, $err) = $vault->delete_path($path);
+
+Deletes a path with C<safe delete>. L</clear> removes one and confirms it
+is gone; this is the plain command, for a caller that reports each
+removal itself. The command is handed no secret, so it is declared
+C<reveal>.
+
+B<Parameters:>
+
+=over 4
+
+=item $path
+
+The path to delete.
+
+=back
+
+B<Returns:> C<($out, $rc, $err)>.
+
+B<Errors:> None raised.
+
+B<Examples:>
+
+  my ($out, $rc) = $vault->delete_path('secret/lab/bosh/old');
+
+=head2 x509_validate
+
+  my $ok = $vault->x509_validate($path, ca => 1);
+  my ($out, $rc, $err) = $vault->x509_validate($path, signed_by => $signer);
+
+Has C<safe> check the certificate at a path. The command is handed paths
+and prints its findings about the certificate, never the key, so it is
+declared C<reveal>.
+
+B<Parameters:>
+
+=over 4
+
+=item $path
+
+The path of the certificate.
+
+=item ca
+
+True to require that it is a certificate authority.
+
+=item signed_by
+
+The path of the certificate that must have signed it.
+
+=back
+
+B<Returns:> In list context, C<($out, $rc, $err)>. Asked for one answer,
+true when the check passed.
+
+B<Errors:> None raised.
+
+B<Examples:>
+
+  bail("No CA certificate at %s", $path) unless $vault->x509_validate($path, ca => 1);
+
+=head2 x509_renew
+
+  my ($out, $rc, $err) = $vault->x509_renew($path, signed_by => $signer);
+
+Has C<safe> renew the certificate at a path. A renewal reports the path
+alone, so its output is declared C<reveal>. What C<safe> says of one that
+failed can quote the certificate or its key, so that is declared
+C<conceal>.
+
+B<Parameters:>
+
+=over 4
+
+=item $path
+
+The path of the certificate.
+
+=item signed_by
+
+The path of the certificate to sign it with. Without it the certificate is
+renewed as it stands.
+
+=back
+
+B<Returns:> C<($out, $rc, $err)>.
+
+B<Errors:> None raised.
+
+B<Examples:>
+
+  my ($out, $rc) = $vault->x509_renew('secret/lab/bosh/ssl/ca');
+  # Returns: ('Renewed x509 certificate at secret/lab/bosh/ssl/ca', 0, '')
+
 =head2 status
 
   my $status = $vault->status();

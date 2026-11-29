@@ -744,9 +744,7 @@ sub get_path_strict {
 	my ($self, $path) = @_;
 	$path =~ s{(^/*|/*$)}{}; # Trim preceeding and trailing / as safe doesn't honour it
 	# When safe exited cleanly, only an unparseable payload is an error.
-	my ($data,$rc,$err) = read_json_from(
-		$self->query({output => 'conceal', stderr => 0, exact => 1}, 'export', $path)
-	);
+	my ($data,$rc,$err) = $self->export($path);
 	if ($rc || $err) {
 		my ($reason) = $rc ? read_failure($rc, $err) : ($err);
 		return undef unless defined($reason);
@@ -1296,6 +1294,117 @@ sub keys {
 		push(@all_paths, @paths);
 	}
 	return @all_paths;
+}
+
+# }}}
+# export - run safe export on paths, and give what it printed and how it ended {{{
+sub export {
+	my ($self, @paths) = @_;
+	return read_json_from($self->query({output => 'conceal', stderr => 0, exact => 1}, 'export', @paths));
+}
+
+# }}}
+# nodes - the URLs of the nodes safe status lists for this vault {{{
+sub nodes {
+	my ($self) = @_;
+	return map {Genesis::Term::decolorize($_) =~ m{(https?://\S+)} ? $1 : ()}
+		lines($self->query({output => 'reveal'}, 'status'));
+}
+
+# }}}
+# replace - remove what a path holds and write pairs in its place, in one safe run {{{
+sub replace {
+	my ($self, $path, $pairs, %opts) = @_;
+	my @set = map {"$_=$pairs->{$_}"} grep {defined $pairs->{$_}} sort(CORE::keys %{$pairs // {}});
+	my @cmd = $opts{remove} ? ('rm', $path, '-f') : ();
+	push @cmd, (@cmd ? '--' : ()), 'set', $path, @set if @set;
+	return 1 unless @cmd;
+
+	# safe set echoes the pairs it wrote, and a removal is handed no secret.
+	my $exposure = @set ? 'conceal' : 'reveal';
+	my ($out, $rc, $err) = $self->query({output => $exposure}, @cmd);
+	bail(
+		Genesis::failure_detail($exposure, $out, $err),
+		"Could not replace #C{%s} in vault at #M{%s}: safe exited %d (%s)",
+		$path, $self->endpoint, $rc, Genesis::failure_kind($out, $err)
+	) unless $rc == 0;
+	return 1;
+}
+
+# }}}
+# set_with_files - write pairs, and keys whose values are files, to a path in one safe run {{{
+sub set_with_files {
+	my ($self, $path, $pairs, $files) = @_;
+	my ($out, $rc, $err) = $self->query({output => 'conceal'}, 'set', $path,
+		(map {"$_=$pairs->{$_}"} sort(CORE::keys %{$pairs // {}})),
+		(map {"$_\@$files->{$_}"} sort(CORE::keys %{$files // {}})),
+	);
+	bail(
+		Genesis::failure_detail('conceal', $out, $err),
+		"Could not write #C{%s} to vault at #M{%s}: safe exited %d (%s)",
+		$path, $self->endpoint, $rc, Genesis::failure_kind($out, $err)
+	) unless $rc == 0;
+	return 1;
+}
+
+# }}}
+# set_from_file - write one key of a path from the contents of a file {{{
+sub set_from_file {
+	my ($self, $path, $key, $file) = @_;
+	my ($out, $rc, $err) = $self->query({output => 'conceal'}, 'set', $path, "$key\@$file");
+	bail(
+		Genesis::failure_detail('conceal', $out, $err),
+		"Could not write #C{%s:%s} to vault at #M{%s}: safe exited %d (%s)",
+		$path, $key, $self->endpoint, $rc, Genesis::failure_kind($out, $err)
+	) unless $rc == 0;
+	return 1;
+}
+
+# }}}
+# prompt_set - have safe ask the operator for one key's value and store it {{{
+sub prompt_set {
+	my ($self, $prompt, $path, $key, %opts) = @_;
+	return $self->query(
+		{interactive => 1, onfailure => "Failed to save data to #C{$path:$key} in vault"},
+		'prompt', $prompt, '--', ($opts{echo} ? 'ask' : 'set'), $path, $key
+	);
+}
+
+# }}}
+# remove_key - remove one key of a path {{{
+sub remove_key {
+	my ($self, $path, $key) = @_;
+	return $self->query({output => 'reveal'}, 'rm', "$path:$key");
+}
+
+# }}}
+# delete_path - delete a path, as safe delete does {{{
+sub delete_path {
+	my ($self, $path) = @_;
+	return $self->query({output => 'reveal'}, 'delete', $path);
+}
+
+# }}}
+# x509_validate - have safe check a certificate, as an authority or against its signer {{{
+sub x509_validate {
+	my ($self, $path, %opts) = @_;
+	my ($out, $rc, $err) = $self->query({output => 'reveal'}, 'x509', 'validate',
+		($opts{ca} ? '-A' : ()),
+		(defined($opts{signed_by}) ? ('--signed-by', $opts{signed_by}) : ()),
+		$path
+	);
+	return wantarray ? ($out, $rc, $err) : $rc == 0;
+}
+
+# }}}
+# x509_renew - have safe renew a certificate, under a signer where one is named {{{
+sub x509_renew {
+	my ($self, $path, %opts) = @_;
+	# A renewal is handed no secret and reports the path alone, and what
+	# safe says of one that failed can quote the certificate or its key.
+	return $self->query({on_success => 'reveal', on_failure => 'conceal'}, 'x509', 'renew', $path,
+		(defined($opts{signed_by}) ? ('--signed-by', $opts{signed_by}) : ()),
+	);
 }
 
 # }}}
