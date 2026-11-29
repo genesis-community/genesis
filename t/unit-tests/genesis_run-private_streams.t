@@ -31,8 +31,8 @@ subtest 'a captured command keeps both streams out of the trace' => sub {
 	is($err, "$err_secret\n", 'and the stderr');
 	unlike("$log$stderr", qr/\Q$out_secret\E/, 'the output is absent from the trace');
 	unlike("$log$stderr", qr/\Q$err_secret\E/, 'the stderr is absent from the trace');
-	like($log, qr/\[\d+b of redacted data omitted from debug\]/, 'the output is traced as its length');
-	like($log, qr/\[\d+b of redacted stderr omitted from debug\]/, 'and so is the stderr');
+	like($log, qr/\[\d+b of concealed output\]/, 'the output is traced as its length');
+	like($log, qr/\[\d+b of concealed stderr\]/, 'and so is the stderr');
 };
 
 subtest 'merged streams stay out of the trace' => sub {
@@ -47,18 +47,27 @@ subtest 'an old opt-out no longer makes a stream public' => sub {
 	unlike("$log$stderr", qr/\Q$out_secret\E|\Q$err_secret\E/, 'neither stream is traced');
 };
 
-subtest 'a caller can mark output public' => sub {
+# What a command's output may expose is now declared by how the command
+# ended and not by stream (see genesis_run-exposure.t).  Until their callers
+# are moved, the marks that takes the place of are read as the declaration
+# each comes nearest to: public_output is reveal for a command that
+# succeeds, public_stderr for one that fails, and public for both.
+subtest 'the older marks are read as the declaration nearest to them' => sub {
 	my ($log) = capture_trace { run({stderr => 0, public_output => 1, speaking}, $speak) };
-	like($log, qr/\Q$out_secret\E/, 'the public output is traced');
-	unlike($log, qr/\Q$err_secret\E/, 'the stderr stays private');
+	like($log, qr/\Q$out_secret\E/, 'public_output traces a command that succeeds');
+	my $died;
+	capture_trace {
+		eval { run({stderr => 0, public_output => 1, onfailure => 'Could not', speaking}, "$speak; exit 1"); 1 }
+			or $died = "$@";
+	};
+	unlike($died // '', qr/\Q$out_secret\E|\Q$err_secret\E/, 'and quotes nothing of one that fails');
 
 	($log) = capture_trace { run({stderr => 0, public_stderr => 1, speaking}, $speak) };
-	like($log, qr/\Q$err_secret\E/, 'public stderr is traced');
-	unlike($log, qr/\Q$out_secret\E/, 'the output stays private');
+	unlike($log, qr/\Q$out_secret\E|\Q$err_secret\E/, 'public_stderr leaves a command that succeeds concealed');
 
 	($log) = capture_trace { run({stderr => 0, public => 1, speaking}, $speak) };
-	like($log, qr/\Q$out_secret\E/, 'public marks the output');
-	like($log, qr/\Q$err_secret\E/, 'and the stderr');
+	like($log, qr/\Q$out_secret\E/, 'public traces the output of a command that succeeds');
+	like($log, qr/\Q$err_secret\E/, 'and its stderr');
 };
 
 subtest 'redact wins over a public mark' => sub {

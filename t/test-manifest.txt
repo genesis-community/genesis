@@ -74,6 +74,7 @@ unit-tests/genesis-run_exit_status_under_trace.t  # run() keeps the exit code wh
 unit-tests/genesis_run-signal_exit.t  # a signal-killed command fails in every capture mode
 unit-tests/genesis_run-private_streams.t  # a child's streams reach no trace or failure message unless marked public
 unit-tests/genesis_run-public_tools.t     # git and fly output is marked public where each is run
+unit-tests/genesis_run-exposure.t         # run() carries out reveal or conceal, as declared for success and failure
 unit-tests/genesis_command_failures-privacy.t  # errors from failed safe, credhub, and secret commands quote nothing they printed
 unit-tests/genesis-spruce_diff_exit_codes.t   # spruce diff's exit code survives script(1); no diff on disk
 unit-tests/service_bosh-interactive_exit_codes.t  # interactive bosh and pty_command keep the exit code under script(1)

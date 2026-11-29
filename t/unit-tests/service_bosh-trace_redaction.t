@@ -105,9 +105,9 @@ for my $cmd (
 	subtest "stdout of `bosh $name` is redacted" => sub {
 		my $log = capture_trace { director->execute(@$cmd) };
 		unlike($log, qr/\Q$out_secret\E/, 'the output is absent');
-		like($log, qr/\[\d+b of redacted data omitted from debug\]/, 'a byte count is kept');
+		like($log, qr/\[\d+b of concealed output\]/, 'a byte count is kept');
 		unlike($log, qr/\Q$err_secret\E/, 'stderr is absent too');
-		like($log, qr/\[\d+b of redacted stderr omitted from debug\]/, 'with its byte count');
+		like($log, qr/\[\d+b of concealed stderr\]/, 'with its byte count');
 	};
 }
 
@@ -121,10 +121,10 @@ for my $cmd (
 		my $log = capture_trace { ($out) = director->execute(@$cmd) };
 		like($out, qr/\Q$out_secret\E/, 'the caller gets the listing');
 		unlike($log, qr/\Q$out_secret\E/, 'the trace does not');
-		like($log, qr/\[\d+b of redacted data omitted from debug\]/, 'it gets a byte count');
+		like($log, qr/\[\d+b of concealed output\]/, 'it gets a byte count');
 		like($log, qr/bosh \S+ listed 1 line/, 'and how many lines were listed');
 		unlike($log, qr/\Q$err_secret\E/, 'its stderr is not traced either');
-		like($log, qr/\[\d+b of redacted stderr omitted from debug\]/, 'which leaves its byte count');
+		like($log, qr/\[\d+b of concealed stderr\]/, 'which leaves its byte count');
 	};
 }
 

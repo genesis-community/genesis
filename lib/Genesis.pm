@@ -833,20 +833,42 @@ sub failure_summary {
 # _run_failure_message - what run() bails with for a failed onfailure call {{{
 #
 # The caller's message, how the command ended, and the kinds of failure
-# its streams matched.  A stream is quoted only if the caller marked it
-# public or secrets are being traced on purpose; otherwise a private one
-# contributes its kind of failure and nothing else.
+# its streams matched.  The streams are quoted where the command's error
+# output was declared `reveal`, or secrets are being traced on purpose;
+# where it was declared `conceal` they contribute their kind of failure and
+# nothing else.
 sub _run_failure_message {
-	my ($opts, $rc, $signal, $out, $err) = @_;
+	my ($opts, $rc, $signal, $out, $err, $on_failure) = @_;
 	my $ended = $signal ? "killed by signal $signal" : "exited $rc";
-	my $all = secrets_traced();
-	my ($show_err, $show_out) = map {$all || $opts->{$_}} qw/public_stderr public_output/;
-	my @private = grep {defined && length} ($show_err ? () : $err), ($show_out ? () : $out);
-	my $kind = @private ? ': '.failure_summary(@private) : '';
+	my $quoted = ($on_failure // 'conceal') eq 'reveal' || secrets_traced();
+	my @concealed = $quoted ? () : grep {defined && length} ($err, $out);
+	my $kind = @concealed ? ': '.failure_summary(@concealed) : '';
 	my $msg = sprintf("#R{%s} (command %s%s)", $opts->{onfailure}, $ended, $kind);
-	$msg .= "\n\nSTDERR:\n$err" if $show_err && defined($err) && length($err);
-	$msg .= "\n\nSTDOUT:\n$out" if $show_out && defined($out) && length($out);
+	$msg .= "\n\nSTDERR:\n$err" if $quoted && defined($err) && length($err);
+	$msg .= "\n\nSTDOUT:\n$out" if $quoted && defined($out) && length($out);
 	return $msg;
+}
+
+# }}}
+# _declared_exposure - what a run() call says its output may expose {{{
+#
+# `reveal` or `conceal`, for a command that succeeds and for one that fails.
+# `output` says both at once, and `on_success` or `on_failure` beside it wins
+# for its own outcome.  The marks this takes the place of are read as what
+# they meant until every caller is moved: `public` is reveal, and a call
+# that says nothing is concealed.  The keys are taken out of the options.
+sub _declared_exposure {
+	my ($opts) = @_;
+	for my $key (grep {exists $opts->{$_}} qw/output on_success on_failure/) {
+		bug("run() was given %s => '%s', and it takes 'reveal' or 'conceal'", $key, $opts->{$key} // 'undef')
+			unless defined($opts->{$key}) && $opts->{$key} =~ /\A(?:reveal|conceal)\z/;
+	}
+	my ($both, $public, $public_output, $public_stderr)
+		= delete @{$opts}{qw/output public public_output public_stderr/};
+	my $on_success = delete($opts->{on_success}) // $both // (($public || $public_output) ? 'reveal' : 'conceal');
+	my $on_failure = delete($opts->{on_failure}) // $both // (($public || $public_stderr) ? 'reveal' : 'conceal');
+	return ('conceal', 'conceal') if $opts->{redact};
+	return ($on_success, $on_failure);
 }
 
 # }}}
@@ -1220,16 +1242,12 @@ sub run {
 	my %opts = %{((ref($args[0]) eq 'HASH') ? shift @args: {})};
 	$opts{stderr} = '&1' unless exists $opts{stderr};
 
-	# A child's output and stderr can carry any credential it read, so both
-	# are private unless the caller marks them public, which is only for
-	# output that provably holds no secret, such as a version or a listing.
-	# `redact` keeps everything about a command out of the trace, so it
-	# also wins over a public mark.
-	$opts{public_output} = $opts{public_stderr} = 1 if delete $opts{public};
-	if ($opts{redact}) {
-		$opts{redact_env} //= 1;
-		delete @opts{qw/public_output public_stderr/};
-	}
+	# What the output may expose is declared by whoever built the command,
+	# for a command that succeeds and for one that fails; run() carries
+	# that out and decides nothing.  `redact` keeps everything about a
+	# command out of the trace, so it conceals both.
+	my ($on_success, $on_failure) = _declared_exposure(\%opts);
+	$opts{redact_env} //= 1 if $opts{redact};
 
 	# stderr is a shell redirect target, so `stderr => 1` renders `2>1` and
 	# writes a file called "1" into the working directory -- silently, since
@@ -1396,28 +1414,24 @@ qtrace("command duration: %s", pretty_duration($duration, undef,undef,'','',unde
 		$err = join("\n", grep {defined && length} ($err // '') =~ s/\s+$//r, "killed by signal $signal")
 			if defined($err) || $opts{exact};
 	}
-	if (defined($out)) {
-		if ($out =~ m/[\x00-\x08\x0b-\x0c\x0e\x1f\x7f-\xff]/) {
-			qtrace "[%sb of binary data omitted from debug]", length($out);
-		} elsif (($opts{public_output} && !$rc) || secrets_traced()) {
-			# A command that failed can print its error, with whatever it
-			# quotes, where its output would have been, so only a successful
-			# command's public output is traced, unless secrets are being
-			# traced on purpose.
-			dump_var -1, run_output => $out;
+	# Both streams go where the declaration says for how the command ended:
+	# to the trace, or past it to CONCEALED, which no log records unless
+	# secrets are being traced on purpose.  The trace then keeps their size.
+	my $exposure = $rc ? $on_failure : $on_success;
+	for my $stream ([run_output => $out, 'output'], [run_stderr => $err, 'stderr']) {
+		my ($name, $text, $what) = @$stream;
+		next unless defined($text);
+		if ($what eq 'output' && $text =~ m/[\x00-\x08\x0b-\x0c\x0e\x1f\x7f-\xff]/) {
+			qtrace "[%sb of binary data omitted from debug]", length($text);
+		} elsif ($exposure eq 'reveal') {
+			dump_var -1, $name => $text;
 		} else {
-			qtrace "[%sb of redacted data omitted from debug]", length($out);
-		}
-	}
-	if (defined($err)) {
-		if (($opts{public_stderr} && !$rc) || secrets_traced()) {
-			dump_var -1, run_stderr => $err;
-		} else {
-			qtrace "[%sb of redacted stderr omitted from debug]", length($err);
+			qtrace "[%sb of concealed %s]", length($text), $what;
+			logger->dump_var({offset => 1, level => 'CONCEALED'}, -1, $name => $text);
 		}
 	}
 	if ($rc) {
-		bail({raw => 1}, "%s", _run_failure_message(\%opts, $rc, $signal, $out, $err))
+		bail({raw => 1}, "%s", _run_failure_message(\%opts, $rc, $signal, $out, $err, $on_failure))
 			if ($opts{onfailure});
 		trace("command %s (rc %d)",
 			$signal ? "killed by signal $signal" : sprintf("exited with status %x", $exit_status), $rc);

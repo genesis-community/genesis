@@ -546,7 +546,7 @@ subtest "a failed single-target unseal keeps safe's words about keys out of the 
 	}
 	$Genesis::Log::Logger = undef;
 	ok($result[1], 'the unseal still fails');
-	like($stderr, qr/redacted stderr omitted/, 'the trace notes the stderr it withheld');
+	like($stderr, qr/\d+b of concealed stderr/, 'the trace notes the stderr it concealed');
 	ok(!mentions_a_key($stderr), 'no key reaches the trace or stderr');
 	ok(!mentions_a_key(join("\n", grep {defined} @result)), 'no key in the returned output or error');
 	like($result[2], qr/unseal failed for key <redacted>/, 'a key that safe echoed is replaced, not dropped');

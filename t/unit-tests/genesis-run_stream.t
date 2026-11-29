@@ -27,7 +27,7 @@ subtest 'streamed output reaches the callback and the caller, and not the trace'
 	is($results[0], $seen, 'the caller gets the same output, untrimmed');
 	is($results[1], 3, 'and the exit code');
 	unlike($log, qr/\Q$value\E/, 'the output is not traced');
-	like($log, qr/\[\d+b of redacted data omitted from debug\]/, 'only its size is');
+	like($log, qr/\[\d+b of concealed output\]/, 'only its size is');
 };
 
 subtest 'a signal to Genesis is passed on to the command' => sub {

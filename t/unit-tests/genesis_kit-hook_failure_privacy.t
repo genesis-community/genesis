@@ -82,7 +82,7 @@ for my $hook (qw/blueprint features info pre-deploy/) {
 		unlike($r->{log}, qr/\Q$r->{value}\E/, 'the trace does not hold what it printed');
 		# An interactive hook prints straight to the terminal, so there is
 		# nothing captured to measure.
-		like($r->{log}, qr/\[\d+b of redacted data omitted from debug\]/, 'only its size')
+		like($r->{log}, qr/\[\d+b of concealed output\]/, 'only its size')
 			if $hook =~ /^(blueprint|features)$/;
 	};
 

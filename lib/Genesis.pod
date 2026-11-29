@@ -1429,8 +1429,8 @@ terminal. Captured output is undefined.
 A code reference. The command's output is read from a pipe, and each chunk
 is handed to the callback as it arrives, so a caller can show it live; see
 C<_run_piped>. The whole output is also returned, untrimmed, as with
-C<exact>. Nothing is written to disk, and the output stays out of the trace
-unless C<public_output> is set. Takes precedence over C<interactive>.
+C<exact>. Nothing is written to disk, and the output goes to the trace or
+past it as the call declares. Takes precedence over C<interactive>.
 
 While the command runs, C<INT>, C<TERM>, and C<HUP> are passed on to it
 rather than ending Genesis, so the command decides how to stop.
@@ -1450,10 +1450,11 @@ exit code must not set it.
 =item C<onfailure>
 
 A message string to C<bail> with if the command exits non-zero. The message
-adds how the command ended, as its exit code or the signal that killed it,
-and C<failure_summary> of what it printed, which names a kind of failure and
-never repeats the text. A stream the caller marked public with
-C<public_output> or C<public_stderr> is appended as it was printed.
+adds how the command ended, as its exit code or the signal that killed it.
+Where the call declared C<< on_failure => 'reveal' >>, what the command
+printed follows, its stderr and then its output. Where it declared
+C<conceal>, the message adds C<failure_summary> of what it printed, which
+names a kind of failure and never repeats the text.
 
 =item C<env>
 
@@ -1521,29 +1522,49 @@ the last object's own trailing whitespace is part of its content.
 
 If true, keeps everything about the command out of the trace: the command
 line is shown as its first word and a byte count, every argument is shown
-as C<E<lt>redacted:N bytesE<gt>>, C<redact_env> defaults to true, and any
-C<public>, C<public_output>, or C<public_stderr> mark is ignored.
+as C<E<lt>redacted:N bytesE<gt>>, C<redact_env> defaults to true, and the
+output is concealed whatever else is declared.
 
-=item C<public_output>
+=item C<on_success>, C<on_failure>, C<output>
 
-If true, the output of a command that succeeds is written to the trace and
-to an C<onfailure> message. Without it, the trace records only the output's
-length as C<[Nb of redacted data omitted from debug]>, since a command's
-output can carry any credential it read. Mark only output that provably
-holds no secret, such as a version string or a plain listing. A command
-that fails can print an error quoting anything in that place, so its
-output is never traced, marked or not. The caller receives the output
-unchanged either way.
+What the command's output may expose, declared by the method that builds
+the command, since C<run> cannot know what it is handed. Each is C<reveal>
+or C<conceal>. C<on_success> is for the output and stderr of a command that
+exits 0, C<on_failure> for those of one that does not, and C<output> says
+both at once; C<on_success> or C<on_failure> given beside C<output> wins for
+its own outcome. The caller receives both streams unchanged whatever is
+declared.
 
-=item C<public_stderr>
+=over 4
 
-The same as C<public_output>, for the captured stderr of a command that
-succeeds. Without it, or when the command fails, the trace records
-C<[Nb of redacted stderr omitted from debug]>.
+=item C<reveal>
 
-=item C<public>
+The streams are written to the trace. If the command fails and C<onfailure>
+is given, the message quotes them. Declare it for a command that is handed
+no secret and prints none, such as a version, a listing, or C<git>.
 
-Sets both C<public_output> and C<public_stderr>.
+=item C<conceal>
+
+The streams are logged at C<CONCEALED>, a level past C<TRACE> that no log
+records, and the trace keeps their sizes as C<[Nb of concealed output]> and
+C<[Nb of concealed stderr]>. If the command fails, an C<onfailure> message
+gives its kind of failure and not its words. C<GENESIS_TRACE_SECRETS> lowers
+C<CONCEALED> to C<TRACE>. Declare it for a command that prints a credential
+or is handed one it could quote back.
+
+=back
+
+A value that is neither is a bug. Output that looks binary is never
+written, only its size.
+
+=item C<public>, C<public_output>, C<public_stderr>
+
+The marks the declaration takes the place of. Until every caller has been
+moved to it they are read as the declaration each comes nearest to:
+C<public> is C<< output => 'reveal' >>, C<public_output> is
+C<< on_success => 'reveal' >>, and C<public_stderr> is
+C<< on_failure => 'reveal' >>. A call that says none of these is concealed
+for both. New code declares; these are not to be added.
 
 =item C<redact_env>
 
@@ -4504,16 +4525,44 @@ B<Examples:>
 
 =head2 _run_failure_message
 
-    my $msg = _run_failure_message(\%opts, $rc, $signal, $out, $err);
+    my $msg = _run_failure_message(\%opts, $rc, $signal, $out, $err, $on_failure);
 
 Builds the message C<run> bails with when a command given C<onfailure>
-fails. It holds the caller's message, how the command ended, as
-C<exited N> or C<killed by signal N>, and C<failure_summary> of each
-private stream. A stream the caller marked public with C<public_output> or
-C<public_stderr> is appended as it was printed, and so is every stream
-where C<GENESIS_TRACE_SECRETS> is set.
+fails. It holds the caller's message and how the command ended, as
+C<exited N> or C<killed by signal N>. Where C<$on_failure> is C<reveal>,
+or C<GENESIS_TRACE_SECRETS> is set, both streams are appended as they were
+printed. Otherwise the message adds C<failure_summary> of the streams and
+none of their text.
 
 B<Returns:> The message string.
+
+=head2 _declared_exposure
+
+    my ($on_success, $on_failure) = _declared_exposure(\%opts);
+
+Reads what a C<run> call declares its output may expose, and takes the keys
+it read out of C<%opts>. C<output> gives both, and C<on_success> or
+C<on_failure> beside it wins for its own outcome. Where none of the three
+is given, the older marks are read: C<public> is C<reveal> for both,
+C<public_output> for a success, C<public_stderr> for a failure, and a call
+that says nothing is C<conceal> for both. C<redact> conceals both whatever
+else is said.
+
+B<Parameters:> C<\%opts>, the options of the C<run> call, which is changed.
+
+B<Returns:> A list of two values, each C<reveal> or C<conceal>.
+
+B<Errors:> Calls C<bug> with C<< run() was given KEY => 'VALUE', and it
+takes 'reveal' or 'conceal' >> where C<output>, C<on_success> or
+C<on_failure> is given any other value.
+
+B<Examples:>
+
+    my %opts = (on_success => 'conceal', on_failure => 'reveal');
+    my ($ok, $failed) = _declared_exposure(\%opts);   # ('conceal', 'reveal')
+
+    %opts = (public => 1);
+    ($ok, $failed) = _declared_exposure(\%opts);      # ('reveal', 'reveal')
 
 =head2 _run_piped
 

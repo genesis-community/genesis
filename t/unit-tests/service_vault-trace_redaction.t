@@ -46,7 +46,7 @@ subtest 'safe env --json' => sub {
 	$log = capture_trace { $env = vault->env };
 	is($env->{VAULT_TOKEN}, $ENV{FAKE_VALUE}, 'the caller still gets the token');
 	unlike($log, qr/\Q$ENV{FAKE_VALUE}\E/, 'the token is absent from the trace');
-	like($log, qr/\[\d+b of redacted data omitted from debug\]/, 'a byte count is kept');
+	like($log, qr/\[\d+b of concealed output\]/, 'a byte count is kept');
 };
 
 subtest 'vault token lookup' => sub {
