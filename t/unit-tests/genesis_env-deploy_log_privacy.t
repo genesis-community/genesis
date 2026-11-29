@@ -1,10 +1,11 @@
 #!/usr/bin/env perl
 # A deploy's transcript is saved as the deployment's output log, which is
-# archived with the deployment.  bosh's output can carry credentials: a
-# deploy from a terminal shows the manifest diff with its values, and a
-# failing task's error text can quote them.  The saved log therefore keeps
-# only structured facts, which are the tasks bosh ran and how each ended,
-# the exit code, and the outcome, and it is readable by its owner alone.
+# archived in vault with the deployment.  It is the record bosh is run
+# under script(1) to capture, so it keeps what bosh printed.  One part is
+# left out: a deploy from a terminal runs with --no-redact and shows the
+# manifest diff with its values, so that deploy's log starts at its first
+# task.  The exit code and the outcome follow the transcript, the log is
+# not scrubbed, and it is readable by its owner alone.
 # The outcome tells a declined prompt, an EOF at the prompt, and Ctrl-C
 # apart, whatever else bosh printed.  Whether bosh was interrupted, and
 # which tasks it started without saying how they ended, come from the
@@ -45,34 +46,42 @@ my $transcript = join("\r\n",
 	"  Expected task '1234' to succeed but state is 'error'", '',
 	'Exit code 1', '');
 
-subtest 'the saved log keeps the tasks, the exit code, and the outcome' => sub {
-	my $saved = $env->_deploy_log_content($transcript, 1, 'Deployment failed.');
-	unlike($saved, qr/\Q$old\E|\Q$new\E|\Q$err\E/, 'no value from the diff or the task error is saved');
-	unlike($saved, qr/Preparing deployment|password|instance_groups/, 'nor any other line bosh printed');
-	like($saved, qr/^Task 1234: error$/m, 'each task is listed with its final state');
-	like($saved, qr/^Task 1234 started: Mon Nov 16 12:00:00 UTC 2026$/m, 'with when it started');
-	like($saved, qr/^Task 1234 finished: Mon Nov 16 12:00:05 UTC 2026$/m, 'when it finished');
-	like($saved, qr/^Task 1234 duration: 00:00:05$/m, 'and how long it took');
+# The saved log is the deploy's own record, and it is what bosh was wrapped
+# in script(1) to capture.  It keeps the transcript: all of it where bosh
+# redacted its diff, and from the first task line on where the deploy ran
+# with --no-redact, since that diff holds the manifest's values.  It is not
+# scrubbed, because it is stored back in vault with the deployment.
+subtest 'the saved log of a redacted deploy is the transcript bosh printed' => sub {
+	my $saved = $env->_deploy_log_content($transcript, 1, 'Deployment failed.', 0);
+	like($saved, qr/Using deployment 'fake'/, 'from its first line');
+	like($saved, qr/Task 1234 \| 12:00:00 \| Preparing deployment/, 'through each task line');
+	like($saved, qr/Error: Action Failed get_task: \Q$err\E/, 'with a failing task\'s own words');
+	like($saved, qr/Expected task '1234' to succeed but state is 'error'/, 'to how bosh ended');
+	like($saved, qr/^bosh exit code: 1$/m, 'the exit code is kept beneath it');
+	like($saved, qr/^Outcome: Deployment failed\.$/m, 'and so is the outcome');
+};
+
+subtest 'the saved log of an unredacted deploy starts at its first task' => sub {
+	my $saved = $env->_deploy_log_content($transcript, 1, 'Deployment failed.', 1);
+	unlike($saved, qr/\Q$old\E|\Q$new\E/, 'no value from the manifest diff is saved');
+	unlike($saved, qr/instance_groups|Continue\?/, 'nor anything else ahead of the first task');
+	like($saved, qr/manifest diff bosh showed was left out/, 'and the log says the diff was left out');
+	like($saved, qr/^Task 1234$/m, 'the task output is kept from its first line');
+	like($saved, qr/Error: Action Failed get_task: \Q$err\E/, 'with a failing task\'s own words');
 	like($saved, qr/^bosh exit code: 1$/m, 'the exit code is kept');
 	like($saved, qr/^Outcome: Deployment failed\.$/m, 'and so is the outcome');
 };
 
-subtest 'a transcript without tasks keeps only the exit code and outcome' => sub {
-	my $saved = $env->_deploy_log_content("Deploying:\n  Creating instance 'bosh/0' $err\nExit code 1\n", 1, 'Deployment failed.');
-	unlike($saved, qr/\Q$err\E|Creating instance/, 'nothing bosh printed is saved');
-	like($saved, qr/^No bosh tasks were reported\.$/m, 'the log says there were no tasks');
-	like($saved, qr/^bosh exit code: 1$/m, 'and keeps the exit code');
-	like($env->_deploy_log_content(undef, undef, 'Deployment failed.'), qr/^No output received\.$/m,
+subtest 'a transcript without tasks' => sub {
+	my $text = "Deploying:\n  Creating instance 'bosh/0' $err\nExit code 1\n";
+	like($env->_deploy_log_content($text, 1, 'Deployment failed.', 0), qr/Creating instance 'bosh\/0' \Q$err\E/,
+		'is kept whole where bosh redacted');
+	my $saved = $env->_deploy_log_content($text, 1, 'Deployment failed.', 1);
+	unlike($saved, qr/Creating instance/, 'and holds none of it where the deploy ran unredacted');
+	like($saved, qr/manifest diff bosh showed was left out/, 'but for the note');
+	like($saved, qr/^bosh exit code: 1$/m, 'and the exit code');
+	like($env->_deploy_log_content(undef, undef, 'Deployment failed.', 0), qr/^No output received\.$/m,
 		'and a missing transcript is noted');
-};
-
-subtest 'a task line that does not match its form is left out' => sub {
-	my $odd = join("\n",
-		"Task 77 Started  $err", "Task 77 Duration $err", "Task 77 done $err", "Task 77 $err",
-		'Task 77 done', '');
-	my $saved = $env->_deploy_log_content($odd, 0, 'Deployment succeeded.');
-	unlike($saved, qr/\Q$err\E/, 'no value is saved');
-	like($saved, qr/^Task 77: done$/m, 'only the well-formed state is kept');
 };
 
 my $prompt = "\e[1mContinue?\e[0m [yN]: ";
@@ -143,13 +152,16 @@ subtest 'a status task id that is not a number is ignored' => sub {
 	is($outcome{kind}, 'failed', 'nothing but a task number is named');
 };
 
-subtest 'the saved log is readable by its owner alone' => sub {
+subtest 'the saved log is readable by its owner alone, and is not scrubbed' => sub {
 	my $dir = tempdir(CLEANUP => 1);
 	my $path = "$dir/cache/fake-env-output.log";
-	my $saved = $env->_save_deploy_log($path, $transcript, 1, 'Deployment failed.');
+	# A credential the logger would strike from any entry it writes.
+	Genesis::Log::register_secret($err, 'bosh-client-secret');
+	my $saved = $env->_save_deploy_log($path, $transcript, 1, 'Deployment failed.', 0);
 	is($saved, $path, 'the log is written');
 	is(sprintf('%o', (stat($path))[2] & 07777), '600', 'with mode 0600');
-	unlike(slurp($path), qr/\Q$old\E|\Q$err\E/, 'and without any value');
+	like(slurp($path), qr/Error: Action Failed get_task: \Q$err\E/,
+		'as bosh printed it: it is stored back in vault, and the logger\'s scrub is not run over it');
 };
 
 done_testing;

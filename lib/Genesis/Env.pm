@@ -5723,6 +5723,7 @@ sub _deploy_to_bosh {
 	# when stdout is a pipe.
 	push @bosh_opts, '-n'               if  $opts{'dry-run'};
 	push @bosh_opts, "--no-redact"      if  !$opts{redact};
+	$state->{unredacted_output} = $opts{redact} ? 0 : 1;
 	push @bosh_opts, '--skip-drain'     if grep {$_ eq ''} @{$opts{'skip-drain'}};
 	push @bosh_opts, "--skip-drain=$_"  for grep {$_} @{$opts{'skip-drain'} || []};
 	push @bosh_opts, "--$_=$opts{$_}"   for grep { defined $opts{$_} } qw/canaries max-in-flight/;
@@ -5813,7 +5814,7 @@ sub _post_deploy {
 	my $manifest_store = $self->manifest_store;
 	$self->_save_deploy_log(
 		$self->deployment_cache_path_lookup('deploy_log'),
-		$state->{results}[0], $state->{results}[1], $outcome{message}
+		$state->{results}[0], $state->{results}[1], $outcome{message}, $state->{unredacted_output}
 	) unless $manifest_store eq 'repository';
 
 	# Update legacy manifest store
@@ -8899,52 +8900,34 @@ sub _deploy_outcome {
 # }}}
 # _deploy_log_content - what a deploy's saved output log keeps {{{
 #
-# The transcript can carry credentials, in the manifest diff of a deploy
-# run with --no-redact and in any task's error text, so the saved log is
-# built from fixed text and validated fields alone: the tasks bosh ran, the
-# times and final state it reported for each, the exit code, and the
-# outcome.
-my $BOSH_TIME = qr/[A-Z][a-z]{2} [A-Z][a-z]{2} +\d{1,2} \d\d:\d\d:\d\d [A-Z]{1,5} \d{4}/;
+# The log is the deploy's own record, and what bosh is run under script(1)
+# to capture: the transcript, then the exit code and the outcome.  A deploy
+# run with --no-redact shows the manifest diff with its values, so its log
+# starts at the first task line and says the diff was left out.  The log is
+# not scrubbed: it is stored back in vault with the deployment.
 sub _deploy_log_content {
-	my ($self, $out, $rc, $outcome) = @_;
+	my ($self, $out, $rc, $outcome, $unredacted) = @_;
 	my @log;
 	if (!defined($out)) {
 		push @log, 'No output received.';
+	} elsif ($unredacted) {
+		push @log, "[The manifest diff bosh showed was left out of this log, since the ".
+			"deploy ran with --no-redact and the diff held the manifest's values.]", '';
+		push @log, Service::BOSH::task_output($out) =~ s/\s+\z//r;
 	} else {
-		my (%tasks, @order);
-		my $task = sub { push @order, $_[0] unless $tasks{$_[0]}; $tasks{$_[0]} ||= {} };
-		for my $line (split /\n/, decolorize($out) =~ s/\r//gr) {
-			$line =~ s/\s+\z//;
-			if ($line =~ /^Task (\d{1,12})$/) {
-				$task->($1);
-			} elsif ($line =~ /^Task (\d{1,12}) (Started|Finished) +($BOSH_TIME)$/) {
-				$task->($1)->{lc $2} = $3;
-			} elsif ($line =~ /^Task (\d{1,12}) Duration (\d{2,}:\d\d:\d\d)$/) {
-				$task->($1)->{duration} = $2;
-			} elsif ($line =~ /^Task (\d{1,12}) (done|error|cancelled|timeout)$/) {
-				$task->($1)->{state} = $2;
-			}
-		}
-		push @log, 'No bosh tasks were reported.' unless @order;
-		for my $id (@order) {
-			my $t = $tasks{$id};
-			push @log, sprintf("Task %s: %s", $id, $t->{state} // 'no final state reported');
-			push @log, sprintf("Task %s %s: %s", $id, $_, $t->{$_}) for grep {$t->{$_}} qw/started finished duration/;
-		}
+		push @log, $out =~ s/\s+\z//r;
 	}
-	push @log, sprintf("bosh exit code: %s", defined($rc) && $rc =~ /^\d+$/ ? $rc : 'unknown');
+	push @log, '', sprintf("bosh exit code: %s", defined($rc) && $rc =~ /^\d+$/ ? $rc : 'unknown');
 	push @log, sprintf("Outcome: %s", $outcome // 'unknown');
-	push @log, '', "[Only the tasks bosh ran and how the deploy ended are kept here, since ".
-		"bosh's own output can carry credential values.]";
 	return join("\n", @log)."\n";
 }
 
 # }}}
 # _save_deploy_log - write a deploy's output log, readable by its owner {{{
 sub _save_deploy_log {
-	my ($self, $path, $out, $rc, $outcome) = @_;
+	my ($self, $path, $out, $rc, $outcome, $unredacted) = @_;
 	my $content = $self->_deploy_log_content(
-		defined($out) ? decode_utf8($out) : undef, $rc, $outcome
+		defined($out) ? decode_utf8($out) : undef, $rc, $outcome, $unredacted
 	);
 	my $mask = umask(077);
 	my $ok = eval { mkfile_or_fail($path, 0600, $content); 1 };

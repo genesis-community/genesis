@@ -425,6 +425,19 @@ sub _interrupt_exit {
 }
 
 # }}}
+# task_output - a bosh transcript from its first task line on {{{
+#
+# What a deploy prints ahead of its first task is the manifest diff and
+# the prompt.  Run with --no-redact, that diff holds the manifest's values,
+# so a record of such a deploy starts here.  Empty where no task started.
+sub task_output {
+	my ($transcript) = @_;
+	return undef unless defined($transcript);
+	my $plain = Genesis::Term::decolorize($transcript) =~ s/\r//gr;
+	return $plain =~ /^(Task \d+[ \t]*\n.*)\z/ms ? $1 : '';
+}
+
+# }}}
 # interpolate_vars - have bosh interpolate a variables file against itself {{{
 sub interpolate_vars {
 	my ($self, $file) = @_;

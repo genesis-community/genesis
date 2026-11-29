@@ -464,6 +464,39 @@ stopped by a signal ends with; see C<_interrupt_exit>.  C<0> otherwise.
 
 =back
 
+=head2 task_output
+
+  my $from_first_task = Service::BOSH::task_output($transcript);
+
+Returns a bosh transcript from its first task line on, with colour codes
+and carriage returns removed. It is a function, not a method.
+
+What a deploy prints ahead of its first task is the manifest diff and the
+prompt to continue. Run with C<--no-redact>, that diff holds the manifest's
+values, so a record of such a deploy starts here: the saved deploy log, and
+what L<Service::BOSH::Director/deploy> writes to the trace.
+
+B<Parameters:>
+
+=over 4
+
+=item $transcript
+
+What bosh printed.
+
+=back
+
+B<Returns:> The transcript from the first line that is C<Task N> alone,
+the empty string where no task started, and C<undef> for an undefined
+transcript.
+
+B<Errors:> None raised.
+
+B<Examples:>
+
+  Service::BOSH::task_output("+ password: s3cr3t\nContinue? y\n\nTask 12\nTask 12 done\n");
+  # Returns: "Task 12\nTask 12 done\n"
+
 =head2 interpolate_vars
 
   my $interpolated = $bosh->interpolate_vars($file);
