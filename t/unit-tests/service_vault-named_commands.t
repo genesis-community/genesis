@@ -148,6 +148,36 @@ subtest 'set_from_file writes one key from a file' => sub {
 	is($error->data_for('detail_exposure'), 'conceal', 'with safe\'s words as detail, declared conceal');
 };
 
+# What safe set prints is concealed, since it echoes the values.  The names
+# of the keys are no secret, so each method that writes says in the trace
+# which keys the write was for and whether it went through.  One safe set
+# is one write, so how safe ended answers for all of them.
+subtest 'a write traces the keys it wrote, or failed to write, and no value' => sub {
+	my $value = fake_secret('key-trace');
+	my %writes = (
+		replace        => [sub { $vault->replace('secret/a', {password => $value, user => 'u'}, remove => 1) }, 'password, user'],
+		set_with_files => [sub { $vault->set_with_files('secret/a', {note => $value}, {'artifacts[0]' => '/tmp/chunk0'}) }, 'artifacts\[0\], note'],
+		set_from_file  => [sub { $vault->set_from_file('secret/a', 'cert', '/tmp/param') }, 'cert'],
+		_write_batch   => [sub {
+			no warnings 'redefine';
+			local *Service::Vault::needs_write_confirmation = sub { 0 };
+			$vault->_write_batch('secret/a', ["password=$value", 'user=u'], {});
+		}, 'password, user'],
+	);
+	for my $method (sort keys %writes) {
+		my ($code, $keys) = @{$writes{$method}};
+		my $count = () = $keys =~ /,/g;
+		my $noun = $count ? ($count + 1).' keys' : '1 key';
+		my ($got, $error, $log) = against_safe($code, out => "password: $value");
+		like($log, qr/Wrote $noun at secret\/a in vault at https:\/\/10\.0\.0\.5: $keys/, "$method: the trace names the keys it wrote");
+		unlike($log, qr/\Q$value\E/, "$method: and no value");
+
+		($got, $error, $log) = against_safe($code, err => "!! permission denied on $value", rc => 2);
+		like($log, qr/Failed to write $noun at secret\/a in vault at https:\/\/10\.0\.0\.5: $keys/, "$method: the trace names the keys it failed to write");
+		unlike($log, qr/\Q$value\E/, "$method: and no value then either");
+	}
+};
+
 subtest 'remove_key and delete_path reveal what safe prints' => sub {
 	my ($got, $error, $log) = against_safe(sub { $vault->remove_key('secret/a', 'old') }, out => 'removed secret/a:old');
 	is_deeply(safe_args(), ['rm', 'secret/a:old'], 'remove_key removes the one key');

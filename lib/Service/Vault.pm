@@ -1061,6 +1061,7 @@ sub _write_batch {
 	# What safe prints on a failed write can echo the pairs it was given,
 	# so the error reports the exit status and a safe diagnostic only.
 	my ($out,$rc,$err) = $self->query({output => 'conceal'}, 'set', $path, @$batch);
+	$self->_trace_keys_written($path, $rc, map {(split /=/, $_, 2)[0]} @$batch);
 	bail(
 		Genesis::failure_detail('conceal', $out, $err),
 		"Could not write #C{%s} to vault at #M{%s}: safe exited %d (%s)",
@@ -1074,6 +1075,22 @@ sub _write_batch {
 		$written->{$key} = $value;
 	}
 	$self->_confirm_written($path, $written);
+	return;
+}
+
+# }}}
+# _trace_keys_written - say in the trace which keys a write was for, and whether it went through {{{
+#
+# safe set echoes the values it wrote, so what it prints is concealed.  The
+# names of the keys are no secret, and one safe set is one write, so how
+# safe ended answers for all of them.
+sub _trace_keys_written {
+	my ($self, $path, $rc, @keys) = @_;
+	trace(
+		"%s %d key%s at #C{%s} in vault at #M{%s}: %s",
+		$rc ? 'Failed to write' : 'Wrote', scalar(@keys), @keys == 1 ? '' : 's',
+		$path, $self->endpoint, join(', ', sort @keys)
+	);
 	return;
 }
 
@@ -1323,6 +1340,7 @@ sub replace {
 	# safe set echoes the pairs it wrote, and a removal is handed no secret.
 	my $exposure = @set ? 'conceal' : 'reveal';
 	my ($out, $rc, $err) = $self->query({output => $exposure}, @cmd);
+	$self->_trace_keys_written($path, $rc, map {(split /=/, $_, 2)[0]} @set) if @set;
 	bail(
 		Genesis::failure_detail($exposure, $out, $err),
 		"Could not replace #C{%s} in vault at #M{%s}: safe exited %d (%s)",
@@ -1339,6 +1357,7 @@ sub set_with_files {
 		(map {"$_=$pairs->{$_}"} sort(CORE::keys %{$pairs // {}})),
 		(map {"$_\@$files->{$_}"} sort(CORE::keys %{$files // {}})),
 	);
+	$self->_trace_keys_written($path, $rc, CORE::keys %{$pairs // {}}, CORE::keys %{$files // {}});
 	bail(
 		Genesis::failure_detail('conceal', $out, $err),
 		"Could not write #C{%s} to vault at #M{%s}: safe exited %d (%s)",
@@ -1352,6 +1371,7 @@ sub set_with_files {
 sub set_from_file {
 	my ($self, $path, $key, $file) = @_;
 	my ($out, $rc, $err) = $self->query({output => 'conceal'}, 'set', $path, "$key\@$file");
+	$self->_trace_keys_written($path, $rc, $key);
 	bail(
 		Genesis::failure_detail('conceal', $out, $err),
 		"Could not write #C{%s:%s} to vault at #M{%s}: safe exited %d (%s)",

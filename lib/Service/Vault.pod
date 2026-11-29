@@ -3415,6 +3415,48 @@ B<Examples:>
   $vault->_write_batch('secret/myapp', ['user=admin'], \%written);
   # %written is now (user => 'admin')
 
+=head2 _trace_keys_written
+
+  $vault->_trace_keys_written($path, $rc, @keys);
+
+Says in the trace which keys a write was for, and whether it went through.
+C<safe set> echoes the values it wrote, so what it prints is declared
+C<conceal> and the trace holds its size alone. The names of the keys are
+no secret, so each method that writes calls this once C<safe> has
+returned: L</_write_batch>, L</replace>, L</set_with_files>, and
+L</set_from_file>. One C<safe set> is one write, so how C<safe> ended
+answers for every key at once.
+
+B<Parameters:>
+
+=over 4
+
+=item $path
+
+The path that was written.
+
+=item $rc
+
+The exit code of C<safe set>.
+
+=item @keys
+
+The names of the keys the write carried.
+
+=back
+
+B<Returns:> Nothing.
+
+B<Errors:> None raised.
+
+B<Examples:>
+
+  $vault->_trace_keys_written('secret/lab/bosh', 0, 'password', 'user');
+  # Trace: Wrote 2 keys at secret/lab/bosh in vault at https://10.0.0.5: password, user
+
+  $vault->_trace_keys_written('secret/lab/bosh', 2, 'password');
+  # Trace: Failed to write 1 key at secret/lab/bosh in vault at https://10.0.0.5: password
+
 =head2 _confirm_timeout
 
   my $seconds = Service::Vault::_confirm_timeout();
