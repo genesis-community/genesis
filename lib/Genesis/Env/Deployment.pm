@@ -609,32 +609,22 @@ sub commit {
 	$deployment_data->{completed} = $deployment_data->{completed}->strftime(EXODUS_TIME_FORMAT)
 		if ref($deployment_data->{completed}) eq 'Time::Piece';
 
-	# Build a vault command set to store the deployment audit
-	my @cmds = (
-		'set',
-		$self->env->exodus_base . '/deployments/' . $deployment_data->{timestamp},
-		'__flattened__=1',
-		map {
-			"$_=$deployment_data->{$_}"
-		} keys %$deployment_data
-	);
-	# Push each chunk as its own indexed key so the round-trip on read
-	# becomes an array ref (handled by Deployment->new normalisation).
-	for my $i (0 .. $#chunk_files) {
-		push @cmds, "artifacts[$i]\@$chunk_files[$i]";
-	}
-
-	my ($out, $rc, $err) = $self->env->vault->authenticate->query(
-		{ redact => 1 },
-		@cmds
-	);
+	# Store the deployment audit.  Each chunk is its own indexed key, so the
+	# round-trip on read becomes an array ref (handled by Deployment->new
+	# normalisation).
+	my $written = eval {
+		$self->env->vault->authenticate->set_with_files(
+			$self->env->exodus_base . '/deployments/' . $deployment_data->{timestamp},
+			{__flattened__ => 1, %$deployment_data},
+			{map {("artifacts[$_]" => $chunk_files[$_])} 0 .. $#chunk_files},
+		);
+		1;
+	};
+	my $failed = $@;
 	$self->env->deployments->reset; # FIXME: This should be more surgical.
 	unlink @chunk_files;
-	return ($out, $rc, $err) if wantarray;
-	bail(
-		"Failed to set deployment audit data in exodus: %s\n%s",
-		$out, $err
-	) if ($rc);
+	# What safe said of the write stays with the error, as its detail.
+	bail("Failed to set deployment audit data in exodus: %s", $failed) unless $written;
 	return 1;
 }
 

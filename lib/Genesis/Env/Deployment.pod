@@ -701,13 +701,12 @@ the object, they instead default to the time that C<commit()> is called. This
 mutation is a side effect of this method, and it is permanent -- see C<M#3>
 under L</KNOWN ISSUES>.
 
-B<Returns:>
+The write goes through L<Service::Vault/set_with_files>, which declares
+both of its outcomes C<conceal>: C<safe set> echoes what it wrote, and the
+record holds the deployment's details.
 
-In list context: C<($out, $rc, $err)> from the underlying vault query. Note
-that list context bypasses the error check - the caller is responsible for
-inspecting C<$rc>.
-
-In scalar context: Returns C<1> on success.
+B<Returns:> C<1> on success, in either context. What C<safe> printed is not
+handed back.
 
 B<Errors:>
 
@@ -717,11 +716,12 @@ B<Errors:>
 
 Thrown via C<bail()> if C<committed()> returns true before the vault write.
 
-=item C<"Failed to set deployment audit data in exodus: %s\n%s">
+=item C<"Failed to set deployment audit data in exodus: %s">
 
-Thrown via C<bail()> in scalar context if the vault write returns a non-zero
-exit code. The first C<%s> is stdout from the vault command; the second is
-stderr.
+Thrown via C<bail()> when the vault write fails. C<%s> is the message of the
+error the vault raised, which gives the path, how C<safe> ended, and the
+kind of failure. What C<safe> printed is the error's concealed detail, and
+is in neither the message nor any log file.
 
 =item C<"Could not read %s: %s">
 
@@ -735,13 +735,9 @@ workdir, or the file being removed underneath the process.
 
 B<Examples:>
 
-    # Scalar context - throws on failure
+    # Throws on failure
     $deployment->commit;
     # Returns: 1
-
-    # List context - caller checks return code
-    my ($out, $rc, $err) = $deployment->commit;
-    die "vault write failed: $err" if $rc;
 
 =head2 artifact_types()
 
@@ -1394,19 +1390,6 @@ so everything listed here is live.
 
 The C<C#>, C<M#>, C<m#> and C<I#> labels are anchors within this document --
 severity and number, nothing more. They are not references to any tracker.
-
-=head3 Critical
-
-=over
-
-=item C#3: List-context commit() bypasses error check (in commit())
-
-When C<commit()> is called in list context, it returns the raw
-C<($out, $rc, $err)> triple from the vault query without checking C<$rc>.
-A non-zero return code (failure) is silently passed to the caller, bypassing
-the C<bail()> that fires in scalar context.
-
-=back
 
 =head3 Major
 

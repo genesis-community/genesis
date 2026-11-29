@@ -8632,15 +8632,11 @@ sub _create_deployment_audit_log {
 		$action, join(', ', @valid_actions)
 	) unless in_array($action, @valid_actions);
 
-	my ($out,$rc,$err) = $self->deployments->build(
+	# A record that cannot be written raises, saying so.
+	$self->deployments->build(
 		$action, $result,
 		%audit_data,
 	)->commit();
-
-	bail(
-		"Failed to set deployment audit data in exodus: %s\n%s",
-		$out, $err
-	) if $rc;
 
 	if ($bails_with) {
 		$bails_with = $bails_with->($self) if ref($bails_with) eq 'CODE';
@@ -8653,7 +8649,7 @@ sub _create_deployment_audit_log {
 
 	$self->deployments->reset;
 	return $returns
-		? (ref($returns) eq 'CODE' ? $returns->($self, $out, $rc, $err) : $returns)
+		? (ref($returns) eq 'CODE' ? $returns->($self) : $returns)
 		: 1;
 }
 

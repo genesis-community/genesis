@@ -28,7 +28,7 @@ sub make_deployment {
 		get      => sub { return '{"key":"val"}' },
 		get_path => sub { return { key => 'val' } },
 		authenticate => sub { return $_[0] },
-		query    => sub { return ('', 0, '') },
+		set_with_files => sub { return 1 },
 	);
 
 	my $mock_deployments = $overrides{deployments} // Mock->new(
@@ -325,13 +325,11 @@ subtest 'commit() cleans up temp files on failure' => sub {
 		print $fh "---\nname: test-env\n";
 		close $fh;
 
-		# Use Mock::ReferencedValue for query to return list correctly
-		# (Mock AUTOLOAD forces scalar context on CODE refs)
 		my $ok_vault = Mock->new(
 			has          => sub { return 0 },  # not yet committed
 			authenticate => sub { return $_[0] },
 			max_json_string_value_length => sub { 1024 * 1024 },
-			query        => Mock::ReferencedValue->new(['', 0, '']),  # success
+			set_with_files => sub { return 1 },  # success
 		);
 		my $mock_deployments = Mock->new(
 			next_sequence_number => sub { return 1 },
@@ -364,11 +362,11 @@ subtest 'commit() cleans up temp files on failure' => sub {
 		print $fh "---\nname: test-env\n";
 		close $fh;
 
-		# Use Mock::ReferencedValue for query to return list correctly
+		# The vault's write raises when safe fails
 		my $fail_vault = Mock->new(
 			has          => sub { return 0 },
 			authenticate => sub { return $_[0] },
-			query        => Mock::ReferencedValue->new(['vault error output', 1, 'connection refused']),
+			set_with_files => sub { die "Could not write: safe exited 1 (connection failed)\n" },
 		);
 		my $mock_deployments = Mock->new(
 			next_sequence_number => sub { return 1 },
@@ -387,7 +385,7 @@ subtest 'commit() cleans up temp files on failure' => sub {
 			$artifact_path = "$tmpdir/$_[1]";
 			return $artifact_path;
 		};
-		# commit will bail in scalar context on vault failure
+		# commit bails on a vault failure
 		dies_ok { $d->commit() } "commit dies on vault error";
 		ok(!-f $artifact_path, "temp artifact file cleaned up after failure")
 			if defined $artifact_path;

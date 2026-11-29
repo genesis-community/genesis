@@ -129,19 +129,19 @@ subtest 'commit splits artifacts blob into multiple artifacts[N] keys' => sub {
 	plan tests => 4;
 	my $tmpdir = workdir;
 
-	# Capture the @cmds AND chunk file contents inside the query stub
+	# Capture the file keys AND chunk file contents inside the write stub
 	# - commit() unlinks chunk files immediately after the vault call,
-	# so reading them later would race against cleanup.
+	# so reading them later would race against cleanup.  The keys are
+	# captured as safe is given them, key@file.
 	my @captured;
 	my @captured_chunks;
 	my $vault = Mock->new(
 		authenticate     => sub { $_[0] },
 		# Per-string limit of 3048; with 2 KiB headroom, chunk_size = 1000
 		max_json_string_value_length => sub { 3048 },
-		query            => sub {
-			my $self = shift;
-			shift if ref($_[0]) eq 'HASH';   # opts
-			@captured = @_;
+		set_with_files   => sub {
+			my ($self, $path, $pairs, $files) = @_;
+			@captured = map {"$_\@$files->{$_}"} sort keys %$files;
 			for my $arg (@captured) {
 				if ($arg =~ /^artifacts\[(\d+)\]\@(.+)$/) {
 					my ($idx, $file) = ($1, $2);
@@ -151,7 +151,7 @@ subtest 'commit splits artifacts blob into multiple artifacts[N] keys' => sub {
 					close $fh;
 				}
 			}
-			return ('', 0, '');
+			return 1;
 		},
 	);
 

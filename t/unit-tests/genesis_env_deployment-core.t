@@ -34,7 +34,7 @@ sub make_deployment {
 		get          => sub { return '{"key":"val"}' },
 		get_path     => sub { return { key => 'val' } },
 		authenticate => sub { return $_[0] },
-		query        => sub { return ('', 0, '') },
+		set_with_files => sub { return 1 },
 	);
 
 	my $mock_deployments = $overrides{deployments} // Mock->new(
@@ -89,7 +89,7 @@ sub make_mock_env {
 		get          => sub { return '{"key":"val"}' },
 		get_path     => sub { return { key => 'val' } },
 		authenticate => sub { return $_[0] },
-		query        => sub { return ('', 0, '') },
+		set_with_files => sub { return 1 },
 	);
 
 	my $mock_deployments = $overrides{deployments} // Mock->new(
@@ -1157,7 +1157,7 @@ subtest 'commit()' => sub {
 		my $ok_vault = Mock->new(
 			has          => sub { return 0 },
 			authenticate => sub { return $_[0] },
-			query        => Mock::ReferencedValue->new(['', 0, '']),
+			set_with_files => sub { return 1 },
 		);
 		my $mock_deployments = Mock->new(
 			next_sequence_number => sub { return 1 },
@@ -1170,21 +1170,23 @@ subtest 'commit()' => sub {
 		done_testing;
 	};
 
-	subtest 'list context returns ($out, $rc, $err)' => sub {
+	# commit once handed safe's output and exit code back in list context
+	# and left the check to its caller.  A write's output echoes what was
+	# written, so it stays with the vault, and commit answers the same in
+	# either context.
+	subtest 'list context returns 1 on success, as scalar context does' => sub {
 		my $ok_vault = Mock->new(
 			has          => sub { return 0 },
 			authenticate => sub { return $_[0] },
-			query        => Mock::ReferencedValue->new(['output-data', 0, '']),
+			set_with_files => sub { return 1 },
 		);
 		my $mock_deployments = Mock->new(
 			next_sequence_number => sub { return 2 },
 			reset => sub { return 1 },
 		);
 		my $d = make_deployment(vault => $ok_vault, deployments => $mock_deployments);
-		my ($out, $rc, $err) = $d->commit();
-		is($rc, 0, 'commit returns rc=0 in list context');
-		is($out, 'output-data', 'commit returns out in list context');
-		is($err, '', 'commit returns err in list context');
+		my @got = $d->commit();
+		is_deeply(\@got, [1], 'commit returns 1 in list context');
 		done_testing;
 	};
 
@@ -1199,11 +1201,11 @@ subtest 'commit()' => sub {
 		done_testing;
 	};
 
-	subtest 'vault error in scalar context throws' => sub {
+	subtest 'vault error throws' => sub {
 		my $fail_vault = Mock->new(
 			has          => sub { return 0 },
 			authenticate => sub { return $_[0] },
-			query        => Mock::ReferencedValue->new(['vault error output', 1, 'connection refused']),
+			set_with_files => sub { die "Could not write: safe exited 1 (connection failed)\n" },
 		);
 		my $mock_deployments = Mock->new(
 			next_sequence_number => sub { return 1 },
@@ -1212,7 +1214,47 @@ subtest 'commit()' => sub {
 		my $d = make_deployment(vault => $fail_vault, deployments => $mock_deployments);
 		throws_ok { $d->commit() }
 			qr/Failed to set deployment audit data in exodus/s,
-			'commit throws in scalar context on vault error';
+			'commit throws on vault error';
+		done_testing;
+	};
+
+	# safe set echoes the pairs it wrote and can quote them when it fails,
+	# and the audit record holds the deployment's details.  The message
+	# gives how safe ended, and its words are the error's concealed detail,
+	# whichever context commit was called in.
+	subtest 'a failed write keeps what safe said out of the message' => sub {
+		require Service::Vault;
+		require TraceCapture;
+		my $bin = tempdir(CLEANUP => 1);
+		put_file("$bin/safe", 0755, join("\n",
+			'#!/bin/bash',
+			'printf "reason: %s\n" "$FAKE_SAID"',
+			'printf "!! permission denied writing %s\n" "$FAKE_SAID" >&2',
+			'exit 2', ''));
+		my $said = TraceCapture::fake_secret('audit-write');
+		local $ENV{FAKE_SAID} = $said;
+		local $ENV{PATH} = "$bin:$ENV{PATH}";
+		my $vault = bless({url => 'https://10.0.0.5', name => 'fake'}, 'Service::Vault');
+		no warnings qw/redefine once/;
+		local *Service::Vault::has = sub { 0 };
+		local *Service::Vault::authenticate = sub { $_[0] };
+		use warnings qw/redefine once/;
+
+		my ($error, @got);
+		my ($log) = TraceCapture::capture_trace(sub {
+			eval { make_deployment(vault => $vault)->commit(); 1 } or $error = $@;
+		});
+		like("$error", qr/Failed to set deployment audit data in exodus.*safe exited 2 \(permission denied\)/s,
+			'the error gives how safe ended and the kind of failure');
+		unlike("$error".$log, qr/\Q$said\E/, 'and neither the message nor the log holds what safe said');
+		like(eval { $error->detail } // '', qr/permission denied writing \Q$said\E/, 'which is the error\'s detail');
+		is(eval { $error->data_for('detail_exposure') }, 'conceal', 'declared conceal');
+
+		undef $error;
+		TraceCapture::capture_trace(sub {
+			eval { @got = make_deployment(vault => $vault)->commit(); 1 } or $error = $@;
+		});
+		ok($error && !@got, 'in list context it raises too, and hands back none of safe\'s output');
 		done_testing;
 	};
 
@@ -1227,7 +1269,7 @@ subtest 'commit()' => sub {
 			has          => sub { return 0 },
 			authenticate => sub { return $_[0] },
 			max_json_string_value_length => sub { 1024 * 1024 },
-			query        => Mock::ReferencedValue->new(['', 0, '']),
+			set_with_files => sub { return 1 },
 		);
 		my $mock_deployments = Mock->new(
 			next_sequence_number => sub { return 1 },
@@ -1262,7 +1304,7 @@ subtest 'commit()' => sub {
 		my $fail_vault = Mock->new(
 			has          => sub { return 0 },
 			authenticate => sub { return $_[0] },
-			query        => Mock::ReferencedValue->new(['vault error output', 1, 'connection refused']),
+			set_with_files => sub { die "Could not write: safe exited 1 (connection failed)\n" },
 		);
 		my $mock_deployments = Mock->new(
 			next_sequence_number => sub { return 1 },
