@@ -486,6 +486,18 @@ sub failure_detail {
 }
 
 # }}}
+# carried_detail - the bail options that hand a caught error's detail on {{{
+#
+# For a caller that reports a caught error inside a message of its own:
+# bail carries the detail of an error among its arguments, and this is for
+# the caller that has only the error's text there.
+sub carried_detail {
+	my ($error) = @_;
+	return {} unless raised($error) && defined($error->detail);
+	return {detail => $error->detail, detail_exposure => $error->data_for('detail_exposure') // 'conceal'};
+}
+
+# }}}
 
 # raised - the error a caught failure is, where bail raised it {{{
 sub raised {

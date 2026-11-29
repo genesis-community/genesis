@@ -1056,6 +1056,38 @@ B<Examples:>
     failure_detail('conceal', undef, '');
     # {}
 
+=head2 carried_detail
+
+    bail(carried_detail($caught), "Two steps failed:\n  - %s", join("\n  - ", @messages));
+
+Makes the options that give a C<bail> the detail of an error already
+caught, with the declaration it was raised under. C<bail> carries the
+detail of an error found among its arguments by itself; this is for a
+caller that gathers the text of several failures into one message and so
+has no error to pass.
+
+B<Parameters:>
+
+=over 4
+
+=item C<$error>
+
+What was caught. Anything but a L<Genesis::Error> that holds a detail gives
+no options.
+
+=back
+
+B<Returns:> A hashref of C<detail> and C<detail_exposure>, or an empty
+hashref, so it can always be given to C<bail>.
+
+B<Errors:> None raised.
+
+B<Examples:>
+
+    my $ok = eval { $vault->replace($path, \%pairs); 1 };
+    my $failed = $@;
+    bail(carried_detail($failed), "The record was not written: %s", $failed->msg) unless $ok;
+
 =head2 bug
 
     bug($fmt, @args);

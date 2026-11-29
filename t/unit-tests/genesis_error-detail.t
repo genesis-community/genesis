@@ -201,4 +201,22 @@ subtest 'run raises a concealed failure with what the command printed' => sub {
 	like($error->detail, qr/\Q$err_secret\E/, 'the words being in the detail, which that switch sends to the log');
 };
 
+# A caller that gathers several failures into one message has only their
+# text to format, so it hands the detail of the one it caught to bail itself.
+subtest 'a caught error\'s detail is handed on with its declaration' => sub {
+	eval { Genesis::bail({detail => 'safe said: sealed', detail_exposure => 'reveal'}, 'Could not write') };
+	my $caught = $@;
+	is_deeply(Genesis::carried_detail($caught), {detail => 'safe said: sealed', detail_exposure => 'reveal'},
+		'the options name the detail and how it was declared');
+
+	eval { Genesis::bail(Genesis::carried_detail($caught), "Two things failed:\n  - %s", $caught->msg) };
+	is($@->detail, 'safe said: sealed', 'an error raised with them holds the detail');
+	is($@->data_for('detail_exposure'), 'reveal', 'and its declaration');
+
+	eval { Genesis::bail('Could not write') };
+	is_deeply(Genesis::carried_detail($@), {}, 'an error with no detail hands none on');
+	is_deeply(Genesis::carried_detail("died in plain words\n"), {}, 'and neither does a plain die');
+	is_deeply(Genesis::carried_detail(undef), {}, 'or no error at all');
+};
+
 done_testing;
