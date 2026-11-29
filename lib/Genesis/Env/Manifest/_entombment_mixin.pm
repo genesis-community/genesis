@@ -75,9 +75,10 @@ sub _entomb_secrets {
 			? sprintf("%s and %d more paths", $paths[0], @paths - 1)
 			: join(' and ', @paths);
 		if ($rc) {
+			# What safe said can quote a value, so the log gets its kind.
 			debug(
 				"safe export of the referenced paths failed, so each is read on its own: %s",
-				$err || "exit code $rc"
+				(Service::Vault::read_failure($rc, $err))[0] // 'safe named a path as holding nothing'
 			);
 			$export = {};
 		} else {

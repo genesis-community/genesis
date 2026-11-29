@@ -149,6 +149,27 @@ subtest 'the fallback reports a refused read' => sub {
 	ok(!grep({$_->[0] eq 'put_secret'} @EVENTS), 'and nothing reaches CredHub');
 };
 
+# An export that fails leaves each path to be read on its own, and the log
+# says why it failed.  What safe said of it can quote a value, so the log
+# gives how safe ended and the kind of failure, as a failed read's message
+# does.
+subtest 'a failed export is logged by its kind, without what safe said' => sub {
+	plan tests => 3;
+	require TraceCapture;
+	my $value = TraceCapture::fake_secret('entomb-export');
+	my $entombed;
+	my ($log) = TraceCapture::capture_trace(sub {
+		$entombed = entomb(
+			safe_answers(['', 2, "!! permission denied, with $value in hand\n"], 'secret/a' => "--- # secret/a\npassword: apple\n\n"),
+			'secret/a:password'
+		);
+	});
+	is_deeply($entombed, {entombed_as('a', 'password', 'apple')}, 'the path is read on its own');
+	like($log, qr/safe\s+export\s+of\s+the\s+referenced\s+paths\s+failed.*safe\s+exited\s+2\s+\(permission\s+denied\)/s,
+		'the log says how the export ended and the kind of failure');
+	unlike($log, qr/\Q$value\E/, 'and none of what safe said');
+};
+
 subtest 'the fallback reports a missing secret as having no value' => sub {
 	plan tests => 1;
 	throws_ok {

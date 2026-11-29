@@ -126,7 +126,9 @@ C<safe> 1.26.0 writes one unasked.
 
 A referenced path is read whole with L<Service::Vault/read_flattened_secret>,
 which runs C<safe get> on that one secret with no key, when the export left
-the path out or when the export itself failed. That read gives each value as
+the path out or when the export itself failed. A failed export is noted in
+the debug log by how C<safe> ended and the kind of failure it reported,
+never in its words, which can quote a value. That read gives each value as
 the same text the export gives, so a referenced number or boolean reaches
 CredHub as the same text, and under the same credential name, whichever
 route found it. The read is strict in a read-only render too: a path the
