@@ -821,7 +821,12 @@ sub failure_summary {
 	my @fields = grep {$BOSH_CONFIG_FIELDS{$_} && !$field{$_}++}
 		$text =~ /(?:Required property|Property) '([a-z][a-z0-9_]{0,63})' (?:was not specified|value )/g;
 	push @meta, sprintf("field%s %s", @fields == 1 ? '' : 's', join(', ', @fields)) if @fields;
-	return join('; ', @found, @meta) if @found;
+	# Where secrets are being traced on purpose, what the command said
+	# follows its kind.
+	my @said = map {s/\s+\z//r} grep {defined && /\S/} @_;
+	my $said = @said && secrets_traced() ? join("\n", '', @said) : '';
+	return join('; ', @found, @meta).$said if @found;
+	return join('; ', @meta, 'no known kind of failure').$said if $said;
 	return join('; ', @meta, 'no known kind of failure; its own messages are withheld, since they can quote credentials');
 }
 
@@ -829,16 +834,18 @@ sub failure_summary {
 #
 # The caller's message, how the command ended, and the kinds of failure
 # its streams matched.  A stream is quoted only if the caller marked it
-# public; a private one contributes its kind of failure and nothing else.
+# public or secrets are being traced on purpose; otherwise a private one
+# contributes its kind of failure and nothing else.
 sub _run_failure_message {
 	my ($opts, $rc, $signal, $out, $err) = @_;
 	my $ended = $signal ? "killed by signal $signal" : "exited $rc";
-	my @private = grep {defined && length}
-		($opts->{public_stderr} ? () : $err), ($opts->{public_output} ? () : $out);
+	my $all = secrets_traced();
+	my ($show_err, $show_out) = map {$all || $opts->{$_}} qw/public_stderr public_output/;
+	my @private = grep {defined && length} ($show_err ? () : $err), ($show_out ? () : $out);
 	my $kind = @private ? ': '.failure_summary(@private) : '';
 	my $msg = sprintf("#R{%s} (command %s%s)", $opts->{onfailure}, $ended, $kind);
-	$msg .= "\n\nSTDERR:\n$err" if $opts->{public_stderr} && defined($err) && length($err);
-	$msg .= "\n\nSTDOUT:\n$out" if $opts->{public_output} && defined($out) && length($out);
+	$msg .= "\n\nSTDERR:\n$err" if $show_err && defined($err) && length($err);
+	$msg .= "\n\nSTDOUT:\n$out" if $show_out && defined($out) && length($out);
 	return $msg;
 }
 

@@ -1,7 +1,8 @@
 #!/usr/bin/env perl
 # What credhub prints is credential data, so it never reaches a log:
-# not on success, not with any debugging switch set, and not when the
-# command fails.  Each test uses a fake credhub that prints a made-up
+# not on success, not with the retired CredHub switch set, and not when
+# the command fails.  GENESIS_TRACE_SECRETS is the one exception, set on
+# purpose.  Each test uses a fake credhub that prints a made-up
 # value on stdout and stderr, and checks that the caller still gets what
 # it needs while the logs get neither stream.
 use strict;
@@ -51,6 +52,35 @@ subtest 'GENESIS_SHOW_CREDHUB_SECRETS no longer puts values in the trace' => sub
 		like($got // '', qr/\Q$value\E/, "$what: the caller still gets the value");
 		unlike($log, qr/\Q$value\E/, "$what: the value is absent from the trace");
 	}
+	received();
+};
+
+# The one switch that shows a secret is GENESIS_TRACE_SECRETS, which is set
+# for one debugging run and says so in the log; it stands in for the
+# CredHub switch that was retired.
+subtest 'GENESIS_TRACE_SECRETS puts values in the trace, on purpose' => sub {
+	my $value = fake_secret('credhub-traced');
+	local $ENV{GENESIS_TRACE_SECRETS} = 1;
+	my $ch = credhub();
+	for my $case (
+		[get     => sub { local $ENV{FAKE_OUT} = qq({"value":"$value"}); $ch->get('x') }],
+		[export  => sub { local $ENV{FAKE_OUT} = qq({"Credentials":[{"Name":"/fake/x","Value":"$value"}]}); $ch->preload; $ch->get('x') }],
+		[set     => sub { local $ENV{FAKE_OUT} = qq({"value":"$value"}); my @r = $ch->set('x', {password => $value}, 'password'); $r[0] }],
+	) {
+		my ($what, $code) = @$case;
+		my $got;
+		my $log = capture_trace { $got = $code->() };
+		like($got // '', qr/\Q$value\E/, "$what: the caller gets the value");
+		like($log, qr/\Q$value\E/, "$what: the value is in the trace");
+	}
+	my $error;
+	my $log = capture_trace {
+		local $ENV{FAKE_ERR} = "refused: $value";
+		local $ENV{FAKE_RC} = 1;
+		(undef, $error) = $ch->get('y');
+	};
+	like($error // '', qr/credhub get exited 1/, 'a failed read still gives the exit code');
+	like($error // '', qr/refused: \Q$value\E/, 'and quotes what credhub said');
 	received();
 };
 

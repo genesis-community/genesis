@@ -59,6 +59,10 @@ every C<credhub> CLI subprocess automatically.
 
 What the C<credhub> CLI prints is credential data, so it is never written
 to a trace or log file. The callers that need it get it as a return value.
+The one exception is a run with C<GENESIS_TRACE_SECRETS> set, which is a
+deliberate act for debugging: the trace then holds what C<credhub> printed,
+and a failed command's error quotes it. It stands in for the retired
+C<GENESIS_SHOW_CREDHUB_SECRETS>, which no longer does anything.
 
 =head1 CLASS METHODS
 

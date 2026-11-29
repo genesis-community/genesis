@@ -98,6 +98,34 @@ subtest 'a public onfailure message keeps the public stream' => sub {
 	unlike((split /STDOUT/, $died // '')[0] // '', qr/\Q$out_secret\E/, 'the private output is not');
 };
 
+# Setting GENESIS_TRACE_SECRETS is a deliberate act, and it is how an
+# operator sees what a failed command said when its kind is not enough.
+subtest 'GENESIS_TRACE_SECRETS shows what a failed command said' => sub {
+	local $ENV{GENESIS_TRACE_SECRETS} = 1;
+	my $died;
+	capture_trace {
+		eval { run({stderr => 0, onfailure => 'Could not do the fake thing', speaking}, "$speak; exit 3"); 1 }
+			or $died = "$@";
+	};
+	like($died // '', qr/Could not do the fake thing/, 'the caller\'s message leads');
+	like($died // '', qr/STDERR:\n\Q$err_secret\E/, 'the private stderr is shown');
+	like($died // '', qr/STDOUT:\n\Q$out_secret\E/, 'and so is the private output');
+
+	undef $died;
+	capture_trace {
+		eval { run({stderr => 0, redact => 1, onfailure => 'Could not do the fake thing', speaking}, "$speak; exit 3"); 1 }
+			or $died = "$@";
+	};
+	like($died // '', qr/\Q$err_secret\E/, 'a redacted command\'s stderr is shown as well');
+
+	undef $died;
+	capture_trace {
+		eval { read_json_from(run({stderr => 0, speaking}, "$speak; exit 2")); 1 } or $died = "$@";
+	};
+	like($died // '', qr/exited 2/, 'read_json_from still gives the exit code');
+	like($died // '', qr/\Q$err_secret\E/, 'and quotes the stderr');
+};
+
 subtest 'read_json_from describes a failed command\'s stderr' => sub {
 	my $died;
 	capture_trace {

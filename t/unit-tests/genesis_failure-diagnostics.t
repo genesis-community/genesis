@@ -229,6 +229,20 @@ subtest 'failure_summary never repeats text from the stream' => sub {
 	like(Genesis::failure_summary("fake-unknown-text"), qr/withheld/, 'which says why there is no more detail');
 };
 
+# Setting GENESIS_TRACE_SECRETS is a deliberate act, and it is how an
+# operator reads a failure whose kind is not enough to act on.
+subtest 'failure_summary quotes the stream under GENESIS_TRACE_SECRETS' => sub {
+	local $ENV{GENESIS_TRACE_SECRETS} = 1;
+	my $marker = fake_secret('quoted');
+	my $summary;
+	capture_trace { $summary = Genesis::failure_summary("$marker: permission denied\n", "more of $marker\n") };
+	like($summary, qr/\Apermission denied/, 'the kind of failure still leads');
+	like($summary, qr/\Q$marker\E: permission denied\nmore of \Q$marker\E\z/, 'and what the command said follows it');
+	capture_trace { $summary = Genesis::failure_summary("fake-unknown-text\n") };
+	like($summary, qr/fake-unknown-text/, 'unrecognized text is quoted as well');
+	unlike($summary, qr/withheld/, 'so nothing says it was withheld');
+};
+
 subtest 'failure_summary names a write that held no data' => sub {
 	my $summary = Genesis::failure_summary(
 		"POST /secret/x: HTTP status 400\n",

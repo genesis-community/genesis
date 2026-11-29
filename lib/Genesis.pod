@@ -1738,6 +1738,11 @@ Nothing else taken from the streams is returned, not even text shaped like
 a manifest path, since a stream can hold a value of any shape. Use
 C<spruce_error_paths> to name the paths of a failed merge.
 
+Where C<GENESIS_TRACE_SECRETS> is set, which is a deliberate act, what the
+command printed follows its description, one stream to a paragraph, and
+nothing is said to be withheld. That is how an operator reads a failure
+whose kind is not enough to act on.
+
 B<Returns:> A string.
 
 B<Examples:>
@@ -2152,8 +2157,8 @@ whether a stack trace C<Genesis::Term::csprintf> raises shows its callers'
 arguments. C<GENESIS_TRACE_SECRETS> turns it on, deliberately, for debugging
 what a credential or a write carried, and so does C<GENESIS_DEV_MODE>, which is
 a superset of it. The first time it answers yes it logs a warning naming
-whichever of the two is set. User-facing failure messages stay redacted either
-way.
+whichever of the two is set. A failed command's message quotes what the
+command said where this answers yes (see L</failure_summary>).
 
 B<Returns:> 1 where C<GENESIS_TRACE_SECRETS> or C<GENESIS_DEV_MODE> is set,
 else 0.
@@ -4503,7 +4508,8 @@ Builds the message C<run> bails with when a command given C<onfailure>
 fails. It holds the caller's message, how the command ended, as
 C<exited N> or C<killed by signal N>, and C<failure_summary> of each
 private stream. A stream the caller marked public with C<public_output> or
-C<public_stderr> is appended as it was printed.
+C<public_stderr> is appended as it was printed, and so is every stream
+where C<GENESIS_TRACE_SECRETS> is set.
 
 B<Returns:> The message string.
 
