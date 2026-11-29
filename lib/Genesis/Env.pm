@@ -6148,8 +6148,7 @@ sub _secrets_vault_addresses {
 	my $self = shift;
 	my $vault = $self->vault;
 	my %vault_port;
-	my @urls = map {decolorize($_) =~ m{(https?://\S+)} ? $1 : ()} lines($vault->query('status'));
-	for my $url (@urls, $vault->url) {
+	for my $url ($vault->nodes, $vault->url) {
 		my ($scheme, $v6, $name, $port) =
 			$url =~ m{^(https?)://(?:\[([^\]]+)\]|([^:/\[\]]+))(?::([0-9]+))?} or next;
 		$port ||= $scheme eq 'https' ? 443 : 80;
@@ -6303,7 +6302,6 @@ sub update_deployment_exodus {
 
 	# Build the base exodus data (manifest data and legacy deployment data)
 	my $exodus = {};
-	my @exodus_cmds = ();
 
 	my $notify = !delete($deployment_details{quiet});
 	my $started = gettimeofday;
@@ -6313,14 +6311,12 @@ sub update_deployment_exodus {
 	# reads as a director that still exists, so nothing is written unless
 	# safe said what is stored there.  The deploy or the terminate has
 	# already run by now, so a read that fails says what it did.
-	my @rm_exodus_cmds = ();
 	my $stored;
 	eval { $stored = $self->vault->read_flattened_secret($self->exodus_base); 1 }
 		or $self->_stop_exodus_unread($action, $result, $@);
-	if (keys(($stored // {})->%*)) {
-		# If the exodus data already exists, we need to remove it first
-		push @rm_exodus_cmds, ('rm', $self->exodus_base, "-f");
-	}
+	# If the exodus data already exists, it is removed before any is written
+	my $is_stored = keys(($stored // {})->%*) ? 1 : 0;
+	my $remove = 0;
 
 	my $info_msg = '';
 	if ($action eq 'deploy') {
@@ -6378,7 +6374,7 @@ sub update_deployment_exodus {
 			} else {
 				$deployment_details{started} = $exodus->{dated} // $timestamp;
 			}
-			push @exodus_cmds, @rm_exodus_cmds;
+			$remove = $is_stored;
 			$info_msg = "updating exodus data for this deployment";
 		} else {
 			$info_msg = "retaining any previous exodus data (deployment failed)";
@@ -6387,9 +6383,9 @@ sub update_deployment_exodus {
 			$exodus_overrides = {};
 		}
 	} elsif ($action eq 'terminate') {
-		if (Genesis::Env::Deployment::is_a_successful_result($result) && @rm_exodus_cmds) {
+		if (Genesis::Env::Deployment::is_a_successful_result($result) && $is_stored) {
 			$info_msg = "removing previous exodus data";
-			push @exodus_cmds, @rm_exodus_cmds;
+			$remove = 1;
 		} else {
 			$info_msg = "retaining any previous exodus data (termination failed)";
 		}
@@ -6402,18 +6398,12 @@ sub update_deployment_exodus {
 		)
 	}
 
-	# Build the exodus set commands as an array
 	$exodus = deep_merge($exodus, $exodus_overrides, 'flatten');
-	if (keys %$exodus) {
-		push(@exodus_cmds, '--') if @exodus_cmds && $exodus_cmds[-1] ne '--';
-		push @exodus_cmds, (
-			'set', $self->exodus_base, map {
-				"$_=$exodus->{$_}"
-			} grep {defined $exodus->{$_}} keys %$exodus
-		);
-	}
-	# Set the exodus data in the vault
+
+	# Set the exodus data in the vault.  The first write that fails is kept,
+	# for what the vault said of it.
 	my @errors = ();
+	my $failed;
 	info(
 		"[[  - >>%s",
 		$info_msg
@@ -6426,15 +6416,11 @@ sub update_deployment_exodus {
 		my $err = $@;
 		if ($err) {
 			push @errors, "Failed to authenticate to vault: $err";
-		} elsif (@exodus_cmds) {
-			# A director's exodus holds its admin and CredHub passwords.  query()
-			# keeps the values of the set out of the trace; run() never read
-			# the `redact` option this passed before.
-			my ($out, $rc, $err) = $self->vault->query(@exodus_cmds);
-			push @errors, sprintf(
-				"Failed to set exodus data in vault: safe exited %d (%s)",
-				$rc, Genesis::failure_summary($err)
-			) if $rc;
+		} elsif (!eval { $self->vault->replace($self->exodus_base, $exodus, remove => $remove); 1 }) {
+			# A director's exodus holds its admin and CredHub passwords, and
+			# replace keeps them, and what safe says of them, out of the logs.
+			$failed = $@;
+			push @errors, "Failed to set exodus data in vault: ".(Genesis::raised($failed) ? $failed->msg : $failed);
 		}
 	} else {
 		debug("$action failed, not updating exodus in vault");
@@ -6465,7 +6451,10 @@ sub update_deployment_exodus {
 				%deployment_details,
 			);
 		};
-		push @errors, fix_wrap($@) if ($@);
+		if ($@) {
+			$failed //= $@;
+			push @errors, fix_wrap($@);
+		}
 	}
 
 	$self->vault->set($self->exodus_base, 'sequence' => $deploy_sequence)
@@ -6476,7 +6465,7 @@ sub update_deployment_exodus {
 		# has gone away leaves an environment that is running and a record
 		# that does not say so, and the operator needs both facts in one
 		# message.  That is H37, and UNAVAILABLE is what it costs.
-		bail({exitcode => UNAVAILABLE},
+		bail({exitcode => UNAVAILABLE}, Genesis::carried_detail($failed),
 			"#C{%s} %s, but its deployment record was not written:%s\n\n".
 			"The environment is running.  Restore write access to #C{%s} at ".
 			"the vault #C{%s} and run #C{genesis %s info} to confirm what is ".
@@ -7129,12 +7118,7 @@ sub remove_secrets {
 				}
 			}
 			output {pending => 1}, "Deleting existing secrets under '#C{%s}'...", $store->base;
-			my ($out,$rc) = $store->service->query('rm', '-rf', $store->base);
-			if ($rc) {
-				my $msg = "Failed to remove secrets under '#C{%s}': safe exited %d (%s)";
-				return ({error => 1}, sprintf($msg, $store->base, $rc, Genesis::failure_summary($out)));
-			}
-			return ({success => 1}, "#G{All applicable secrets removed.}");
+			return $self->_remove_secrets_tree($store);
 		}
 
 		my $plan = $self->secrets_plan(%opts, silent => 1);
@@ -7195,14 +7179,9 @@ sub remove_secrets {
 			}
 		}
 		output {pending => 1}, "Deleting existing secrets under '#C{%s}'...", $store->base;
-		my ($out,$rc) = $store->service->query('rm', '-rf', $store->base);
+		my @removed = $self->_remove_secrets_tree($store);
 		$self->secrets_plan->reset_secrets;
-
-		if ($rc) {
-			my $msg = "Failed to remove secrets under '#C{%s}': safe exited %d (%s)";
-			return ({error => 1}, sprintf($msg, $store->base, $rc, Genesis::failure_summary($out)));
-		}
-		return ({success => 1}, "#G{All applicable secrets removed.}");
+		return @removed;
 	}
 
 	$self->manifest_provider->kit_files(); #process blueprint
@@ -7223,6 +7202,19 @@ sub remove_secrets {
 		interactive     => $opts{interactive},
 		level           => $opts{verbose}?'full':'line'
 	);
+}
+
+# }}}
+# _remove_secrets_tree - remove everything under a store's base, for remove_secrets {{{
+sub _remove_secrets_tree {
+	my ($self, $store) = @_;
+	return ({success => 1}, "#G{All applicable secrets removed.}")
+		if eval { $store->service->clear($store->base, 1); 1 };
+	# The result is handed back and not raised, so what the vault said of
+	# the failure is shown here.
+	my $failed = $@;
+	Genesis::show_error_detail($failed);
+	return ({error => 1}, Genesis::raised($failed) ? $failed->msg : "$failed");
 }
 
 # }}}

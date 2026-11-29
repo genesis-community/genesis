@@ -330,6 +330,9 @@ with_env_stubs {
 	sub new { my ($c, %o) = @_; bless {%o}, $c }
 	sub url { $_[0]->{url} }
 	sub query { return ($_[0]->{status_out} // '', $_[0]->{status_rc} // 0, '') }
+	# The env asks the vault for its nodes, and the real method reads them
+	# from the status this stand-in gives.
+	sub nodes { require Service::Vault; Service::Vault::nodes(@_) }
 }
 {
 	package Test::FakeKit;

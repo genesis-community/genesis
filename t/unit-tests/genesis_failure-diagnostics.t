@@ -119,6 +119,19 @@ subtest 'exodus write' => sub {
 	fails_privately('exodus write', sub {
 		$env->update_deployment_exodus('deploy', 'success', quiet => 1);
 	});
+
+	# What safe said of the write is not lost with it: it is the detail of
+	# the error that says the record was not written, declared conceal as
+	# the write is, so the console has it and no log does.
+	my $said = fake_secret('exodus-said');
+	local $ENV{FAKE_ERR} = $said;
+	local $ENV{PATH} = "$dir/bin:$ENV{PATH}";
+	my $error;
+	capture_trace { eval { $env->update_deployment_exodus('deploy', 'success', quiet => 1) }; $error = $@ };
+	like("$error", qr/deployment record was not written.*safe exited 2 \(permission denied\)/s,
+		'exodus write: the error says the record was not written, and why');
+	like($error->detail, qr/permission denied for \Q$said\E/, 'exodus write: what safe said is its detail');
+	is($error->data_for('detail_exposure'), 'conceal', 'exodus write: declared conceal');
 };
 
 fails_privately('credhub set', sub {

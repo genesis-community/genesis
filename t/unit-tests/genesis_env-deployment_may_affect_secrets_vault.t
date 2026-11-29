@@ -27,6 +27,9 @@ use Genesis;
 	sub url { $_[0]->{url} }
 	sub initialized { 1 }
 	sub query { return ($_[0]->{status_out} // '', 0, '') }
+	# The env asks the vault for its nodes, and the real method reads them
+	# from the status this stand-in gives.
+	sub nodes { require Service::Vault; Service::Vault::nodes(@_) }
 }
 {
 	package Test::GateKit;
