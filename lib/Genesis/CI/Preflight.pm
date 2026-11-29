@@ -274,6 +274,7 @@ sub local_only_commits {
 	my ($out) = run({
 			dir       => $git->root,
 			stderr    => 0,
+			public    => 1,
 			onfailure => "Failed to list local-only commits on '$branch'",
 		},
 		'git', 'log', '--format=%H%x00%h%x00%s', $branch, '--not', '--remotes', @also);
@@ -1096,7 +1097,7 @@ sub _classify_initial_state {
 sub shares_history {
 	my ($git, $branch, $remote, %opts) = @_;
 	my $theirs = ($opts{tracking} // "refs/remotes/$remote") =~ s{/+$}{}r;
-	return run({dir => $git->root, passfail => 1, stderr => 0},
+	return run({dir => $git->root, passfail => 1, stderr => 0, public => 1},
 		'git', 'merge-base', "refs/heads/$branch",
 		"$theirs/$branch") ? 1 : 0;
 }

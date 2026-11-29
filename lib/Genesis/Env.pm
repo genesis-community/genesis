@@ -1707,7 +1707,7 @@ sub _read_propagation_file_kinds_at {
 	# one extraction for each commit a walk reads, and it is what makes every
 	# answer below the commit's own rather than the working tree's.
 	my $archive = File::Temp->new(SUFFIX => '.tar');
-	run({dir => $git->root,
+	run({dir => $git->root, public => 1,
 		onfailure => "Failed to read the deployment root at $commit"},
 		'git', 'archive', '--format=tar', '-o', "$archive", $commit,
 		($prefix eq '' ? () : $prefix));

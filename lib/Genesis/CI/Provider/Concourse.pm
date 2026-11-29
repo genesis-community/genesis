@@ -131,7 +131,7 @@ sub fly {
 
 	# Resolving is judging (D86): the first fly that needs a target finds it.
 	$target //= $self->resolve_target if ref($self) && !$UNTARGETED{$args[0] // ''};
-	return run(\%opts, '"$@"',
+	return run({public => 1, %opts}, '"$@"',
 		$self->fly_command,
 		($insecure ? ('-k') : ()),
 		(defined $target ? ('-t', $target) : ()),

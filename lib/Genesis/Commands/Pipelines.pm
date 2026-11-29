@@ -1931,7 +1931,7 @@ sub _find_orphans {
 		next if $known{$env} || $branch eq $control || index($branch, $prefix) == 0;
 		# Its file was on this root's control once, which tells it from a
 		# branch of the same type another root keeps.
-		my ($seen) = run({dir => $top->path, passfail => 0, stderr => 0},
+		my ($seen) = run({dir => $top->path, passfail => 0, stderr => 0, public => 1},
 			'git', 'log', '-1', '--format=%H', $control, '--', "$env.yml");
 		next unless ($seen // '') =~ /\S/;
 

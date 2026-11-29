@@ -414,7 +414,11 @@ Runs one C<fly> command. Every C<fly> this provider runs goes through
 here, so the binary is the one L</fly_command()> names and C<-k> follows
 the insecure setting in one place. The arguments reach the shell as a
 list and never as a string, so a path with a space in it and a team an
-operator named both survive.
+operator named both survive. What C<fly> prints is marked public for
+C<run>, so it is in the trace and in the message of a call given
+C<onfailure>; a pipeline's credentials are references Concourse resolves,
+and C<fly> never prints their values. C<< public => 0 >> keeps one call's
+output private.
 
 B<Parameters:>
 

@@ -7,7 +7,7 @@ package Service::Git::Session;
 use strict;
 use warnings;
 
-use Genesis qw/bail bug run trace/;
+use Genesis qw/bail bug trace/;
 use Genesis::CI::Marker ();
 use Genesis::CI::RunFailure qw/one_line/;
 use Genesis::Exit qw/TEMPFAIL DATAERR SOFTWARE/;
@@ -15,6 +15,13 @@ use Cwd qw/getcwd/;
 use Fcntl qw/:flock/;
 use IO::Handle;
 
+# run - the git service's run, so a session's git output is public too {{{
+sub run {
+	require Service::Git;
+	return Service::Git::run(@_);
+}
+
+# }}}
 ### Constructor {{{
 
 # new - build a session on one handle, without opening it {{{

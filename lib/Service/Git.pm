@@ -3,7 +3,7 @@ package Service::Git;
 use strict;
 use warnings;
 
-use Genesis qw/run bail bug debug trace tmpfile mkfile_or_fail/;
+use Genesis qw/bail bug debug trace tmpfile mkfile_or_fail/;
 use Genesis::Exit qw/CONFIG DATAERR SOFTWARE/;
 use Genesis::Term qw/in_controlling_terminal/;
 use File::Basename qw/dirname/;
@@ -17,6 +17,14 @@ use constant NULL_SHA => '0' x 40;
 my %_instances;  # keyed by resolved git root path
 my %_root_of;    # a path asked for, by its absolute spelling, to the root it resolved to
 my $_ci_credentials_dir;  # temp dir holding materialised CI credentials
+# }}}
+
+# run - Genesis::run for a git command, its output marked public {{{
+sub run {
+	my $opts = ref($_[0]) eq 'HASH' ? shift : {};
+	return Genesis::run({public => 1, %$opts}, @_);
+}
+
 # }}}
 
 ### CI Credentials {{{

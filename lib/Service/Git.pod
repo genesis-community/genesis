@@ -3491,6 +3491,33 @@ B<Examples:>
   Service::Git::reset_ci_credentials();
   Service::Git::provision_ci_credentials();
 
+=head2 run
+
+  my ($out, $rc, $err) = run({dir => $root, stderr => 0}, 'git', 'status');
+
+C<Genesis::run> with the command's output and stderr marked public. Every
+command this module runs goes through it, so what git printed is in the
+trace and in the message of a call given C<onfailure>. Git is handed no
+credential on its command line: a password is answered by the askpass
+helper and a key is a file, and a URL's user information is scrubbed by the
+logger. L<Service::Git::Session> runs its git commands through this too.
+
+B<Parameters:> C<Genesis::run>'s own, the leading options hashref
+optional. C<< public => 0 >> keeps one call's output private.
+
+B<Returns:> What C<Genesis::run> returns for the same options.
+
+B<Errors:> C<Genesis::run>'s own. A failed call given C<onfailure> bails
+with the caller's message followed by what git printed.
+
+B<Examples:>
+
+  run({dir => $self->{root}, onfailure => "Failed to commit"},
+      'git', 'commit', '-m', $message);
+
+  # One call whose output stays out of the trace
+  my ($out) = run({dir => $self->{root}, public => 0}, 'git', 'show', $ref);
+
 =head1 INTERNAL FUNCTIONS
 
 =head2 _config

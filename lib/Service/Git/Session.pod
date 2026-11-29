@@ -1357,6 +1357,28 @@ B<Examples:>
   my @moved = $session->committed_branches;
   # returns () after a session that only read, whatever control has done
 
+=head1 FUNCTIONS
+
+=head2 run(\%opts, @command)
+
+  run({dir => $git->root, onfailure => "Failed to reset $branch"},
+      'git', 'reset', '--hard', $ref);
+
+The git service's own C<run>, so a git command the session runs has its
+output marked public as the service's do. See L<Service::Git/run>.
+
+B<Parameters:> C<Genesis::run>'s own, the leading options hashref optional.
+
+B<Returns:> What C<Genesis::run> returns for the same options.
+
+B<Errors:> C<Genesis::run>'s own. A failed call given C<onfailure> bails
+with the caller's message followed by what git printed.
+
+B<Examples:>
+
+  my $clean = run({dir => $git->root, passfail => 1},
+      'git', 'diff', '--quiet', 'HEAD');
+
 =head1 INTERNAL METHODS
 
 =head2 _members_at($commit, @set)

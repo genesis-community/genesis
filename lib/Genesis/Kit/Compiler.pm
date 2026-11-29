@@ -229,7 +229,7 @@ sub _select_files {
 	}
 
 	push @exclude, lines(run(
-		{ onfailure => 'Unable to determine what files to clean up before compiling the kit' },
+		{ public => 1, onfailure => 'Unable to determine what files to clean up before compiling the kit' },
 		'git clean -xdn | sed -e "s/Would remove //"',
 	));
 
@@ -446,8 +446,8 @@ sub scaffold {
 	# a malformed plain scalar with multiple colons.  An inline
 	# `2>/dev/null` is no good because Genesis::run appends its own
 	# stderr redirect; pass it as an option instead.
-	my ($user, undef)  = run({stderr => '/dev/null'}, 'git config user.name');  $user  ||= 'The Unknown Kit Author';
-	my ($email, undef) = run({stderr => '/dev/null'}, 'git config user.email'); $email ||= 'no-reply@example.com';
+	my ($user, undef)  = run({stderr => '/dev/null', public => 1}, 'git config user.name');  $user  ||= 'The Unknown Kit Author';
+	my ($email, undef) = run({stderr => '/dev/null', public => 1}, 'git config user.email'); $email ||= 'no-reply@example.com';
 
 	if (-f "$self->{root}/kit.yml") {
 		bail "Found a kit.yml in $self->{root}; cowardly refusing to overwrite an existing kit.";
