@@ -47,8 +47,23 @@ for my $case (
 		my ($log, $err) = capture_trace { eval { $vault->read_flattened_secret('secret/fake') }; $error = $@ };
 		like(first_line($error), $want, 'the error gives the exit code and the kind of failure');
 		unlike($error.$log.$err, qr/\Q$secret\E/, 'and nothing safe printed');
+		like($error->detail, qr/\Q$secret\E/, 'which is its detail');
+		is($error->data_for('detail_exposure'), 'conceal', 'declared conceal, a read being able to quote a value');
 	};
 }
+
+subtest 'a refused export is described without what safe said' => sub {
+	my $secret = fake_secret('export-failure');
+	local $ENV{FAKE_ERR} = "Error making API request.\nCode: 403. Errors:\n* permission denied: $secret";
+	local $ENV{FAKE_RC} = 2;
+	my $error;
+	my ($log, $err) = capture_trace { eval { $vault->get_path('secret/fake') }; $error = $@ };
+	like(first_line($error), qr/safe exited 2 \(permission denied; HTTP status 403\)/,
+		'the error gives the exit code and the kind of failure');
+	unlike($error.$log.$err, qr/\Q$secret\E/, 'and nothing safe printed');
+	like($error->detail, qr/\Q$secret\E/, 'which is its detail');
+	is($error->data_for('detail_exposure'), 'conceal', 'declared conceal');
+};
 
 subtest 'output that is not YAML is described without quoting it' => sub {
 	my $secret = fake_secret('bad-yaml');

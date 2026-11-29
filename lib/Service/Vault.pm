@@ -750,7 +750,7 @@ sub get_path_strict {
 	if ($rc || $err) {
 		my ($reason) = $rc ? read_failure($rc, $err) : ($err);
 		return undef unless defined($reason);
-		bail_read_failure($self->endpoint, $path, $reason, "export $path");
+		bail_read_failure($self->endpoint, $path, $reason, "export $path", $rc ? $err : undef);
 	}
 	# KV version 2 still lists a secret whose newest version was deleted or
 	# destroyed, so safe exports it without a word and with nothing in it.
@@ -776,7 +776,8 @@ sub read_failure {
 	# plus the signal, whether run notes the signal or the shell running safe
 	# exits with it, and whatever it said about absent paths settles nothing.
 	# What safe said can quote a value, so the reason is how safe ended and
-	# the kind of failure it reported, never its words.
+	# the kind of failure it reported, never its words: those go to
+	# bail_read_failure, which sends them on as the error's detail.
 	my $reason = ($err // '') =~ s/\s+$//r;
 	my @absent;
 	my $others = $reason =~ s{
@@ -786,17 +787,18 @@ sub read_failure {
 	my $refused = $others =~ /\b403\b|permission denied|forbidden/i;
 	return (undef, @absent) if ($rc // 0) == 1 && @absent && !$refused;
 	return "safe was killed by signal $1" if $reason =~ /(?:^|\n)killed by signal (\d+)\z/;
-	return sprintf("safe exited %d (%s)", $rc // 0, Genesis::failure_summary($reason))
+	return sprintf("safe exited %d (%s)", $rc // 0, Genesis::failure_kind($reason))
 		if length($reason);
 	return sprintf("safe exited %d", $rc // 0);
 }
 # }}}
 # bail_read_failure - stop on a read that safe did not finish, saying how to see why {{{
 sub bail_read_failure {
-	my ($url, $what, $reason, $command) = @_;
+	my ($url, $what, $reason, $command, $said) = @_;
 	# A refusal and an outage stop a read alike, and are fixed by different
 	# people in different ways, so each is said in its own words.  What safe
-	# said that is neither gets the list of all three causes.
+	# said that is neither gets the list of all three causes.  A read can
+	# quote a value, so safe's own words are the error's concealed detail.
 	my $kind = read_failure_kind($reason);
 	my $advice =
 		$kind eq 'refused' ?
@@ -815,6 +817,7 @@ sub bail_read_failure {
 			"#C{safe vault status} to check whether the vault is sealed.";
 	# The state is the cause, and earns the exit code (D163).
 	bail({state => $kind eq 'unclassified' ? 'unread' : $kind},
+		Genesis::failure_detail('conceal', $said),
 		"Could not read #C{%s} from vault at #M{%s}: %s\n\n$advice",
 		$what, $url, $reason, $command
 	);
@@ -873,6 +876,8 @@ sub read_flattened_secret {
 			my $said = ($err // '') =~ s/\s+$//r;
 			$err = "safe printed nothing".(length($said) ? ", and said: $said" : '');
 		}
+	} else {
+		$said = $err;
 	}
 	# A lenient caller takes a read that safe did not finish as nothing
 	# stored, and that includes a safe that printed nothing at all, since
@@ -890,7 +895,7 @@ sub read_flattened_secret {
 	if ($rc || defined($err)) {
 		my ($reason) = $rc ? read_failure($rc, $err) : ($err);
 		return undef unless defined($reason);
-		bail_read_failure($self->endpoint, $path, $reason, "get $arg");
+		bail_read_failure($self->endpoint, $path, $reason, "get $arg", $said);
 	}
 	trace(
 		"Read %s key/value pairs from #C{%s} in vault at #M{%s} in %.3f seconds",

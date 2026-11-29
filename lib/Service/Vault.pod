@@ -1257,8 +1257,10 @@ them. The messages that count are C<no secret exists at path `PATH`> and
 C<version N of secret `PATH` has been deleted> or C<destroyed>. Anything
 else is a failure. What C<safe> wrote can quote a value, so the reason is
 C<safe was killed by signal N> when C<run> noted a signal, and otherwise
-C<safe exited N> followed by the kind of failure C<Genesis::failure_summary>
-finds in what it wrote, such as C<permission denied; HTTP status 403>.
+C<safe exited N> followed by the kind of failure C<Genesis::failure_kind>
+finds in what it wrote, such as C<permission denied; HTTP status 403>. The
+words themselves go to L</bail_read_failure>, which sends them on as the
+error's detail.
 
 A refusal anywhere in the output, meaning C<403>, C<permission denied>, or
 C<forbidden> outside the quoted paths, makes the read a failure even with an
@@ -1313,6 +1315,7 @@ B<Examples:>
 =head2 bail_read_failure
 
   Service::Vault::bail_read_failure($url, $what, $reason, $command);
+  Service::Vault::bail_read_failure($url, $what, $reason, $command, $said);
 
 Stops Genesis on a vault read that C<safe> did not finish, with the one
 message that L</get_path_strict>, L</read_flattened_secret>, and the
@@ -1375,6 +1378,13 @@ Why the read failed, usually the reason L</read_failure> gave.
 
 The C<safe> command to run again, without the leading C<safe>, such as
 C<get secret/a\:b> or C<export secret/a secret/b>.
+
+=item C<$said>
+
+Optional. What C<safe> wrote to standard error. A read can quote a value,
+so it is kept out of the message and carried as the error's detail,
+declared C<conceal>: the console shows it, and no log file holds it. See
+C<Genesis::failure_detail>.
 
 =back
 
