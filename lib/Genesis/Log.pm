@@ -915,6 +915,7 @@ sub error   { shift->_log("ERROR",   log_styles('error'),   @_) }
 sub fatal   { shift->_log("FATAL",   log_styles('fatal'),   @_) }
 sub trace   { shift->_log("TRACE",   log_styles('trace'),   @_); }
 sub qtrace  { shift->_log("TRACE",   log_styles('qtrace'),  @_); }
+sub concealed { shift->_log("CONCEALED", log_styles('qtrace'), @_); }
 
 sub dump_var {
 	my $self = shift;
@@ -979,6 +980,14 @@ sub _log {
 	$level = $options->{level}//$level;
 	my $label =  $options->{label} || $level;
 	$level =~ s/ +$//g;
+
+	# CONCEALED is past the level any log is set to, so an entry at it is
+	# recorded nowhere and is not kept.  Where the operator has asked for
+	# secrets in the trace it is a TRACE entry, labelled for what it is.
+	if (uc($level) eq 'CONCEALED') {
+		return unless secrets_trace_asked();
+		$level = 'TRACE';
+	}
 
 	my ($s,$us) = gettimeofday;
 	my $ts = sprintf "%s.%03dZ", gmtime($s)->strftime("%Y-%m-%dT%H:%M:%S"), $us / 1000;
@@ -1286,6 +1295,7 @@ sub _log_item_level_map {
 		'VALUE'   => 6,
 		'TRACE'   => 6,
 		'STACK'   => 6,
+		'CONCEALED' => 7,
 	}
 };
 
@@ -1339,7 +1349,8 @@ sub find_log_level {
 	my $log_level = shift;
 
 	$log_level = uc($log_level);
-	unless (level_ord($log_level)) {
+	# CONCEALED is a level an entry has and never one a log is given.
+	unless (level_ord($log_level) && $log_level ne 'CONCEALED') {
 		my @log_levels = grep {$_ =~ qr/^$log_level.*/i} (log_levels());
 		if (scalar(@log_levels) == 1) {
 			$log_level = $log_levels[0];

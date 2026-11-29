@@ -1407,6 +1407,38 @@ B<Examples:>
   $logger->qtrace("Loop iteration %d: value=%s", $i, $val);
   # prints to STDERR at TRACE threshold, no location appended
 
+=head2 concealed
+
+  $logger->concealed($format, @args);
+
+Level C<CONCEALED>, which is one past C<TRACE>. It is for what a command
+printed where the method that built the command declared that the output
+may hold a secret. No log is set past C<TRACE>, so the entry is recorded
+nowhere, and it is not kept in the buffer either.
+
+Setting C<GENESIS_TRACE_SECRETS>, which is a deliberate act, lowers
+C<CONCEALED> to C<TRACE>: the entry is then written wherever trace entries
+go, under the label C<CONCEALED>, and unscrubbed as everything is under
+that switch. C<GENESIS_DEV_MODE> does the same. The location annotation is
+left off, as for L</qtrace>.
+
+Any entry can be put at this level with the C<level> option, which is how a
+dumped value is concealed:
+C<< $logger->dump_var({level => 'CONCEALED'}, run_output => $out) >>.
+
+B<Returns:> nothing.  Format handling is as for L</output>.
+
+B<Errors:> None.
+
+B<Examples:>
+
+  $logger->concealed("safe get printed %s", $out);
+  # recorded nowhere
+
+  local $ENV{GENESIS_TRACE_SECRETS} = 1;
+  $logger->concealed("safe get printed %s", $out);
+  # written to every log at TRACE
+
 =head2 dump_var
 
   $logger->dump_var(%vars);
@@ -1589,7 +1621,8 @@ The returned list is:
 
 Note that C<FATAL>, C<NOTICE>, C<VALUE>, and C<STACK> are used internally
 but are not included in this list because they are not valid configuration
-level names for log targets.
+level names for log targets. C<CONCEALED> is not in it either: it is a level
+an entry has and never one a log is given (see L</concealed>).
 
 B<Returns:> A list of level name strings.
 
@@ -1673,7 +1706,8 @@ B<Examples:>
 
 Validates and normalizes a log level string. The input is uppercased and
 checked against the known levels. If the input is an unambiguous prefix of
-exactly one valid level, that level is returned.
+exactly one valid level, that level is returned. C<CONCEALED> is refused as
+any unknown name is, since no log is set to it.
 
 B<Parameters:>
 
@@ -1751,6 +1785,7 @@ The ordinal mapping is:
   VALUE   => 6
   TRACE   => 6
   STACK   => 6
+  CONCEALED => 7
 
 B<Parameters:>
 
