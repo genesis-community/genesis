@@ -141,30 +141,151 @@ sub get_hook_module {
 
 # }}}
 # run_hook - {{{
-# _xtrace_hook_file - a copy of a Bash hook that traces to the terminal {{{
+# _hook_xtrace_asked - where a Bash hook's trace is to go, and who asked {{{
+sub _hook_xtrace_asked {
+	my $asked = $ENV{GENESIS_HOOK_XTRACE};
+	if (defined($asked) && $asked =~ /\S/) {
+		return if $asked =~ /^(?:off|0|n|no|false)$/i;
+		return (to => 'terminal', asked => 1) if $asked =~ /^(?:terminal|[1-9][0-9]*|y|yes|true)$/i;
+		return (to => lc($asked), asked => 1) if $asked =~ /^(?:log|stderr)$/i;
+		return (asked => 1, unknown => $asked);
+	}
+	return (to => 'log', asked => 0) if envset('GENESIS_DEV_MODE');
+	return;
+}
+
+# }}}
+# _bash_version - the major and minor version of the bash at a path {{{
+my %bash_version;
+sub _bash_version {
+	my ($bash) = @_;
+	$bash_version{$bash} //= do {
+		my ($out, $rc) = run({stderr => 0, public => 1},
+			'"$1" -c \'echo "${BASH_VERSINFO[0]}.${BASH_VERSINFO[1]}"\'', $bash);
+		[!$rc && ($out // '') =~ /^(\d+)\.(\d+)/ ? ($1, $2) : ()];
+	};
+	return @{$bash_version{$bash}};
+}
+
+# }}}
+# _bash_for_trace - a bash that can keep its xtrace off stderr {{{
 #
-# An xtrace shows every value a hook handles, credentials included, so it
-# goes to the controlling terminal through BASH_XTRACEFD and never to the
-# hook's stderr, which a caller or a CI log can capture.  A hook that has
-# no terminal, or whose bash predates BASH_XTRACEFD, runs untraced.
-sub _xtrace_hook_file {
-	my ($hook_file) = @_;
+# BASH_XTRACEFD came with bash 4.1.  The hook's own bash is used where it
+# is new enough, and otherwise the first bash in the PATH that is.
+sub _bash_for_trace {
+	my ($own) = @_;
+	for my $bash ($own, map {"$_/bash"} grep {length} split /:/, $ENV{PATH} // '') {
+		next unless -f $bash && -x _;
+		my ($major, $minor) = _bash_version($bash);
+		return $bash if defined($major) && ($major > 4 || ($major == 4 && $minor >= 1));
+	}
+	return;
+}
+
+# }}}
+# _has_terminal - whether there is a controlling terminal to trace to {{{
+sub _has_terminal {
+	open(my $tty, '>', '/dev/tty') or return 0;
+	close $tty;
+	return 1;
+}
+
+# }}}
+# _xtrace_plan - how one Bash hook is to be traced, or why it is not {{{
+#
+# Returns a hashref of `to`, the destination; `bash`, the interpreter the
+# traced copy names where it is not the hook's own; `shebang` and `script`,
+# the hook in two parts.  Nothing is returned for a hook that is not to be
+# traced, and where a trace was asked for and cannot go there, the flag is
+# ignored: with a warning that says why, or with a line of trace where dev
+# mode implied it.
+sub _xtrace_plan {
+	my ($hook_file, $hook_name) = @_;
+	my %asked = _hook_xtrace_asked() or return;
+	my $skip = sub {
+		my ($why, $hint) = @_;
+		if ($asked{asked}) {
+			warning(
+				"GENESIS_HOOK_XTRACE is ignored, and #C{%s} runs untraced: %s.%s",
+				$hook_name, $why, $hint ? " $hint" : ''
+			);
+		} else {
+			trace("The hook tracing GENESIS_DEV_MODE implies is skipped for %s: %s.", $hook_name, $why);
+		}
+		return;
+	};
+	return $skip->(sprintf(
+		"it is set to '%s', and takes terminal, log, stderr or off", $asked{unknown}
+	)) if defined($asked{unknown});
+
 	open my $in, '<', $hook_file or return;
 	my $script = do {local $/; <$in>};
 	close $in;
-	return unless $script =~ s/\A(#!\s*\/bin\/bash(?:[ \t][^\n]*)?\n)//;
-	my $shebang = $1;
-	my $traced = "$hook_file-trace";
-	mkfile_or_fail($traced, 0755, $shebang . <<'EOF' . $script);
-if [[ ${BASH_VERSINFO[0]} -gt 4 || ( ${BASH_VERSINFO[0]} -eq 4 && ${BASH_VERSINFO[1]} -ge 1 ) ]] \
-  && { exec {__genesis_xtrace_fd}>/dev/tty; } 2>/dev/null ; then
+	return unless $script =~ s/\A(#!\s*(\/bin\/bash)((?:[ \t][^\n]*)?)\n)//;
+	my %plan = (to => $asked{to}, asked => $asked{asked}, shebang => $1, script => $script);
+	return \%plan if $plan{to} eq 'stderr';
+
+	my ($own, $args) = ($2, $3);
+	my $works_here = 'GENESIS_HOOK_XTRACE=stderr works here.';
+	# In list context: trace_log_files sorts, and a sort in scalar context
+	# answers nothing.
+	my @trace_logs = $plan{to} eq 'log' ? Genesis::logger->trace_log_files : ();
+	return $skip->('no log file at trace level is configured to receive the trace', $works_here)
+		if $plan{to} eq 'log' && !@trace_logs;
+	return $skip->('there is no controlling terminal', $works_here)
+		if $plan{to} eq 'terminal' && !_has_terminal();
+	my $bash = _bash_for_trace($own) or return $skip->(
+		"its bash, $own, is older than 4.1 and the PATH holds no newer one to keep a trace off its stderr",
+		$works_here
+	);
+	if ($bash ne $own) {
+		trace("Tracing %s under %s, since %s is older than 4.1.", $hook_name, $bash, $own);
+		@plan{qw/bash shebang/} = ($bash, "#!$bash$args\n");
+	}
+	return \%plan;
+}
+
+# }}}
+# _xtrace_hook_file - a copy of a Bash hook that traces where it was asked {{{
+#
+# An xtrace shows every value a hook handles, credentials included.  To
+# the terminal or the log it goes through BASH_XTRACEFD, and never to the
+# hook's stderr, which a caller or a CI log can capture; the log's is
+# collected in the file GENESIS_HOOK_XTRACE_FILE names.  Only `stderr`
+# puts it on the hook's stderr.
+sub _xtrace_hook_file {
+	my ($hook_file, $plan) = @_;
+	my %preamble = (
+		stderr   => "set -x\n",
+		terminal => <<'EOF',
+if { exec {__genesis_xtrace_fd}>/dev/tty; } 2>/dev/null ; then
   BASH_XTRACEFD=$__genesis_xtrace_fd
   set -x
 else
-  echo >&2 "GENESIS_HOOK_XTRACE: no terminal for the trace (or bash < 4.1), so this hook runs untraced."
+  echo >&2 "GENESIS_HOOK_XTRACE: no terminal for the trace, so this hook runs untraced."
 fi
 EOF
+		log      => <<'EOF',
+if { exec {__genesis_xtrace_fd}>>"$GENESIS_HOOK_XTRACE_FILE"; } 2>/dev/null ; then
+  BASH_XTRACEFD=$__genesis_xtrace_fd
+  set -x
+fi
+EOF
+	);
+	my $traced = "$hook_file-trace";
+	mkfile_or_fail($traced, 0755, $plan->{shebang} . $preamble{$plan->{to}} . $plan->{script});
 	return $traced;
+}
+
+# }}}
+# _log_hook_xtrace - hand a hook's collected trace to the logger {{{
+sub _log_hook_xtrace {
+	my ($hook_name, $file) = @_;
+	my $trace = -f $file ? slurp($file) : '';
+	unlink $file;
+	return unless $trace =~ /\S/;
+	Genesis::logger->trace({raw => 1}, "%s", "Trace of $hook_name:\n".($trace =~ s/\s+\z//r));
+	return 1;
 }
 
 # }}}
@@ -196,6 +317,7 @@ sub run_hook {
 
 	trace ("preparing to run the '$hook' kit hook");
 	local %ENV = %ENV;
+	my $xtrace; # how a Bash hook is traced, where GENESIS_HOOK_XTRACE asks
 
 	$ENV{GENESIS_KIT_ID}      = $self->id;
 	$ENV{GENESIS_KIT_NAME}    = $self->name;
@@ -399,16 +521,16 @@ EOF
 				my $resolved = $self->has_hook($hook);
 				$hook_file = $resolved if $resolved && $resolved !~ /\.pm$/;
 			}
-			if (envset('GENESIS_HOOK_XTRACE')) {
-				my $traced = _xtrace_hook_file($hook_file);
-				if ($traced) {
-					warning(
-						"GENESIS_HOOK_XTRACE is set: #C{%s} traces each command it runs, with ".
-						"its values, to this terminal only.",
-						$hook_name
-					);
-					($hook_file, $hook_name) = ($traced, "$hook_name-trace");
-				}
+			if ($xtrace = _xtrace_plan($hook_file, $hook_name)) {
+				warning(
+					"GENESIS_HOOK_XTRACE is set: #C{%s} traces each command it runs, with ".
+					"its values, to %s.",
+					$hook_name,
+					{terminal => 'this terminal only', log => 'the trace log', stderr => 'its stderr'}->{$xtrace->{to}}
+				) if $xtrace->{asked};
+				$ENV{GENESIS_HOOK_XTRACE_FILE} = $xtrace->{collected} = tmpfile(template => 'hook_xtrace_XXXXXXXXXX')
+					if $xtrace->{to} eq 'log';
+				($hook_file, $hook_name) = (_xtrace_hook_file($hook_file, $xtrace), "$hook_name-trace");
 			}
 			chmod 0755, $hook_file;
 		}
@@ -458,6 +580,7 @@ EOF
 		'cd "$1"; source .helper; hook=$2; shift 2; $hook "$@"',
 		$self->path, $hook_file, @args
 	);
+	_log_hook_xtrace($hook_name, $xtrace->{collected}) if $xtrace && $xtrace->{collected};
 
 	exit $rc if $is_shell;
 	_show_hook_stderr($hook, $err, $rc != 0) if $captured;

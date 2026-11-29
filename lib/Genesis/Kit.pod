@@ -1306,15 +1306,17 @@ notice and should not be called directly.
 
 =head2 _xtrace_hook_file
 
-  my $traced = Genesis::Kit::_xtrace_hook_file($hook_file);
+  my $traced = Genesis::Kit::_xtrace_hook_file($hook_file, $plan);
 
-Writes C<$hook_file-trace>, a copy of a Bash hook that turns on xtrace,
-when the operator sets C<GENESIS_HOOK_XTRACE>. An xtrace shows every value
-the hook handles, credentials included, so the copy sends it to the
-controlling terminal through C<BASH_XTRACEFD> and never to the hook's
-stderr, which a caller or a CI log can capture. When the hook has no
-terminal, or runs under a bash older than 4.1, the copy prints a note and
-runs untraced. C<run_hook> warns each time it runs a traced copy.
+Writes C<$hook_file-trace>, a copy of a Bash hook that turns on xtrace and
+sends it where L</_xtrace_plan> says. An xtrace shows every value the hook
+handles, credentials included. For C<terminal> and C<log> the copy points
+C<BASH_XTRACEFD> at the controlling terminal, or at the file
+C<GENESIS_HOOK_XTRACE_FILE> names, so the trace never reaches the hook's
+stderr, which a caller or a CI log can capture. For C<stderr> the copy
+only adds C<set -x>, as Genesis did under C<GENESIS_TRACE> before hook
+tracing had a switch of its own. A C<terminal> copy that finds no terminal
+when it runs says so and runs untraced.
 
 B<Parameters:>
 
@@ -1324,16 +1326,206 @@ B<Parameters:>
 
 Path to the hook script.
 
+=item C<$plan>
+
+The hashref L</_xtrace_plan> returned: C<to>, C<shebang> and C<script>.
+
 =back
 
-B<Returns:> The path of the traced copy, or nothing when the hook is not a
-C</bin/bash> script or can't be read.
+B<Returns:> The path of the traced copy.
+
+B<Errors:> Bails, through C<mkfile_or_fail>, where the copy cannot be
+written beside the hook.
 
 B<Examples:>
 
-  # with GENESIS_HOOK_XTRACE set
-  my $traced = Genesis::Kit::_xtrace_hook_file($kit->path('hooks/info'));
+  my $plan   = Genesis::Kit::_xtrace_plan($kit->path('hooks/info'), 'hook/info');
+  my $traced = Genesis::Kit::_xtrace_hook_file($kit->path('hooks/info'), $plan) if $plan;
   # $traced is ".../hooks/info-trace"
+
+=head2 _hook_xtrace_asked
+
+  my %asked = Genesis::Kit::_hook_xtrace_asked();
+
+Reads where a Bash hook's trace is to go, and whether the operator asked.
+Only C<GENESIS_HOOK_XTRACE> asks; C<GENESIS_TRACE> does not trace hooks.
+C<terminal> and any bare true value (C<1>, C<y>, C<yes>, C<true>) mean the
+controlling terminal, C<log> means Genesis's logs at trace level, and
+C<stderr> means the hook's own stderr. C<off>, C<0>, C<n>, C<no> and
+C<false> mean no tracing. With the variable unset, C<GENESIS_DEV_MODE>
+implies C<log>, and is marked as not asked so the tracing stays quiet.
+
+B<Parameters:> None.
+
+B<Returns:> An empty list where no hook is to be traced. Otherwise a list
+of C<< to => $destination >> and C<< asked => 1 >>, or C<< asked => 0 >>
+where dev mode implied it. A value that is no destination gives
+C<< asked => 1, unknown => $value >> for the caller to warn about.
+
+B<Errors:> None.
+
+B<Examples:>
+
+  local $ENV{GENESIS_HOOK_XTRACE} = 'log';
+  my %asked = Genesis::Kit::_hook_xtrace_asked();   # (to => 'log', asked => 1)
+
+  local $ENV{GENESIS_HOOK_XTRACE} = 'off';
+  my %none = Genesis::Kit::_hook_xtrace_asked();    # ()
+
+=head2 _xtrace_plan
+
+  my $plan = Genesis::Kit::_xtrace_plan($hook_file, $hook_name);
+
+Decides how one Bash hook is traced, or why it is not. Where the trace
+cannot go where it was asked, the flag is ignored and the hook runs
+untraced: nothing falls back to another destination and no hook is
+refused. That is so where
+
+=over 4
+
+=item *
+
+the value is not one C<GENESIS_HOOK_XTRACE> takes;
+
+=item *
+
+C<log> is asked for and no log file at trace level is configured;
+
+=item *
+
+C<terminal> is asked for and there is no controlling terminal, as in a
+pipeline task;
+
+=item *
+
+C<terminal> or C<log> is asked for, the hook's bash is older than 4.1,
+which is when C<BASH_XTRACEFD> arrived, and the C<PATH> holds no newer one.
+
+=back
+
+An operator who set the variable gets a warning that says why and that
+C<GENESIS_HOOK_XTRACE=stderr> works; under dev mode's implied C<log> there
+is one line of trace and no warning. Where the hook's own bash is too old
+and L</_bash_for_trace> finds a newer one, the plan names it and a line of
+trace says so. C<stderr> needs none of this.
+
+B<Parameters:>
+
+=over 4
+
+=item C<$hook_file>
+
+Path to the hook script.
+
+=item C<$hook_name>
+
+The hook's name as messages give it, such as C<hook/info>.
+
+=back
+
+B<Returns:> Nothing where the hook is not to be traced, which includes a
+hook that is not a C</bin/bash> script or cannot be read. Otherwise a
+hashref of C<to>, the destination; C<asked>, whether the operator asked;
+C<shebang>, the first line the traced copy gets; C<script>, the rest of the
+hook; and C<bash>, the interpreter found in the C<PATH>, where it is not
+the hook's own.
+
+B<Errors:> None. Each case it cannot serve is a warning or a line of trace.
+
+B<Examples:>
+
+  local $ENV{GENESIS_HOOK_XTRACE} = 'stderr';
+  my $plan = Genesis::Kit::_xtrace_plan($kit->path('hooks/info'), 'hook/info');
+  # {to => 'stderr', asked => 1, shebang => "#!/bin/bash\n", script => ...}
+
+=head2 _bash_version
+
+  my ($major, $minor) = Genesis::Kit::_bash_version('/bin/bash');
+
+Asks the bash at a path for its version, once a process for each path.
+
+B<Parameters:> C<$bash>, the path of a bash.
+
+B<Returns:> The major and minor version numbers, or an empty list where the
+program could not be run or did not answer as a bash does.
+
+B<Errors:> None.
+
+B<Examples:>
+
+  my ($major, $minor) = Genesis::Kit::_bash_version('/bin/bash');   # (3, 2) on macOS
+
+=head2 _bash_for_trace
+
+  my $bash = Genesis::Kit::_bash_for_trace('/bin/bash');
+
+Finds a bash that can keep its xtrace off stderr, which takes 4.1 or later.
+The hook's own is the answer where it is new enough. Otherwise each
+directory of the C<PATH> is looked in, in order, for a C<bash> that is.
+
+B<Parameters:> C<$own>, the interpreter the hook names.
+
+B<Returns:> The path of the bash to run the traced copy under, or nothing
+where there is none.
+
+B<Errors:> None.
+
+B<Examples:>
+
+  my $bash = Genesis::Kit::_bash_for_trace('/bin/bash');
+  # '/bin/bash' on Linux; '/opt/homebrew/bin/bash' on a Mac that has one
+
+=head2 _has_terminal
+
+  my $can = Genesis::Kit::_has_terminal();
+
+Whether the process has a controlling terminal a trace could be written to.
+Tests replace it to stand in for one.
+
+B<Parameters:> None.
+
+B<Returns:> 1 where C</dev/tty> can be opened for writing, 0 otherwise.
+
+B<Errors:> None.
+
+B<Examples:>
+
+  warn "no terminal\n" unless Genesis::Kit::_has_terminal();
+
+=head2 _log_hook_xtrace
+
+  Genesis::Kit::_log_hook_xtrace($hook_name, $file);
+
+Hands the trace a C<log> hook collected to the logger, at trace level, as
+one entry headed by the hook's name, and removes the file. It runs when the
+hook has ended, so the trace of a hook that hangs is not seen until then.
+The entry reaches every log file at trace level, and the terminal only
+where the terminal is at trace level. Credentials the logger has registered
+are scrubbed from it as from any entry, unless C<GENESIS_TRACE_SECRETS> is
+set.
+
+B<Parameters:>
+
+=over 4
+
+=item C<$hook_name>
+
+The hook's name, for the entry's heading.
+
+=item C<$file>
+
+The file the hook's C<BASH_XTRACEFD> was pointed at.
+
+=back
+
+B<Returns:> 1 where a trace was logged, nothing where the file was missing
+or empty.
+
+B<Errors:> None.
+
+B<Examples:>
+
+  Genesis::Kit::_log_hook_xtrace('hook/info-trace', $xtrace->{collected});
 
 =head2 _show_config_failure
 

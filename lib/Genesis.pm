@@ -1607,7 +1607,12 @@ my $secrets_trace_warned;
 sub secrets_traced {
 	my $why = secrets_trace_asked();
 	return 0 unless $why;
-	warning("#Y{$why} is set: secrets are being written to the trace log and stack traces in the clear")
+	# Dev mode traces Bash hooks to the log as well, unless
+	# GENESIS_HOOK_XTRACE says where or says off, and this is its one word
+	# on that.
+	my $hooks = $why eq 'GENESIS_DEV_MODE' && ($ENV{GENESIS_HOOK_XTRACE} // '') !~ /\S/
+		? ", and each Bash hook is traced to the trace log (GENESIS_HOOK_XTRACE=off stops that)" : '';
+	warning("#Y{$why} is set: secrets are being written to the trace log and stack traces in the clear$hooks")
 		unless $secrets_trace_warned++;
 	return 1;
 }
