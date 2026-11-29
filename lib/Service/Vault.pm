@@ -872,9 +872,10 @@ sub read_flattened_secret {
 				($values, $err) = ($json, undef);
 			}
 		} else {
-			# safe has exited 0 on failures it reported only on stderr.
-			my $said = ($err // '') =~ s/\s+$//r;
-			$err = "safe printed nothing".(length($said) ? ", and said: $said" : '');
+			# safe has exited 0 on failures it reported only on stderr, and
+			# what it said there is named by its kind, as a failed safe's is.
+			$said = $err if ($err // '') =~ /\S/;
+			$err = "safe printed nothing".(defined($said) ? " (".Genesis::failure_kind($said).")" : '');
 		}
 	} else {
 		$said = $err;

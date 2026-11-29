@@ -1559,7 +1559,9 @@ nothing being stored, when it is killed by a signal, when it prints nothing,
 or when what it prints is not a YAML map of keys. With C<lenient>, only the
 last of those is raised. The placeholders are the path, the vault URL, and
 the reason. For a C<safe> that exited zero and printed nothing, the reason
-is C<safe printed nothing>, followed by whatever it wrote to standard error.
+is C<safe printed nothing>, followed in brackets by the kind of failure
+found in whatever it wrote to standard error. What C<safe> wrote there is
+the error's detail, declared C<conceal>, as it is for a C<safe> that failed.
 The message comes from L</bail_read_failure>, which goes on to the advice
 for a refusal, an outage, or neither, and the C<safe get> command to run on
 the path.

@@ -547,14 +547,16 @@ subtest 'a real error on stderr still fails, even when safe exits 0' => sub {
 
 	throws_ok { $v->get('/secret/myapp') } qr{Could not read /?secret/myapp from vault}s,
 		'a genuine exit-0 failure raises';
-	throws_ok { $v->get('/secret/myapp') } qr{permission denied}s,
-		'and keeps what safe said on stderr';
+	throws_ok { $v->get('/secret/myapp') } qr{safe printed nothing \(permission denied\)}s,
+		'and names the kind of failure safe reported on stderr';
 };
 
 subtest 'a warning alongside a real error still fails' => sub {
-	plan tests => 1;
+	plan tests => 2;
 
 	# Filtering the known-benign line must not swallow what accompanies it.
+	# What safe said can quote a value, so it is the error's detail and not
+	# part of its message.
 	my $v = make_vault();
 
 	no warnings 'redefine';
@@ -563,8 +565,9 @@ subtest 'a warning alongside a real error still fails' => sub {
 	};
 	use warnings 'redefine';
 
-	throws_ok { $v->get('/secret/myapp') } qr{Could not read /?secret/myapp from vault.*could not reach vault}s,
+	throws_ok { $v->get('/secret/myapp') } qr{Could not read /?secret/myapp from vault.*safe printed nothing}s,
 		'the unrecognised line keeps the read fatal';
+	like($@->detail, qr/could not reach vault/, 'and is carried as the error\'s detail');
 };
 
 subtest 'get() splits combined path:key from single arg' => sub {

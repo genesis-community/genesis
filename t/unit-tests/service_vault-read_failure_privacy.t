@@ -65,6 +65,26 @@ subtest 'a refused export is described without what safe said' => sub {
 	is($error->data_for('detail_exposure'), 'conceal', 'declared conceal');
 };
 
+# safe has exited 0 on a failure it reported only on stderr.  What it said
+# there is no more fit for the message than what a failed safe says.
+subtest 'a safe that printed nothing is described without what it said' => sub {
+	my $secret = fake_secret('silent-read');
+	local $ENV{FAKE_ERR} = "!! permission denied reading $secret";
+	my $error;
+	my ($log, $err) = capture_trace { eval { $vault->read_flattened_secret('secret/fake') }; $error = $@ };
+	like(first_line($error), qr/safe printed nothing \(permission denied\)/,
+		'the error says safe printed nothing, and the kind of failure it named');
+	unlike($error.$log.$err, qr/\Q$secret\E/, 'and none of its words');
+	like($error->detail, qr/\Q$secret\E/, 'which are its detail');
+	is($error->data_for('detail_exposure'), 'conceal', 'declared conceal');
+	is($error->state, 'refused', 'and the kind still decides the state');
+
+	my $got = 'unset';
+	($log, $err) = capture_trace { $got = $vault->read_flattened_secret('secret/fake', lenient => 1) };
+	is($got, undef, 'a lenient read takes it as nothing stored');
+	unlike($log.$err, qr/\Q$secret\E/, 'and logs none of its words either');
+};
+
 subtest 'output that is not YAML is described without quoting it' => sub {
 	my $secret = fake_secret('bad-yaml');
 	local $ENV{FAKE_OUT} = "password: [\"$secret\"\n  bad: {";
