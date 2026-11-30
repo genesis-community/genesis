@@ -1742,14 +1742,17 @@ sub unseal {
 # is the one place they cannot be read from.  Keeping keys out of logs is
 # the rule everywhere else in Genesis, and this is the exception to it.
 #
-# It is called only when an unseal has failed.  An unseal that works logs
-# no key, and service_vault-unseal_break_glass.t holds both of those.
+# It is called only when an unseal has failed: by unseal for each attempt
+# that fails, and by unseal_cluster when it falls short of a quorum.  An
+# unseal that works logs no key, and service_vault-unseal_break_glass.t
+# holds all of that.
 sub _log_unseal_keys_for_recovery {
-	my ($self, $prefix) = @_;
+	my ($self, $prefix, $used) = @_;
 	logger->trace(
 		{unscrubbed => 1, offset => 1},
-		"%sFailed to unseal vault cluster at #M{%s} - all available keys (first three used):\n%s",
-		$prefix // '', $self->endpoint, join("\n", map {sprintf("#C{%s}", $_)} @{$self->{unseal_keys} // []})
+		"%sFailed to unseal vault cluster at #M{%s} - all available keys%s:\n%s",
+		$prefix // '', $self->endpoint, $used // ' (first three used)',
+		join("\n", map {sprintf("#C{%s}", $_)} @{$self->{unseal_keys} // []})
 	);
 	return;
 }
@@ -1917,6 +1920,13 @@ sub unseal_cluster {
 		my @late = $closed->();
 		$result{$_->{address}} = $_ for (@late && $left->() > 0 ? $self->unseal_nodes($pass, @late) : ());
 	}
+
+	# BREAK GLASS, and not to be removed: a cluster short of a quorum is as
+	# sealed as a single vault, and these keys are the only copy that can be
+	# read.  See _log_unseal_keys_for_recovery.
+	$self->_log_unseal_keys_for_recovery(
+		sprintf("Only %d of %d nodes unsealed, short of the %d a quorum needs.  ", $open->(), scalar(@nodes), $quorum), ''
+	) if $open->() < $quorum;
 
 	return {
 		nodes  => [map {$result{$_}} @nodes],

@@ -2886,6 +2886,11 @@ remains, gives any node that is still closed one more try, so the cluster ends
 fully unsealed whenever every node can be reached in time. Without a quorum
 no leader can be elected, so it does not wait for one.
 
+B<Break glass:> when the nodes it opened fall short of a quorum, every
+unseal key is written to the trace log, in the clear, through
+L</_log_unseal_keys_for_recovery>, which says why and is not to be removed.
+A cluster that reaches a quorum logs no key.
+
 A C<$timeout> of zero means "do not wait" rather than "do nothing". It still
 makes one full pass over every node, with each request allowed its usual ten
 seconds, and asks each node once for a leader, but it does not retry, pause,
@@ -3020,13 +3025,16 @@ B<Examples:>
 =head2 _log_unseal_keys_for_recovery
 
   $vault->_log_unseal_keys_for_recovery($prefix);
+  $vault->_log_unseal_keys_for_recovery($prefix, $used);
 
 B<BREAK GLASS. Do not remove this, and do not scrub, redact or conceal
 what it logs.>
 
 Writes every unseal key this vault object holds to the trace log, in the
 clear, under a line that says the unseal failed. L</unseal> calls it for
-each attempt that fails, and nothing calls it for one that works.
+each attempt that fails, and L</unseal_cluster> calls it when the nodes
+it opened fall short of a quorum. Nothing calls it for an unseal that
+works.
 
 Genesis reads the keys from the secrets vault before a deploy that will
 restart that same vault. Once the vault is sealed, the copy stored in it at
@@ -3049,7 +3057,15 @@ B<Parameters:>
 
 =item $prefix
 
-Optional. Text to lead the line with, such as the attempt number.
+Optional. Text to lead the line with, such as the attempt number, or how
+far short of a quorum a cluster fell.
+
+=item $used
+
+Optional. A note on which keys were used, set after "all available keys".
+It defaults to C< (first three used)>, which is what C<safe unseal> is
+handed; the cluster unseal passes the empty string, since it offers each
+node the keys one at a time.
 
 =back
 
@@ -3066,10 +3082,6 @@ B<Examples:>
   #   <key 1>
   #   <key 2>
   #   ...
-
-B<Limitations:> Only the single-target unseal calls it. A Raft cluster
-unsealed node by node through L</unseal_cluster> that falls short of a
-quorum logs no key.
 
 =head2 _redact_unseal_keys
 

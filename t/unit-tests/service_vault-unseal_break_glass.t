@@ -74,4 +74,45 @@ subtest 'an unseal that works logs no key' => sub {
 	unlike($log.$terminal, qr/\Q$_\E/, 'no key is logged or shown') for @keys[0, 4];
 };
 
+# A Raft cluster is unsealed node by node, through each node's own API,
+# and it is no more use short of a quorum than a single vault that stayed
+# sealed.  The same keys are the only copy left, so the same rule holds.
+sub unseal_cluster_with {
+	my (@unsealed) = @_;
+	my @nodes = map {"10.0.0.$_"} 5 .. 4 + @unsealed;
+	my %opens; @opens{@nodes} = @unsealed;
+	no warnings qw/redefine once/;
+	local *Service::Vault::unseal_nodes = sub {
+		my ($self, $pass, @asked) = @_;
+		return map {{address => $_, unsealed => $opens{$_}, message => $opens{$_} ? 'unsealed' : 'still sealed'}} @asked;
+	};
+	local *Service::Vault::wait_for_active_node = sub { $nodes[0] };
+	local *Service::Vault::_pause = sub { };
+	use warnings qw/redefine once/;
+	my $outcome;
+	my ($log, $stderr, $stdout) = capture_trace {
+		Genesis::Log::register_secret($_, 'vault-unseal-key') for @keys;
+		$outcome = vault->unseal_cluster(0, @nodes);
+	};
+	return ($outcome, $log, $stderr.$stdout);
+}
+
+subtest 'a cluster unseal that falls short of a quorum writes every key to the trace log' => sub {
+	my ($outcome, $log, $terminal) = unseal_cluster_with(1, 0, 0);
+	is($outcome->{open}, 1, 'one node of three opened');
+	is($outcome->{quorum}, 2, 'where a quorum needs two');
+	for my $i (0..$#keys) {
+		like($log, qr/\Q$keys[$i]\E/, sprintf('key %d is in the trace log, unscrubbed', $i + 1));
+	}
+	like($log, qr/Only 1 of 3 nodes unsealed, short of the 2 a quorum needs.*all available keys/s,
+		'under the line that says how far short it fell');
+	unlike($terminal, qr/\Q$_\E/, 'and no key is shown on the terminal') for @keys[0, 4];
+};
+
+subtest 'a cluster unseal that reaches a quorum logs no key' => sub {
+	my ($outcome, $log, $terminal) = unseal_cluster_with(1, 1, 0);
+	is($outcome->{open}, 2, 'two nodes of three opened, which is a quorum');
+	unlike($log.$terminal, qr/\Q$_\E/, 'no key is logged or shown') for @keys[0, 4];
+};
+
 done_testing;
