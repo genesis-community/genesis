@@ -96,7 +96,7 @@ genesis pipeline-apply
 This does five things:
 
 - cuts a deployment branch for every environment;
-- applies the branch protection each one's `require_pr` asks for, where its GitHub token is an admin one: the token `pipeline.source_control.api_token` names, or `GITHUB_AUTH_TOKEN` where that gives none;
+- applies the branch protection each one's `require_pr` asks for, where its GitHub token is an admin one: the token `pipeline.source_control.api_token` names, or `GITHUB_AUTH_TOKEN` where that gives none, or where it has admin on the repository and the named token has not;
 - checks that every secret the pipeline references is where Concourse will look for it;
 - writes the exodus records;
 - compiles the pipeline and uploads it to the provider.

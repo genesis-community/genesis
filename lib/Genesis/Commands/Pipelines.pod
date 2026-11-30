@@ -2295,6 +2295,72 @@ B<Examples:>
   # using the GitHub token at /concourse/main/gh:token, which
   # pipeline.source_control.api_token names, in place of GITHUB_AUTH_TOKEN
 
+=head2 _admin_github_client
+
+  my $gh = _admin_github_client($top, $owner_repo, $named, $shell, hook => 1);
+
+Answers with the GitHub client that makes the apply's admin calls, which
+are the branch rulesets and the push hook (D191). Both need admin on the
+repository. The token the configuration names in the store is a site's
+automation account's and may have none, and under D177 it always stood in
+for the shell's, so an operator who had admin could not use theirs.
+
+With the store's token and the shell's both to hand, and different, each
+is asked about once: the repository is read with it, and
+C<permissions.admin> in the answer is what decides. The shell's makes the
+admin calls only where it has admin and the store's has not, and the apply
+says so. Where both have admin, or neither has, the store's makes them, as
+it always did, and where neither has, the apply says that too, ahead of
+the refusals it will then report. A read that fails counts as no admin.
+
+With one token to hand, or the same token from both, there is nothing to
+choose: the client is the one the apply already acts with, and the
+repository is asked nothing more.
+
+Only the admin calls go through the client this returns. The check of the
+repository before the apply, and the orphan report, keep the store's token.
+
+B<Parameters:>
+
+=over 4
+
+=item C<$top>
+
+The C<Genesis::Top> being applied.
+
+=item C<$owner_repo>
+
+The repository, as C<owner/repo>.
+
+=item C<$named>
+
+What L<Genesis::Top/pipeline_github_token> answered: C<token> where the
+store gave one, and C<at>, the path and key it was read from.
+
+=item C<$shell>
+
+The value C<GITHUB_AUTH_TOKEN> had before the store's token took its place,
+or undef.
+
+=item C<hook>
+
+True where the apply manages a push hook, so that what is said names it
+beside the branch protection.
+
+=back
+
+B<Returns:> A C<Service::Github> client, built with the chosen token.
+
+B<Errors:> None of its own. Neither token is ever printed.
+
+B<Examples:>
+
+  # The store's token cannot administer the repository; the shell's can
+  my $gh = _admin_github_client($top, 'owner/repo', $named, $ENV{GITHUB_AUTH_TOKEN}, hook => 1);
+  # using GITHUB_AUTH_TOKEN for the branch protection and the push hook,
+  # since it has admin on owner/repo and the token at
+  # /concourse/main/gh:token does not
+
 =head2 _check_pipeline_secrets
 
   _check_pipeline_secrets($top, $yaml, dry_run => 0, skip_vault => 0, missing_ok => 0);

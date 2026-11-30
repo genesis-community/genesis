@@ -1518,6 +1518,12 @@ set, so a row can read the settings back.  C<branch> and C<settings> name one
 branch's protection, and C<admin> off makes every protection call answer 403,
 which is the non-admin case.
 
+C<admin_by_token>, a hash of token to true or false, answers for a named
+token by itself, whatever C<admin> says, in the repository's
+C<permissions.admin> and at every setting that needs admin. A row with two
+tokens of different rights uses it (D191); a token it does not name is
+answered for by C<admin>.
+
 =head2 gh_host($gh, $host, %opts)
 
 Declares what one host answers as (D119). A host answers as C<github> unless a

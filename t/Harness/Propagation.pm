@@ -4615,6 +4615,9 @@ sub gh_protection {
 	return $self->_gh_change(sub {
 		my ($state) = @_;
 		$state->{admin} = ($opts{admin} ? 1 : 0) if defined $opts{admin};
+		# A token named here is answered for by itself, whatever admin says.
+		$state->{admin_by_token} = {map {($_ => ($opts{admin_by_token}{$_} ? 1 : 0))} keys %{$opts{admin_by_token}}}
+			if ref($opts{admin_by_token}) eq 'HASH';
 		$state->{protection}{$opts{branch}} = $opts{settings} if $opts{branch};
 		return $state->{protection};
 	});

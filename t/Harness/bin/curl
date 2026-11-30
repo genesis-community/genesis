@@ -42,7 +42,7 @@ my $state = $json->decode(do {local $/; <$state_fh>});
 
 # HEAD is a flag letter inside the first bundle rather than a method, because
 # that is how Genesis::curl spells it, and it wants its headers on stdout.
-my ($method, $url, $body, $head, $outfile) = ('GET', undef, undef, 0, undef);
+my ($method, $url, $body, $head, $outfile, $sent) = ('GET', undef, undef, 0, undef, undef);
 my @argv = @ARGV;
 while (@argv) {
 	my $arg = shift @argv;
@@ -50,13 +50,17 @@ while (@argv) {
 	elsif ($arg eq '-d')            {$body    = shift @argv}
 	elsif ($arg eq '-o')            {$outfile = shift @argv}
 	elsif ($arg =~ m{^https?://})   {$url     = $arg}
-	elsif ($arg eq '-H' || $arg eq '-u' || $arg eq '-D') {shift @argv}
+	elsif ($arg eq '-H')            {$sent = $1 if (shift(@argv) // '') =~ /^Authorization:\s*Bearer\s+(\S+)/i}
+	elsif ($arg eq '-u')            {$sent = $1 if (shift(@argv) // '') =~ /^[^:]*:(.+)$/}
+	elsif ($arg eq '-D')            {shift @argv}
 	elsif ($arg =~ m{^-[a-zA-Z]*I})  {$head   = 1}
 }
 
-# The token is read off the environment rather than off the Authorization
-# header, because a row asking whether a run carried one is asking about the
-# environment the run was given.
+# The token a call carried is the one it sent, since one run can hold two
+# clients with a token each (D191), and where it sent none, the one in its
+# environment, which is what a row asking whether a run was given a token
+# is asking about.
+my $caller = $sent // $ENV{GITHUB_AUTH_TOKEN};
 if ($log_file) {
 	# The lock is held for the append, because two calls running at once
 	# would otherwise interleave a line and leave a reader decoding half of
@@ -66,7 +70,7 @@ if ($log_file) {
 	seek($fh, 0, 2);
 	print $fh $json->encode({
 		method => $method, url => $url, body => $body,
-		token  => $ENV{GITHUB_AUTH_TOKEN},
+		token  => $caller,
 	}), "\n";
 	close $fh;
 }
@@ -96,6 +100,12 @@ if ($kind eq 'silent') {
 		"Couldn't connect to server\n", $host;
 	exit 7;
 }
+
+# Whether the caller may administer the repository.  It is the repository's
+# one setting unless a row gives the calling token an answer of its own
+# through gh_protection's admin_by_token, as a row with two tokens does.
+my $is_admin = (ref($state->{admin_by_token}) eq 'HASH' && exists $state->{admin_by_token}{$caller // ''})
+	? $state->{admin_by_token}{$caller // ''} : $state->{admin};
 
 my $answer = [];
 my $status = 200;
@@ -218,7 +228,7 @@ if ($kind eq 'other') {
 	# allows twenty hooks per event, and hook_limit lowers that for a row.
 	my $id = $1;
 	$state->{hooks} ||= [];
-	if (!$state->{admin}) {
+	if (!$is_admin) {
 		$status = 404;
 		$answer = {message => 'Not Found'};
 	} elsif ($method eq 'GET' || $method eq 'HEAD') {
@@ -260,7 +270,7 @@ if ($kind eq 'other') {
 	# A ruleset is a repository setting, so a token that may not read the
 	# branch protection may not read or write one of these either, and the
 	# non-admin row meets the same refusal here that it meets there.
-	if (!$state->{admin}) {
+	if (!$is_admin) {
 		$status = 403;
 		$answer = {message => 'Resource not accessible by personal access token'};
 	} elsif (($method eq 'GET' || $method eq 'HEAD') && defined $id) {
@@ -349,7 +359,7 @@ if ($kind eq 'other') {
 		}
 	}
 } elsif ($url =~ m{/repos/[^/]+/[^/]+/branches/(.+)/protection$}) {
-	unless ($state->{admin}) {
+	unless ($is_admin) {
 		$status = 403;
 		$answer = {message => 'Resource not accessible by personal access token'};
 	} else {
@@ -365,7 +375,7 @@ if ($kind eq 'other') {
 	} else {
 		$answer = {
 			full_name   => "$1/$2",
-			permissions => {pull => JSON::PP::true, admin => ($state->{admin} ? JSON::PP::true : JSON::PP::false),
+			permissions => {pull => JSON::PP::true, admin => ($is_admin ? JSON::PP::true : JSON::PP::false),
 				push => (exists $repo->{push} && !$repo->{push} ? JSON::PP::false : JSON::PP::true)},
 		};
 	}

@@ -101,7 +101,8 @@ sub apply {
 	# names in the provider's store, which is known to be this repository's,
 	# else the shell's, which may be there for another reason (D177).  The
 	# store's stands in for the shell's from here to the end of the apply.
-	my $shell_token = $ENV{GITHUB_AUTH_TOKEN} ? 1 : 0;
+	my $shell_value = $ENV{GITHUB_AUTH_TOKEN};
+	my $shell_token = $shell_value ? 1 : 0;
 	my $named       = $top->pipeline_github_token(skip_vault => $opts->{'skip-vault'});
 	my $no_token    = $named->{why};
 	local $ENV{GITHUB_AUTH_TOKEN} = $named->{token} if defined $named->{token};
@@ -181,12 +182,16 @@ sub apply {
 					require_pr => $topology->{nodes}{$name}{require_pr}),
 			};
 		}
+		# The rulesets and the hook need admin on the repository, so with
+		# two tokens to hand they are made by one that has it (D191).
+		my $admin_gh = _admin_github_client($top, $owner_repo, $named, $shell_value,
+			hook => $platform eq 'concourse');
 		_apply_branch_protection(
-			$top->github_client, $owner_repo,
+			$admin_gh, $owner_repo,
 			branches => \@branches,
 			dry_run  => $dry_run,
 		);
-		_apply_webhook_hook($top, $top->github_client, $owner_repo,
+		_apply_webhook_hook($top, $admin_gh, $owner_repo,
 			token => $webhook_token, dry_run => $dry_run) if $platform eq 'concourse';
 	} else {
 		info(
@@ -1606,6 +1611,46 @@ sub _say_github_token {
 		info("  #Yi{using} #C{GITHUB_AUTH_TOKEN}, as%s", $named->{why} =~ s/\A and//r);
 	}
 	return;
+}
+
+# }}}
+# _admin_github_client - the client that makes the apply's admin calls (D191) {{{
+#
+# With the store's token and the shell's both to hand, each is asked about
+# once, by the repository's own answer for it, and the shell's makes the
+# admin calls only where it has admin and the store's has not.  With one
+# token there is nothing to choose and nothing is asked.
+sub _admin_github_client {
+	my ($top, $owner_repo, $named, $shell, %opts) = @_;
+	my $stored = $named->{token};
+	return $top->github_client
+		unless defined($stored) && length($stored)
+			&& defined($shell) && length($shell) && $shell ne $stored;
+
+	my (%client, %admin);
+	for my $which ([stored => $stored], [shell => $shell]) {
+		my ($name, $token) = @$which;
+		local $ENV{GITHUB_AUTH_TOKEN} = $token;
+		$client{$name} = $top->github_client;
+		my ($code, $repository) = $client{$name}->repository($owner_repo);
+		$admin{$name} = ($code == 200 && $repository->{permissions}{admin}) ? 1 : 0;
+	}
+
+	my $calls = $opts{hook} ? 'the branch protection and the push hook' : 'the branch protection';
+	if ($admin{shell} && !$admin{stored}) {
+		info(
+			"  #Gi{using} #C{GITHUB_AUTH_TOKEN} for %s, since it has admin on ".
+			"#C{%s} and the token at #C{%s} does not",
+			$calls, $owner_repo, $named->{at}
+		);
+		return $client{shell};
+	}
+	info(
+		"  #Yi{using} the token at #C{%s} for %s, though neither it nor ".
+		"#C{GITHUB_AUTH_TOKEN} has admin on #C{%s}",
+		$named->{at}, $calls, $owner_repo
+	) unless $admin{stored};
+	return $client{stored};
 }
 
 # }}}

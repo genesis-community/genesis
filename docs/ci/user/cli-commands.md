@@ -27,7 +27,7 @@ The apply runs from `control`, committed and in step with the remote, and does i
    - each tracked director's credentials, copied from the director's exodus record, where an environment sets `genesis.pipeline.track_bosh_configs`.
 2. Checks every other `((name.key))` the pipeline references where Concourse will look for it, reporting each as found, missing or unverified, never with its value. A missing one refuses the apply.
 3. Cuts the deployment branches.
-4. Sets the branch rulesets and the GitHub push hook, where its GitHub token allows it. The token is the one `pipeline.source_control.api_token` names in the secrets store, or an HTTPS clone credential's password where that key is unset, or, where the store gives none, `GITHUB_AUTH_TOKEN`.
+4. Sets the branch rulesets and the GitHub push hook, where its GitHub token allows it. The token is the one `pipeline.source_control.api_token` names in the secrets store, or an HTTPS clone credential's password where that key is unset, or, where the store gives none, `GITHUB_AUTH_TOKEN`. Where the store gives one and `GITHUB_AUTH_TOKEN` is set as well, the apply asks the repository whether each has admin, and sets the rulesets and the hook with `GITHUB_AUTH_TOKEN` where it has admin and the stored token has not; it says so when it does. Everything else it asks of GitHub is asked with the stored token.
 5. Writes the applied record.
 6. Sets the pipeline.
 

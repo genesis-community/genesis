@@ -96,12 +96,18 @@ subtest 'the token is found where Concourse would find it' => sub {
 # The token the repository names is known to be the one for this
 # repository.  The shell's may be there for another reason altogether.
 subtest "the store's token wins over the shell's" => sub {
-	plan tests => 3;
+	plan tests => 5;
 
 	my $h = harness(held_at => 'concourse/main/gh');
 	my ($exit, $said) = apply($h, {no_token => 0}, '-y');
 	is($exit, 0, 'the apply succeeds') or diag($said);
-	is_deeply([tokens($h)], [$STORED], 'every call carried the token the store holds');
+	# With two tokens to hand the apply asks the repository once whether the
+	# shell's has admin (D191), and that one read is all the shell's makes;
+	# genesis_commands_pipelines-apply_admin_token.t has what follows from it.
+	my @shell = grep {($_->{token} // '') eq $h->{gh}{token}} gh_calls($h->{gh});
+	is(scalar(@shell), 1, 'the shell\'s token makes one call');
+	like($shell[0]{url} // '', qr{/repos/[^/]+/[^/?]+$}, 'which asks the repository what that token may do');
+	is_deeply([grep {$_ ne $h->{gh}{token}} tokens($h)], [$STORED], 'and every other call carried the token the store holds');
 	like($said, qr{GitHub token at /concourse/main/gh:pipeline_admin.*in place of GITHUB_AUTH_TOKEN}s,
 		'and the apply says it set the shell\'s aside');
 };
