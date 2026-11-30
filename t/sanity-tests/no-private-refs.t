@@ -22,17 +22,25 @@
 #                                  is legitimate vocabulary elsewhere in
 #                                  the tree.
 #
-# Unset, the check skips.  That is intentional: an outside contributor has
-# no such resources to leak and should not be made to configure anything.
-# In our own pipeline the value is credential-backed, so a missing value
-# fails the task rather than quietly skipping this.
+# Where the variable is unset, the patterns are read as the commit hooks
+# read them (t/bin/private-refs): from the file GENESIS_PRIVATE_REF_PATTERNS_FILE
+# names, or from private-ref-patterns in the clone's git directory, which is
+# never tracked.  A clone its authors work in keeps that file, so a local
+# run checks what the pipeline checks; once, only the pipeline did, and a
+# reference reached the published branch before anything read it.
+#
+# With none of the three, the check skips.  That is intentional: an outside
+# contributor has no such resources to leak and should not be made to
+# configure anything.  In our own pipeline the value is credential-backed,
+# so a missing value fails the task rather than quietly skipping this.
 #
 use strict;
 use warnings;
 use Test::More;
 
 my $raw = $ENV{GENESIS_PRIVATE_REF_PATTERNS};
-plan skip_all => 'GENESIS_PRIVATE_REF_PATTERNS not set -- nothing to check against'
+$raw = qx(t/bin/private-refs patterns 2>/dev/null) unless defined($raw) && $raw =~ /\S/;
+plan skip_all => 'no private-reference patterns supplied -- nothing to check against'
 	unless defined($raw) && $raw =~ /\S/;
 
 my @patterns;
@@ -48,7 +56,7 @@ for my $line (split /\n/, $raw) {
 	push @patterns, { src => $line, re => $re };
 }
 
-plan skip_all => 'GENESIS_PRIVATE_REF_PATTERNS held no usable patterns'
+plan skip_all => 'the private-reference patterns supplied held none usable'
 	unless @patterns;
 
 # The index is exactly the set of files that ship, and excludes build output,

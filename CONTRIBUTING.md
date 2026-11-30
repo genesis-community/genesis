@@ -59,6 +59,34 @@ names what caused it and an allowance shows what it waved through.
 Pushes that only delete refs are not gated.  To bypass the gate for a
 single push, use `git push --no-verify`.
 
+## Private references
+
+This repository is public.  A commit must not name what only its authors
+can open: an issue-tracker key, an internal project, a private URL.  A
+reader is handed a dead end, and a published commit message cannot be
+taken back.  Say what the reference stood for, and leave the identifier
+out.
+
+The same `make hooks` installs three checks, all made by
+`t/bin/private-refs`:
+
+- `commit-msg` refuses a commit whose message holds such a reference.
+- `pre-commit` refuses a commit that adds a line holding one.
+- `pre-push` refuses a push that would publish a commit whose message
+  holds one, which catches a commit made where the hooks were not
+  installed or brought in by a merge.
+
+`t/sanity-tests/no-private-refs.t` reads the tracked files for the same.
+
+The patterns are not kept in this repository, since publishing the shape
+of an organisation's internal identifiers would defeat the check.  They
+are read from `GENESIS_PRIVATE_REF_PATTERNS`, or from the file
+`GENESIS_PRIVATE_REF_PATTERNS_FILE` names, or from `private-ref-patterns`
+in the clone's git directory (`git rev-parse --git-common-dir`), which is
+never tracked and is shared by every worktree.  With no patterns, the
+checks do nothing: an outside contributor has no such names to leak and
+needs to configure nothing.
+
 The gate is local.  Git has no hook that runs for a pull request and
 GitHub runs none server-side, so a pull request is still gated only by
 CI.

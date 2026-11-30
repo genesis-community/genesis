@@ -118,6 +118,7 @@ hooks:
 	@git config core.hooksPath .githooks
 	@echo "core.hooksPath -> .githooks"
 	@echo "pre-push now requires a passing 'make test' for the current tree."
+	@echo "commit-msg, pre-commit and pre-push refuse a private reference where patterns are supplied; see CONTRIBUTING.md."
 	@echo "Bypass an individual push with: git push --no-verify"
 
 test-all: sanity-test unit-tests integration-tests e2e-tests

@@ -51,6 +51,7 @@ check_legal() {
 # require an eleven minute suite.
 deletions_only=yes
 legal_ok=yes
+private_ok=yes
 
 while read -r _local_ref local_sha _remote_ref remote_sha; do
 	[[ -n "${local_sha:-}" ]] || continue
@@ -82,9 +83,16 @@ while read -r _local_ref local_sha _remote_ref remote_sha; do
 	fi
 
 	check_legal "$base" "$local_sha" || legal_ok=no
+
+	# The commit-msg hook reads a message as it is written.  This reads
+	# the messages of every commit the push would publish, so that one
+	# made where the hooks were not installed, or brought in by a merge,
+	# is stopped while it can still be reworded.
+	"$ROOT/t/bin/private-refs" commits "$base" "$local_sha" || private_ok=no
 done
 
 [[ "$legal_ok" == yes ]] || exit 1
+[[ "$private_ok" == yes ]] || exit 1
 [[ "$deletions_only" == yes ]] && exit 0
 
 exec "$ROOT/t/bin/test-state" check

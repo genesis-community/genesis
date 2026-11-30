@@ -1,0 +1,144 @@
+#!/usr/bin/env perl
+#
+# Refuse a commit that names a private resource.
+#
+# Genesis is public.  An issue-tracker key, an internal project's name or a
+# private URL hands a reader a dead end, and once published it cannot be
+# taken back.  The remedy is never to drop the sentence: say what the
+# reference stood for, and leave the identifier out.
+#
+#   private-refs message <file>       a commit message, for the commit-msg hook
+#   private-refs staged               the lines the index adds, for pre-commit
+#   private-refs commits <base> <tip> the messages of base..tip, for pre-push
+#   private-refs patterns             the patterns in use, one to a line
+#
+# The patterns are deliberately not held in this repository: publishing the
+# shape of an organisation's internal identifiers would defeat the check.
+# They are read from the first of these that is set or present:
+#
+#   GENESIS_PRIVATE_REF_PATTERNS        newline-separated Perl regexes
+#   GENESIS_PRIVATE_REF_PATTERNS_FILE   a file of the same
+#   <git common dir>/private-ref-patterns
+#
+# Blank lines and #-comments are ignored.  The last is a file inside the
+# clone's git directory, which is never tracked and which every worktree of
+# the clone shares.  With no patterns, nothing is checked and nothing is
+# refused: an outside contributor has no such names to leak.
+#
+# Exit 0 when nothing was found, 1 when something was, 2 when the check
+# itself could not be made.
+use strict;
+use warnings;
+
+my ($mode, @args) = @ARGV;
+usage() unless defined($mode) && $mode =~ /\A(?:message|staged|commits|patterns)\z/;
+
+my @sources = sources();
+if ($mode eq 'patterns') {
+	print "$_\n" for @sources;
+	exit 0;
+}
+exit 0 unless @sources;
+
+my @patterns;
+for my $source (@sources) {
+	my $re = eval { qr/$source/ };
+	stop("A private-reference pattern does not compile, so nothing can be checked:\n  $@") unless $re;
+	push @patterns, $re;
+}
+
+my @found;
+if ($mode eq 'message') {
+	usage() unless @args == 1;
+	open my $fh, '<', $args[0] or stop("Cannot read the commit message in $args[0]: $!");
+	my $n = 0;
+	while (defined(my $line = <$fh>)) {
+		$n++;
+		last if $line =~ /^# -{24} >8 -{24}/; # everything below git's scissors is dropped
+		next if $line =~ /^#/;                # and so is a comment line
+		push @found, sprintf("line %d: %s", $n, tidy($line)) if private($line);
+	}
+	close $fh;
+	refuse("This commit message names a private resource.") if @found;
+
+} elsif ($mode eq 'staged') {
+	my ($file, $n) = ('', 0);
+	for my $line (git('diff', '--cached', '--no-color', '--no-ext-diff', '-U0')) {
+		if ($line =~ m{^\+\+\+ (?:b/)?(.*)}) { $file = $1; next }
+		if ($line =~ /^@@ -\S+ \+(\d+)/)    { $n = $1; next }
+		next unless $line =~ s/^\+(?!\+\+ )//;
+		push @found, sprintf("%s:%d: %s", $file, $n, tidy($line)) if private($line);
+		$n++;
+	}
+	refuse("This commit adds a line that names a private resource.") if @found;
+
+} else {
+	usage() unless @args == 2;
+	my ($base, $tip) = @args;
+	for my $sha (git('rev-list', "$base..$tip")) {
+		my @message = git('log', '-1', '--format=%B', $sha);
+		my @lines = grep {private($_)} @message;
+		next unless @lines;
+		push @found, sprintf("%s %s", substr($sha, 0, 8), tidy($message[0] // ''));
+		push @found, map {sprintf("    %s", tidy($_))} @lines;
+	}
+	refuse("This push holds a commit whose message names a private resource.") if @found;
+}
+exit 0;
+
+# sources - the patterns as written, from the environment or a file
+sub sources {
+	my $raw = $ENV{GENESIS_PRIVATE_REF_PATTERNS};
+	unless (defined($raw) && $raw =~ /\S/) {
+		my $file = $ENV{GENESIS_PRIVATE_REF_PATTERNS_FILE};
+		unless (defined($file) && length($file)) {
+			chomp(my $common = qx(git rev-parse --git-common-dir 2>/dev/null) // '');
+			$file = "$common/private-ref-patterns" if length($common);
+		}
+		return () unless defined($file) && -f $file;
+		open my $fh, '<', $file or stop("Cannot read the private-reference patterns in $file: $!");
+		$raw = do { local $/; <$fh> };
+		close $fh;
+	}
+	return grep {length && !/^#/} map {s/^\s+|\s+$//gr} split /\n/, $raw // '';
+}
+
+sub private {
+	my ($text) = @_;
+	return scalar grep {$text =~ $_} @patterns;
+}
+
+sub tidy { return $_[0] =~ s/^\s+|\s+$//gr }
+
+sub git {
+	my @cmd = @_;
+	open my $fh, '-|', 'git', @cmd or stop("Cannot run git @cmd: $!");
+	chomp(my @out = <$fh>);
+	close $fh or stop("git @cmd failed, so the check could not be made.");
+	return @out;
+}
+
+sub refuse {
+	my ($what) = @_;
+	print STDERR join("\n",
+		'',
+		"[private-refs] $what",
+		'',
+		(map {"  $_"} @found),
+		'',
+		'  This repository is public.  Say what the reference stood for,',
+		'  and leave the identifier out.',
+		'',
+	), "\n";
+	exit 1;
+}
+
+sub stop {
+	print STDERR "\n[private-refs] $_[0]\n\n";
+	exit 2;
+}
+
+sub usage {
+	print STDERR "usage: private-refs message <file> | staged | commits <base> <tip> | patterns\n";
+	exit 2;
+}

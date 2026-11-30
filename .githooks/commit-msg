@@ -1,0 +1,13 @@
+#!/bin/bash
+#
+# Refuse a commit whose message names a private resource: an issue-tracker
+# key, an internal project, a private URL.  This repository is public, and
+# a published commit message cannot be taken back.
+#
+# Installed by `make hooks`.  The patterns are not held in this repository;
+# see t/bin/private-refs for where they are read from.  With none supplied,
+# nothing is checked.
+set -ue
+
+ROOT=$(git rev-parse --show-toplevel)
+exec "$ROOT/t/bin/private-refs" message "$1"

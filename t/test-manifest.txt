@@ -285,6 +285,7 @@ unit-tests/harness_deps.t                           # the recorder of which lib/
 unit-tests/affected_tests.t                         # t/bin/affected-tests: the tests a change can reach
 unit-tests/test_progress.t                          # t/bin/test-progress: how far a run has got, from its log
 unit-tests/prove_tier.t                             # t/bin/prove-tier: a tier's files alone, slowest first
+unit-tests/private_refs-guard.t                     # t/bin/private-refs and the hooks refuse a private reference in a commit
 unit-tests/helper-work_area.t                       # each test process works in t/tmp/<pid>, so files run side by side
 unit-tests/helper-fixture_repo.t                    # an e2e file's own copy of a t/repos fixture, so e2e runs side by side
 unit-tests/helper-mock_nested_packages.t            # mock clears a real class's own symbols and leaves its nested packages
