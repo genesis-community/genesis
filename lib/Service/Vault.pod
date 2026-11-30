@@ -1008,9 +1008,17 @@ was deleted or destroyed, answers as absent. It used to return C<undef> or
 C<{}> for a failed read as well, which let a caller act on an outage as
 though nothing had ever been stored.
 
-The path goes to C<safe> as it is given, as it always has, so a trailing
-C<^N> reads version N of the secret, and a caller that means a literal caret
-escapes it as C<\^>.
+A key joined onto the path is read by one rule, which C<has> and C<set>
+share (L</_split_path_key>): exactly one colon, with a path before it and a
+key after. C<:key>, C<path:> and C<a:b:c> are refused before C<safe> is
+asked anything. C<safe>'s C<\:> escape is not read in the joined form; a
+path that holds a colon is named by passing the key as its own argument,
+and the path is then taken as written, its colons escaped for C<safe>.
+
+A trailing C<^N> on the path goes to C<safe> as it is given, as it always
+has, so C<get('secret/myapp^2')> reads version N of the secret, and a caller
+that means a literal caret escapes it as C<\^>. A C<^N> after a joined key
+is not read as a version: it is part of the key's name.
 
 Output that C<safe> printed on a clean exit is checked, and anything other
 than a YAML map of keys, such as a list or a string, raises. Anything
@@ -1024,11 +1032,13 @@ B<Parameters:>
 
 =item $path
 
-The vault secret path. May include a key suffix in C<path:key> form.
+The vault secret path. With no C<$key>, it may name the key as
+C<path:key>, with exactly one colon.
 
 =item $key
 
-Optional. The key name within the path.
+Optional. The key name within the path. When it is given, a colon in
+C<$path> is part of the path.
 
 =back
 
@@ -1039,6 +1049,11 @@ empty when the secret is absent.
 B<Errors:>
 
 =over 4
+
+=item C<"get was given #C{%s}, which is not one path and one key: ...">
+
+Raised (via C<bail()>) by L</_split_path_key> when a joined argument has no
+path, no key, or more than one colon. C<safe> is not asked.
 
 =item C<"Could not read #C{%s} from vault at #M{%s}: %s">
 
@@ -1059,6 +1074,14 @@ B<Examples:>
   # Fetch with combined path:key
   my $pw = $vault->get('secret/myapp:password');
   # Returns: 'hunter2'
+
+  # A path that holds a colon, with the key beside it
+  my $pw = $vault->get('secret/my:app', 'password');
+  # Runs: safe get secret/my\:app
+
+  # Not one path and one key
+  $vault->get('secret:my:app');
+  # dies: get was given secret:my:app, which is not one path and one key: ...
 
   # Fetch all keys at a path
   my $data = $vault->get('secret/myapp');
@@ -1661,9 +1684,12 @@ A lone key, or an explicit C<undef> value, starts an interactive C<safe
 set> prompt that hides input and requires confirmation; the caller must be
 in a controlling terminal.
 
-If C<$path> contains a colon, the portion after the last one is taken as
-the key, as C<get> already does. That form names a single key, so it
-accepts at most one value.
+If C<$path> contains a colon, it is a joined C<path:key>, read by the rule
+C<has> and C<get> share (L</_split_path_key>): exactly one colon, with a
+path before it and a key after, and any other shape is refused before
+C<safe> is asked anything. That form names a single key, so it accepts at
+most one value. C<set> has no way to name a path that holds a colon;
+L</set_path> writes to a path as it is given.
 
 Pairs are written in as few C<safe set> commands as the command-length
 limit allows, and each command is confirmed against a read before the next
@@ -1690,6 +1716,10 @@ reference of everything written when more than one was given. The value
 re-read from the vault via C<get> in interactive mode.
 
 B<Errors:>
+
+Dies with C<"set was given #C{%s}, which is not one path and one key: ...">
+(from L</_split_path_key>) if a joined path has no path, no key, or more
+than one colon.
 
 Dies with C<"Could not write #C{%s} to vault at #M{%s}:\n%s"> if a write
 fails. The placeholders are the path, vault URL, and command output.
@@ -1849,12 +1879,26 @@ B<Examples:>
 =head2 has
 
   my $bool = $vault->has($path, $key);
+  my $bool = $vault->has("$path:$key");
+  my $bool = $vault->has($path);
 
 Answers whether the vault holds a secret at the given path, and optionally
 the given key in it. It has three outcomes: yes, no, or it raises. It reads
 the secret through L</read_flattened_secret>, so "no" is only ever what
 C<safe> says in words (C<no secret exists at path>, or a newest version
 deleted or destroyed), and a check that did not finish is raised.
+
+The key can be joined onto the path, by the rule C<get> and C<set> share
+(L</_split_path_key>): exactly one colon, with a path before it and a key
+after, and any other shape is refused before C<safe> is asked anything.
+The key is split off before the read, so the answer is still yes, no, or
+a raise. With the key as its own argument the path is taken as written,
+colons included. For a time C<has> read a joined argument as a path, colon
+and all, found nothing stored there and answered no, so a caller asking
+after a key took its branch for a key that was absent.
+
+A C<^N> is never read as a version here: C<has> always answers for the
+newest version of the secret.
 
 It does not run C<safe exists>. That command exits 1 alike for a path that
 is not there, printing nothing, and for a read that failed, and C<safe>
@@ -1867,11 +1911,13 @@ B<Parameters:>
 
 =item $path
 
-The vault secret path to check.
+The vault secret path to check. With no C<$key>, it may name the key as
+C<path:key>, with exactly one colon.
 
 =item $key
 
-Optional. If provided, checks for the existence of C<$path:$key>.
+Optional. If provided, checks for that key in the secret at C<$path>, and
+a colon in C<$path> is part of the path.
 
 =back
 
@@ -1879,6 +1925,10 @@ B<Returns:> C<1> if the path, or the key at it, is there, and C<0> if
 C<safe> says it is not.
 
 B<Errors:>
+
+Dies with C<"has was given #C{%s}, which is not one path and one key: ...">
+(from L</_split_path_key>) when a joined argument has no path, no key, or
+more than one colon.
 
 Raises through L</bail_read_failure>, naming the path, when the read is
 refused, the vault cannot be reached, C<safe> is killed, or C<safe> exits
@@ -1905,6 +1955,14 @@ B<Examples:>
     print "key exists\n";
   }
   # Returns: 1 if key exists
+
+  # The same check, with the key joined onto the path
+  $vault->has('secret/myapp:password');
+  # Returns: 1 if key exists
+
+  # Not one path and one key
+  $vault->has('secret/myapp:');
+  # dies: has was given secret/myapp:, which is not one path and one key: ...
 
 =head2 paths
 
@@ -3260,6 +3318,55 @@ Propagates the errors of L</_write_batch>.
 B<Examples:>
 
   $vault->_write_pairs('secret/myapp', {user => 'admin', port => 8080});
+
+=head2 _split_path_key
+
+  my ($path, $key) = Service::Vault::_split_path_key($method, $argument);
+
+Reads an argument that may name a key in its path, for L</has>, L</get>
+and L</set>, so that the three read the joined form by one rule and refuse
+the same shapes in the same words.
+
+An argument with no colon is a path, and comes back with an undefined key.
+One with exactly one colon, and something on both sides of it, comes back
+as its path and its key. Anything else is refused, before C<safe> is asked
+anything, since C<safe> would read each shape its own way: an empty path,
+an empty key, or a split at the last of several colons.
+
+C<safe>'s C<\:> escape is not read here, which keeps the rule to one
+sentence; C<has> and C<get> take a path that holds a colon when the key is
+passed as its own argument.
+
+B<Parameters:>
+
+=over 4
+
+=item $method
+
+The name of the calling method, C<has>, C<get> or C<set>, for the error.
+
+=item $argument
+
+The path, or the joined C<path:key>.
+
+=back
+
+B<Returns:> A list of the path and the key. The key is C<undef> where the
+argument held no colon.
+
+B<Errors:>
+
+Dies (via C<bail()>) with C<"%s was given #C{%s}, which is not one path and
+one key: a joined path:key takes exactly one colon, with a path before it
+and a key after."> for C<:key>, C<path:> and any argument with more than
+one colon. For C<has> and C<get> the message goes on to say that the key
+can be passed as its own argument; C<set> has no such form.
+
+B<Examples:>
+
+  Service::Vault::_split_path_key('has', 'secret/myapp');           # ('secret/myapp', undef)
+  Service::Vault::_split_path_key('has', 'secret/myapp:password');  # ('secret/myapp', 'password')
+  Service::Vault::_split_path_key('get', 'secret:my:app');          # dies
 
 =head2 _split_safe_set_string
 

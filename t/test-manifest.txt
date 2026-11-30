@@ -405,6 +405,7 @@ unit-tests/service_github-pr.t                             # Github PR helpers
 unit-tests/service_vault-max_json_string_value_length.t    # JSON value length guard
 unit-tests/service_vault-write_confirmation.t              # HA read-back confirmation
 unit-tests/service_vault-has_strict.t                      # has answers yes, no, or raises, never no for a failed check
+unit-tests/service_vault-path_key.t                        # has, get and set read a joined path:key by one rule
 unit-tests/genesis_env-hold_record_failed_read.t           # a hold that cannot be read is raised, never read as no hold
 unit-tests/service_vault_remote-reauth.t                   # Remote vault re-auth
 unit-tests/service_vault_remote-token_renewer.t            # Background token renewer

@@ -712,12 +712,36 @@ sub _split_safe_set_string {
 }
 
 # }}}
+# _split_path_key - the path and key of a joined path:key, or the path alone {{{
+#
+# has, get and set read a key named in the path the same way: exactly one
+# colon, with a path before it and a key after.  Any other shape is refused
+# here, before safe is asked anything, since safe would read each its own
+# way: an empty path, an empty key, or a split at the last of several colons.
+sub _split_path_key {
+	my ($method, $path) = @_;
+	return ($path, undef) unless $path =~ /:/;
+	return ($1, $2) if $path =~ /\A([^:]+):([^:]+)\z/;
+	bail(
+		"%s was given #C{%s}, which is not one path and one key: a joined ".
+		"path:key takes exactly one colon, with a path before it and a key ".
+		"after.%s",
+		$method, $path,
+		$method eq 'set' ? '' : "  For a path that holds a colon, pass the key as its own argument."
+	);
+}
+
+# }}}
 # get - get a key or all keys under for a given path {{{
 sub get {
 	my ($self, $path, $key) = @_;
 	$path =~ s/\/{2,}/\//g; # Clean up any double slashes from joins
-	if (!defined($key) && $path =~ /:/) {
-		($path, $key) = $path =~ m/^(.*?)(?::([^:]*))?$/;
+	if (defined($key)) {
+		# The key is its own argument, so a colon in the path is part of
+		# the path, and is escaped so that safe does not split there.
+		$path =~ s/(?<!\\):/\\:/g;
+	} else {
+		($path, $key) = _split_path_key('get', $path);
 	}
 	# One strict whole-secret read serves both call forms, so a read that
 	# did not finish raises, and only safe saying nothing is stored answers
@@ -992,7 +1016,7 @@ sub set {
 	# A joined path:key names the key, so what follows is a value -- and
 	# only one, since pairs after it would name a second key.
 	if ($path =~ /:/) {
-		my ($base, $key) = $path =~ m/^(.*?):([^:]*)$/;
+		my ($base, $key) = _split_path_key('set', $path);
 		bail(
 			"Could not write to #C{%s} in vault at #M{%s}: a joined path:key ".
 			"names a single key, so it takes at most one value.",
@@ -1269,6 +1293,10 @@ sub set_path {
 sub has {
 	my ($self, $path, $key) = @_;
 	$path =~ s/\/{2,}/\//g; # Clean up any double slashes from joins
+	# A key named in the path is split off before the read.  With the key as
+	# its own argument the path is read as written, colons included, which
+	# the reader escapes for safe.
+	($path, $key) = _split_path_key('has', $path) unless defined($key);
 	# Absence is what safe says in words, never its silence, so this reads
 	# through the strict reader and a check that did not finish raises.
 	my $secret = $self->read_flattened_secret($path);
