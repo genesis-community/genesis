@@ -1,9 +1,11 @@
 #!/usr/bin/env perl
-# A child's stdout and stderr can carry any credential the command read,
-# so run() keeps both out of the trace and out of an onfailure message
-# unless the caller marks that call's output as public.  The caller still
-# receives both streams unchanged.  `redact` hides everything about a
-# command, so it wins over a public mark.
+# A child's stdout and stderr can carry any credential the command read.
+# Where the method that built the command declares its output `conceal`,
+# run() keeps both streams out of the trace and out of an onfailure
+# message; the caller still receives both unchanged.  `redact` hides
+# everything about a command, so it wins over a `reveal`.  What each
+# declaration does is in genesis_run-exposure.t; these rows hold the
+# concealed side against what upstream's privacy sweep first protected.
 use strict;
 use warnings;
 
@@ -24,9 +26,9 @@ sub speaking { my %extra = @_; return (env => {%speaking, %extra}) }
 
 sub first_line { (grep {/\S/} split /\n/, $_[0] // "")[0] // "" }
 
-subtest 'a captured command keeps both streams out of the trace' => sub {
+subtest 'a concealed command keeps both streams out of the trace' => sub {
 	my ($out, $rc, $err);
-	my ($log, $stderr) = capture_trace { ($out, $rc, $err) = run({stderr => 0, speaking}, $speak) };
+	my ($log, $stderr) = capture_trace { ($out, $rc, $err) = run({stderr => 0, output => 'conceal', speaking}, $speak) };
 	is($out, $out_secret, 'the caller gets the output');
 	is($err, "$err_secret\n", 'and the stderr');
 	unlike("$log$stderr", qr/\Q$out_secret\E/, 'the output is absent from the trace');
@@ -35,51 +37,34 @@ subtest 'a captured command keeps both streams out of the trace' => sub {
 	like($log, qr/\[\d+b of concealed stderr\]/, 'and so is the stderr');
 };
 
-subtest 'merged streams stay out of the trace' => sub {
-	my ($log, $stderr) = capture_trace { run({speaking}, $speak) };
+subtest 'concealed merged streams stay out of the trace' => sub {
+	my ($log, $stderr) = capture_trace { run({output => 'conceal', speaking}, $speak) };
 	unlike("$log$stderr", qr/\Q$out_secret\E|\Q$err_secret\E/, 'neither stream is traced');
 };
 
-subtest 'an old opt-out no longer makes a stream public' => sub {
-	my ($log, $stderr) = capture_trace {
-		run({stderr => 0, redact_output => 0, redact_stderr => 0, speaking}, $speak)
-	};
-	unlike("$log$stderr", qr/\Q$out_secret\E|\Q$err_secret\E/, 'neither stream is traced');
+# The options that came before the declaration are not read: neither the
+# opt-outs the privacy sweep retired nor the public marks the declaration
+# replaced changes what a call declares.
+subtest 'an option the declaration replaced does not undo a conceal' => sub {
+	for my $old ({redact_output => 0, redact_stderr => 0}, {public => 1}, {public_output => 1}, {public_stderr => 1}) {
+		my ($log, $stderr) = capture_trace {
+			run({stderr => 0, output => 'conceal', %$old, speaking}, $speak)
+		};
+		unlike("$log$stderr", qr/\Q$out_secret\E|\Q$err_secret\E/,
+			join(', ', sort keys %$old).': neither stream is traced');
+	}
 };
 
-# What a command's output may expose is now declared by how the command
-# ended and not by stream (see genesis_run-exposure.t).  Until their callers
-# are moved, the marks that takes the place of are read as the declaration
-# each comes nearest to: public_output is reveal for a command that
-# succeeds, public_stderr for one that fails, and public for both.
-subtest 'the older marks are read as the declaration nearest to them' => sub {
-	my ($log) = capture_trace { run({stderr => 0, public_output => 1, speaking}, $speak) };
-	like($log, qr/\Q$out_secret\E/, 'public_output traces a command that succeeds');
-	my $died;
-	capture_trace {
-		eval { run({stderr => 0, public_output => 1, onfailure => 'Could not', speaking}, "$speak; exit 1"); 1 }
-			or $died = "$@";
-	};
-	unlike($died // '', qr/\Q$out_secret\E|\Q$err_secret\E/, 'and quotes nothing of one that fails');
-
-	($log) = capture_trace { run({stderr => 0, public_stderr => 1, speaking}, $speak) };
-	unlike($log, qr/\Q$out_secret\E|\Q$err_secret\E/, 'public_stderr leaves a command that succeeds concealed');
-
-	($log) = capture_trace { run({stderr => 0, public => 1, speaking}, $speak) };
-	like($log, qr/\Q$out_secret\E/, 'public traces the output of a command that succeeds');
-	like($log, qr/\Q$err_secret\E/, 'and its stderr');
-};
-
-subtest 'redact wins over a public mark' => sub {
-	my ($log, $stderr) = capture_trace { run({stderr => 0, redact => 1, public => 1, speaking}, $speak) };
+subtest 'redact wins over a reveal' => sub {
+	my ($log, $stderr) = capture_trace { run({stderr => 0, redact => 1, output => 'reveal', speaking}, $speak) };
 	unlike("$log$stderr", qr/\Q$out_secret\E|\Q$err_secret\E/, 'nothing is traced');
 };
 
-subtest 'an onfailure message is built from metadata' => sub {
+subtest 'a concealed onfailure message is built from metadata' => sub {
 	my $fail = "$speak; exit 3";
 	my ($died, $log, $stderr);
 	($log, $stderr) = capture_trace {
-		eval { run({stderr => 0, onfailure => 'Could not do the fake thing', speaking(FAKE_ERR => "$err_secret: permission denied")}, $fail); 1 }
+		eval { run({stderr => 0, output => 'conceal', onfailure => 'Could not do the fake thing', speaking(FAKE_ERR => "$err_secret: permission denied")}, $fail); 1 }
 			or $died = "$@";
 	};
 	ok(defined($died), 'the failure bails');
@@ -97,16 +82,6 @@ subtest 'an onfailure message is built from metadata' => sub {
 	like($died // '', qr/killed by signal 15/, 'a killed command names its signal');
 };
 
-subtest 'a public onfailure message keeps the public stream' => sub {
-	my $died;
-	capture_trace {
-		eval { run({stderr => 0, public_stderr => 1, onfailure => 'Could not list', speaking}, "$speak; exit 1"); 1 }
-			or $died = "$@";
-	};
-	like($died // '', qr/\Q$err_secret\E/, 'the public stderr is shown');
-	unlike((split /STDOUT/, $died // '')[0] // '', qr/\Q$out_secret\E/, 'the private output is not');
-};
-
 # What a concealed command printed when it failed travels with the error as
 # its detail and is not in the message (see genesis_error-detail.t), so the
 # console can be shown it and a log file not.  Setting GENESIS_TRACE_SECRETS
@@ -115,7 +90,7 @@ subtest 'a failed command\'s words are the error\'s detail, which GENESIS_TRACE_
 	local $ENV{GENESIS_TRACE_SECRETS} = 1;
 	my ($error, $died);
 	capture_trace {
-		eval { run({stderr => 0, onfailure => 'Could not do the fake thing', speaking}, "$speak; exit 3"); 1 }
+		eval { run({stderr => 0, output => 'conceal', onfailure => 'Could not do the fake thing', speaking}, "$speak; exit 3"); 1 }
 			or $error = $@;
 	};
 	like("$error", qr/Could not do the fake thing/, 'the caller\'s message leads');

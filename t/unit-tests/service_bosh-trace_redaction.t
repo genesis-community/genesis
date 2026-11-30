@@ -1,11 +1,14 @@
 #!/usr/bin/env perl
-# Service::BOSH::execute keeps bosh output that can carry secrets out of
-# the trace.  `bosh manifest`, `bosh int`, configs, variables, and deploy
-# transcripts all print credentials, and even a listing holds text the
-# director controls, so no stdout or stderr is traced verbatim.  Each
-# leaves a byte count, and a read-only listing adds what its parsed
-# output measures, but any shell command that chains more onto a listing
-# is not a listing.  bosh's own debug logging writes whole
+# Service::BOSH::execute runs whatever bosh command it is handed, so it
+# carries out what the method that built the command declares (see
+# service_bosh-exposure.t for each director method's declaration).  These
+# rows are for a command declared `conceal`: `bosh manifest`, `bosh int`,
+# configs, variables, and deploy transcripts all print credentials, and
+# none of their stdout or stderr is traced verbatim.  Each leaves a byte
+# count, and a read-only listing adds what its parsed output measures, but
+# any shell command that chains more onto a listing is not a listing.  A
+# call that declares nothing is revealed and never refused (D205), which
+# the last row holds.  bosh's own debug logging writes whole
 # director responses, so it is turned off for every command Genesis runs.
 # An interactive command's transcript is read from script(1)'s stdout, in
 # memory, and never written to disk or traced.  What bosh prints is shown
@@ -102,8 +105,8 @@ for my $cmd (
 	['--made-up-flag', 'env'], ['--', 'env'], ['events'],
 ) {
 	my $name = join(' ', @$cmd);
-	subtest "stdout of `bosh $name` is redacted" => sub {
-		my $log = capture_trace { director->execute(@$cmd) };
+	subtest "stdout of a concealed `bosh $name` is redacted" => sub {
+		my $log = capture_trace { director->execute({output => 'conceal'}, @$cmd) };
 		unlike($log, qr/\Q$out_secret\E/, 'the output is absent');
 		like($log, qr/\[\d+b of concealed output\]/, 'a byte count is kept');
 		unlike($log, qr/\Q$err_secret\E/, 'stderr is absent too');
@@ -116,9 +119,9 @@ for my $cmd (
 	['--environment=lab', '-d', 'cf', 'instances'], ['-dcf', 'vms'], ['--tty', '--no-color', 'tasks'],
 ) {
 	my $name = join(' ', @$cmd);
-	subtest "the listing `bosh $name` is traced by what it measures" => sub {
+	subtest "the concealed listing `bosh $name` is traced by what it measures" => sub {
 		my $out;
-		my $log = capture_trace { ($out) = director->execute(@$cmd) };
+		my $log = capture_trace { ($out) = director->execute({output => 'conceal'}, @$cmd) };
 		like($out, qr/\Q$out_secret\E/, 'the caller gets the listing');
 		unlike($log, qr/\Q$out_secret\E/, 'the trace does not');
 		like($log, qr/\[\d+b of concealed output\]/, 'it gets a byte count');
@@ -143,7 +146,7 @@ SH
 	my $d = director;
 	Service::BOSH->set_command("$dir/bosh-tasks");
 	my $out;
-	my $log = capture_trace { ($out) = $d->execute('tasks', '--recent', '--json') };
+	my $log = capture_trace { ($out) = $d->execute({output => 'conceal'}, 'tasks', '--recent', '--json') };
 	like($out, qr/\Q$out_secret\E/, 'the caller gets the listing');
 	unlike($log, qr/\Q$out_secret\E/, 'the trace gets no value from it');
 	like($log, qr/bosh tasks listed tasks with 2 rows, a table with 0 rows/,
@@ -185,7 +188,7 @@ subtest 'an interactive transcript stays in memory and out of the trace' => sub 
 	local $ENV{PATH} = "$dir/bin:$ENV{PATH}";
 	local $^O = 'darwin';
 	my ($log, $stderr, $stdout, @results);
-	($log, $stderr, $stdout) = capture_trace { @results = director->execute({interactive => 1}, 'deploy', 'manifest.yml') };
+	($log, $stderr, $stdout) = capture_trace { @results = director->execute({interactive => 1, output => 'conceal'}, 'deploy', 'manifest.yml') };
 	like($results[0], qr/\Q$out_secret\E/, 'the caller still gets the transcript');
 	like($results[0], qr/\Q$err_secret\E/, 'with what bosh wrote to stderr');
 	unlike($log, qr/\Q$out_secret\E|\Q$err_secret\E/, 'neither is in the trace');
@@ -199,7 +202,7 @@ subtest 'an interactive listing is private too' => sub {
 	local $ENV{PATH} = "$dir/bin:$ENV{PATH}";
 	local $^O = 'darwin';
 	my ($log, @results);
-	$log = capture_trace { @results = director->execute({interactive => 1}, 'vms') };
+	$log = capture_trace { @results = director->execute({interactive => 1, output => 'conceal'}, 'vms') };
 	like($results[0], qr/\Q$out_secret\E/, 'the caller gets the listing');
 	unlike($log, qr/\Q$out_secret\E/, 'but the trace does not');
 };
@@ -212,7 +215,7 @@ subtest 'off a terminal, bosh\'s stream is shown as bosh printed it' => sub {
 	my ($log, $stderr, $stdout, @results);
 	($log, $stderr, $stdout) = capture_trace {
 		Genesis::set_stdin(\"y\n");
-		@results = $d->execute({interactive => 1}, 'deploy', 'manifest.yml');
+		@results = $d->execute({interactive => 1, output => 'conceal'}, 'deploy', 'manifest.yml');
 		Genesis::reset_stdin();
 	};
 	like($stdout, qr/Updating instance/, 'the progress bosh printed is on stdout');
@@ -242,7 +245,7 @@ subtest 'an exit code that means a signal marks the run interrupted' => sub {
 		use warnings 'redefine';
 		capture_trace {
 			Genesis::set_stdin(\"n\n");
-			$d->execute({interactive => 1}, 'deploy', 'manifest.yml');
+			$d->execute({interactive => 1, output => 'conceal'}, 'deploy', 'manifest.yml');
 			Genesis::reset_stdin();
 		};
 		is($d->last_interactive_status->{interrupted}, $interrupted,
@@ -261,12 +264,22 @@ subtest 'verbose bosh logging is off for an interactive run, whatever stdout is'
 	my $d = director;
 	Service::BOSH->set_command("$dir/bosh-logging");
 	my ($log, $stderr, $stdout, @results);
-	($log, $stderr, $stdout) = capture_trace { @results = $d->execute({interactive => 1}, 'deploy', 'manifest.yml') };
+	($log, $stderr, $stdout) = capture_trace { @results = $d->execute({interactive => 1, output => 'conceal'}, 'deploy', 'manifest.yml') };
 	like($results[0], qr/level=none path=unset/, 'bosh ran with its logging off, under script');
 	like($stderr, qr/BOSH_LOG_LEVEL/, 'with a warning that it was turned off');
 	unlike($log, qr/level=/, 'and the transcript is not traced');
 	my ($file) = script_record();
 	is($file, '/dev/null', 'and no typescript is written');
+};
+
+subtest 'a call that declares nothing is revealed' => sub {
+	my $d = director;
+	Service::BOSH->set_command("$dir/bosh");
+	my ($out, $rc);
+	my $log = capture_trace { ($out, $rc) = $d->execute('vms') };
+	is($rc, 0, 'it is not refused');
+	like($out, qr/\Q$out_secret\E/, 'the caller gets the output');
+	like($log, qr/\Q$out_secret\E/, 'and the trace holds it, as before there was a declaration to make');
 };
 
 done_testing;

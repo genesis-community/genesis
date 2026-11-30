@@ -1689,14 +1689,14 @@ or is handed one it could quote back.
 A value that is neither is a bug. Output that looks binary is never
 written, only its size.
 
-=item C<public>, C<public_output>, C<public_stderr>
-
-The marks the declaration takes the place of. Until every caller has been
-moved to it they are read as the declaration each comes nearest to:
-C<public> is C<< output => 'reveal' >>, C<public_output> is
-C<< on_success => 'reveal' >>, and C<public_stderr> is
-C<< on_failure => 'reveal' >>. A call that says none of these is concealed
-for both. New code declares; these are not to be added.
+A call that declares nothing is never refused, and is revealed for both
+outcomes, which is how every call was traced before there was a declaration
+to make; a kit hook written before it keeps working. Under C<lib/> and
+C<bin/> no call is left undeclared:
+F<t/sanity-tests/run-exposure-declared.t> fails on one, and the kit
+validator checks a kit's hooks for the same. The marks the declaration
+replaced, C<public>, C<public_output> and C<public_stderr>, are no longer
+read.
 
 =item C<redact_env>
 
@@ -4768,11 +4768,9 @@ B<Examples:>
 
 Reads what a C<run> call declares its output may expose, and takes the keys
 it read out of C<%opts>. C<output> gives both, and C<on_success> or
-C<on_failure> beside it wins for its own outcome. Where none of the three
-is given, the older marks are read: C<public> is C<reveal> for both,
-C<public_output> for a success, C<public_stderr> for a failure, and a call
-that says nothing is C<conceal> for both. C<redact> conceals both whatever
-else is said.
+C<on_failure> beside it wins for its own outcome. A call that gives none of
+the three is C<reveal> for both. C<redact> conceals both whatever else is
+said.
 
 B<Parameters:> C<\%opts>, the options of the C<run> call, which is changed.
 
@@ -4787,7 +4785,7 @@ B<Examples:>
     my %opts = (on_success => 'conceal', on_failure => 'reveal');
     my ($ok, $failed) = _declared_exposure(\%opts);   # ('conceal', 'reveal')
 
-    %opts = (public => 1);
+    %opts = ();
     ($ok, $failed) = _declared_exposure(\%opts);      # ('reveal', 'reveal')
 
 =head2 _run_piped

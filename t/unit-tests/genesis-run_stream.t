@@ -16,11 +16,11 @@ use Test::More;
 
 use Genesis;
 
-subtest 'streamed output reaches the callback and the caller, and not the trace' => sub {
+subtest 'concealed streamed output reaches the callback and the caller, and not the trace' => sub {
 	my $value = fake_secret('streamed');
 	my ($seen, @results) = ('');
 	my $log = capture_trace {
-		@results = run({stream => sub {$seen .= $_[0]}},
+		@results = run({output => 'conceal', stream => sub {$seen .= $_[0]}},
 			'printf "first %s\n" "$1"; printf "second\n"; exit 3', {redact => $value});
 	};
 	is($seen, "first $value\nsecond\n", 'the callback sees every byte, as printed');

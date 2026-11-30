@@ -32,13 +32,15 @@ $ENV{PATH} = "$dir/bin:$ENV{PATH}";
 sub received { my $got = -f "$dir/argv" ? Genesis::slurp("$dir/argv") : ''; unlink "$dir/argv"; $got }
 my $vault = bless({url => 'https://10.0.0.5', name => 'fake'}, 'Service::Vault');
 
-subtest 'a query keeps its output and stderr out of the trace by default' => sub {
+# query runs whatever safe command it is handed, so what the output may
+# expose is declared by the vault method that built the command.
+subtest 'a query declared conceal keeps its output and stderr out of the trace' => sub {
 	my ($out_secret, $err_secret) = map {fake_secret($_)} qw/query-out query-err/;
 	local $ENV{FAKE_OUT} = $out_secret;
 	local $ENV{FAKE_ERR} = $err_secret;
 	for my $cmd (['get', 'secret/fake:password'], ['vault', 'token', 'renew'], ['safe auth status --json']) {
 		my ($out, $rc, $err);
-		my $log = capture_trace { ($out, $rc, $err) = $vault->query(@$cmd) };
+		my $log = capture_trace { ($out, $rc, $err) = $vault->query({output => 'conceal'}, @$cmd) };
 		is($out, $out_secret, "@$cmd: the caller gets the output");
 		is($err, "$err_secret\n", "@$cmd: and the stderr");
 		unlike($log, qr/\Q$out_secret\E/, "@$cmd: the output is absent from the trace");
@@ -47,10 +49,26 @@ subtest 'a query keeps its output and stderr out of the trace by default' => sub
 	received();
 };
 
-subtest 'a caller can ask for output to be traced' => sub {
+subtest 'a query declared reveal is traced' => sub {
 	local $ENV{FAKE_OUT} = 'secret/fake/listing';
-	my $log = capture_trace { $vault->query({public_output => 1}, 'paths') };
-	like($log, qr{secret/fake/listing}, 'the opted-in output is traced');
+	my $log = capture_trace { $vault->query({output => 'reveal'}, 'paths') };
+	like($log, qr{secret/fake/listing}, 'the revealed output is traced');
+	received();
+};
+
+# D205: a query that declares nothing is never refused, and is revealed, as
+# every query was before there was a declaration to make.  A command given
+# whole, as one string, is the exception: its arguments cannot be told
+# apart, so everything about it is kept out.
+subtest 'a query that declares nothing is revealed' => sub {
+	my $listed = fake_secret('undeclared-listing');
+	local $ENV{FAKE_OUT} = $listed;
+	my ($out, $rc);
+	my $log = capture_trace { ($out, $rc) = $vault->query('paths', 'secret/fake') };
+	is($rc, 0, 'it is not refused');
+	like($log, qr/\Q$listed\E/, 'and its output is traced');
+	$log = capture_trace { $vault->query('safe auth status --json') };
+	unlike($log, qr/\Q$listed\E/, 'a command given as one string is still kept out');
 	received();
 };
 

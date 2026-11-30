@@ -114,7 +114,7 @@ subtest 'Getopt::Long specs give the flags and the options that take values' => 
 
 subtest 'run hands the child the exact arguments' => sub {
 	my @args = Genesis::passthrough_args($bosh, '--client-secret', "-$secret", "-p$secret", 'vms');
-	my ($out) = Genesis::run({public_output => 1}, 'printf "%s\n" "$@"', @args);
+	my ($out) = Genesis::run({output => 'reveal'}, 'printf "%s\n" "$@"', @args);
 	is($out, join("\n", '--client-secret', "-$secret", "-p$secret", 'vms'), 'every argument arrives whole');
 };
 

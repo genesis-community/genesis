@@ -105,13 +105,26 @@ subtest 'a value that is neither is a bug' => sub {
 	}
 };
 
-# Until every caller has been moved, the marks the declaration takes the
-# place of still stand for what they stood for.
-subtest 'the older marks still mean what they meant' => sub {
-	my $r = traced_run({public => 1}, $speak);
-	like($r->{log}, qr/\Q$out_secret\E/, 'public traces the output');
-	$r = traced_run({}, $speak);
-	unlike($r->{log}, $either, 'and a call that says nothing is concealed');
+# D205: a call that declares nothing is never refused, and is revealed, as
+# every call was before there was a declaration to make.  That keeps a kit
+# hook written before it working and its output in the trace.  Under lib/
+# the sweep in t/sanity-tests/run-exposure-declared.t leaves no such call.
+subtest 'a call that declares nothing is revealed' => sub {
+	my $r = traced_run({}, $speak);
+	is($r->{died}, '', 'it is not refused');
+	like($r->{log}, qr/\Q$out_secret\E/, 'its output is traced');
+	like($r->{log}, qr/\Q$err_secret\E/, 'and so is its stderr');
+	$r = traced_run({onfailure => 'Could not'}, "$speak; exit 1");
+	like($r->{died}, qr/STDERR:\n\Q$err_secret\E/, 'and a failure is quoted');
+};
+
+# The marks the declaration replaced are no longer read, so one left on a
+# call changes nothing about what that call declares.
+subtest 'the retired public marks are not read' => sub {
+	for my $mark (qw/public public_output public_stderr/) {
+		my $r = traced_run({output => 'conceal', $mark => 1}, $speak);
+		unlike($r->{log}, $either, "$mark beside a conceal leaves the call concealed");
+	}
 };
 
 done_testing;

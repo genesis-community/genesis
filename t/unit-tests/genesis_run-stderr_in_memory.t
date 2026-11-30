@@ -78,10 +78,10 @@ subtest 'a signal and a streamed run still report stderr' => sub {
 	is($err, "apart\n", 'and its stderr is kept apart, in memory');
 };
 
-subtest 'private stderr stays out of the trace' => sub {
+subtest 'a concealed command\'s stderr stays out of the trace' => sub {
 	my $value = fake_secret('stderr-trace');
 	my $log = capture_trace {
-		run({stderr => 0}, 'echo "$1" >&2; exit 1', {redact => $value});
+		run({stderr => 0, output => 'conceal'}, 'echo "$1" >&2; exit 1', {redact => $value});
 	};
 	unlike($log, qr/\Q$value\E/, 'the stderr value is not traced');
 	unlike($log, qr/run-\d+\.stderr/, 'and no stderr file is named');

@@ -920,19 +920,19 @@ sub _run_failure_message {
 #
 # `reveal` or `conceal`, for a command that succeeds and for one that fails.
 # `output` says both at once, and `on_success` or `on_failure` beside it wins
-# for its own outcome.  The marks this takes the place of are read as what
-# they meant until every caller is moved: `public` is reveal, and a call
-# that says nothing is concealed.  The keys are taken out of the options.
+# for its own outcome.  A call that says nothing is revealed and never
+# refused, so a kit hook written before there was a declaration to make
+# still runs; t/sanity-tests/run-exposure-declared.t keeps such a call out
+# of lib/.  The keys are taken out of the options.
 sub _declared_exposure {
 	my ($opts) = @_;
 	for my $key (grep {exists $opts->{$_}} qw/output on_success on_failure/) {
 		bug("run() was given %s => '%s', and it takes 'reveal' or 'conceal'", $key, $opts->{$key} // 'undef')
 			unless defined($opts->{$key}) && $opts->{$key} =~ /\A(?:reveal|conceal)\z/;
 	}
-	my ($both, $public, $public_output, $public_stderr)
-		= delete @{$opts}{qw/output public public_output public_stderr/};
-	my $on_success = delete($opts->{on_success}) // $both // (($public || $public_output) ? 'reveal' : 'conceal');
-	my $on_failure = delete($opts->{on_failure}) // $both // (($public || $public_stderr) ? 'reveal' : 'conceal');
+	my $both = delete($opts->{output});
+	my $on_success = delete($opts->{on_success}) // $both // 'reveal';
+	my $on_failure = delete($opts->{on_failure}) // $both // 'reveal';
 	return ('conceal', 'conceal') if $opts->{redact};
 	return ($on_success, $on_failure);
 }
