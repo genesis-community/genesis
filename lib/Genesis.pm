@@ -1303,6 +1303,10 @@ sub _traced_env_value {
 	return csprintf("#Ci{<redacted:%d bytes>}", length($value // ''));
 }
 
+# What run has started, by tool and subcommand: how many, and how long they
+# took.  profile_summary reports it where GENESIS_PROFILE asks.
+our %RUN_PROFILE;
+
 sub run {
 	my (@args) = @_;
 	my %opts = %{((ref($args[0]) eq 'HASH') ? shift @args: {})};
@@ -1336,6 +1340,7 @@ sub run {
 	my $capture_err = (defined($opts{stderr}) && $opts{stderr} eq '0' && !$opts{interactive}) ? 1 : 0;
 
 	my $prog = shift @args;
+	my $profile_key = _profile_key($prog, @args);
 	if ($prog !~ /\$\{?[\@0-9]/ && scalar(@args) > 0) {
 		$prog .= ' "${@}"'; # old style of passing in args as array, need to wrap for shell call
 	}
@@ -1468,6 +1473,8 @@ sub run {
 
 my $duration = gettimeofday() - $start_time;
 qtrace("command duration: %s", pretty_duration($duration, undef,undef,'','',undef,1));
+	$RUN_PROFILE{$profile_key}{count}++;
+	$RUN_PROFILE{$profile_key}{time} += $duration;
 
 	my $rc = $exit_status >> 8;
 	my $signal = $exit_status & 127;
@@ -1517,6 +1524,119 @@ qtrace("command duration: %s", pretty_duration($duration, undef,undef,'','',unde
 	return ($rc > 0 && defined($err) ? $err : $out);
 }
 
+# The tools whose first word after the name says what they were asked to do.
+my %PROFILED_SUBCOMMANDS = map {$_ => 1} qw/git safe bosh spruce fly credhub vault openssl/;
+
+# _profile_key - the name a command is counted under: its tool, and its subcommand {{{
+#
+# Nothing else of a command line is kept, since an argument can be a path,
+# a value or a credential.  The subcommand is taken only where it is the
+# first word after the tool and is a plain lower-case word, as a subcommand
+# is.
+sub _profile_key {
+	my ($prog, @args) = @_;
+	my ($tool, $rest) = ($prog // '') =~ /\A[\s({]*(\S+)\s*(.*)\z/s;
+	return 'shell' unless defined $tool && length $tool;
+	$tool =~ s{.*/}{};
+	return $tool unless $PROFILED_SUBCOMMANDS{$tool};
+
+	for my $word (split(' ', $rest // ''), map {ref($_) ? '' : ($_ // '')} @args) {
+		next if $word =~ /\A-[A-Za-z-]*\z/ && $word !~ /\A-C\z/;
+		return $word =~ /\A[a-z][a-z0-9-]*\z/ ? "$tool $word" : $tool;
+	}
+	return $tool;
+}
+
+# }}}
+# _profile_time - a number of seconds, as short as it reads {{{
+sub _profile_time {
+	my ($seconds) = @_;
+	return sprintf("%dms", $seconds * 1000 + 0.5) if $seconds < 1;
+	return sprintf("%.1fs", $seconds) if $seconds < 60;
+	my $whole = int($seconds + 0.5);
+	my ($h, $m, $s) = (int($whole / 3600), int(($whole % 3600) / 60), $whole % 60);
+	return $h ? "${h}h ${m}m ${s}s" : "${m}m ${s}s";
+}
+
+# }}}
+# _profile_count - a whole number with its thousands marked {{{
+sub _profile_count {
+	my ($n) = @_;
+	my $text = sprintf("%d", $n // 0);
+	1 while $text =~ s/^(\d+)(\d{3})/$1,$2/;
+	return $text;
+}
+
+# }}}
+# _profile_memory - what the process holds in memory, in megabytes, and what that number is {{{
+#
+# Linux keeps the most a process has held, which is the number wanted.
+# Elsewhere it is what the process holds now, which at the end of a command
+# is near enough, since the log entries that fill it are never let go.
+sub _profile_memory {
+	if (open my $fh, '<', "/proc/$$/status") {
+		while (my $line = <$fh>) {
+			return ('peak memory', int($1 / 1024)) if $line =~ /^VmHWM:\s+(\d+)\s+kB/;
+		}
+	}
+	my $rss = qx(ps -o rss= -p $$ 2>/dev/null) // '';
+	return ('memory', $rss =~ /(\d+)/ ? int($1 / 1024) : 0);
+}
+
+# }}}
+# profile_summary - where a command's time went, in a block that fits a screen {{{
+sub profile_summary {
+	my (%opts) = @_;
+	my $wall = $opts{wall} // (gettimeofday() - $^T);
+
+	my ($count, $time) = (0, 0);
+	for my $entry (values %RUN_PROFILE) {
+		$count += $entry->{count} // 0;
+		$time  += $entry->{time}  // 0;
+	}
+	my ($memory_label, $memory) = _profile_memory();
+	my $entries = scalar(@{logger->{buffer} // []});
+
+	my @lines = ('', 'Genesis profile');
+	my $row = sub { push @lines, sprintf("  %-13s %s", @_) };
+	$row->('command', 'genesis '.($opts{command} // $ENV{GENESIS_COMMAND} // ''));
+	$row->('wall time', _profile_time($wall));
+	$row->('commands run', sprintf("%s in %s (%d%% of wall time)",
+		_profile_count($count), _profile_time($time), $wall > 0 ? 100 * $time / $wall : 0));
+	$row->($memory_label, _profile_count($memory).' MB');
+	$row->('log entries', _profile_count($entries).' held in memory');
+
+	my @keys = sort {
+		$RUN_PROFILE{$b}{time} <=> $RUN_PROFILE{$a}{time} || $a cmp $b
+	} keys %RUN_PROFILE;
+	if (@keys) {
+		push @lines, '', sprintf("  %9s  %10s  %6s  %s", 'count', 'total', 'mean', 'command');
+		my $line = sub {
+			my ($n, $t, $name) = @_;
+			push @lines, sprintf("  %9s  %10s  %6s  %s",
+				_profile_count($n), _profile_time($t), _profile_time($n ? $t / $n : 0), $name);
+		};
+		my @top = splice(@keys, 0, 10);
+		$line->($RUN_PROFILE{$_}{count}, $RUN_PROFILE{$_}{time}, $_) for @top;
+		if (@keys) {
+			my ($n, $t) = (0, 0);
+			($n, $t) = ($n + $RUN_PROFILE{$_}{count}, $t + $RUN_PROFILE{$_}{time}) for @keys;
+			$line->($n, $t, sprintf("(%d others)", scalar(@keys)));
+		}
+	}
+	return join("\n", @lines, '', '');
+}
+
+# }}}
+# print_profile_summary - print profile_summary where GENESIS_PROFILE asks for it {{{
+sub print_profile_summary {
+	my ($fh) = @_;
+	return unless envset('GENESIS_PROFILE');
+	print {$fh // \*STDERR} profile_summary();
+	return;
+}
+
+# }}}
 # Quote a list of arguments so a POSIX shell parses each back as a single
 # literal word.  Use wherever a pre-tokenized argument list must be flattened
 # into a shell command string (e.g. `script -c`): without this, argument

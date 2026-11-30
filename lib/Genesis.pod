@@ -2090,6 +2090,93 @@ B<Examples:>
   Genesis::traced_endpoint('my-director');
   # Returns: 'my-director'
 
+=head2 profile_summary
+
+    my $text = Genesis::profile_summary(%opts);
+
+Where a command's time went, as a block of text short enough to be read off
+one screen. It is for a machine that can run Genesis and nothing else, where
+the answer to "why is this slow" has to be looked at and not collected.
+
+Every command Genesis starts goes through L</run>, which keeps, in
+C<%Genesis::RUN_PROFILE>, how many it started and how long they took, by
+tool and subcommand. The block gives:
+
+=over 4
+
+=item * the Genesis command, by name alone;
+
+=item * the wall time;
+
+=item * how many commands were run, their total time, and its share of the
+wall time;
+
+=item * the memory the process held: its peak on Linux, and what it holds
+now elsewhere;
+
+=item * how many log entries the logger is holding in memory;
+
+=item * the ten commands that took the most time, each with its count, its
+total and its mean, and one line summing the rest.
+
+=back
+
+A command is named by its tool, and by its subcommand for the tools that
+have them (C<git log>, C<safe get>, C<bosh deployments>). No argument is
+kept or shown, since one can be a path, a value or a credential.
+
+B<Parameters:>
+
+=over 4
+
+=item C<wall>
+
+The wall time in seconds. Defaults to the time since the process started.
+
+=item C<command>
+
+The Genesis command's name. Defaults to C<GENESIS_COMMAND>.
+
+=back
+
+B<Returns:> The block, as one string ending in a blank line.
+
+B<Errors:> None.
+
+B<Examples:>
+
+  print STDERR Genesis::profile_summary();
+  # Genesis profile
+  #   command       genesis pipeline-status
+  #   wall time     1h 12m 3s
+  #   commands run  58,170 in 1h 5m 3s (90% of wall time)
+  #   peak memory   2,381 MB
+  #   log entries   348,672 held in memory
+  #
+  #       count       total    mean  command
+  #      38,700      43m 0s    67ms  git log
+  #      19,380      21m 0s    65ms  git rev-parse
+
+=head2 print_profile_summary
+
+    Genesis::print_profile_summary(\*STDERR);
+
+Prints L</profile_summary> where C<GENESIS_PROFILE> is set, and nothing
+where it is not. C<bin/genesis> calls it as the command ends, except in a
+Genesis that a kit hook called back into, whose time is already in the
+command that started it.
+
+B<Parameters:> the handle to print to, standard error by default.
+
+B<Returns:> nothing.
+
+B<Errors:> None.
+
+B<Examples:>
+
+  # GENESIS_PROFILE=1 genesis pipeline-status
+  Genesis::print_profile_summary(\*STDERR);
+
 =head2 shell_quote
 
     my $string = shell_quote(@args);
@@ -4818,6 +4905,82 @@ B<Examples:>
 
     # As run() calls it for {stderr => 0}
     my ($out, $err) = _run_piped({}, 1, '/bin/bash', '-c', 'safe get "$1"', 'bash', $path);
+
+=head2 _profile_key
+
+    my $key = _profile_key($prog, @args);
+
+The name a command is counted under for L</profile_summary>: its tool, with
+any directory taken off, and for C<git>, C<safe>, C<bosh>, C<spruce>,
+C<fly>, C<credhub>, C<vault> and C<openssl> its subcommand as well.
+
+The subcommand is taken only where it is the first word after the tool, a
+flag aside, and is a plain lower-case word. Anything else leaves the tool
+alone, so a path, a value or a wrapped argument is never part of a key.
+
+B<Parameters:> the command as L</run> was given it: the program or shell
+line, then its arguments.
+
+B<Returns:> The key, or C<shell> for a command with no first word.
+
+B<Errors:> None.
+
+B<Examples:>
+
+  _profile_key('git', 'log', '--first-parent', 'control');   # 'git log'
+  _profile_key('/usr/local/bin/bosh', '-n', 'deployments');  # 'bosh deployments'
+  _profile_key('git', '-C', '/some/dir', 'status');          # 'git'
+  _profile_key('tar', '-x', '-f', 'a.tar');                  # 'tar'
+
+=head2 _profile_time
+
+    my $text = _profile_time($seconds);
+
+A number of seconds as short as it reads: milliseconds under a second,
+tenths of a second under a minute, and hours, minutes and seconds beyond.
+
+B<Returns:> The text.
+
+B<Errors:> None.
+
+B<Examples:>
+
+  _profile_time(0.069);   # '69ms'
+  _profile_time(12.5);    # '12.5s'
+  _profile_time(4323);    # '1h 12m 3s'
+
+=head2 _profile_count
+
+    my $text = _profile_count($n);
+
+A whole number with its thousands marked by commas.
+
+B<Returns:> The text.
+
+B<Errors:> None.
+
+B<Examples:>
+
+  _profile_count(58050);   # '58,050'
+
+=head2 _profile_memory
+
+    my ($label, $megabytes) = _profile_memory();
+
+What the process holds in memory, and what that number is. On Linux it is
+the most the process has held, read from C</proc>, and the label is C<peak
+memory>. Elsewhere it is what the process holds now, read from C<ps>, and
+the label is C<memory>; at the end of a command that is near its peak,
+since the log entries that fill it are never let go.
+
+B<Returns:> The label and a whole number of megabytes, which is 0 where
+neither source could be read.
+
+B<Errors:> None.
+
+B<Examples:>
+
+  my ($label, $mb) = _profile_memory();   # ('peak memory', 2381)
 
 =head1 AUTHOR
 

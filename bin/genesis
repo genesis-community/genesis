@@ -2903,6 +2903,11 @@ END {
 		style => $ENV{GENESIS_LOG_STYLE} // $Genesis::RC->get('output_style','plain'),
 	) unless logger->is_logging($level);
 	trace("Genesis process $$ exited with an exit code of $rc") unless in_callback;
+
+	# Where its time went, for the operator who asked (GENESIS_PROFILE).  A
+	# genesis that a hook called back into says nothing: its time is in the
+	# command that started it.
+	Genesis::print_profile_summary(\*STDERR) unless in_callback;
 	$? = $rc; # Have to set the exit code again before leaving...
 }
 
