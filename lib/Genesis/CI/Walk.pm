@@ -212,7 +212,7 @@ sub introducing_commit {
 	my ($git, $control, $env_file) = @_;
 
 	my ($out, $rc) = run(
-		{dir => $git->root, stderr => 0, public => 1},
+		{dir => $git->root, stderr => 0, output => 'reveal'},
 		'git', 'log', '--follow', '-M100%', '--first-parent',
 		'--diff-filter=A', '--format=%H', $control, '--', $env_file
 	);
@@ -267,7 +267,7 @@ sub control_commits {
 
 	my $range = defined $base ? "$base..$control" : $control;
 	my ($out, $rc) = run(
-		{dir => $git->root, stderr => 0, public => 1},
+		{dir => $git->root, stderr => 0, output => 'reveal'},
 		'git', 'log', '--first-parent', '--reverse',
 		'--format=%H%x00%s', $range
 	);
@@ -305,7 +305,7 @@ sub changed_set {
 	# root commit as changing nothing, so the repository whose whole history
 	# is one commit routes that commit to nobody.
 	my ($out, $rc) = run(
-		{dir => $git->root, stderr => 0, public => 1},
+		{dir => $git->root, stderr => 0, output => 'reveal'},
 		'git', 'diff-tree', '--no-commit-id', '--name-only', '-r', '--root',
 		$commit
 	);
@@ -384,7 +384,7 @@ sub undeployed_set {
 	# past $upto has nothing undeployed, where two would compare the trees.
 	my %in_set = map {$_ => 1} @triggering;
 	my ($out, $rc) = run(
-		{dir => $git->root, stderr => 0, public => 1},
+		{dir => $git->root, stderr => 0, output => 'reveal'},
 		'git', 'diff', '--name-only', "$certified...$upto"
 	);
 
@@ -644,7 +644,7 @@ sub released_gates {
 	for my $n (0 .. $#commits) {
 		my $commit = $commits[$n];
 		my ($body, $rc) = run(
-			{dir => $git->root, passfail => 0, stderr => 0, public => 1},
+			{dir => $git->root, passfail => 0, stderr => 0, output => 'reveal'},
 			'git', 'log', '--format=%B', '-1', $commit->{sha}
 		);
 		next if $rc || !defined $body;
@@ -658,7 +658,7 @@ sub released_gates {
 
 		for my $name (@named) {
 			my ($full, $frc) = run(
-				{dir => $git->root, passfail => 0, stderr => 0, public => 1},
+				{dir => $git->root, passfail => 0, stderr => 0, output => 'reveal'},
 				'git', 'rev-parse', $name
 			);
 			next if $frc || !defined $full;
@@ -1669,7 +1669,7 @@ sub _before_introduction {
 	return undef unless defined $e;
 
 	my ($parent, $rc) = run(
-		{dir => $git->root, stderr => 0, public => 1},
+		{dir => $git->root, stderr => 0, output => 'reveal'},
 		'git', 'rev-parse', "$e^"
 	);
 	$parent = '' unless defined $parent;

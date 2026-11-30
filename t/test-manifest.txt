@@ -14,6 +14,7 @@ sanity-tests/pod-complete.t      # Every module's POD present, complete, filed c
 sanity-tests/no-retired-vocabulary.t # The retired routing sense of "entry point" stays out of bin/, lib/, docs/ci, and workplans/
 sanity-tests/docs-ci-vetted.t    # docs/ci states the manual key's provider condition and names the shipped surface
 sanity-tests/docs-workplan-superseded.t # The workplan describes the move to v3 by hand and is marked superseded
+sanity-tests/run-exposure-declared.t # Every call that runs a command under lib/ and bin/ declares what its output may expose
 
 [unit-tests]
 # Library/module-level tests (formerly numeric-prefixed)

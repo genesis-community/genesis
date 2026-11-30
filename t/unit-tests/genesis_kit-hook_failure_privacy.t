@@ -76,15 +76,25 @@ sub run_fake_hook {
 
 for my $hook (qw/blueprint features info pre-deploy/) {
 	my %opts = $hook eq 'features' ? (features => ['base']) : ();
-	subtest "a $hook hook's stdout stays out of the trace" => sub {
-		my $r = run_fake_hook($hook, '', %opts);
-		is($r->{error}, '', 'the hook succeeds');
-		unlike($r->{log}, qr/\Q$r->{value}\E/, 'the trace does not hold what it printed');
-		# An interactive hook prints straight to the terminal, so there is
-		# nothing captured to measure.
-		like($r->{log}, qr/\[\d+b of concealed output\]/, 'only its size')
-			if $hook =~ /^(blueprint|features)$/;
-	};
+	# A blueprint or features hook that works prints the names of files and
+	# features, and the trace keeps those so a wrong manifest can be traced
+	# to the hook that chose its files.  An interactive hook prints straight
+	# to the terminal, so nothing of it is captured to trace.
+	if ($hook =~ /^(blueprint|features)$/) {
+		subtest "a $hook hook's stdout is traced when it works" => sub {
+			my $r = run_fake_hook($hook, '', %opts);
+			is($r->{error}, '', 'the hook succeeds');
+			like($r->{log}, qr/The $hook hook printed:\s+manifests\/base\.yml\s+password: \Q$r->{value}\E/,
+				'the trace holds what it printed');
+			like($r->{log}, qr/\[\d+b of concealed output\]/, 'and run itself traced only its size');
+		};
+	} else {
+		subtest "a $hook hook's stdout stays out of the trace" => sub {
+			my $r = run_fake_hook($hook, '', %opts);
+			is($r->{error}, '', 'the hook succeeds');
+			unlike($r->{log}, qr/\Q$r->{value}\E/, 'the trace does not hold what it printed');
+		};
+	}
 
 	subtest "a failed $hook hook is described without its output" => sub {
 		my $r = run_fake_hook($hook, 'fail', %opts);

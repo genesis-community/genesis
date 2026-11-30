@@ -727,7 +727,7 @@ sub is_repo {
 sub no_root_refusal {
 	my ($class, $path) = @_;
 	my $git = sub {
-		my ($out, $rc) = run({dir => $path, stderr => 0, public => 1}, 'git', @_);
+		my ($out, $rc) = run({dir => $path, stderr => 0, output => 'reveal'}, 'git', @_);
 		return $rc ? undef : $out;
 	};
 	my $top = $git->('rev-parse', '--show-toplevel') // return undef;
@@ -767,12 +767,12 @@ sub no_root_refusal {
 # _roots_at - the deployment roots a commit's tree carries, repository-relative
 sub _roots_at {
 	my ($class, $top, $ref) = @_;
-	my ($list, $rc) = run({dir => $top, stderr => 0, public => 1},
+	my ($list, $rc) = run({dir => $top, stderr => 0, output => 'reveal'},
 		'git', 'ls-tree', '-r', '--name-only', $ref);
 	return () if $rc || !defined $list;
 	return sort map {
 		my $path = $_;
-		my ($config) = run({dir => $top, stderr => 0, public => 1}, 'git', 'show', "$ref:$path");
+		my ($config) = run({dir => $top, stderr => 0, output => 'reveal'}, 'git', 'show', "$ref:$path");
 		(($config // '') =~ /deployment_type:|^type:/m)
 			? ($path eq '.genesis/config' ? '.' : $path =~ s{/\.genesis/config$}{}r) : ();
 	} grep {m{(?:^|/)\.genesis/config$}} split /\n/, $list;
@@ -1067,7 +1067,7 @@ sub embedded_genesis {
 	my ($self, %at) = @_;
 	my $path = '.genesis/bin/genesis';
 	my $hash = sub {
-		my ($sha, $rc) = run({stderr => 0, public => 1}, 'git', 'hash-object', '--no-filters', '--', $_[0]);
+		my ($sha, $rc) = run({stderr => 0, output => 'reveal'}, 'git', 'hash-object', '--no-filters', '--', $_[0]);
 		return $rc ? undef : $sha =~ s/\s+\z//r;
 	};
 
@@ -1324,7 +1324,7 @@ sub _unsaved_control_edits {
 	my $text = '';
 	my $read = $self->{__control_ref} // $self->control_branch;
 
-	my ($status) = run({dir => $self->path, stderr => 0, public => 1}, 'git', 'status', '--porcelain', '--', '.');
+	my ($status) = run({dir => $self->path, stderr => 0, output => 'reveal'}, 'git', 'status', '--porcelain', '--', '.');
 	my @dirty = map {substr($_, 3)} grep {length > 3 && !/^\?\?/} split /\n/, ($status // '');
 	$text .= sprintf(
 		"This reads #C{%s} as committed, not this working tree, which has ".
@@ -1333,10 +1333,10 @@ sub _unsaved_control_edits {
 	) if @dirty;
 
 	my $shape = $self->{__shape_commit};
-	my $local = $shape && (run({dir => $self->path, stderr => 0, public => 1},
+	my $local = $shape && (run({dir => $self->path, stderr => 0, output => 'reveal'},
 		'git', 'rev-parse', '-q', '--verify', 'refs/heads/'.$self->control_branch))[0];
 	if ($local && $local ne $shape) {
-		my ($ahead) = run({dir => $self->path, stderr => 0, public => 1},
+		my ($ahead) = run({dir => $self->path, stderr => 0, output => 'reveal'},
 			'git', 'rev-list', '--count', "$shape..$local");
 		$text .= sprintf(
 			"Local #C{%s} is %d commit%s ahead of #C{%s}, which is what this reads; push %s.\n\n",
@@ -1531,7 +1531,7 @@ sub _control_commit {
 		# An operator's clone without it is told so, by the pre-flight.
 		return undef unless $ENV{GENESIS_PIPELINE_TASK};
 		my $remote = $self->_resolve_remote($control)->{remote};
-		run({stderr => 0, public => 1}, 'git', '-C', $self->path, 'fetch', '-q', $remote,
+		run({stderr => 0, output => 'reveal'}, 'git', '-C', $self->path, 'fetch', '-q', $remote,
 			"+refs/heads/$control:refs/remotes/$remote/$control") if defined $remote;
 		$self->_control_refs($control);
 	};
@@ -1554,7 +1554,7 @@ sub _control_commit {
 # _control_refs - the local and remote control refs this clone holds, ref to sha {{{
 sub _control_refs {
 	my ($self, $control) = @_;
-	my ($out, $rc) = run({stderr => 0, public => 1},
+	my ($out, $rc) = run({stderr => 0, output => 'reveal'},
 		'git', '-C', $self->path, 'for-each-ref',
 		'--format=%(refname)%09%(objectname)',
 		"refs/heads/$control", "refs/remotes/*/$control");
@@ -2106,12 +2106,12 @@ sub control_env {
 		my $commit = $self->shape_commit;
 		require File::Temp;
 		my $archive = File::Temp->new(SUFFIX => '.tar');
-		run({dir => $git->root, public => 1,
+		run({dir => $git->root, output => 'reveal',
 			onfailure => "Failed to read the deployment root at $commit"},
 			'git', 'archive', '--format=tar', '-o', "$archive", $commit,
 			($prefix eq '' ? () : $prefix));
 		my $depth = ($prefix =~ tr{/}{});
-		run({dir => $shape->path,
+		run({dir => $shape->path, output => 'reveal',
 			onfailure => "Failed to write out the deployment root at $commit"},
 			'tar', '-x', '-f', "$archive",
 			($depth ? ('--strip-components', $depth) : ()));

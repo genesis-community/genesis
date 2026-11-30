@@ -166,16 +166,17 @@ sub get_approle_credentials {
 
 	# Get role-id
 	# Each prints a credential when it works, and is handed none.
-	my %prints_credential = (on_success => 'conceal', on_failure => 'reveal');
 	my ($role_id, $rid_rc) = $self->vault->query(
-		{%prints_credential}, 'vault read', '-field=role_id', "auth/approle/role/$role_name/role-id"
+		{on_success => 'conceal', on_failure => 'reveal'},
+		'vault read', '-field=role_id', "auth/approle/role/$role_name/role-id"
 	);
 	chomp($role_id) if defined $role_id;
 	Genesis::Log::register_secret($role_id, 'vault-approle-role-id');
 
 	# Generate new secret-id
 	my ($secret_id, $sid_rc) = $self->vault->query(
-		{%prints_credential}, 'vault write', '-field=secret_id', '-f', "auth/approle/role/$role_name/secret-id"
+		{on_success => 'conceal', on_failure => 'reveal'},
+		'vault write', '-field=secret_id', '-f', "auth/approle/role/$role_name/secret-id"
 	);
 	chomp($secret_id) if defined $secret_id;
 	Genesis::Log::register_secret($secret_id, 'vault-approle-secret-id');

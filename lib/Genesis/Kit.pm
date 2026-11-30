@@ -160,7 +160,7 @@ my %bash_version;
 sub _bash_version {
 	my ($bash) = @_;
 	$bash_version{$bash} //= do {
-		my ($out, $rc) = run({stderr => 0, public => 1},
+		my ($out, $rc) = run({stderr => 0, output => 'reveal'},
 			'"$1" -c \'echo "${BASH_VERSINFO[0]}.${BASH_VERSINFO[1]}"\'', $bash);
 		[!$rc && ($out // '') =~ /^(\d+)\.(\d+)/ ? ($1, $2) : ()];
 	};
@@ -577,12 +577,19 @@ EOF
 	# shown afterward as private detail, which the console gets and a log
 	# file does not.
 	my $captured = !$interactive && grep {$_ eq $hook} @CAPTURED_STDERR_HOOKS;
+	# A hook Genesis reads can print values it handled, on either stream,
+	# so both are concealed; an interactive hook is not read at all.
 	my ($out, $rc, $err) = run({
+			output => 'conceal',
 			interactive => $interactive, stderr => ($captured ? 0 : undef), eval_var_args => $opts{eval_var_args}
 		},
 		'cd "$1"; source .helper; hook=$2; shift 2; $hook "$@"',
 		$self->path, $hook_file, @args
 	);
+	# What a blueprint or features hook prints when it works is the names
+	# of files and features, which the trace keeps.
+	trace("The %s hook printed:\n%s", $hook, $out)
+		if !$interactive && $rc == 0 && defined($out) && grep {$_ eq $hook} qw/blueprint features/;
 	_log_hook_xtrace($hook_name, $xtrace->{collected}) if $xtrace && $xtrace->{collected};
 
 	exit $rc if $is_shell;
@@ -762,7 +769,7 @@ sub metadata {
 			push @kit_files, @{$self->{__overrides}};
 		}
 		$self->{__metadata} = read_json_from(run(
-				{onfailure => "#R{[ERROR] Could not read kit metadata"},
+				{output => 'reveal', onfailure => "#R{[ERROR]} Could not read kit metadata"},
 				'spruce merge --go-patch --multi-doc "$@" | spruce json',
 				@kit_files
 		));

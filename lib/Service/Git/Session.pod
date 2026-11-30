@@ -1365,7 +1365,7 @@ B<Examples:>
       'git', 'reset', '--hard', $ref);
 
 The git service's own C<run>, so a git command the session runs has its
-output marked public as the service's do. See L<Service::Git/run>.
+output revealed as the service's do. See L<Service::Git/run>.
 
 B<Parameters:> C<Genesis::run>'s own, the leading options hashref optional.
 

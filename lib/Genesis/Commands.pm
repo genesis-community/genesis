@@ -1967,9 +1967,9 @@ sub check_version { # {{{
 	my ($version, $regex, $url, $path);
 	if ($cmd) {
 		($regex, $url, my $path_src) = @remainder;
-		($version) = run({ stderr => undef }, $cmd);
+		($version) = run({ output => 'reveal', stderr => undef }, $cmd);
 		$path_src = (grep {$_ !~ /=/} split(" ", $cmd))[0] unless $path_src;
-		($path) = run({stderr => undef}, 'type -p $1', $path_src);
+		($path) = run({output => 'reveal', stderr => undef}, 'type -p $1', $path_src);
 	} else {
 		($version, $path, $url) = @remainder;
 	}
@@ -2061,12 +2061,12 @@ sub check_secrets_engine { # {{{
 # undriveable says so, rather than being silently ignored.
 sub which_binary { # {{{
 	my ($name) = @_;
-	my ($path) = run({stderr => undef}, 'type -p $1', $name);
+	my ($path) = run({output => 'reveal', stderr => undef}, 'type -p $1', $name);
 	return $path && $path !~ /not found/ ? $path : undef;
 } # }}}
 
 sub _safe_drives_openbao { # {{{
-	my ($out) = run({stderr => undef, public_output => 1}, 'safe -v 2>&1');
+	my ($out) = run({stderr => undef, output => 'reveal'}, 'safe -v 2>&1');
 	return 0 unless $out && $out =~ qr(safe v(\S+));
 	my $v = $1;
 	$v = $SAFE_DEV_VERSION if $v =~ /^dev\b/;

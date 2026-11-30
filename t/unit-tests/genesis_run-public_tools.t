@@ -55,7 +55,7 @@ subtest 'what git prints reaches the trace' => sub {
 	like($log, qr/\Q$marker\E/, 'a listing git printed is in the trace');
 };
 
-subtest 'the git service and the branch session mark every command public' => sub {
+subtest 'the git service and the branch session reveal every command' => sub {
 	# The marker reaches the command through its environment, which the
 	# trace never shows, so one in the trace came from the output.
 	my $marker = fake_secret('said');
@@ -64,8 +64,8 @@ subtest 'the git service and the branch session mark every command public' => su
 		my $run = $package->can('run');
 		my ($log) = capture_trace { $run->({%said}, 'printf "%s\n" "$SAID"') };
 		like($log, qr/\Q$marker\E/, "$package traces what its command printed");
-		($log) = capture_trace { $run->({%said, public => 0}, 'printf "%s\n" "$SAID"') };
-		unlike($log, qr/\Q$marker\E/, "$package keeps one call private when told to");
+		($log) = capture_trace { $run->({%said, output => 'conceal'}, 'printf "%s\n" "$SAID"') };
+		unlike($log, qr/\Q$marker\E/, "$package conceals one call when its caller declares that");
 	}
 };
 

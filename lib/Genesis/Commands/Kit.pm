@@ -853,7 +853,7 @@ sub _get_kit_releases {
 	my $kit_path = $kit->path();
 	my @new_spruce_files = grep {
 		$_ !~ m{/(.git|spec)/} && /\.yml/
-	} lines(run('grep', '-rl', '^releases', $kit_path));
+	} lines(run({output => 'reveal'}, 'grep', '-rl', '^releases', $kit_path));
 	my @src_spruce_blocks = map {
 		my ($out, $rc, $err) = run(
 			{output => 'reveal'},
@@ -874,7 +874,7 @@ sub _get_kit_releases {
 
 	my @new_patch_files = grep {
 		$_ !~ m{/.git/} && /\.yml/
-	} lines(run('grep', '-rl', 'path:\s\+/releases', $kit_path));
+	} lines(run({output => 'reveal'}, 'grep', '-rl', 'path:\s\+/releases', $kit_path));
 	my @src_patch_blocks = map {
 		my $src = $_ =~ s{^$kit_path/}{}r;
 		trace("Loading patch file %s", $_);
@@ -1041,12 +1041,13 @@ sub _decompile_kit {
 		humanize_path($dir)
 	) unless ! -e $dir || (-d $dir && -f "$dir/kit.yml");
 
-	my ($out,$rc) = run("tar -ztf \"\$1\" | awk '{print \$NF}' | cut -d'/' -f1 | uniq", $file);
+	my ($out,$rc) = run({output => 'reveal'}, "tar -ztf \"\$1\" | awk '{print \$NF}' | cut -d'/' -f1 | uniq", $file);
 	bail(
 		"#C{%s} does not look like a valid compiled kit",
 		humanize_path($file)
 	) unless $rc == 0 && scalar(split $/, $out) == 1;
 	run(
+		{output => 'reveal'},
 		'rm -rf "$2" && mkdir -p "$2" && tar -xzf "$1" --strip-components=1 -C "$2"',
 		$file, $dir
 	);

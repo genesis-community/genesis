@@ -100,7 +100,7 @@ sub _read_commits {
 	} else {
 		$c{off_branch} = $deployed;
 		my ($root) = reverse grep {/\S/} split /\n/,
-			scalar(run({dir => $git->root, stderr => 0, public => 1}, 'git', 'rev-list', '--max-parents=0', 'HEAD')) // '';
+			scalar(run({dir => $git->root, stderr => 0, output => 'reveal'}, 'git', 'rev-list', '--max-parents=0', 'HEAD')) // '';
 		my $seed = $root && _message($git, $root);
 		if ($seed && Genesis::CI::Marker::is_seed($seed)) {
 			@c{qw/base since/} = ($root, 'the branch was cut');
@@ -691,7 +691,7 @@ sub _json {
 # _message - a commit's full message, or undef {{{
 sub _message {
 	my ($git, $sha) = @_;
-	my ($out, $rc) = run({dir => $git->root, stderr => 0, public => 1}, 'git', 'log', '-1', '--format=%B', $sha);
+	my ($out, $rc) = run({dir => $git->root, stderr => 0, output => 'reveal'}, 'git', 'log', '-1', '--format=%B', $sha);
 	return $rc ? undef : $out;
 }
 
@@ -699,7 +699,7 @@ sub _message {
 # _meta - a commit's author, time and subject, or undef where this clone lacks it {{{
 sub _meta {
 	my ($git, $sha) = @_;
-	my ($out, $rc) = run({dir => $git->root, stderr => 0, public => 1},
+	my ($out, $rc) = run({dir => $git->root, stderr => 0, output => 'reveal'},
 		'git', 'log', '-1', '--format=%an%x1f%at%x1f%s', "$sha^{commit}");
 	return undef if $rc || !defined $out || $out !~ /\x1f/;
 	chomp $out;
@@ -716,7 +716,7 @@ sub _stat {
 	my ($git, $base) = @_;
 	my $width = terminal_width() - 2;
 	$width = 120 if $width > 120;
-	my ($out, $rc) = run({dir => $git->root, stderr => 0, public => 1}, 'git', 'diff', "--stat=$width",
+	my ($out, $rc) = run({dir => $git->root, stderr => 0, output => 'reveal'}, 'git', 'diff', "--stat=$width",
 		($git->prefix ? ('--relative='.$git->prefix) : ()), $base // $EMPTY_TREE, 'HEAD');
 	return () if $rc || !defined $out;
 	return grep {/\S/} split /\n/, $out;

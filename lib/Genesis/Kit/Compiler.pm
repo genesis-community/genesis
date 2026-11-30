@@ -170,7 +170,7 @@ sub validate {
 
 		if ($hook_file =~ /\.pm$/) {
 			# Perl hook, check if it compiles
-			my ($out,$rc) = run('perl', '-c', $hook_file);
+			my ($out,$rc) = run({output => 'reveal'}, 'perl', '-c', $hook_file);
 			if ($rc) {
 				push @hook_errors, "#C{hooks/$hook.pm} does not compile.  Run 'perl -c hooks/$hook.pm' for details.";
 			}
@@ -184,7 +184,7 @@ sub validate {
 	push @errors, "#Wk{Hook scripts:}\n[[- >>".join("\n[[- >>", @hook_errors)
 		if @hook_errors;
 
-	my ($changes, undef) = run('cd "$1" >/dev/null && git status --porcelain', $self->{root});
+	my ($changes, undef) = run({output => 'reveal'}, 'cd "$1" >/dev/null && git status --porcelain', $self->{root});
 	$self->{git_clean} = !$changes;  # Set property to track if git repo is clean
 	push @errors, "#Wk{Git repository status:}\n".
 	              "[[- >>Unstaged / uncommited changes found in working directory:\n".
@@ -229,7 +229,7 @@ sub _select_files {
 	}
 
 	push @exclude, lines(run(
-		{ public => 1, onfailure => 'Unable to determine what files to clean up before compiling the kit' },
+		{ output => 'reveal', onfailure => 'Unable to determine what files to clean up before compiling the kit' },
 		'git clean -xdn | sed -e "s/Would remove //"',
 	));
 
@@ -415,7 +415,7 @@ sub _prepare_hook_commit {
 	my ($self, $version) = @_;
 
 	# Add the changed files to git
-	run('cd "$1" && git add kit.yml hooks/*.pm', $self->{root});
+	run({output => 'reveal'}, 'cd "$1" && git add kit.yml hooks/*.pm', $self->{root});
 
 	# Prepare commit message template
 	my $commit_msg = "Update for release v$version\n\nUpdated kit version and perl hook packages";
@@ -446,8 +446,8 @@ sub scaffold {
 	# a malformed plain scalar with multiple colons.  An inline
 	# `2>/dev/null` is no good because Genesis::run appends its own
 	# stderr redirect; pass it as an option instead.
-	my ($user, undef)  = run({stderr => '/dev/null', public => 1}, 'git config user.name');  $user  ||= 'The Unknown Kit Author';
-	my ($email, undef) = run({stderr => '/dev/null', public => 1}, 'git config user.email'); $email ||= 'no-reply@example.com';
+	my ($user, undef)  = run({stderr => '/dev/null', output => 'reveal'}, 'git config user.name');  $user  ||= 'The Unknown Kit Author';
+	my ($email, undef) = run({stderr => '/dev/null', output => 'reveal'}, 'git config user.email'); $email ||= 'no-reply@example.com';
 
 	if (-f "$self->{root}/kit.yml") {
 		bail "Found a kit.yml in $self->{root}; cowardly refusing to overwrite an existing kit.";

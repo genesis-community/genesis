@@ -1707,12 +1707,12 @@ sub _read_propagation_file_kinds_at {
 	# one extraction for each commit a walk reads, and it is what makes every
 	# answer below the commit's own rather than the working tree's.
 	my $archive = File::Temp->new(SUFFIX => '.tar');
-	run({dir => $git->root, public => 1,
+	run({dir => $git->root, output => 'reveal',
 		onfailure => "Failed to read the deployment root at $commit"},
 		'git', 'archive', '--format=tar', '-o', "$archive", $commit,
 		($prefix eq '' ? () : $prefix));
 	my $depth = ($prefix =~ tr{/}{});
-	run({dir => $root,
+	run({dir => $root, output => 'reveal',
 		onfailure => "Failed to write out the deployment root at $commit"},
 		'tar', '-x', '-f', "$archive",
 		($depth ? ('--strip-components', $depth) : ()));
@@ -7295,7 +7295,7 @@ sub bosh_logs {
 	if ($grouped) {
 		for my $archive (@archives) {
 			my $file_name = basename($archive) =~ s/\.tgz$//r;
-			my ($extract_out, $extract_rc, $extract_err) = run({stderr => 0},
+			my ($extract_out, $extract_rc, $extract_err) = run({output => 'reveal', stderr => 0},
 				"tar", "xzf", $archive, "-C", $dep_log_path
 			);
 			if ($extract_rc) {
@@ -7324,7 +7324,7 @@ sub bosh_logs {
 		my $target_dir = "$dep_log_path/$job/$vmid/$ts";
 		mkdir_or_fail($target_dir) unless -d $target_dir;
 
-		my ($out, $rc, $err) = run("tar", "-zxf", $archive, "-C", $target_dir);
+		my ($out, $rc, $err) = run({output => 'reveal'}, "tar", "-zxf", $archive, "-C", $target_dir);
 		if ($rc) {
 			warning("failed to extract archive %s: tar exited %d (%s)", $file_name, $rc, Genesis::failure_summary($out));
 		} else {

@@ -360,7 +360,7 @@ sub _delta_entries {
 				if defined $said;
 		}
 
-		my ($out) = run({dir => $git->root, stderr => 0, public => 1},
+		my ($out) = run({dir => $git->root, stderr => 0, output => 'reveal'},
 			'git', 'diff-tree', '--no-commit-id', '--name-status', '-r', '--root', $sha);
 		my @files = map {
 			my ($status, $path) = split /\t/, $_, 2;

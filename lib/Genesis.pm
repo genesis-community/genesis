@@ -2134,7 +2134,7 @@ sub mkdir_or_fail {
 	my ($dir,$mode) = @_;
 	unless (-d $dir) {;
 		trace("creating directory $dir/");
-		run({ onfailure => "Unable to create directory $dir" },
+		run({ output => 'reveal', onfailure => "Unable to create directory $dir" },
 			'mkdir -p "$1"', $dir);
 	}
 	chmod_or_fail($mode, $dir) if defined $mode;

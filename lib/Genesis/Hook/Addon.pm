@@ -59,7 +59,7 @@ sub help {
 			# either stream is kept from the log, so a failure is described
 			# by how the script ended.
 			my ($out, $rc) = run({
-				interactive => 0, stderr => 0
+				output => 'conceal', interactive => 0, stderr => 0
 			},
 			'cd "$1"; source .helper; hook=$2; shift 2; $hook "$@"',
 			$self->kit->path, $file, 'help'

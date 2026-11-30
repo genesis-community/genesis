@@ -147,13 +147,13 @@ sub _repo_init_validate {
 		if ($ENV{GIT_AUTHOR_NAME}) {
 			$ENV{GIT_COMMITTER_NAME} ||= $ENV{GIT_AUTHOR_NAME};
 		} else {
-			run({ public => 1, onfailure => 'Please setup git: git config --global user.name "Your Name"' },
+			run({ output => 'reveal', onfailure => 'Please setup git: git config --global user.name "Your Name"' },
 				'git config user.name');
 		}
 		if ($ENV{GIT_AUTHOR_EMAIL}) {
 			$ENV{GIT_COMMITTER_EMAIL} ||= $ENV{GIT_AUTHOR_EMAIL};
 		} else {
-			run({ public => 1, onfailure => 'Please setup git: git config --global user.email your@email.com' },
+			run({ output => 'reveal', onfailure => 'Please setup git: git config --global user.email your@email.com' },
 				'git config user.email');
 		}
 	}
@@ -472,25 +472,25 @@ sub _repo_init_execute {
 		# re-running repo-init with --force on the same kit
 		# version shouldn't produce a commit with no meaningful
 		# content.
-		my ($diff_names) = run({public => 1}, 'git diff --cached --name-only -- .');
+		my ($diff_names) = run({output => 'reveal'}, 'git diff --cached --name-only -- .');
 		if ($diff_names && $diff_names =~ /\S/) {
 			my @changed = grep { /\S/ } split /\n/, $diff_names;
 			if (@changed == 1 && $changed[0] =~ m{\.genesis/config$}) {
-				my ($diff_content) = run({public => 1}, 'git diff --cached -- .genesis/config');
+				my ($diff_content) = run({output => 'reveal'}, 'git diff --cached -- .genesis/config');
 				my @meaningful = grep {
 					/^[-+]/ && !/^[-+]{3}\s/ &&
 					$_ !~ /^[-+]\s*#\s*Last updated by\b/ &&
 					$_ !~ /^[-+]\s*(updater_version|creator_version):/
 				} split /\n/, $diff_content;
 				unless (@meaningful) {
-					run({public => 1}, 'git checkout -- .genesis/config');
+					run({output => 'reveal'}, 'git checkout -- .genesis/config');
 				}
 			}
 		}
 
 		# Show a summary of what we just staged so the user can see
 		# exactly what the initial commit (or leftover stage) contains.
-		my ($stat) = run({public => 1}, 'git diff --cached --stat -- .');
+		my ($stat) = run({output => 'reveal'}, 'git diff --cached --stat -- .');
 		if ($stat && $stat =~ /\S/) {
 			info "\n#G{Files staged for initial commit:}";
 			info "  %s", $_ for split /\n/, $stat;
@@ -509,7 +509,7 @@ sub _repo_init_execute {
 		} else {
 			my $message = $reason || "Initial Genesis repo for $name";
 			if ($use_subdir) {
-				run({ public => 1, onfailure => "Failed to commit initial repository in $human_root/" },
+				run({ output => 'reveal', onfailure => "Failed to commit initial repository in $human_root/" },
 					'git', 'commit', '-m', $message, '--', '.');
 			} else {
 				$repo_git->commit($message);
@@ -577,7 +577,7 @@ sub _repo_init_report {
 		);
 		if ($result->{use_subdir}) { # unstage only what this run staged
 			eval {
-				run({ dir => $result->{parent_dir}, public => 1 },
+				run({ dir => $result->{parent_dir}, output => 'reveal' },
 					'git', 'reset', 'HEAD', '--', $result->{target_path});
 			};
 		}
@@ -591,7 +591,7 @@ sub _repo_init_report {
 	success "\nGenesis repository #C{%s} created successfully.\n", $result->{name};
 
 	return unless $result->{ci_provider};
-	my ($remotes) = run({dir => $result->{root}, public => 1}, 'git', 'remote');
+	my ($remotes) = run({dir => $result->{root}, output => 'reveal'}, 'git', 'remote');
 	return if ($remotes // '') =~ /\S/;
 	info(
 		"A pipeline lives in a repository other clones can reach, and #C{genesis new} ".

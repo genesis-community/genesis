@@ -19,10 +19,10 @@ my %_root_of;    # a path asked for, by its absolute spelling, to the root it re
 my $_ci_credentials_dir;  # temp dir holding materialised CI credentials
 # }}}
 
-# run - Genesis::run for a git command, its output marked public {{{
+# run - Genesis::run for a git command, its output revealed {{{
 sub run {
 	my $opts = ref($_[0]) eq 'HASH' ? shift : {};
-	return Genesis::run({public => 1, %$opts}, @_);
+	return Genesis::run({output => 'reveal', %$opts}, @_);
 }
 
 # }}}

@@ -402,6 +402,14 @@ The method sets a standard set of C<GENESIS_KIT_*> environment variables
 before running the hook. For most hooks the C<env> option is required to
 populate additional deployment-specific environment variables.
 
+A shell hook that Genesis reads, one that is not interactive, can print
+values it handled on either stream, so C<run> is told to conceal both and
+the trace keeps their sizes. What a C<blueprint> or C<features> hook prints
+when it works is the names of files and features, and those are traced
+after it ends, as C<The blueprint hook printed:>, so a manifest built from
+the wrong files can be traced to the hook that chose them. An interactive
+hook writes to the terminal and nothing of it is captured.
+
 B<Parameters:>
 
 =over 4

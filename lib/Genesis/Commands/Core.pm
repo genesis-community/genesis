@@ -310,7 +310,7 @@ cp "$file" "$target"
 chmod ${\(sprintf("%04o",$fmode))} "$target"
 chown $fuid:$fgid "$target"
 EOF
-		my (undef,$rc) = run({stderr => '/dev/null'}, 'sudo','-n','true');
+		my (undef,$rc) = run({output => 'reveal', stderr => '/dev/null'}, 'sudo','-n','true');
 		warning( {label => "NOTICE"},
 			"You will need to enter your password for sudo, as the Genesis ".
 		  "executable is not in a location the current user has write-access to."
@@ -324,8 +324,8 @@ EOF
 	# Clean up tempdir before exec-ing to another process (if safe)
 	my @unexpected_contents = grep {
 		$_ !~ /^(genesis|install_genesis)$/
-	} lines(scalar(run('ls -1 "$1"',$tmpdir)));
-	run('rm', '-rf', $tmpdir) unless scalar(@unexpected_contents);
+	} lines(scalar(run({output => 'reveal'}, 'ls -1 "$1"',$tmpdir)));
+	run({output => 'reveal'}, 'rm', '-rf', $tmpdir) unless scalar(@unexpected_contents);
 
 	# Clean up before upgrading/downgrading
 	delete(@ENV{'GENESIS_HOME','GENESIS_LIB','GENESIS_CALLBACK_BIN'});

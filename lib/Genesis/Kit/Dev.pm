@@ -69,7 +69,7 @@ sub extract {
 	return if $self->{root};
 
 	$self->{root} = workdir();
-	run({ onfailure => 'Could not copy dev/ kit directory' },
+	run({ output => 'reveal', onfailure => 'Could not copy dev/ kit directory' },
 		'cp -a "$1/" "$2/dev"', $self->{source}, $self->{root});
 	$self->{root} .= "/dev";
 

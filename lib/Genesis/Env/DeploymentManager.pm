@@ -369,7 +369,7 @@ sub _all {
 # account the process runs as, marked as a pipeline run.
 sub _shell_user {
 	my $row = parse_fixed_width_table({array_rows => 1},
-		lines(run({stderr => '/dev/null'}, 'who', '-mH'))
+		lines(run({output => 'reveal', stderr => '/dev/null'}, 'who', '-mH'))
 	)->[1] // [];
 	my $user = $row->[0] // $ENV{USER} // $ENV{LOGNAME} // scalar(getpwuid($<)) // "uid $<";
 	delete($row->[3]) if $row->[3] && $row->[3] =~ /^tmux\(/; # a tmux session name is no host

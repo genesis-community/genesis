@@ -285,7 +285,7 @@ sub trailers {
 		sprintf('%%(trailers:key=%s,valueonly,unfold,separator=%%x2c)', $TRAILERS{$_}),
 	)} @keys);
 
-	my ($out, $rc) = run({dir => $git->root, passfail => 0, stderr => 0, public => 1},
+	my ($out, $rc) = run({dir => $git->root, passfail => 0, stderr => 0, output => 'reveal'},
 		'git', 'log', '-1', "--format=$format", $commit);
 	return {} if $rc || !defined $out;
 
@@ -324,7 +324,7 @@ sub trailers {
 sub _resolved {
 	my ($git, $written) = @_;
 
-	my ($full, $rc) = run({dir => $git->root, passfail => 0, public => 1},
+	my ($full, $rc) = run({dir => $git->root, passfail => 0, output => 'reveal'},
 		'git', 'rev-parse', '--verify', '--quiet', "$written^{commit}");
 	chomp $full if defined $full;
 	my $reached = !$rc && defined $full && $full =~ /^[0-9a-f]{40}$/ ? 1 : 0;
