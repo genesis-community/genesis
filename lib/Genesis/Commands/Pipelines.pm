@@ -163,6 +163,13 @@ sub apply {
 
 	_apply_init_branches($top, $git, dry_run => $dry_run);
 
+	# The settings on GitHub have a heading of their own, whether they are
+	# set, previewed or skipped, so they stand apart from the branches.
+	my $settings_on = eval {$top->source_control_repository};
+	info("\n#G{Branch protection%s}%s",
+		$platform eq 'concourse' ? ' and the push hook' : '',
+		defined $settings_on ? ", on #C{$settings_on}" : '');
+
 	if ($ENV{GITHUB_AUTH_TOKEN}) {
 		_say_github_token($named, $shell_token);
 		my $owner_repo = $top->source_control_repository;
@@ -2294,12 +2301,19 @@ sub _apply_init_branches {
 	my @branches = map {$top->branch_for($_)} @{$top->pipeline_topology->{order}};
 	_refuse_branch_collisions($git, $remote, @branches);
 
+	# A heading of their own, so the branches do not read as the tail of
+	# whatever the apply listed before them.
+	my $repository = $remote ? eval {$top->source_control_repository} : undef;
+	info("\n#G{Deployment branches}, one for each environment, %s",
+		defined $repository ? "on #C{$repository}" : 'in this clone alone'
+	) if @branches;
+
 	my %report = (created => [], published => [], standing => []);
 	for my $name (@{$top->pipeline_topology->{order}}) {
 		my $branch = $top->branch_for($name);
 
 		if ($remote && $git->remote_branch_exists($branch)) {
-			info("  #Ki{already standing} #C{%s}", $branch);
+			info("  #Ki{already present} #C{%s}", $branch);
 			push @{$report{standing}}, $branch;
 			next;
 		}

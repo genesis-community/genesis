@@ -110,6 +110,12 @@ pipeline to set. With C<--dry-run> it reports every one of those steps and
 writes nothing to the repository, the remote, or the vault, neither a branch,
 nor a protection setting, nor a record.
 
+Each part of what it reports opens with a heading after a blank line: the
+check of the secrets, the deployment branches, and the branch protection,
+which under Concourse names the push hook with it. The protection's heading
+is printed whether the settings are set, previewed, or skipped for want of a
+token.
+
 C<genesis repipe>, the v2 name for this command, is retired (D151) and
 refuses, naming C<pipeline-apply>.
 
@@ -1572,8 +1578,11 @@ The refresh runs next, so what the remote carries is read from refs this run
 brought down rather than from whatever the clone happened to hold.
 
 Both the clone and the remote are asked whether the branch is there. A branch
-the remote carries is standing, is reported as C<already standing> (D124), and
-is not touched. A branch the clone holds
+the remote carries is standing, is reported as C<already present> (D124), and
+is not touched. The lines open with a heading of their own after a blank
+line, C<Deployment branches, one for each environment>, naming the repository
+they are on or saying they are in this clone alone, so they do not read as the
+tail of the check of the secrets. A branch the clone holds
 and the remote lacks is published rather than refused, since recreating it is
 not allowed and leaving it would keep it from everybody else. Everything else
 is created and then published.

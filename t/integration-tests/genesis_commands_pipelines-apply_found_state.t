@@ -72,7 +72,7 @@ subtest 'an unchanged re-run finds everything in place and writes nothing' => su
 	my $said = unfolded($out, $err);
 	is($exit, 0, 'the re-run exits 0');
 
-	like($said, qr{already standing \Qqa/bosh\E}, 'the branch is already standing');
+	like($said, qr{already present \Qqa/bosh\E}, 'the branch is already present');
 	like($said, qr{already protected \Q@{[$h->control]}\E}, 'control is already protected');
 	like($said, qr{already protected \Qqa/bosh\E}, 'the branch is already protected');
 	like($said, qr{already recorded the applied pipeline at},
