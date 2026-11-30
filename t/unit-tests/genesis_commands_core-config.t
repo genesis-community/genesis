@@ -754,6 +754,29 @@ subtest 'config --unset of an absent unknown key lets the rest of the run throug
 		"and the value set in the same run is saved");
 };
 
+# A value the operator sets is theirs, whether or not it is what Genesis
+# would have assumed.  One that matches the default is written all the same,
+# so it holds if a later version changes the default.
+subtest 'config --set writes a value that matches the default' => sub {
+	plan tests => 4;
+
+	# unchanged is the default; paused is not.
+	for my $value (qw/paused unchanged/) {
+		my $dir = concourse_repo("config-set-state-$value");
+		pushd $dir;
+		prepare_command('config', '--set',
+			'pipeline.provider.pipeline_state_after_apply', $value);
+		build_command_environment;
+		my ($code, $err) = run_config();
+		popd;
+
+		is($code, 0, "setting it to $value is not refused") or diag($err);
+		like(slurp("$dir/.genesis/config"),
+			qr/pipeline_state_after_apply:\s*\Q$value\E/,
+			"and $value is in the saved file");
+	}
+};
+
 subtest 'config --unset reads the schema the same run makes true' => sub {
 	plan tests => 2;
 
