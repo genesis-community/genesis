@@ -1765,14 +1765,20 @@ sub curl {
 	my $status_line = "";
 
 	trace 'Running cURL: `'.'curl -'.$header_opt.'sSL $url '.join(' ', map {traced_arg($_)} @flags).'`';
-	# Stderr holds the response headers, and with -v the request headers
-	# too, Authorization included; the headers are traced below by name.
-	# What a credentialed request returns stays out as well.
+	# Stderr holds the response headers of every hop, and with -v the request
+	# headers too, Authorization included, and the body can hold a token.  So
+	# run() conceals both, and what is safe of the answer is traced below:
+	# the headers by name, the size of the body, and the body of a refusal.
 	my ($out, $rc, $err) = run(
-		{stderr => 0},
+		{output => 'conceal', stderr => 0},
 		'curl', '-'.$header_opt.'sSL', $url, @flags
 	);
-	return (599, "Error executing curl command", $err) if ($rc);
+	if ($rc) {
+		# No answer came.  curl says why on a line of its own.
+		my @said = grep {/^curl: /} split /\r?\n/, $err // '';
+		trace("curl exited %d%s", $rc, @said ? ": ".join("\n", @said) : '');
+		return (599, "Error executing curl command", $err);
+	}
 
 	my @data = lines($out, $rc);
 	my @err_data = lines($err, $rc);
@@ -1796,6 +1802,15 @@ sub curl {
 	dump_var header => join($/, map {_traced_header($_)} @header_data);
 	return  $status, $status_line, join($/, @header_data, @data, @err_data)
 		if ($header_opt eq 'I');
+	# A body that answers a request that worked can be large and can carry a
+	# token, so the trace has its size.  The body of a refusal is where the
+	# API says why, so the trace has that, scrubbed as every entry is.
+	unless ($file) {
+		my $body = join($/, @data);
+		trace("curl response body: %d bytes", length($body));
+		dump_var(-1, curl_refusal_body => $body)
+			if ($status || 0) >= 400 && length($body);
+	}
 	return $status, $status_line, $file ? $file : join($/, @data), join($/, @header_data), join($/, @err_data);
 }
 

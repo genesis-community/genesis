@@ -2367,6 +2367,36 @@ C<curl> as redacted arguments, so neither this function's trace nor C<run>'s
 records them, and C<GENESIS_DEBUG>'s C<-v> is left off a call that carries a
 credential, since curl's verbose output echoes the request headers.
 
+C<curl> builds the command, so C<curl> is where its exposure is declared,
+and no caller declares one. What curl prints is declared C<conceal>: its
+stderr holds the response headers of every hop of a redirect, where a
+cookie or a signed URL can be, and a body can carry a token. C<curl> then
+traces what is safe of the answer itself:
+
+=over 4
+
+=item *
+
+the status line, and each response header: its value for the few in
+C<%TRACE_VISIBLE_HEADERS>, and its name and size for every other;
+
+=item *
+
+the size of the body;
+
+=item *
+
+the body itself where the status is 400 or above, since that is where an
+API says why it refused, scrubbed as every log entry is;
+
+=item *
+
+curl's own C<curl: (N) ...> line, where curl failed and no answer came.
+
+=back
+
+The body of a request that worked is not traced.
+
 Two calling styles:
 
 =over 4

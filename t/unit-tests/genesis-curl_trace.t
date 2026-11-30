@@ -17,14 +17,21 @@ my $SECRET_TOKEN = 'ghp_harnesstokenvalue0123456789';
 my $SECRET_PASS  = 'harness-password-value';
 my $SECRET_BODY  = 'webhook_token=harness-body-secret';
 
-# A curl that records what it was handed and answers as GitHub would.
+# A curl that records what it was handed and answers as GitHub would: 200
+# and an empty object, unless a row asks for another status, a body, a
+# cookie, or a curl that fails without an answer.
 my $bin = tempdir(CLEANUP => 1);
 my $handed = "$bin/handed";
 helper::put_file("$bin/curl", 0755, join("\n",
 	'#!/bin/sh',
 	"printf '%s\\n' \"\$@\" > '$handed'",
-	"printf 'HTTP/1.1 200 OK\\r\\n\\r\\n' >&2",
-	'echo "{}"', ''));
+	'if [ -n "$FAKE_CURL_ERR" ]; then echo "$FAKE_CURL_ERR" >&2; exit 6; fi',
+	'status="$FAKE_STATUS"; [ -n "$status" ] || status="200 OK"',
+	'body="$FAKE_BODY"; [ -n "$body" ] || body="{}"',
+	'printf \'HTTP/1.1 %s\r\n\' "$status" >&2',
+	'[ -n "$FAKE_COOKIE" ] && printf \'Set-Cookie: %s\r\n\' "$FAKE_COOKIE" >&2',
+	'printf \'\r\n\' >&2',
+	'echo "$body"', ''));
 local $ENV{PATH} = "$bin:$ENV{PATH}";
 
 sub traced {
@@ -71,6 +78,40 @@ subtest 'user and password credentials are kept out of the trace' => sub {
 		undef, 0, "someone:$SECRET_PASS");
 	like($sent, qr/\Q$SECRET_PASS\E/, 'curl is handed the password');
 	unlike($trace, qr/\Q$SECRET_PASS\E/, 'and the trace carries none of it');
+};
+
+# curl() builds the command, so curl() says what of the answer is traced.
+# What curl printed is concealed in run(), and curl() then traces what is
+# safe: the status, each header by name, and the size of the body.  A body
+# that answers a request that worked stays out, since it can be large and
+# can carry a token.  The body of a refusal is where the API says why, so
+# that is traced, and so is curl's own word when no answer came at all.
+subtest 'the body of a request that worked stays out of the trace' => sub {
+	local $ENV{FAKE_BODY} = '{"config":{"url":"marker-in-a-good-answer"}}';
+	local $ENV{FAKE_COOKIE} = 'session=marker-in-a-cookie';
+	my ($code, $trace) = traced('GET', 'https://api.example.test/repos/o/r/hooks');
+	is($code, 200, 'the call is answered');
+	unlike($trace, qr/marker-in-a-good-answer/, 'the trace holds none of the body');
+	like($trace, qr/response body: 44 bytes/, 'and says how large it was');
+	unlike($trace, qr/marker-in-a-cookie/, 'a header outside the visible few is traced by name alone');
+	like($trace, qr/Set-Cookie: <redacted:\d+ bytes>/, 'with its size');
+};
+
+subtest 'the body of a refusal is traced, since it says why' => sub {
+	local $ENV{FAKE_STATUS} = '422 Unprocessable Entity';
+	local $ENV{FAKE_BODY} = '{"message":"Validation Failed","errors":[{"field":"head","code":"invalid"}],"see":"https://someone:'.$SECRET_PASS.'@docs.example.test/x"}';
+	my ($code, $trace) = traced('POST', 'https://api.example.test/repos/o/r/pulls', {}, '{"head":"x"}');
+	is($code, 422, 'the refusal is answered with its status');
+	like($trace, qr/"message":"Validation Failed"/, 'the trace holds what the API said');
+	like($trace, qr/"field":"head","code":"invalid"/, 'down to the field it refused');
+	unlike($trace, qr/\Q$SECRET_PASS\E/, 'scrubbed, as every entry is, of a credential in a URL');
+};
+
+subtest 'a curl that got no answer has its own word in the trace' => sub {
+	local $ENV{FAKE_CURL_ERR} = 'curl: (6) Could not resolve host: api.example.test';
+	my ($code, $trace) = traced('GET', 'https://api.example.test/user');
+	is($code, 599, 'the call is reported as not answered');
+	like($trace, qr/curl: \(6\) Could not resolve host: api\.example\.test/, 'and the trace says why, in curl\'s words');
 };
 
 done_testing;
