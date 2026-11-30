@@ -67,7 +67,7 @@ pipeline:
     style:   inline   # beside each deploy, or grouped in one redeploys group
 ```
 
-The v2 environment keys `redeploy`, `redeploy_cron_start` and `redeploy_cron_stop` are retired and refused at load. So are the `signal` mode and FWT-948's `status_signal` and `signal_prefix`; the shuttle's events replaced them.
+The v2 environment keys `redeploy`, `redeploy_cron_start` and `redeploy_cron_stop` are retired and refused at load. So are the `signal` mode and the per-outcome status signal keys, `status_signal` and `signal_prefix`; the shuttle's events replaced them.
 
 ### What Triggers It
 

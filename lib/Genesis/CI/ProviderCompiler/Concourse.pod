@@ -119,7 +119,7 @@ request on its C<redeploy_E<lt>env>-E<lt>typeE<gt>> shuttle queue, handed back i
 its outcome hooks, or on its button; C<genesis.pipeline.redeploy_cron> is
 accepted but emits no schedule yet (D127, D128).
 
-FWT-948's per-outcome status signals (C<configuration.status_signal>, and the
+The per-outcome status signals (C<configuration.status_signal>, and the
 environment's C<status_signal> and C<signal_prefix>) are retired by D23: the
 shuttle's C<_deployed> and C<_redeployed> events replace them, and the
 environment keys are refused at load.  Events for non-success outcomes are
