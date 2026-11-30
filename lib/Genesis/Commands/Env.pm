@@ -1788,13 +1788,9 @@ sub deploy {
 	} else {
 		info "  - to '#M{%s}' BOSH director at #c{%s}.", $env->bosh->{alias}, Genesis::traced_endpoint($env->bosh->{url});
 	}
-	# Specify the environment iaas and scale
-	my $scale = $env->scale;
-	if ($scale) {
-		info("  - to a #Y{%s}-scale #G{%s} IaaS target", $scale, $env->iaas);
-	} else {
-		info("  - targeting #G{%s} IaaS", $env->iaas);
-	}
+	# Name the environment's IaaS and scale, where it has either
+	my $target = _format_deploy_target($env->scale, $env->iaas);
+	info("%s", $target) if defined($target);
 	info "";
 
 	# Check if the kit supports the environment's IaaS
@@ -2746,6 +2742,16 @@ sub _format_deploy_feature_opt_in {
 		" (feature opt-in: #c{v%s} from #c{%s})",
 		$fc, $env->effective_minimum_version_source
 	);
+}
+
+# _format_deploy_target - the deploy header's line for the IaaS and scale, or undef with neither to name
+sub _format_deploy_target {
+	my ($scale, $iaas) = @_;
+	my ($has_scale, $has_iaas) = map {defined($_) && length($_) ? 1 : 0} ($scale, $iaas);
+	return csprintf("  - to a #Y{%s}-scale #G{%s} IaaS target", $scale, $iaas) if $has_scale && $has_iaas;
+	return csprintf("  - targeting #G{%s} IaaS", $iaas) if $has_iaas;
+	return csprintf("  - at #Y{%s} scale", $scale) if $has_scale;
+	return undef;
 }
 
 # _deploy_cloud_config_diff - the differences between the director's cloud config and the generated one {{{

@@ -193,6 +193,7 @@ unit-tests/genesis_config-custom_struct.t     # a block whose shape its own disc
 unit-tests/service_credhub-core.t  # Service::Credhub unit tests (constructor, accessors, CRUD operations)
 unit-tests/genesis_commands-core.t  # Genesis::Commands infrastructure (registration, parsing, dispatch deps)
 unit-tests/genesis_commands-feature_compatibility.t  # deploy/info/version renderer helpers for feature opt-in
+unit-tests/genesis_commands_env-deploy_target_line.t # the deploy banner names the IaaS and scale, and leaves the line out with neither
 unit-tests/genesis_commands-secrets_engine.t  # vault-or-openbao prereq, gated on the safe version
 unit-tests/genesis_commands-check_version.t  # version comparison, including builds reporting no ordinal
 unit-tests/genesis_exit-codes.t  # Genesis::Exit holds the named codes, and nothing spends one as a literal
