@@ -640,17 +640,15 @@ sub released_gates {
 	my %at;
 	$at{$commits[$_]{sha}} = $_ for 0 .. $#commits;
 
+	# The whole range is read at once, and kept, so that neither this loop
+	# nor gate_state after it starts git for each commit, and a range that
+	# overlaps another environment's is not read a second time.
+	Genesis::CI::Marker::read_commits($git, map {$_->{sha}} @commits);
+
 	my %released;
 	for my $n (0 .. $#commits) {
 		my $commit = $commits[$n];
-		my ($body, $rc) = run(
-			{dir => $git->root, passfail => 0, stderr => 0, output => 'reveal'},
-			'git', 'log', '--format=%B', '-1', $commit->{sha}
-		);
-		next if $rc || !defined $body;
-
-		my @named;
-		push @named, $1 while $body =~ /This reverts commit ([0-9a-f]{7,40})/g;
+		my @named = Genesis::CI::Marker::reverts($git, $commit->{sha});
 
 		my $trailers = Genesis::CI::Marker::trailers($git, $commit->{sha});
 		push @named, $trailers->{+RELEASE_STAGE}

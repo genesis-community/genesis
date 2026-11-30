@@ -360,6 +360,90 @@ B<Examples:>
   Genesis::CI::Marker::trailers($git, $ordinary);
   # returns {}
 
+A commit named by its full hash is read once in a process: what it carries
+is kept, since a commit never changes, and L</read_commits> fills the same
+store for a whole run at once. A branch name or a short hash is read each
+time it is asked, since either can come to name another commit.
+
+=head2 reverts
+
+    my @reverted = Genesis::CI::Marker::reverts($git, $commit);
+
+The commits one commit's message says it reverts: every hash on a
+C<This reverts commit E<lt>hashE<gt>> line, which is what C<git revert>
+writes. A revert of a gate releases the gate, as a C<Genesis-Release-Stage>
+trailer does, and L</trailers> answers that one.
+
+A commit named by its full hash is read once in a process, as for
+L</trailers>.
+
+B<Parameters:> C<$git>, a C<Service::Git> handle, and C<$commit>, any ref
+naming one commit.
+
+B<Returns:> A list of the hashes as written, seven to forty hex digits
+each, and the empty list for a commit that reverts nothing or that this
+repository cannot resolve.
+
+B<Errors:> None.
+
+B<Examples:>
+
+  Genesis::CI::Marker::reverts($git, $revert);     # ('3f2a...40 hex')
+  Genesis::CI::Marker::reverts($git, $ordinary);   # ()
+
+=head2 read_commits
+
+    Genesis::CI::Marker::read_commits($git, @commits);
+
+Reads a run of control commits' trailers and reverts at once, and keeps
+them, so that L</trailers> and L</reverts> asked of any of them afterwards
+start no git process.
+
+A walk asks every commit in its range both questions. Asked one commit at
+a time, that is a git process for each question of each commit; a range
+that reached back over a long history, read again for every environment
+that had never deployed, took hours and filled the logger's memory with
+the trace of each call. This reads the run in two calls whatever its
+length: one for every commit's trailers, and one for the bodies of the few
+commits that revert anything.
+
+Only the commits not already read are asked for. They are read as the
+first-parent history ending at the newest of them, which is what a run of
+control is, so a second environment whose range overlaps the first costs
+only the stretch the first did not cover. A list that is not one run is
+still answered correctly: what the two calls did not cover, L</trailers>
+and L</reverts> read for themselves, one commit at a time.
+
+B<Parameters:>
+
+=over 4
+
+=item C<$git>
+
+A C<Service::Git> handle.
+
+=item C<@commits>
+
+Full commit hashes, oldest first, as C<Genesis::CI::Walk::control_commits>
+answers them.
+
+=back
+
+B<Returns:> nothing. What was read is in the store.
+
+B<Errors:> None. A read git refuses leaves the store as it was, and each
+commit is then read on its own when it is asked about.
+
+B<Limitations:> The store is never emptied, so a process that reads a very
+long history holds every commit's trailers and reverts until it ends. They
+are a few short strings for each commit.
+
+B<Examples:>
+
+  my @range = Genesis::CI::Walk::control_commits($git, 'control', $base);
+  Genesis::CI::Marker::read_commits($git, map {$_->{sha}} @range);
+  Genesis::CI::Marker::trailers($git, $range[0]{sha});   # no git call
+
 =head1 INTERNAL FUNCTIONS
 
 Every public entry of this module goes above this heading, under
@@ -439,6 +523,100 @@ B<Examples:>
 
   my (undef, $reached) = Genesis::CI::Marker::_resolved($git, 'dead0beef123');
   # $reached is 0, because no commit of that name is here
+
+=head2 _trailers_format
+
+  my $format = Genesis::CI::Marker::_trailers_format();
+
+The C<git log> format that prints a commit's two Genesis trailers: for each
+key in turn, the key and then its value, with a unit separator between the
+fields. Each key is asked for twice because the value atom prints nothing
+for a trailer written with no value, which is also what an absent trailer
+prints; see L</trailers>.
+
+B<Returns:> The format string.
+
+B<Errors:> None.
+
+B<Examples:>
+
+  run({dir => $root, output => 'reveal'}, 'git', 'log', '-1',
+      '--format='.Genesis::CI::Marker::_trailers_format(), $commit);
+
+=head2 _trailers_from
+
+  my $trailers = Genesis::CI::Marker::_trailers_from($printed);
+
+Reads what L</_trailers_format> printed for one commit into the hashref
+L</trailers> answers with: a key for each trailer the commit carries, with
+its value trimmed, and an empty string for one written with no value.
+
+B<Parameters:> C<$printed>, the fields git printed for one commit.
+
+B<Returns:> A hashref, empty for a commit with neither trailer.
+
+B<Errors:> None.
+
+B<Examples:>
+
+  Genesis::CI::Marker::_trailers_from("Genesis-Stage\x1fcanary\x1f\x1f");
+  # {stage => 'canary'}
+
+=head2 _reverts_from
+
+  my @reverted = Genesis::CI::Marker::_reverts_from($body);
+
+The hashes a commit body names on C<This reverts commit E<lt>hashE<gt>>
+lines, as written.
+
+B<Parameters:> C<$body>, a commit's message.
+
+B<Returns:> A list of hashes, empty where the body names none.
+
+B<Errors:> None.
+
+B<Examples:>
+
+  Genesis::CI::Marker::_reverts_from("Revert it\n\nThis reverts commit 3f2a1b9.\n");
+  # ('3f2a1b9')
+
+=head2 _read
+
+  my $known = Genesis::CI::Marker::_read($git, $commit);
+
+What a commit has already been read to carry, from the store L</trailers>,
+L</reverts> and L</read_commits> keep. Only a full hash is looked up.
+
+B<Parameters:> C<$git>, a C<Service::Git> handle, and C<$commit>.
+
+B<Returns:> A hashref that may hold C<trailers> and C<reverts>, or undef
+for a commit not yet read or not named by its full hash.
+
+B<Errors:> None.
+
+B<Examples:>
+
+  my $known = Genesis::CI::Marker::_read($git, $sha);
+  return $known->{trailers} if $known && $known->{trailers};
+
+=head2 _remember
+
+  Genesis::CI::Marker::_remember($git, $commit, trailers => \%found);
+
+Keeps what a commit was read to carry, by repository root and full hash. A
+full hash names one commit for good. A branch name or a short hash can come
+to name another, so a reading asked for under one is given and not kept.
+
+B<Parameters:> C<$git>, C<$commit>, and the readings to keep, C<trailers>
+or C<reverts>.
+
+B<Returns:> nothing.
+
+B<Errors:> None.
+
+B<Examples:>
+
+  Genesis::CI::Marker::_remember($git, $sha, reverts => []);
 
 =head1 AUTHOR
 

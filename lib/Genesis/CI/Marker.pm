@@ -45,6 +45,11 @@ my %TRAILERS = (
 	RELEASE_STAGE() => 'Genesis-Release-Stage',
 );
 
+# What each commit's message has been read to carry, by repository root and
+# full hash: its trailers, and the commits it says it reverts.  A commit
+# never changes, so a reading stands for the life of the process.
+our %READ;
+
 # seed_subject - the subject of the commit the apply cuts a branch with {{{
 sub seed_subject {
 	my ($branch) = @_;
@@ -279,15 +284,118 @@ sub _newest_of {
 sub trailers {
 	my ($git, $commit) = @_;
 
-	my @keys = sort keys %TRAILERS;
-	my $format = join('%x1f', map {(
-		sprintf('%%(trailers:key=%s,keyonly,separator=%%x2c)', $TRAILERS{$_}),
-		sprintf('%%(trailers:key=%s,valueonly,unfold,separator=%%x2c)', $TRAILERS{$_}),
-	)} @keys);
+	# A commit read in a run, or read here before, is not read again.
+	my $known = _read($git, $commit);
+	return {%{$known->{trailers}}} if $known && $known->{trailers};
 
 	my ($out, $rc) = run({dir => $git->root, passfail => 0, stderr => 0, output => 'reveal'},
-		'git', 'log', '-1', "--format=$format", $commit);
+		'git', 'log', '-1', '--format='._trailers_format(), $commit);
 	return {} if $rc || !defined $out;
+
+	my $found = _trailers_from($out);
+	_remember($git, $commit, trailers => $found);
+	return {%$found};
+}
+
+# }}}
+# reverts - the commits one commit's message says it reverts {{{
+#
+# git's own revert writes "This reverts commit <hash>." into the body, with
+# the full hash, and that line is read as it stands.  A release trailer is
+# the other way a gate is released, and trailers answers that one.
+sub reverts {
+	my ($git, $commit) = @_;
+
+	my $known = _read($git, $commit);
+	return @{$known->{reverts}} if $known && $known->{reverts};
+
+	my ($body, $rc) = run({dir => $git->root, passfail => 0, stderr => 0, output => 'reveal'},
+		'git', 'log', '--format=%B', '-1', $commit);
+	return () if $rc || !defined $body;
+
+	my @named = _reverts_from($body);
+	_remember($git, $commit, reverts => \@named);
+	return @named;
+}
+
+# }}}
+# read_commits - read a run of control commits' trailers and reverts at once {{{
+#
+# A walk asks every commit in its range for its trailers and its reverts.
+# Asked one commit at a time that is a git process for each question of each
+# commit, and a range that reaches back over a long history, read again for
+# every environment that has never deployed, took hours.  Here the run is
+# read in two calls whatever its length: one for every commit's trailers,
+# and one for the bodies of the few that revert anything.  What is read is
+# kept by commit, which never changes, so a commit is read once in a
+# process however many ranges hold it.
+#
+# The commits are a run of control, oldest first, as control_commits
+# answers them.  Only those not yet read are asked for, and they are read
+# as the first-parent history ending at the newest of them, which is what
+# such a run is.  A list that is not one run is still answered: whatever
+# the two calls did not cover, trailers and reverts read for themselves.
+sub read_commits {
+	my ($git, @commits) = @_;
+
+	my $known  = $READ{$git->root} //= {};
+	my @unread = grep {!($known->{$_} && $known->{$_}{trailers} && $known->{$_}{reverts})} @commits;
+	return unless @unread > 1;
+
+	my $newest = $unread[-1];
+	my ($out, $rc) = run({dir => $git->root, passfail => 0, stderr => 0, output => 'reveal'},
+		'git', 'log', '--first-parent', '-n', scalar(@unread),
+		'--format=%H%x1f%P%x1f'._trailers_format().'%x1e', $newest);
+	return if $rc || !defined $out;
+
+	my (%parent, @read);
+	for my $record (split /\x1e/, $out) {
+		$record =~ s/\A\s+//;
+		next unless length $record;
+		my ($sha, $parents, $fields) = split /\x1f/, $record, 3;
+		next unless defined $sha && $sha =~ /\A[0-9a-f]{40}\z/;
+		$parent{$sha} = (split ' ', $parents // '')[0];
+		_remember($git, $sha, trailers => _trailers_from($fields // ''));
+		push @read, $sha;
+	}
+	return unless @read;
+
+	# The bodies are asked for only where one names a revert, over the same
+	# stretch: from the newest read back to the parent of the oldest read,
+	# or to the root where the oldest has none.
+	my $before = $parent{$read[-1]};
+	my ($bodies, $brc) = run({dir => $git->root, passfail => 0, stderr => 0, output => 'reveal'},
+		'git', 'log', '--first-parent', '--fixed-strings', '--grep=This reverts commit',
+		'--format=%H%x1f%B%x1e', $newest, (defined $before && length $before ? ("^$before") : ()));
+	return if $brc;
+
+	my %reverting;
+	for my $record (split /\x1e/, $bodies // '') {
+		$record =~ s/\A\s+//;
+		my ($sha, $body) = split /\x1f/, $record, 2;
+		next unless defined $sha && $sha =~ /\A[0-9a-f]{40}\z/;
+		$reverting{$sha} = [_reverts_from($body // '')];
+	}
+	_remember($git, $_, reverts => $reverting{$_} // []) for @read;
+	return;
+}
+
+# }}}
+# _trailers_format - the format that prints a commit's two trailers, key then value {{{
+#
+# Each key is asked for twice; see trailers for why.
+sub _trailers_format {
+	return join('%x1f', map {(
+		sprintf('%%(trailers:key=%s,keyonly,separator=%%x2c)', $TRAILERS{$_}),
+		sprintf('%%(trailers:key=%s,valueonly,unfold,separator=%%x2c)', $TRAILERS{$_}),
+	)} sort keys %TRAILERS);
+}
+
+# }}}
+# _trailers_from - the trailers in what _trailers_format printed for one commit {{{
+sub _trailers_from {
+	my ($out) = @_;
+	my @keys = sort keys %TRAILERS;
 
 	# The limit of -1 keeps the trailing empty fields, which Perl drops
 	# otherwise, and a commit carrying neither trailer is nothing else.
@@ -302,8 +410,37 @@ sub trailers {
 		$value =~ s/\s+\z//;
 		$found{$keys[$i]} = $value;
 	}
-
 	return \%found;
+}
+
+# }}}
+# _reverts_from - the hashes a commit body says it reverts {{{
+sub _reverts_from {
+	my ($body) = @_;
+	my @named;
+	push @named, $1 while $body =~ /This reverts commit ([0-9a-f]{7,40})/g;
+	return @named;
+}
+
+# }}}
+# _read - what a commit has already been read to carry, if it was named in full {{{
+sub _read {
+	my ($git, $commit) = @_;
+	return undef unless defined $commit && $commit =~ /\A[0-9a-f]{40}\z/;
+	return $READ{$git->root}{$commit};
+}
+
+# }}}
+# _remember - keep what a commit was read to carry {{{
+#
+# Only under a full hash, which names one commit for good.  A branch name or
+# a short hash can come to name another, so a reading asked for by one is
+# given and not kept.
+sub _remember {
+	my ($git, $commit, %read) = @_;
+	return unless defined $commit && $commit =~ /\A[0-9a-f]{40}\z/;
+	$READ{$git->root}{$commit}{$_} = $read{$_} for keys %read;
+	return;
 }
 
 # }}}

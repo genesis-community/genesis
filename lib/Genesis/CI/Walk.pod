@@ -1104,6 +1104,15 @@ B<Examples:>
 The gates any commit in the range has released, read once so that a release
 sitting after a gate is visible while the walk is still at the gate.
 
+The range's messages are read at once, through
+C<Genesis::CI::Marker::read_commits>, and kept, so that neither this nor
+L</gate_state> after it starts git for each commit, and a range that
+overlaps another environment's is not read a second time. An environment
+that has certified nothing is ranged from before its file was introduced,
+which in a repository with a history before its pipeline is every commit
+since; read a commit at a time, for each such environment, that took
+hours.
+
 It accepts git's own revert body line and the C<Genesis-Release-Stage>
 trailer, which C<Genesis::CI::Marker> exports the key for as
 C<RELEASE_STAGE>, and it resolves a short hash through C<rev-parse>, so a

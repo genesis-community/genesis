@@ -260,6 +260,7 @@ unit-tests/genesis_ci_marker-trailers.t              # the two Genesis commit tr
 unit-tests/genesis_ci_marker-recovery.t              # the marker recovered from a pull request
 unit-tests/genesis_ci_walk-routing.t                # what routes a commit, and what the overlap counts
 unit-tests/genesis_ci_walk-base.t                   # where a walk starts, seeded and unseeded
+unit-tests/genesis_ci_walk-gate_scan_cost.t         # the gate scan's git calls do not grow with the commits it reads
 unit-tests/genesis_ci_walk-run_ending.t             # which errors end the run and which end one environment
 unit-tests/genesis_ci_walk-load_error.t             # an error's reason is its first paragraph, whole, on one line
 unit-tests/genesis_ci_walk-hold_for.t               # an ancestor's manual flag is the topology node's, read off no environment
