@@ -109,6 +109,7 @@ sub _validate_value {
 		local $ENV{__GENESIS_SSH_FIFO} = $fifo;
 		local $ENV{__GENESIS_SSH_KEY}  = $content;
 		return run(
+			{output => 'reveal'},
 			'mkfifo -m 600 "$__GENESIS_SSH_FIFO" && '.
 			'{ printf %s\\\\n "$__GENESIS_SSH_KEY" > "$__GENESIS_SSH_FIFO" & } && '.
 			'"$@" -f "$__GENESIS_SSH_FIFO"; '.

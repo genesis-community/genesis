@@ -159,6 +159,7 @@ unit-tests/genesis_log-file_mode.t        # a log file is readable by its owner 
 unit-tests/genesis_manifest-trace_redaction.t   # merged and deployed manifests stay out of the trace
 unit-tests/genesis_secret-base.t
 unit-tests/genesis_secret-exposure_for.t  # each secret type declares what its safe commands may expose
+unit-tests/genesis_secret-validation_trace.t # validating a stored key keeps the private key out of the trace
 unit-tests/genesis_secret_dhparams-core.t
 unit-tests/genesis_secret_invalid-core.t
 unit-tests/genesis_secret_random-core.t

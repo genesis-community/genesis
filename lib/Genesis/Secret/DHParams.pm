@@ -55,7 +55,7 @@ sub _validate_value {
 	my $values = $self->value;
 
 	my $pem  = $values->{'dhparam-pem'};
-	my $pemInfo = run('openssl dhparam -in <(echo "$1") -text -check -noout', $pem);
+	my $pemInfo = run({output => 'reveal'}, 'openssl dhparam -in <(echo "$1") -text -check -noout', $pem);
 	my ($size) = $pemInfo =~ /DH Parameters: \((\d+) bit\)/;
 	my $pem_ok = $pemInfo =~ /DH parameters appear to be ok\./;
 	my $size_diff = $size -  $self->get('size');

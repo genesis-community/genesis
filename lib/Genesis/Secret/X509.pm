@@ -69,7 +69,7 @@ sub read_names {
 	return () unless $self->value and $self->value->{certificate};
 
 	my $cert = $self->value->{certificate};
-	my $certInfo = run('openssl x509 -in <(echo "$1") -text -fingerprint -modulus -noout', $cert);
+	my $certInfo = run({output => 'reveal'}, 'openssl x509 -in <(echo "$1") -text -fingerprint -modulus -noout', $cert);
 	my ($issuerCN, $since, $expires, $subjectCN, $fingerprint, $modulus) =
 		$certInfo =~ /Issuer: (?:[^\r\n]+?, )?CN\s*=\s*([^\r\n]+).*Not Before: ([^\r\n]*).*Not After : ([^\n]*).*Subject: (?:[^\r\n]+?, )?CN\s*=\s*([^\r\n]+?)\s*[\r\n]+.*Fingerprint=(\S*).*Modulus=(\S*)/ms;
 	my $is_ca = $certInfo =~ /X509v3 Basic Constraints:.*(CA:TRUE).*Signature Algorithm/ms;
@@ -239,8 +239,13 @@ sub _validate_value {
 	# Get Cert Info
 	my $key  = $values->{key};
 	my $cert = $values->{certificate};
-	my ($keyModulus) = run('openssl rsa -in <(echo "$1") -modulus  -noout', $key) =~ /Modulus=(\S*)/;
-	my $certInfo = run('openssl x509 -in <(echo "$1") -text -fingerprint -modulus -noout', $cert);
+	# The key is wrapped so the trace shows its size and not the key; the
+	# modulus openssl prints is the certificate's as well.
+	my ($keyModulus) = run(
+		{output => 'reveal'},
+		'openssl rsa -in <(echo "$1") -modulus  -noout', {redact => $key}
+	) =~ /Modulus=(\S*)/;
+	my $certInfo = run({output => 'reveal'}, 'openssl x509 -in <(echo "$1") -text -fingerprint -modulus -noout', $cert);
 	my ($issuerCN, $since, $expires, $subjectCN, $fingerprint, $modulus) =
 		$certInfo =~ /Issuer: (?:[^\r\n]+?, )?CN\s*=\s*([^\r\n]+).*Not Before: ([^\r\n]*).*Not After : ([^\n]*).*Subject: (?:[^\r\n]+?, )?CN\s*=\s*([^\r\n]+?)\s*[\r\n]+.*Fingerprint=(\S*).*Modulus=(\S*)/ms;
 	my $is_ca = $certInfo =~ /X509v3 Basic Constraints:.*(CA:TRUE).*Signature Algorithm/ms;
@@ -308,7 +313,7 @@ sub _validate_value {
 			my $caSubjectKeyID;
 			if ($authKeyID && $ca_cert) {
 				# Try to use the subject and authority key identifiers if they exist
-				my $caInfo = run('openssl x509 -in <(echo "$1") -text -noout', $ca_cert);
+				my $caInfo = run({output => 'reveal'}, 'openssl x509 -in <(echo "$1") -text -noout', $ca_cert);
 				($caSubjectKeyID) = $caInfo =~ /X509v3 Subject Key Identifier: *[\r\n]+\s+([A-F0-9:]+)\s*$/m;
 			}
 			if ($caSubjectKeyID) {
@@ -334,6 +339,7 @@ sub _validate_value {
 				}
 				if ($full_cert_chain) {
 					my $out = run(
+						{output => 'reveal'},
 						'openssl verify -verbose -CAfile <(echo "$1") <(echo "$2")',
 						$full_cert_chain, $values->{certificate}
 					);

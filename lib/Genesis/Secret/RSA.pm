@@ -75,20 +75,25 @@ sub _validate_value {
 	my $values = $self->value;
 	my %results;
 
-	my ($priv_modulus,$priv_rc) = run('openssl rsa -noout -modulus -in <(echo "$1")', $values->{private});
+	# The key is wrapped so the trace shows its size and not the key; the
+	# modulus openssl prints is the public key's as well.
+	my ($priv_modulus,$priv_rc) = run(
+		{output => 'reveal'},
+		'openssl rsa -noout -modulus -in <(echo "$1")', {redact => $values->{private}}
+	);
 	$results{priv} = [
 		!$priv_rc,
 		"Valid private key"
 	];
 
-	my ($pub_modulus,$pub_rc) = run('openssl rsa -noout -modulus -in <(echo "$1") -pubin', $values->{public});
+	my ($pub_modulus,$pub_rc) = run({output => 'reveal'}, 'openssl rsa -noout -modulus -in <(echo "$1") -pubin', $values->{public});
 	$results{pub} = [
 		!$pub_rc,
 		"Valid public key"
 	];
 
 	if (!$pub_rc) {
-		my ($pub_info, $pub_rc2) = run('openssl rsa -noout -text -inform PEM -in <(echo "$1") -pubin', $values->{public});
+		my ($pub_info, $pub_rc2) = run({output => 'reveal'}, 'openssl rsa -noout -text -inform PEM -in <(echo "$1") -pubin', $values->{public});
 		my ($bits) = ($pub_rc2) ? () : $pub_info =~ /Key:\s*\(([0-9]*) bit\)/;
 		$bits //=0;
 		my $size_diff = ($bits) - $self->get('size');
