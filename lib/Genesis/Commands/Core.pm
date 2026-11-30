@@ -74,17 +74,21 @@ sub config {
 			_apply_pairs($config, \@pairs);
 		}
 
-		# Only an absent key no schema declares is a typo.
+		# An absent key no schema declares is a typo or a key since retired.
+		# Either way the file is already without it, so the run goes on.
 		if (my @unknown = grep {
 			$config->schema && !$config->schema_has($_) && !$config->has($_)
 		} @{$removals || []}) {
-			bail(
-				{exitcode => CONFIG},
-				"Cannot unset unknown configuration key%s: %s",
+			warning(
+				"Nothing to unset for unknown configuration key%s: %s",
 				(@unknown > 1 ? 's' : ''), join(', ', map {"#Y{$_}"} @unknown)
 			);
 		}
-		$config->clear($_) for grep {$config->has($_)} @{$removals || []};
+		my @present = grep {$config->has($_)} @{$removals || []};
+		$config->clear($_) for @present;
+
+		# A run that changed nothing writes nothing, the stamp included.
+		return 0 unless @pairs || @present;
 
 		if ($globals) {
 			# Checked whole before anything is written, as the repository's is.

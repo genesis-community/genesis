@@ -220,12 +220,18 @@ declared type; see L</_pairs_from_files($config, $from_files)>.
 C<--unset> removes a key, and may also be repeated.
 
 B<A key the file carries can always be unset; a key it does not carry
-is accepted unless no schema defines it either.> Unset states a desired
-end state, and a key that was never there already satisfies it -- so
-C<--unset a.b --unset a> is redundant rather than wrong.  A key that is
-absent and that no schema defines is a misspelling, and is refused.  A
-key the file carries is removed whether or not any schema defines it,
-because removing what nothing defines is how a refused file is repaired.
+is accepted, with a warning where no schema defines it either.> Unset
+states a desired end state, and a key that was never there already
+satisfies it -- so C<--unset a.b --unset a> is redundant rather than
+wrong.  A key that is absent and that no schema defines is a misspelling
+or a key since retired: the run warns of it by name and goes on, since
+the file is already without it.  A key the file carries is removed
+whether or not any schema defines it, because removing what nothing
+defines is how a refused file is repaired.
+
+B<A run that changes nothing writes nothing.> Where nothing is set and
+no key named by C<--unset> is there to remove, the file is left exactly
+as it was, its header and C<updater_version> included.
 
 B<The file is read, not judged.> The configuration is loaded through
 L<Genesis::Top/new> with C<repair_config>, so a file every other command
@@ -314,13 +320,13 @@ unsupported C<version>, and the checks an enabled pipeline makes beyond
 the schema, such as a repository that cannot be derived.  The file is
 untouched.
 
-=item C<"Cannot unset unknown configuration key%s: %s">
+=item C<"Nothing to unset for unknown configuration key%s: %s">
 
-Raised at C<Genesis::Exit::CONFIG> when C<--unset> names a key the file
-does not carry and the schema does not define.  Names every unrecognised
-key, not just the first.  The schema consulted is the one this run has
-made true, so a key belonging to a provider the same run names with
-C<--set> is a key the same run may unset.
+A warning, not a refusal: C<--unset> named a key the file does not carry
+and the schema does not define.  Names every unrecognised key, not just
+the first, and the rest of the run goes on.  The schema consulted is the
+one this run has made true, so a key belonging to a provider the same
+run names with C<--set> draws no warning.
 
 =item C<"Cannot set and unset overlapping keys in one run: %s">
 

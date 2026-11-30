@@ -442,12 +442,14 @@ subtest 'config --unset accepts a key that is already unset' => sub {
 		"leaves the rest of the config alone");
 };
 
-subtest 'config --unset rejects a key the schema does not know' => sub {
+subtest 'config --unset names a key the schema does not know' => sub {
 	plan tests => 2;
 
-	# A key the file does not carry and no schema declares is a typo.  A
-	# presence check alone could never catch one, because a typo is always
-	# absent; a key the file does carry is removable, declared or not.
+	# A key the file does not carry and no schema declares is a typo, or a
+	# key since retired.  A presence check alone could never catch one,
+	# because a typo is always absent, so the run says so by name; it is a
+	# warning and not a refusal, the file being already without the key.  A
+	# key the file does carry is removable, declared or not.
 	my $dir = config_repo('config-unset-bogus');
 	pushd $dir;
 	prepare_command('config', '--unset', 'manifest_stroe');
@@ -714,30 +716,42 @@ subtest 'config --unset of the whole section goes through' => sub {
 		"and the section is gone from the saved file");
 };
 
-subtest 'config --unset still refuses a key no schema declares' => sub {
-	plan tests => 3;
+# A key no schema declares and the file does not carry has nothing to unset.
+# That was a refusal; it is a warning, since the file is already as the
+# operator asked for it to be, and a retired key is the usual case.
+subtest 'config --unset warns of an absent key no schema declares' => sub {
+	plan tests => 4;
 
 	my $dir = config_repo('config-unset-unknown');
 	my $before = slurp("$dir/.genesis/config");
 	pushd $dir;
 	prepare_command('config', '--unset', 'pipeline.provider.nonesuch');
 	build_command_environment;
-
-	# The refusal exits rather than dies, so the eval Test::Exit wraps the
-	# block in has to be told to let it through.
-	local $ENV{GENESIS_IGNORE_EVAL} = 1;
-	my ($out, $err, $code);
-	($out, $err) = output_from {
-		$code = exit_code { Genesis::Commands::Core::config() };
-	};
+	my ($code, $err) = run_config();
 	popd;
 
-	like($err, qr/Cannot unset unknown configuration key/,
-		"a key no schema declares is still refused by name");
-	is($code, Genesis::Exit::CONFIG,
-		"and the refusal carries the configuration exit code");
+	is($code, 0, "the run is not refused");
+	like($err, qr/WARNING/, "it warns");
+	like($err, qr/pipeline\.provider\.nonesuch/, "naming the key");
 	is(slurp("$dir/.genesis/config"), $before,
-		"and nothing is written");
+		"and the file is as it was");
+};
+
+subtest 'config --unset of an absent unknown key lets the rest of the run through' => sub {
+	plan tests => 3;
+
+	my $dir = config_repo('config-unset-unknown-with-set');
+	pushd $dir;
+	prepare_command('config', '--set', 'deployment_type', 'renamed',
+	                          '--unset', 'pipeline.provider.nonesuch');
+	build_command_environment;
+	my ($code, $err) = run_config();
+	popd;
+
+	is($code, 0, "the run is not refused");
+	like($err, qr/pipeline\.provider\.nonesuch/, "the warning names the key");
+	like(slurp("$dir/.genesis/config"), qr/deployment_type:\s*renamed/,
+		"and the value set in the same run is saved");
 };
 
 subtest 'config --unset reads the schema the same run makes true' => sub {
