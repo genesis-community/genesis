@@ -383,6 +383,12 @@ in spruce's C<(( op(args) ))> call form
 operator after it, this module's adaptive merge and vaultinfo sanitiser
 among them, assumes the C<(( op args ))> form Genesis supports.
 
+What the merge may expose in the trace is the manifest type's to declare:
+the merge asks C<< $manifest->merge_exposure >> and hands the answer to
+C<Genesis::run>, or to C<_adaptive_merge>, as C<output>. A type whose merge
+resolves secrets conceals, and the trace keeps the size of what spruce
+printed; a redacted or unevaluated type reveals.
+
 B<Parameters:>
 
 =over 4
@@ -803,6 +809,12 @@ Accepts an optional leading hash reference of options (e.g., C<env> for
 environment variables to pass to the merge command). If the first positional
 argument after C<$self> is not a hash reference, no options hash is consumed.
 The remaining arguments are a list of absolute file paths to merge.
+
+The options also carry what the evaluated merges may expose, as C<output>,
+C<on_success> and C<on_failure>, from the caller that knows what is being
+merged; C<merge> passes its manifest type's C<merge_exposure>. The one merge
+made without evaluation, to read the files' operators, resolves nothing and
+is revealed whatever the caller declared.
 
 In list context, returns C<($merged_yaml, $warnings_string)>. In scalar
 context, returns only C<$merged_yaml>. Spruce's stderr can quote a resolved

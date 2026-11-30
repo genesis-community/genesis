@@ -426,7 +426,7 @@ sub save {
 	print $fh JSON::PP->new->canonical->encode($self->_explicit_contents);
 	close $fh;
 	my ($out,$rc,$err) = run(
-		{stderr => 0},
+		{output => 'reveal', stderr => 0},
 		'cat "$1" | spruce merge --skip-eval - ; rm "$1"',
 		"$tmp/$i.json"
 	);
@@ -1188,6 +1188,7 @@ sub show_diff {
 	# two differ.  spruce exits 2 or more when it cannot compare them; this
 	# comparison is only informational, so that is a warning, not a failure.
 	my ($diff, $rc) = spruce_diff(
+		{output => 'reveal'},
 		{object => $other->_contents, label => 'saved'},
 		{object => $self->_contents, label => 'current'}
 	);

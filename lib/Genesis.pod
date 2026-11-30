@@ -2580,9 +2580,17 @@ B<Examples:>
 =head2 spruce_diff
 
     my ($diff, $rc, $err) = spruce_diff($first, $second);
+    my ($diff, $rc, $err) = spruce_diff(\%exposure, $first, $second);
 
 Runs C<spruce diff> against two YAML sources and returns the coloured diff
 output, exit code, and any stderr.
+
+What the two sources hold is the caller's to know, so the caller declares
+what the diff may expose, in a hash ahead of the two sources that takes
+C<output>, C<on_success> and C<on_failure> as C<run> does: C<conceal> for a
+diff of manifests or configs, which can show credentials, and C<reveal> for
+one of files that hold none. A call with no declaration is revealed, as an
+undeclared C<run> is.
 
 The exit code is spruce's own on both platforms: 0 when the sources match, 1
 when they differ, and 2 or higher when spruce could not compare them, in
@@ -2591,8 +2599,9 @@ also ends with a code above 1.  Spruce runs under C<pty_command>, which
 passes the code through on both platforms.
 
 The diff shows values from both sources, so it is read from the pipe, in
-memory, and never written to disk or to the trace.  macOS C<script>'s echo
-of C<^D> never appears in the returned output.
+memory, and never written to disk; whether it is traced is what the caller
+declared.  macOS C<script>'s echo of C<^D> never appears in the returned
+output.
 
 Each argument can be:
 
@@ -2618,6 +2627,11 @@ B<Parameters:>
 
 =over 4
 
+=item C<\%exposure>
+
+Optional. C<output>, C<on_success> and C<on_failure>, each C<reveal> or
+C<conceal>.
+
 =item C<$first>
 
 The first YAML source (file path or hash reference).
@@ -2636,7 +2650,11 @@ B<Errors:>
 
 =item C<"spruce diff requires two files">
 
-Raised via C<bug> if called with other than exactly two arguments.
+Raised via C<bug> if called with other than exactly two sources.
+
+=item C<"spruce diff takes output, on_success and on_failure as options, and was given %s">
+
+Raised via C<bug> when the leading hash holds any other key.
 
 =item C<"Can only specify one of 'file', 'object', or 'content' in the %s argument hashref">
 
@@ -3310,6 +3328,12 @@ The destination file path.
 =back
 
 B<Returns:> nothing.
+
+B<Errors:> Bails with C<Could not write YAML to FILE: the conversion exited
+N (KIND)> when spruce fails or the file cannot be written. What the
+conversion printed can quote the data, so it travels as the error's
+concealed detail and is not in the message. The JSON copy the conversion
+reads is removed whether it works or not.
 
 B<Examples:>
 

@@ -503,6 +503,7 @@ sub _load_yaml_file {
 	my ($self, $path) = @_;
 
 	return load_yaml(run({
+		output    => 'reveal',
 		onfailure => "Failed to evaluate configuration file $path",
 		stderr    => 0,
 	}, 'spruce', 'merge', $path));

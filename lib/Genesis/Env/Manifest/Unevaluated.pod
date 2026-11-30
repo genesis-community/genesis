@@ -53,6 +53,22 @@ B<Returns:> a string.
   print $manifest->description();
   # prints 'Raw merged manifest template with no interpolation (merged, but spruce operators still in place)'
 
+=head2 merge_exposure
+
+  my $exposure = $manifest->merge_exposure;
+
+Returns C<reveal>: the merge skips evaluation, so every operator is left in
+place and no secret is resolved, and the merged manifest is traced. See
+L<Genesis::Env::Manifest/merge_exposure>.
+
+B<Returns:> C<'reveal'>.
+
+B<Errors:> None.
+
+B<Examples:>
+
+  $builder->unevaluated->merge_exposure;   # 'reveal'
+
 =head2 source_files
 
   my $files = $manifest->source_files();

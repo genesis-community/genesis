@@ -4854,6 +4854,7 @@ sub last_deployed_manifest {
 						# The deployed manifest goes in as an argument and comes
 						# back out, and both stay out of the trace.
 						my ($pruned_data, $rc, $err) = run(
+							{output => 'conceal'},
 							'fin=$1; shift 1; echo "$fin" | spruce merge "$@" -',
 							{redact => $data},
 							map {('--prune',$_)} $self->prunable_keys
@@ -7420,6 +7421,7 @@ sub _check_cpi_config {
 	info("[[  - >>CPI config synthesized.");
 
 	my ($diff,$rc) = spruce_diff(
+		{output => 'conceal'},
 		{content => $current_config,        label => 'current'},
 		{content => $cpi_config->{content}, label => 'new'}
 	);
@@ -7865,6 +7867,7 @@ sub _check_release_overrides {
 	if (ref($env_releases) eq 'ARRAY' && scalar(@$env_releases)) {
 
 		my $kit_releases = scalar(load_yaml(scalar(run(
+			{output => 'reveal'},
 			'spruce','merge',
 			'--skip-eval','--go-patch','-m',
 			'--cherry-pick', 'releases',
@@ -8295,7 +8298,7 @@ sub _advise_stemcell_updates {
 # _genesis_inherits - return the list of inherited files (recursive) {{{
 sub _genesis_inherits {
 	my ($self,$file, @files) = @_;
-	my ($out,$rc,$err) = run({stderr => 0},'cat "$1" | spruce merge --skip-eval --go-patch --multi-doc | spruce json', $self->path($file));
+	my ($out,$rc,$err) = run({output => 'reveal', stderr => 0},'cat "$1" | spruce merge --skip-eval --go-patch --multi-doc | spruce json', $self->path($file));
 	bail "Error processing json in %s: spruce exited %d (%s)%s", $file, $rc, Genesis::failure_summary($err),
 		Genesis::Env::ManifestProvider::_failure_paths($err, $self->path($file)) if $rc;
 

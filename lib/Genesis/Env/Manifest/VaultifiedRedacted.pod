@@ -53,6 +53,22 @@ C<"Redacted manifest for an environment that has been vaultified, with secrets r
   print $manifest->description;
   # prints 'Redacted manifest for an environment that has been vaultified, with secrets redacted for safe viewing'
 
+=head2 merge_exposure
+
+  my $exposure = $manifest->merge_exposure;
+
+Returns C<reveal>: the merge runs with C<REDACT> set, so no secret is
+resolved into what spruce prints, and the merged manifest is traced. See
+L<Genesis::Env::Manifest/merge_exposure>.
+
+B<Returns:> C<'reveal'>.
+
+B<Errors:> None.
+
+B<Examples:>
+
+  $builder->vaultified_redacted->merge_exposure;   # 'reveal'
+
 =head2 redacted
 
   my $redacted = $manifest->redacted;

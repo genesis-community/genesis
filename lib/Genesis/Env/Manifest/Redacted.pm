@@ -7,6 +7,8 @@ use base 'Genesis::Env::Manifest';
 
 sub description { "Full manifest with secrets redacted for safe viewing" }
 
+sub merge_exposure {'reveal'}
+
 sub source_files {
 	my $self = shift;
 	return [

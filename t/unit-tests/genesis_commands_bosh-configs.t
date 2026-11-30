@@ -167,8 +167,13 @@ sub entry {
 # subtests exercise how the command handles each outcome rather than spruce
 # itself (which runs under a pseudo-terminal that is not always available
 # on a busy test host).
+#
+# The caller declares what the diff may expose in options ahead of the two
+# documents, and the stand-in keeps the last declaration it was handed.
+our $DIFF_DECLARED;
 sub plain_diff {
-	my ($first, $second) = @_;
+	$DIFF_DECLARED = @_ == 3 ? $_[0] : undef;
+	my ($first, $second) = @_[-2, -1];
 	return ('', 0, '') if $first->{content} eq $second->{content};
 	return ("--- $first->{label}\n+++ $second->{label}\n", 1, '');
 }
@@ -177,7 +182,7 @@ sub plain_diff {
 # makes spruce fail the way it does on YAML it cannot parse, with rc 2 and
 # its error as the output.
 sub broken_diff {
-	my ($first, $second) = @_;
+	my ($first, $second) = @_[-2, -1];
 	return ("unable to parse data from $second->{label}: yaml: line 1: did not find expected node content", 2, undef)
 		if $second->{content} =~ /BROKEN/;
 	return plain_diff(@_);
@@ -238,7 +243,7 @@ subtest '_bosh_configs_runtime_requests - follows bosh-configs.runtime and --nam
 # Status against the director
 # ---------------------------------------------------------------------------
 subtest '_bosh_configs_status - identical, different, missing, unsynthesized' => sub {
-	plan tests => 6;
+	plan tests => 7;
 	no warnings 'redefine';
 	local *Genesis::Commands::Bosh::spruce_diff = \&plain_diff;
 	my $director = make_director('parent',
@@ -249,6 +254,8 @@ subtest '_bosh_configs_status - identical, different, missing, unsynthesized' =>
 	my $same = {type => 'cloud', name => 'test-env.cf', bosh => $director, content => "azs:\n- name: z1\n"};
 	is(Genesis::Commands::Bosh::_bosh_configs_status($same), 'identical',
 		'matching content is identical');
+	is_deeply($DIFF_DECLARED, {output => 'conceal'},
+		'the diff of two configs, which can hold credentials, is declared conceal');
 
 	my $changed = {type => 'cloud', name => 'test-env.cf', bosh => $director, content => "azs:\n- name: z2\n"};
 	is(Genesis::Commands::Bosh::_bosh_configs_status($changed), 'different',
@@ -463,7 +470,7 @@ subtest 'bosh-configs logs a config change by its size, never its text' => sub {
 	my ($old, $new, $body, $said) = map {fake_secret($_)} qw(old new body said);
 	no warnings 'redefine';
 	local *Genesis::Commands::Bosh::spruce_diff = sub {
-		my ($first, $second) = @_;
+		my ($first, $second) = @_[-2, -1];
 		return ("unable to parse data from $second->{label}: yaml: $said", 2, undef)
 			if $second->{content} =~ /BROKEN/;
 		return ('', 0, '') if $first->{content} eq $second->{content};

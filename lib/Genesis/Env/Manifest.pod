@@ -213,6 +213,29 @@ source files and produce the data.
   my $data = $manifest->data();
   print $data->{name}; # prints the deployment name
 
+=head2 merge_exposure
+
+  my $exposure = $manifest->merge_exposure;
+
+Returns what the spruce merge that builds this manifest may expose in the
+trace, C<reveal> or C<conceal>, for C<Genesis::Env::ManifestProvider::merge>
+to hand to C<Genesis::run> as its C<output>. Whether a merged manifest holds
+resolved secrets is known only by its type, so the type declares it.
+
+The base class returns C<conceal>, so a type that says nothing is kept out
+of the trace. The types whose merge resolves no secret override it to
+C<reveal>: C<Redacted>, C<VaultifiedRedacted>, C<Unevaluated> and
+C<UnevaluatedEnvironment>.
+
+B<Returns:> C<'reveal'> or C<'conceal'>.
+
+B<Errors:> None.
+
+B<Examples:>
+
+  Genesis::Env::Manifest::Unredacted->merge_exposure;   # 'conceal'
+  Genesis::Env::Manifest::Redacted->merge_exposure;     # 'reveal'
+
 =head2 data
 
   my $data = $manifest->data();

@@ -389,6 +389,7 @@ sub compare_configs {
 		local $ENV{BOSH_NON_INTERACTIVE} = 1; # We do interactive outside of bosh commands
 		my $current_config = $self->bosh->get_config('runtime',$config_name);
 		my ($diff, $rc) = spruce_diff(
+			{output => 'conceal'},
 			{content => $current_config, label => 'existing'},
 			{content => $config_data,    label => 'generated'}
 		);

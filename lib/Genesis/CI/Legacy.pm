@@ -107,7 +107,7 @@ sub validate_pipeline {
 	my ($file, $top) = @_;
 
 	my @errors = ();
-	my $p = load_yaml(run({ onfailure => "Failed to evaluate pipeline $file", stderr => 0}, 'spruce', 'merge', $file));
+	my $p = load_yaml(run({ output => 'conceal', onfailure => "Failed to evaluate pipeline $file", stderr => 0}, 'spruce', 'merge', $file));
 	unless (exists $p->{pipeline}) {
 		# fatal error
 		push @errors, "Missing top-level 'pipeline:' key.";
@@ -1632,7 +1632,7 @@ EOF
 	} # }}}
 	close $OUT;
 
-	return run({ onfailure => 'Failed to merge Concourse pipeline definition', stderr => 0 },
+	return run({ output => 'conceal', onfailure => 'Failed to merge Concourse pipeline definition', stderr => 0 },
 		'spruce', 'merge', '--multi-doc', '--go-patch', '--prune', 'meta', '--prune', 'pipeline', "$dir/guts.yml", $pipeline->{file});
 }
 

@@ -2026,8 +2026,14 @@ sub _value_type {
 
 # }}}
 sub spruce_diff {
+	# What the two documents hold is the caller's to know, so the caller
+	# declares what the diff may expose, in options ahead of the two.
+	my %exposure = (@_ == 3 && ref($_[0]) eq 'HASH') ? %{shift()} : ();
 	my ($first, $second) = @_;
 	bug("spruce diff requires two files") unless @_ == 2;
+	my @unknown = grep {!/\A(?:output|on_success|on_failure)\z/} sort keys %exposure;
+	bug("spruce diff takes output, on_success and on_failure as options, and was given %s", join(', ', @unknown))
+		if @unknown;
 
 	my $scratchdir = workdir('spruce-diff');
 
@@ -2081,10 +2087,10 @@ sub spruce_diff {
 	$second = $process_arg->($second, "second");
 
 	# The diff shows values from both documents, so it is read from the
-	# pipe, in memory, and never traced: script(1) writes no typescript.
-	# Its exit code is spruce's own on both platforms, and a spruce killed
-	# by a signal ends with a code above 1, which is a failure to compare.
-	my ($out, $rc, $err) = run({stderr => 0, exact => 1}, pty_command("spruce", "diff", $first, $second));
+	# pipe, in memory: script(1) writes no typescript.  Its exit code is
+	# spruce's own on both platforms, and a spruce killed by a signal ends
+	# with a code above 1, which is a failure to compare.
+	my ($out, $rc, $err) = run({%exposure, stderr => 0, exact => 1}, pty_command("spruce", "diff", $first, $second));
 	$out //= '';
 	$out =~ s/\A\^D\x08*//; # macOS script(1) echoes the EOF it sends when stdin is not a terminal
 
@@ -2332,7 +2338,7 @@ sub load_yaml_file {
 	my ($file) = @_;
 	# Manifests and vault data pass through here, so the converted copy
 	# stays out of the trace.
-	my ($out, $rc, $err) = run({ stderr => 0 }, 'spruce json < "$1"', $file);
+	my ($out, $rc, $err) = run({ output => 'conceal', stderr => 0 }, 'spruce json < "$1"', $file);
 	my $json = load_json($out) if $rc == 0;
 	return (wantarray) ? ($json,$rc,$err) : $json;
 }
@@ -2358,7 +2364,18 @@ sub save_to_yaml_file {
 	my $i=1; while (-f "$file.$i.json") {$i++};
 	my $tmpfile = "$file.$i.json";
 	save_to_json_file($data,$tmpfile);
-	run('spruce merge --skip-eval "$1" | perl -e \'my $c=do{local $/;<STDIN>};$c=~s/\s*\z/\n/ms;print $c\' > $2; rm "$1"', $tmpfile, $file);
+	# The YAML goes to the file, so a success prints nothing, and a failure
+	# can quote the data.  The conversion copy is removed either way.
+	my ($out, $rc) = run(
+		{on_success => 'reveal', on_failure => 'conceal'},
+		'set -o pipefail; '.
+		'spruce merge --skip-eval "$1" | perl -e \'my $c=do{local $/;<STDIN>};$c=~s/\s*\z/\n/ms;print $c\' > "$2"; '.
+		'rc=$?; rm "$1"; exit $rc',
+		$tmpfile, $file
+	);
+	bail(failure_detail('conceal', $out),
+		"Could not write YAML to %s: the conversion exited %d (%s)", $file, $rc, failure_kind($out)
+	) if $rc;
 
 	# Fix orphaned ')) on new lines - join them with previous line
 	my $content = slurp($file);
@@ -2386,7 +2403,7 @@ sub to_yaml {
 	mkfile_or_fail($tmp, 0644, $json);
 	# As in load_yaml_file, the converted copy stays out of the trace.
 	# A parse error can quote the data, so only a summary of it is shown.
-	my ($out,$rc,$err) = run({ stderr => 0 }, qw/spruce merge --skip-eval/, $tmp);
+	my ($out,$rc,$err) = run({ output => 'conceal', stderr => 0 }, qw/spruce merge --skip-eval/, $tmp);
 	bail("Error converting data to YAML: spruce exited %d (%s)", $rc, failure_summary($err)) if $rc;
 	return $out if $out;
 }

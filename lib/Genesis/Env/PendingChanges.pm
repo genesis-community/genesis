@@ -561,7 +561,7 @@ sub _config_diff {
 # runs under leaves a ^D in the output of an identical pair on macOS.
 sub _spruce {
 	my ($old, $new) = @_;
-	my ($out, $rc, $err) = spruce_diff($old, $new);
+	my ($out, $rc, $err) = spruce_diff({output => 'conceal'}, $old, $new);
 	bail("Could not diff %s and %s: %s", $old->{label}, $new->{label}, $err // $out) if $rc > 1;
 	return '' unless $rc;
 	return ($out // '') =~ s/\^D[\x08]*//gr =~ s/\A\s+|\s+\z//gr;

@@ -32,6 +32,7 @@ package FakeManifest {
 	sub data { $_[0]{data} }
 	sub redacted { $_[0] }
 	sub notify { }
+	sub merge_exposure { $_[0]{exposure} // 'conceal' }
 }
 
 package FakeEnv {
@@ -69,6 +70,53 @@ subtest 'a spruce merge keeps its environment and output out of the trace' => su
 	like($log, qr/GENESIS_ENVIRONMENT: fake-env/, 'an allowlisted value is still shown');
 };
 
+subtest 'a merge is traced as its manifest type declares' => sub {
+	my $marker = fake_secret('redacted-manifest-marker');
+	put_file("$dir/shown.yml", 0644, "---\nproperties:\n  name: $marker\n");
+	for my $case (['reveal', 'full'], ['reveal', 'adaptive'], ['conceal', 'full'], ['conceal', 'adaptive']) {
+		my ($exposure, $eval) = @$case;
+		my $manifest = FakeManifest->new(file => "$dir/shown-merged.yml", exposure => $exposure);
+		my $log = capture_trace { $provider->merge($manifest, ["$dir/shown.yml"], {eval => $eval}, {}) };
+		if ($exposure eq 'reveal') {
+			like($log, qr/\Q$marker\E/, "a type that reveals has its $eval merge in the trace");
+		} else {
+			unlike($log, qr/\Q$marker\E/, "a type that conceals keeps its $eval merge out of the trace");
+			like($log, qr/\[\d+b of concealed output\]/, "and the trace keeps the size of the $eval merge");
+		}
+	}
+};
+
+subtest 'each manifest type declares what its merge may expose' => sub {
+	my %declared = (
+		Redacted => 'reveal', VaultifiedRedacted => 'reveal',
+		Unevaluated => 'reveal', UnevaluatedEnvironment => 'reveal',
+		Unredacted => 'conceal', Entombed => 'conceal', EntombedSelf => 'conceal',
+		Vaultified => 'conceal', VaultifiedEntombed => 'conceal',
+		VaultlessEnvironment => 'conceal', Partial => 'conceal', PartialEnvironment => 'conceal',
+	);
+	for my $type (sort keys %declared) {
+		my $class = "Genesis::Env::Manifest::$type";
+		eval "require $class; 1" or die $@;
+		is($class->merge_exposure, $declared{$type}, "$type declares $declared{$type}");
+	}
+};
+
+subtest 'save_to_yaml_file refuses when the file could not be written' => sub {
+	my $value = fake_secret('unwritten-yaml');
+	# A directory stands where the file is to go, so the shell cannot open it.
+	mkdir "$dir/taken.yml";
+	my $err;
+	capture_trace {
+		eval { Genesis::save_to_yaml_file({password => $value}, "$dir/taken.yml"); 1 } or $err = $@;
+	};
+	like($err // '', qr/Could not write YAML to \Q$dir\E\/taken\.yml: the conversion exited \d+/, 'the failure names the file');
+	unlike($err // '', qr/\Q$value\E/, 'and quotes none of the data');
+	ok(!-e "$dir/taken.yml.1.json", 'the conversion copy is not left behind');
+
+	Genesis::save_to_yaml_file({name => 'kept'}, "$dir/saved.yml");
+	is(Genesis::load_yaml_file("$dir/saved.yml")->{name}, 'kept', 'a file that can be written still is');
+};
+
 for my $case (
 	['load_yaml',      sub { Genesis::load_yaml("---\npassword: $_[0]\n")->{password} }],
 	['load_yaml_file', sub { put_file("$dir/load.yml", 0644, "password: $_[0]\n"); Genesis::load_yaml_file("$dir/load.yml")->{password} }],
@@ -99,14 +147,15 @@ subtest 'an adaptive merge keeps its output out of the trace' => sub {
 	my $password = fake_secret('adaptive-password');
 	put_file("$dir/adaptive.yml", 0644, "---\nproperties:\n  password: $password\n");
 	my ($log, $out);
-	$log = capture_trace { $out = $provider->_adaptive_merge({}, "$dir/adaptive.yml") };
+	$log = capture_trace { $out = $provider->_adaptive_merge({output => 'conceal'}, "$dir/adaptive.yml") };
 	like($out, qr/\Q$password\E/, 'the caller still gets the merged manifest');
 	unlike($log, qr/\Q$password\E/, 'the merged manifest is absent from the trace');
 };
 
-subtest 'spruce_diff keeps both manifests out of the trace' => sub {
+subtest 'spruce_diff traces the diff as its caller declares' => sub {
 	my $old = fake_secret('diff-old');
 	my $new = fake_secret('diff-new');
+	my $shown = fake_secret('diff-shown');
 	# A script(1) that also prints the transcript as plain text, as
 	# util-linux script does, so the output is not skipped as binary.
 	mkdir "$dir/bin";
@@ -124,12 +173,30 @@ SH
 		# An added entry: spruce marks a changed value with a non-ASCII
 		# character, which run() skips as binary, and that hides the leak.
 		($out) = Genesis::spruce_diff(
+			{output => 'conceal'},
 			{object => {name => 'x', password => $old}},
 			{object => {name => 'x', password => $old, new_password => $new}},
 		);
 	};
 	like($out, qr/\Q$new\E/, 'the caller still gets the diff');
-	unlike($log, qr/\Q$old\E|\Q$new\E/, 'neither value is in the trace');
+	unlike($log, qr/\Q$old\E|\Q$new\E/, 'a concealed diff leaves neither value in the trace');
+
+	$log = capture_trace {
+		($out) = Genesis::spruce_diff(
+			{output => 'reveal'},
+			{object => {name => 'x'}},
+			{object => {name => 'x', added => $shown}},
+		);
+	};
+	like($out, qr/\Q$shown\E/, 'the caller gets a revealed diff too');
+	like($log, qr/\Q$shown\E/, 'and a revealed diff is in the trace');
+
+	my $err;
+	capture_trace {
+		eval { Genesis::spruce_diff({stderr => 0}, {object => {a => 1}}, {object => {a => 2}}); 1 } or $err = $@;
+	};
+	like($err // '', qr/spruce diff takes output, on_success and on_failure as options, and was given stderr/,
+		'an option that is not a declaration is refused');
 };
 
 subtest 'the BOSH variables file is traced by key only' => sub {

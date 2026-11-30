@@ -224,19 +224,23 @@ sub merge {
 
 	pushd $self->env->path;
 
+	# Whether the merged manifest holds resolved secrets is its type's to
+	# know, so the type declares what the merge may expose.
+	my $exposure = $manifest->merge_exposure;
+
 	if ($options{eval} eq 'adaptive') {
 		# TODO - pass in options to adaptive merge
-		($out, $warnings) = $self->_adaptive_merge({env => $env_vars}, @$sources);
+		($out, $warnings) = $self->_adaptive_merge({env => $env_vars, output => $exposure}, @$sources);
 	} else {
 		my $descriptor = sprintf(
 			"%s manifest for %s/%s environment",
 			$manifest->type, $self->env->name, $self->env->type
 		);
-		# The merged manifest can be unredacted, and spruce's errors can quote
-		# a resolved value, so neither stream reaches the trace, and a failure
-		# reports the exit status, the known kinds of failure, and the paths
-		# spruce named.
+		# spruce's errors can quote a resolved value, so a failure reports
+		# the exit status, the known kinds of failure, and the paths spruce
+		# named.
 		($out,my $rc, my $err) = run({
+				output => $exposure,
 				stderr => 0,
 				env => $env_vars
 			},
@@ -339,8 +343,9 @@ sub get_subset {
 		} else {
 			bug("Invalid subset operator '$operator'")
 		}
-		# The source can be an evaluated manifest, so neither stream is shown.
-		my ($out, $rc, $err) = run({stderr => 0}, @cmd);
+		# The subset goes to a file, so a success prints nothing; the source
+		# can be an evaluated manifest, which a failure can quote.
+		my ($out, $rc, $err) = run({on_success => 'reveal', on_failure => 'conceal', stderr => 0}, @cmd);
 		popd;
 
 		bail (
@@ -469,7 +474,7 @@ sub vault_paths {
 	# like success and the caller tries to JSON-decode vaultinfo's
 	# plain-text error output.  `set -o pipefail` makes $rc reflect
 	# vaultinfo's real exit status.
-	my ($out, $rc) = run({stderr => "&1", env => {%run_env}},
+	my ($out, $rc) = run({output => 'reveal', stderr => "&1", env => {%run_env}},
 		'set -o pipefail; spruce vaultinfo "$1" | spruce json', $file
 	);
 	my $json;
@@ -486,7 +491,7 @@ sub vault_paths {
 		# grab/concat) intact.
 		my $working_file = $file;
 		for (1..10) {
-			my ($verr, $vrc) = run({stderr => "&1", env => {%run_env}},
+			my ($verr, $vrc) = run({output => 'reveal', stderr => "&1", env => {%run_env}},
 				'spruce vaultinfo "$1"', $working_file
 			);
 			last unless $vrc;
@@ -498,14 +503,14 @@ sub vault_paths {
 				ext      => '.yml',
 				template => 'vaultinfo-pruned-XXXXXXXX',
 			);
-			my (undef, $prc) = run({stderr => "&1", env => {%run_env}},
+			my (undef, $prc) = run({output => 'reveal', stderr => "&1", env => {%run_env}},
 				'fin="$1";fout="$2"; shift 2; spruce merge --skip-eval "$@" "$fin" > "$fout"',
 				$working_file, $pruned_file, map {('--prune', $_)} @unresolvable
 			);
 			last if $prc;
 			$working_file = $pruned_file;
 
-			($out, $rc) = run({stderr => "&1", env => {%run_env}},
+			($out, $rc) = run({output => 'reveal', stderr => "&1", env => {%run_env}},
 				'set -o pipefail; spruce vaultinfo "$1" | spruce json', $working_file
 			);
 			$json = eval {read_json_from($out)} if $rc == 0;
@@ -527,6 +532,7 @@ sub vault_paths {
 		);
 		mkfile_or_fail($sanitized_file, 0644, $sanitized);
 		$json = read_json_from(run({
+				output => 'reveal',
 				onfailure => "Unable to determine vault paths from ".$self->env->name." manifest",
 				stderr => "&1",
 				env => {%run_env}
@@ -582,9 +588,8 @@ sub _adaptive_merge {
 	my %opts = ref($_[0]) eq 'HASH' ? %{shift()} : ();
 	my @files = (@_);
 
-	# The merged and unevaluated manifests stay out of the trace.
-	# The merged and unevaluated manifests, and spruce's errors, which can
-	# quote a resolved value, all stay out of the trace.
+	# What the merged manifest and spruce's errors may expose comes with the
+	# options, from the caller that knows what is being merged.
 	my ($out,$rc,$err) = run({stderr=>0, %opts}, 'spruce merge --multi-doc --go-patch "$@"', @files);
 	# What spruce printed alongside a successful merge is not handed on.
 	return (wantarray ? ($out, undef) : $out) unless $rc;
@@ -604,8 +609,10 @@ sub _adaptive_merge {
 		$contents .= "---\n" unless substr($content,0,3) eq "---";
 		$contents .= $content;
 	}
+	# Nothing is resolved in a merge that skips evaluation, so this one is
+	# revealed whatever the caller declared for the evaluated merge.
 	my ($uneval_json, $uneval_rc, $uneval_err) = run(
-		{ stderr => 0, %opts },
+		{ %opts, stderr => 0, on_success => 'reveal', on_failure => 'reveal' },
 		'set -o pipefail; spruce merge --multi-doc --go-patch --skip-eval "$@" | spruce json', @files
 	);
 	bail(

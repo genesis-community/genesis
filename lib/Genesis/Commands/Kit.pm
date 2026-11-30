@@ -842,7 +842,7 @@ sub compare_kits {
 # spec changes.
 sub _diff_job_specs {
 	my ($removed, $added) = @_;
-	my ($diff, $rc) = spruce_diff($removed, $added);
+	my ($diff, $rc) = spruce_diff({output => 'reveal'}, $removed, $added);
 	return ('error', $diff || "spruce diff exited $rc with no output") if $rc > 1;
 	return ('unchanged', '') unless $rc;
 	return ('changed', $diff);
@@ -856,11 +856,13 @@ sub _get_kit_releases {
 	} lines(run('grep', '-rl', '^releases', $kit_path));
 	my @src_spruce_blocks = map {
 		my ($out, $rc, $err) = run(
+			{output => 'reveal'},
 			'spruce', 'merge', '--skip-eval', '-m', '--go-patch', '--cherry-pick', 'releases', $_
 		);
 		if ($rc == 0 && $out =~ /\(\( concat/) {
 			# Need to spruce merge the releases block
 			$out = run(
+				{output => 'reveal'},
 				'spruce', 'merge',  $out
 			);
 		}

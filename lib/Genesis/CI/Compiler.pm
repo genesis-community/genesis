@@ -361,7 +361,7 @@ sub _apply_provider_overrides {
 		# Nothing emitted or written as an override carries such a key
 		# today, so this is latent, and a document that did carry one
 		# would come out of here with the key renamed.
-		my ($merged_yaml, $rc) = run('spruce', 'merge', $base_path, $override);
+		my ($merged_yaml, $rc) = run({output => 'conceal'}, 'spruce', 'merge', $base_path, $override);
 		# This refusal is one a caller can act on.  The override is the
 		# operator's file, so a merge it cannot survive is a configuration
 		# problem rather than the system one a bare 1 would report.

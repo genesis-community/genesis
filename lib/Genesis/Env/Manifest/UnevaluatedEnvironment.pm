@@ -7,6 +7,8 @@ use base 'Genesis::Env::Manifest';
 
 sub description { "Raw merged environment files only (no kit components) - spruce operators still in place" }
 
+sub merge_exposure {'reveal'}
+
 sub source_files {
 	my $self = shift;
 	return [

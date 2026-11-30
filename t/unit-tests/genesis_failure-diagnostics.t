@@ -26,9 +26,14 @@ use Genesis::Env;
 my $dir = tempdir(CLEANUP => 1);
 mkdir "$dir/bin";
 mkdir "$dir/work";
+# A spruce merge that skips evaluation resolves nothing, so it has no value
+# to quote and its output is revealed; the fake fails there without a
+# marker, and so does the `spruce json` that merge is piped into.
 for my $name (qw/spruce credhub bosh safe/) {
 	put_file("$dir/bin/$name", 0755, <<"EOS");
 #!/bin/bash
+case " \$* " in *' --skip-eval '*) echo 'stderr: permission denied' >&2; exit 2;; esac
+[[ \$1 == json && -p /dev/stdin ]] && { echo 'stderr: permission denied' >&2; exit 2; }
 printf 'stdout: \$.properties.password: %s\\n' "\$FAKE_OUT"
 printf 'stderr: permission denied for %s\\n' "\$FAKE_ERR" >&2
 exit 2
@@ -42,6 +47,8 @@ package FakeManifest {
 	sub _generate_file_name { $_[0]{file} }
 	sub file { $_[0]{file} }
 	sub notify { }
+	# An unredacted manifest holds resolved secrets, so its type conceals.
+	sub merge_exposure { 'conceal' }
 }
 package FakeEnv {
 	sub new { my ($c, %o) = @_; bless {%o}, $c }
@@ -108,7 +115,7 @@ fails_privately('full merge', sub {
 });
 
 fails_privately('adaptive merge', sub {
-	$provider->_adaptive_merge({}, "$dir/source.yml");
+	$provider->_adaptive_merge({output => 'conceal'}, "$dir/source.yml");
 });
 
 my $credhub = bless({

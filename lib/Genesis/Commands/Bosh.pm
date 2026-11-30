@@ -908,6 +908,7 @@ sub _bosh_configs_status {
 
 	my $uploaded = $bosh->get_config($config->{type}, $config->{name});
 	my ($diff, $rc) = spruce_diff(
+		{output => 'conceal'},
 		{content => $uploaded,          label => 'uploaded'},
 		{content => $config->{content}, label => 'synthesized'}
 	);

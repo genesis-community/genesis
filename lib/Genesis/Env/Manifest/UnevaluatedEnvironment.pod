@@ -45,6 +45,22 @@ B<Returns:> The string C<"Raw merged environment files only (no kit components) 
   print $manifest->description();
   # prints 'Raw merged environment files only (no kit components) - spruce operators still in place'
 
+=head2 merge_exposure
+
+  my $exposure = $manifest->merge_exposure;
+
+Returns C<reveal>: the merge skips evaluation, so every operator is left in
+place and no secret is resolved, and the merged environment files are
+traced. See L<Genesis::Env::Manifest/merge_exposure>.
+
+B<Returns:> C<'reveal'>.
+
+B<Errors:> None.
+
+B<Examples:>
+
+  Genesis::Env::Manifest::UnevaluatedEnvironment->new($builder)->merge_exposure;   # 'reveal'
+
 =head2 source_files
 
   my $files = $manifest->source_files();

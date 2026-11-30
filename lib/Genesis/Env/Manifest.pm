@@ -54,6 +54,8 @@ sub redacted {
 
 sub manifest_lookup_target {$_[0]}
 
+sub merge_exposure {'conceal'}
+
 sub data {
 	return $_[0]->_memoize('data', sub {
 		my $self = shift;

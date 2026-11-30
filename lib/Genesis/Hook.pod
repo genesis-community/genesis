@@ -850,6 +850,11 @@ terminates on non-zero exit.
 An optional C<\%run_opts> hash reference may be passed as the first argument
 to control the underlying C<run> call.
 
+A merge a kit asks for can resolve secrets, so its output and what spruce
+says when it fails are concealed from the trace. A hook that merges files
+holding none can declare that in C<\%run_opts>, with C<< output =>
+'reveal' >> or C<on_success> and C<on_failure>, as for C<Genesis::run>.
+
 B<Parameters:>
 
 =over 4
