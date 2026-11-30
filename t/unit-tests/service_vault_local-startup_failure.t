@@ -24,17 +24,28 @@ mkdir "$dir/bin";
 put_file("$dir/bin/safe", 0755, <<'EOS');
 #!/bin/bash
 printf 'Initial Root Token: %s\n' "$FAKE_SAID"
+touch "$FAKE_SAID_IT"
 exit 1
 EOS
 
 subtest 'a vault that does not start is reported without what safe wrote' => sub {
 	my $said = fake_secret('local-vault');
 	local $ENV{FAKE_SAID} = $said;
+	local $ENV{FAKE_SAID_IT} = "$dir/said-it";
 	local $ENV{PATH} = "$dir/bin:$ENV{PATH}";
 	no warnings qw/redefine once/;
-	# No safe process is ever found.  The second look comes after the start,
-	# and gives the stand-in a moment to write its output.
-	local *Service::Vault::Local::_get_safe_process = sub { select(undef, undef, undef, 0.3); undef };
+	# No safe process is ever found.  The stand-in runs in the background,
+	# so the second look, which comes after the start, waits until it has
+	# written its output; a fixed pause was too short on a loaded host.
+	my $looks = 0;
+	local *Service::Vault::Local::_get_safe_process = sub {
+		return undef unless $looks++;
+		for (1..100) {
+			last if -e "$dir/said-it";
+			select(undef, undef, undef, 0.1);
+		}
+		return undef;
+	};
 	local *Service::Vault::Local::_lock_local_vault_startup = sub { undef };
 	local *Service::Vault::Local::_find_free_port = sub { 8201 };
 	local *Service::Vault::default = sub { undef };
