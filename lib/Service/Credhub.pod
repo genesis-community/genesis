@@ -169,8 +169,8 @@ The following exodus keys are required:
 
 =back
 
-The optional exodus key C<ca_cert>, when present, is prepended to
-C<credhub_ca_cert> to form the full CA certificate chain.
+The optional exodus key C<ca_cert>, when present, is put ahead of
+C<credhub_ca_cert> to form the full CA certificate chain, by L</ca_bundle>.
 
 The base path is taken from the exodus key C<credhub_base> when present,
 then C<$opts{base}>, then C<"/"> as a default.
@@ -238,6 +238,56 @@ B<Examples:>
     return_on_error => 1,
   );
   # Returns: a Service::Credhub object, or undef if exodus data is missing
+
+=head2 ca_bundle
+
+  my $pem = Service::Credhub::ca_bundle(@parts);
+
+Joins PEM certificates, or chains of them, into the one bundle handed to the
+C<credhub> CLI as C<CREDHUB_CA_CERT>. It is a plain function, not a method,
+and is what L</from_bosh> and C<Genesis::Env::credhub_connection_env> both
+build their bundle with.
+
+Each part is given exactly one final newline before the next is put after
+it, and blank and whitespace-only lines are left out of the result. No other
+line is altered.
+
+A part that does not end in a newline is why this exists. Joined as it
+stands, its last line and the next part's first share a line:
+
+  -----END CERTIFICATE----------BEGIN CERTIFICATE-----
+
+The CLI reads past that without a word, takes neither certificate around
+it, and then refuses the server as signed by an unknown authority. A
+certificate stored by a tool ends in a newline; one edited by hand, to add
+a chain to it, may not.
+
+B<Parameters:>
+
+=over 4
+
+=item @parts
+
+PEM text, in the order it is to appear. A part that is undefined, empty or
+all whitespace is skipped.
+
+=back
+
+B<Returns:> The bundle as one string, ending in a newline, or an empty
+string where no part holds anything.
+
+B<Errors:> None. The parts are not checked for being certificates.
+
+B<Limitations:> Two certificates already on one line inside a single part
+are not pulled apart.
+
+B<Examples:>
+
+  my $pem = Service::Credhub::ca_bundle($exodus->{ca_cert}, $exodus->{credhub_ca_cert});
+  # Returns: the director's CA, a newline, then CredHub's CA
+
+  my $pem = Service::Credhub::ca_bundle(undef, $exodus->{credhub_ca_cert});
+  # Returns: CredHub's CA alone
 
 =head1 METHODS
 

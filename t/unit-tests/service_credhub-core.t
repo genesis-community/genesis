@@ -441,8 +441,10 @@ subtest 'Phase 2: from_bosh() factory' => sub {
 		);
 
 		my $ch = Service::Credhub->from_bosh($mock_bosh);
-		is($ch->{ca_cert}, 'BOSH-CA-PEMCREDHUB-CA-PEM',
-			'ca_cert is ca_cert + credhub_ca_cert concatenated');
+		# Parts with no final newline once shared a line, which the credhub
+		# CLI cannot read.  service_credhub-ca_bundle.t has the rest.
+		is($ch->{ca_cert}, "BOSH-CA-PEM\nCREDHUB-CA-PEM\n",
+			'ca_cert is ca_cert then credhub_ca_cert, each on lines of its own');
 	};
 
 	subtest 'exodus_path override via opts' => sub {

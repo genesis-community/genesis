@@ -66,8 +66,16 @@ sub from_bosh {
 		$exodus->{credhub_url},
 		$exodus->{credhub_username},
 		$exodus->{credhub_password},
-		$exodus->{ca_cert}.$exodus->{credhub_ca_cert}
+		ca_bundle($exodus->{ca_cert}, $exodus->{credhub_ca_cert})
 	);
+}
+# }}}
+# ca_bundle - join CA certificates into one bundle the credhub CLI reads whole {{{
+sub ca_bundle {
+	# A part with no final newline would put its last line and the next
+	# part's first on one line, and the CLI takes neither certificate.
+	my $bundle = join('', map {s/\s*\z/\n/r} grep {defined($_) && /\S/} @_);
+	return $bundle =~ s/^[ \t\r]*\n//mgr;
 }
 # }}}
 # }}}

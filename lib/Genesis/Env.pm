@@ -3385,7 +3385,9 @@ sub credhub_connection_env {
 		$env{CREDHUB_SERVER} = $credhub_info->{credhub_url}||"";
 		$env{CREDHUB_CLIENT} = $credhub_info->{credhub_username}||"";
 		$env{CREDHUB_SECRET} = $credhub_info->{credhub_password}||"";
-		$env{CREDHUB_CA_CERT} = sprintf("%s%s",$credhub_info->{ca_cert}||"",$credhub_info->{credhub_ca_cert}||"");
+		require Service::Credhub;
+		$env{CREDHUB_CA_CERT} = Service::Credhub::ca_bundle(
+			$credhub_info->{ca_cert}, $credhub_info->{credhub_ca_cert});
 	}
 
 	return %env;
