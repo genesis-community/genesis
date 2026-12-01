@@ -26,7 +26,7 @@ A **pre-deploy** command changes what will be delivered, so it belongs on contro
 
 `genesis propagate` declares the same class and is excused the check, because it goes to control of its own accord inside its own session and leaves you on the branch you started on. It takes no argument and you can run it from anywhere.
 
-A **deployed-state** command reports on or acts on what was deployed, so it runs against a deployment branch and Genesis puts you back where you started when it finishes. The help listing marks it `[env branch]`. The commands in this class are `genesis <env> deploy`, `genesis <env> bosh`, and `genesis <env> info`.
+A **deployed-state** command reports on or acts on what was deployed, so it runs against a deployment branch and Genesis puts you back where you started when it finishes. The help listing marks it `[env branch]`. The commands in this class are `genesis <env> deploy`, `genesis <env> pending-changes`, `genesis <env> bosh`, and `genesis <env> info`.
 
 The class is declared once, at the command's registration, and the same declaration drives both the refusal and the help marker, so the listing and the refusal cannot disagree about what a command expects.
 

@@ -27,6 +27,7 @@ These are written to be printed or handed to an operations team. Each is an HTML
 | [Pipeline Migration: v2 to v3](operations/pipeline-v2-to-v3-migration.html) ([PDF](operations/pipeline-v2-to-v3-migration.pdf)) | The cutover from a `ci.yml` pipeline, key by key and secret by secret |
 | [Pipeline Accounts and Permissions](operations/pipeline-accounts-and-permissions.html) ([PDF](operations/pipeline-accounts-and-permissions.pdf)) | The identities a pipeline acts as, where their credentials are stored, and what each must be allowed to do |
 | [New Pipeline: Expected First Runs](operations/pipeline-first-runs.html) ([PDF](operations/pipeline-first-runs.pdf)) | What a newly applied pipeline does on its first runs, and which refusals are expected |
+| [Pipeline Branches and Commands](operations/pipeline-branches-and-commands.html) ([PDF](operations/pipeline-branches-and-commands.pdf)) | Which branch each command works on, which Genesis runs it, and the options that change either for one run or switch the pipeline off for it, with diagrams |
 
 ## For Developers
 

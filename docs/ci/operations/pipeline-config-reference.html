@@ -8,7 +8,7 @@
     size: letter landscape;
     margin: 0.4in 0.4in 0.55in 0.4in;
     @bottom-left {
-      content: "Genesis v3 pipeline configuration reference \00B7  3.2.0 pipeline build 3d2fcd89 \00B7  2026-11-13";
+      content: "Genesis v3 pipeline configuration reference \00B7  3.2.0 pipeline build 026628a3 \00B7  2026-11-30";
       font: 7pt "Helvetica Neue", Helvetica, Arial, sans-serif;
       color: #555;
     }
@@ -82,7 +82,7 @@
 
 <h1>Genesis v3 pipeline configuration reference</h1>
 <p class="meta">Operators' reference sheet for the repository-level and environment-level pipeline keys.
-Describes Genesis 3.2.0 pipeline build <code>3d2fcd89</code>. Dated 2026-11-13.
+Describes Genesis 3.2.0 pipeline build <code>026628a3</code>. Dated 2026-11-30.
 Every key, default and allowed value is taken from the schema and validation code of that build.</p>
 
 <h2>How to set the keys</h2>
@@ -102,7 +102,7 @@ Every key, default and allowed value is taken from the schema and validation cod
   <li>The block is read merged through the environment's file hierarchy, so a key in a shared file is inherited by every environment beneath it, and the nearer file wins.</li>
   <li><strong>The pipeline's shape is read from <code>control</code>.</strong> The <code>pipeline</code> section and every environment's keys take effect from the control branch, committed and pushed. <code>genesis pipeline-apply</code> runs from <code>control</code>, in step with the remote. The previews (<code>genesis pipeline-describe</code>, <code>genesis pipeline-graph</code>, <code>genesis pipeline-apply --dry-run</code>) read the working tree.</li>
   <li><code>pipeline.source_control.repository</code>, <code>uri</code> and <code>control_branch</code> are read from the working tree's own <code>.genesis/config</code>, because they say where control is.</li>
-  <li>Validation runs at configuration load, for every command. The checks beyond the schema run only when <code>pipeline.enabled</code> is true. A key the schema does not declare is refused by name.</li>
+  <li>Validation runs at configuration load, for every command. The checks beyond the schema run only when <code>pipeline.enabled</code> is true. A key the schema does not declare is refused by name. A deployment branch's own <code>.genesis/config</code> is judged by the Genesis embedded on that branch, not by the one you call.</li>
 </ul>
 </div>
 </div>
@@ -128,7 +128,7 @@ genesis config --set pipeline.enabled true</pre>
 <tr><td><code>pipeline.unredacted</code></td><td>boolean</td><td><code>false</code></td><td>true, false</td><td>No</td><td>Whether the pipeline's deploys print their manifest diffs unredacted. Reaches the deploy as <code>CI_NO_REDACT</code>.</td></tr>
 
 <tr class="g"><td colspan="6"><strong><code>pipeline.provider</code></strong>:the automation that owns the pipeline. The keys allowed depend on <code>type</code>; a key the chosen type does not declare is refused as unknown.</td></tr>
-<tr><td><code>pipeline.provider.type</code></td><td>enum</td><td><code>manual</code></td><td><code>manual</code>, <code>concourse</code></td><td>No</td><td>Selects the provider. <code>manual</code> sets no pipeline and declares no other provider key.</td></tr>
+<tr><td><code>pipeline.provider.type</code></td><td>enum</td><td><code>manual</code></td><td><code>manual</code>, <code>concourse</code>, <code>github-actions</code></td><td>No</td><td>Selects the provider. <code>manual</code> sets no pipeline and declares no other provider key. <code>github-actions</code> is accepted by the schema and cannot yet compile a pipeline; its one key is <code>pipeline.provider.output_layout</code> (<code>single</code> or <code>multiple</code>, default <code>single</code>).</td></tr>
 
 <tr class="g"><td colspan="6"><strong><code>pipeline.provider</code> with <code>type: concourse</code></strong></td></tr>
 <tr><td><code>pipeline.provider.url</code></td><td>string</td><td>&ndash;</td><td>must begin <code>http://</code> or <code>https://</code></td><td>When enabled</td><td>Concourse API URL, used by fly login.</td></tr>
@@ -162,9 +162,9 @@ genesis config --set pipeline.enabled true</pre>
 <tr><td><code>pipeline.source_control.auth</code></td><td>credential block</td><td>&ndash;</td><td>see the keys below</td><td>If automated</td><td>The clone credential, as a type and its vault paths.</td></tr>
 <tr><td><code>pipeline.source_control.auth.type</code></td><td>enum</td><td>&ndash;</td><td><code>ssh</code>, <code>https</code></td><td>Yes</td><td>The kind of credential. <code>ssh</code> takes <code>private_key</code>; <code>https</code> takes <code>username</code> and <code>password</code>.</td></tr>
 <tr><td><code>pipeline.source_control.auth.path</code></td><td>string</td><td>&ndash;</td><td>a secret path, with no <code>:key</code></td><td>Yes, or give each component</td><td>The secret holding every component under its own name. Keys expected in it: <code>private_key</code> for <code>ssh</code>; <code>username</code> and <code>password</code> for <code>https</code>.</td></tr>
-<tr><td><code>pipeline.source_control.auth.private_key</code></td><td>string</td><td><code>&lt;path&gt;:private_key</code></td><td><code>&lt;path&gt;:&lt;key&gt;</code> only</td><td>No</td><td><code>ssh</code> only. Where the private key is held, in place of <code>path</code>'s.</td></tr>
-<tr><td><code>pipeline.source_control.auth.username</code><br><code>pipeline.source_control.auth.password</code></td><td>string</td><td><code>&lt;path&gt;:username</code>, <code>&lt;path&gt;:password</code></td><td><code>&lt;path&gt;:&lt;key&gt;</code> only</td><td>No</td><td><code>https</code> only. Where each is held, in place of <code>path</code>'s.</td></tr>
-<tr><td><code>pipeline.source_control.api_token</code></td><td>string</td><td>&ndash;</td><td><code>&lt;path&gt;:&lt;key&gt;</code> only</td><td>No (see right)</td><td>Reference to the GitHub token propagate opens pull requests with; the key is whichever one the reference names. The compile is refused where an environment sets <code>require_pr</code>, the clone credential is <code>ssh</code>, and this key is unset; with <code>https</code> the clone password serves. <code>genesis pipeline-apply</code> uses the same token for the branch rulesets and the push hook, and <code>genesis propagate</code> and <code>genesis pipeline-status</code> run by hand use it to read pull requests, in preference to a <code>GITHUB_AUTH_TOKEN</code> in the operator's shell, which serves only where this gives none.</td></tr>
+<tr><td><code>pipeline.source_control.auth.private_key</code></td><td>string</td><td><code>&lt;path&gt;:private_key</code></td><td><code>&lt;path&gt;:&lt;key&gt;</code> or <code>((path.key))</code></td><td>No</td><td><code>ssh</code> only. Where the private key is held, in place of <code>path</code>'s.</td></tr>
+<tr><td><code>pipeline.source_control.auth.username</code><br><code>pipeline.source_control.auth.password</code></td><td>string</td><td><code>&lt;path&gt;:username</code>, <code>&lt;path&gt;:password</code></td><td><code>&lt;path&gt;:&lt;key&gt;</code> or <code>((path.key))</code></td><td>No</td><td><code>https</code> only. Where each is held, in place of <code>path</code>'s.</td></tr>
+<tr><td><code>pipeline.source_control.api_token</code></td><td>string</td><td>&ndash;</td><td><code>&lt;path&gt;:&lt;key&gt;</code> or <code>((path.key))</code></td><td>No (see right)</td><td>Reference to the GitHub token propagate opens pull requests with; the key is whichever one the reference names. The compile is refused where an environment sets <code>require_pr</code>, the clone credential is <code>ssh</code>, and this key is unset; with <code>https</code> the clone password serves. <code>genesis pipeline-apply</code>, and <code>genesis propagate</code> and <code>genesis pipeline-status</code> run by hand, act on GitHub with the same token, in preference to a <code>GITHUB_AUTH_TOKEN</code> in the operator's shell, which serves only where this gives none. One exception: where the apply has both tokens and they differ, the shell's token sets the branch rulesets and the push hook if it has admin on the repository and this one has not.</td></tr>
 <tr><td><code>pipeline.source_control.identity</code></td><td>block</td><td>&ndash;</td><td>see the keys below</td><td>No</td><td>The name and email a pipeline task commits under.</td></tr>
 <tr><td><code>pipeline.source_control.identity.name</code><br><code>pipeline.source_control.identity.email</code></td><td>string</td><td><code>Concourse Bot</code><br><code>concourse@pipeline</code></td><td>any string</td><td>No</td><td>Committer name and committer email. Each defaults on its own, to what a v2 pipeline committed as.</td></tr>
 
@@ -172,8 +172,8 @@ genesis config --set pipeline.enabled true</pre>
 <tr><td><code>pipeline.vault.auth</code></td><td>credential block</td><td>&ndash;</td><td>see the keys below</td><td>If automated</td><td>The task credential, as a type and its vault paths.</td></tr>
 <tr><td><code>pipeline.vault.auth.type</code></td><td>enum</td><td>&ndash;</td><td><code>approle</code>, <code>token</code></td><td>Yes</td><td>The kind of credential. <code>approle</code> takes <code>role_id</code> and <code>secret_id</code>; <code>token</code> takes <code>token</code>.</td></tr>
 <tr><td><code>pipeline.vault.auth.path</code></td><td>string</td><td>&ndash;</td><td>a secret path, with no <code>:key</code></td><td>Yes, or give each component</td><td>The secret holding every component under its own name. Keys expected in it: <code>role_id</code> and <code>secret_id</code> for <code>approle</code>; <code>token</code> for <code>token</code>.</td></tr>
-<tr><td><code>pipeline.vault.auth.role_id</code><br><code>pipeline.vault.auth.secret_id</code></td><td>string</td><td><code>&lt;path&gt;:role_id</code>, <code>&lt;path&gt;:secret_id</code></td><td><code>&lt;path&gt;:&lt;key&gt;</code> only</td><td>No</td><td><code>approle</code> only. Where each is held, in place of <code>path</code>'s.</td></tr>
-<tr><td><code>pipeline.vault.auth.token</code></td><td>string</td><td><code>&lt;path&gt;:token</code></td><td><code>&lt;path&gt;:&lt;key&gt;</code> only</td><td>No</td><td><code>token</code> only. Where the token is held, in place of <code>path</code>'s.</td></tr>
+<tr><td><code>pipeline.vault.auth.role_id</code><br><code>pipeline.vault.auth.secret_id</code></td><td>string</td><td><code>&lt;path&gt;:role_id</code>, <code>&lt;path&gt;:secret_id</code></td><td><code>&lt;path&gt;:&lt;key&gt;</code> or <code>((path.key))</code></td><td>No</td><td><code>approle</code> only. Where each is held, in place of <code>path</code>'s.</td></tr>
+<tr><td><code>pipeline.vault.auth.token</code></td><td>string</td><td><code>&lt;path&gt;:token</code></td><td><code>&lt;path&gt;:&lt;key&gt;</code> or <code>((path.key))</code></td><td>No</td><td><code>token</code> only. Where the token is held, in place of <code>path</code>'s.</td></tr>
 
 <tr class="g"><td colspan="6"><strong><code>pipeline.locker</code></strong>:the locker behind the two mandatory deploy locks. Block required: <em>If automated</em>.</td></tr>
 <tr><td><code>pipeline.locker.url</code></td><td>string</td><td>&ndash;</td><td>a URL</td><td>Yes</td><td>Locker URL.</td></tr>
@@ -198,7 +198,7 @@ genesis config --set pipeline.enabled true</pre>
 <tr><td><code>pipeline.registry.auth</code></td><td>credential block</td><td>&ndash;</td><td>see the keys below</td><td>No</td><td>The credential the registry is pulled with, as a type and its vault paths.</td></tr>
 <tr><td><code>pipeline.registry.auth.type</code></td><td>enum</td><td>&ndash;</td><td><code>basic</code></td><td>Yes</td><td>The kind of credential. <code>basic</code> takes <code>username</code> and <code>password</code>.</td></tr>
 <tr><td><code>pipeline.registry.auth.path</code></td><td>string</td><td>&ndash;</td><td>a secret path, with no <code>:key</code></td><td>Yes, or give each component</td><td>The secret holding every component under its own name. Keys expected in it: <code>username</code> and <code>password</code> for <code>basic</code>.</td></tr>
-<tr><td><code>pipeline.registry.auth.username</code><br><code>pipeline.registry.auth.password</code></td><td>string</td><td><code>&lt;path&gt;:username</code>, <code>&lt;path&gt;:password</code></td><td><code>&lt;path&gt;:&lt;key&gt;</code> only</td><td>No</td><td>Where each is held, in place of <code>path</code>'s.</td></tr>
+<tr><td><code>pipeline.registry.auth.username</code><br><code>pipeline.registry.auth.password</code></td><td>string</td><td><code>&lt;path&gt;:username</code>, <code>&lt;path&gt;:password</code></td><td><code>&lt;path&gt;:&lt;key&gt;</code> or <code>((path.key))</code></td><td>No</td><td>Where each is held, in place of <code>path</code>'s.</td></tr>
 
 <tr class="g"><td colspan="6"><strong><code>pipeline.redeploy</code></strong>:whether the pipeline has redeploy jobs, and where they sit. Optional block.</td></tr>
 <tr><td><code>pipeline.redeploy.enabled</code></td><td>boolean</td><td><code>true</code></td><td>true, false</td><td>No</td><td>Emit each environment's redeploy job, queue and event. When false, an environment's <code>genesis.pipeline.redeploy_cron</code> is refused.</td></tr>
@@ -346,7 +346,7 @@ jobs:
 <div class="keep">
 <h2>Secrets the pipeline expects in the vault</h2>
 <p class="note">Under Concourse, each vault reference in <code>.genesis/config</code> is compiled to <code>((path.key))</code>, which Concourse resolves from its secrets store. A secret <code>&lt;name&gt;</code> is looked for at <code>&lt;path_prefix&gt;/&lt;team&gt;/&lt;pipeline&gt;/&lt;name&gt;</code>, then <code>&lt;path_prefix&gt;/&lt;team&gt;/&lt;name&gt;</code>, then <code>&lt;path_prefix&gt;/&lt;shared_path&gt;/&lt;name&gt;</code>, which is <code>/concourse/shared/&lt;name&gt;</code> by default and is skipped where <code>shared_path</code> is <code>""</code>. <code>&lt;path_prefix&gt;</code> is <code>pipeline.provider.secrets_store.path_prefix</code> (default <code>/concourse</code>), <code>&lt;team&gt;</code> is <code>pipeline.provider.team</code>, and <code>&lt;pipeline&gt;</code> is <code>pipeline.name</code> or else <code>deployment_type</code>. <code>genesis pipeline-apply</code> checks every reference and refuses when one is missing, unless <code>--missing-secrets-ok</code> is given.</p>
-<p class="note"><strong>How a reference is written.</strong> The form differs by key. A credential block's <code>path</code>, and <code>pipeline.shuttle.auth</code> written as a path, take a secret path with no key. A credential block's component keys, the shuttle's two among them, and <code>pipeline.source_control.api_token</code> take <code>&lt;path&gt;:&lt;key&gt;</code>, and nothing else in this build: a value written as <code>((path.key))</code> is wrapped a second time and does not resolve. From build <code>94e35c72</code> on, those keys take either form, and a value that starts with <code>((</code> is written into the pipeline as given. <code>pipeline.notifications.slack.webhook</code> takes either in both. The <code>pipeline.locker</code> keys are written into the pipeline as given, so a secret there is named as <code>((path.key))</code>. Every path is relative to the store, as <code>&lt;name&gt;</code> above, and is compiled unquoted, so a path holding a dot does not resolve.</p>
+<p class="note"><strong>How a reference is written.</strong> The form differs by key. A credential block's <code>path</code>, and <code>pipeline.shuttle.auth</code> written as a path, take a secret path with no key. A credential block's component keys, the shuttle's two among them, and <code>pipeline.source_control.api_token</code> take either <code>&lt;path&gt;:&lt;key&gt;</code> or <code>((path.key))</code>: a value that starts with <code>((</code> is written into the pipeline as given. <code>pipeline.notifications.slack.webhook</code> takes either as well. The <code>pipeline.locker</code> keys are written into the pipeline as given, so a secret there is named as <code>((path.key))</code>. Every path is relative to the store, as <code>&lt;name&gt;</code> above, and is compiled unquoted, so a path holding a dot does not resolve.</p>
 <table class="sec">
 <colgroup><col class="c1"><col class="c2"><col class="c3"></colgroup>
 <thead><tr><th>Secret</th><th>Keys expected in it</th><th>Notes</th></tr></thead>
@@ -355,13 +355,30 @@ jobs:
 <tr><td>The secret named by <code>pipeline.vault.auth.path</code></td><td><code>approle</code>: <code>role_id</code>, <code>secret_id</code><br><code>token</code>: <code>token</code></td><td>As above.</td></tr>
 <tr><td>The secret named by <code>pipeline.registry.auth.path</code></td><td><code>basic</code>: <code>username</code>, <code>password</code></td><td>Only where <code>pipeline.registry.auth</code> is written.</td></tr>
 <tr><td>The secret named by <code>pipeline.shuttle.auth</code></td><td><code>access_key_id</code>, <code>secret_access_key</code></td><td>Only where <code>pipeline.shuttle.auth</code> is written.</td></tr>
-<tr><td>The reference in <code>pipeline.source_control.api_token</code></td><td>the key named in <code>&lt;path&gt;:&lt;key&gt;</code></td><td>The GitHub token propagate opens pull requests with, and the one <code>pipeline-apply</code> acts with, ahead of the operator's shell.</td></tr>
+<tr><td>The reference in <code>pipeline.source_control.api_token</code></td><td>the key named in <code>&lt;path&gt;:&lt;key&gt;</code></td><td>The GitHub token propagate opens pull requests with, and the one <code>pipeline-apply</code> acts with, ahead of the operator's shell. The shell's token takes over the branch rulesets and the push hook where it has admin on the repository and this one has not.</td></tr>
 <tr><td>The reference in <code>pipeline.notifications.slack.webhook</code></td><td>the key named in the reference</td><td>The Slack webhook URL.</td></tr>
 <tr><td><code>&lt;path_prefix&gt;/&lt;team&gt;/&lt;pipeline&gt;/webhook</code></td><td><code>token</code></td><td>Only with <code>pipeline.provider.git.webhooks</code>. <code>genesis pipeline-apply</code> generates it, or keeps the one in place.</td></tr>
 <tr><td><code>&lt;path_prefix&gt;/&lt;team&gt;/&lt;pipeline&gt;/bosh/&lt;bosh_env&gt;</code></td><td><code>url</code>, <code>ca_cert</code>, <code>client</code>, <code>client_secret</code></td><td>Only for a director whose BOSH configs an environment tracks. <code>genesis pipeline-apply</code> copies them from the director's exodus record.</td></tr>
 </tbody>
 </table>
 <p class="note">Genesis itself writes the pipeline's applied record at <code>&lt;pipeline.exodus_mount&gt;_pipelines/&lt;deployment_type&gt;</code>, for example <code>/secret/exodus/_pipelines/bosh</code>. It is not set by hand.</p>
+</div>
+
+<div class="keep">
+<h2>Settings outside the two files</h2>
+<p class="note">Two settings belong to a clone and not to the repository, so they live in that clone's git configuration and are never committed. Three options change what a single command reads, and write nothing.</p>
+<table class="sec">
+<colgroup><col class="c1"><col class="c2"><col class="c3"></colgroup>
+<thead><tr><th>Setting</th><th>Where it is set</th><th>Notes</th></tr></thead>
+<tbody>
+<tr><td><code>genesis.remote</code></td><td><code>git config genesis.remote &lt;name&gt;</code>, in the clone</td><td>Pins which of the clone's remotes is the pipeline's. Read first, and it wins. Without it the remote is found by the repository it points at, which is <code>pipeline.source_control.repository</code>. A pin naming a remote the clone does not have is refused.</td></tr>
+<tr><td><code>genesis.fly-target</code></td><td><code>git config genesis.fly-target &lt;target&gt;</code>, in the clone</td><td>Pins the <code>fly</code> target for the Concourse commands, where more than one target in <code>~/.flyrc</code> names the pipeline's URL and team, or none does. <code>--target</code> names one for a single run. A value set outside the clone is ignored, with a warning.</td></tr>
+<tr><td><code>--use-embed-branch &lt;branch&gt;|none</code></td><td>ahead of a command that acts on a deployed environment</td><td>Runs the command with the Genesis embedded on that branch, in place of the one embedded on the environment's deployment branch. <code>none</code> has the Genesis you called do the work.</td></tr>
+<tr><td><code>--use-config-branch &lt;branch&gt;</code></td><td>as above</td><td>Reads <code>.genesis/config</code> from that branch, in place of the deployment branch's. Given by itself, the Genesis you called runs the command with it.</td></tr>
+<tr><td><code>--disable-pipeline</code></td><td>ahead of any command</td><td>Has the run act as though the repository had no pipeline: the <code>pipeline</code> section is not read, no branch is switched to, and nothing is recorded for the pipeline. Nothing is written, and <code>genesis config</code> is not affected. <code>GENESIS_DISABLE_PIPELINE=1</code> asks for the same.</td></tr>
+</tbody>
+</table>
+<p class="note">The three options, and which branch and which Genesis a command uses without them, are the subject of the note <em>Pipeline Branches and Commands</em>.</p>
 </div>
 
 <div class="keep">
