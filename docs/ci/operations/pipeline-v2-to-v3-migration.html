@@ -52,10 +52,10 @@
 
 <h2>2. Before you start</h2>
 <ul>
-  <li><strong>Genesis 3.2.x embedded</strong> in the deployment root (<code>genesis embed</code>). Every pipeline task runs the root's own <code>.genesis/bin/genesis</code>, and the compile refuses without it. <code>genesis pipeline-apply</code> also refuses where the Genesis embedded at <code>control</code> is not the one running the apply, so embed, commit and push (or merge) before you apply, each time you change Genesis; <code>--embed-mismatch-ok</code> applies anyway.</li>
+  <li><strong>Genesis 3.2.x embedded</strong> in the deployment root (<code>genesis embed</code>). Every pipeline task runs the root's own <code>.genesis/bin/genesis</code>, and the compile refuses without it. <code>genesis pipeline-apply</code> also refuses where the Genesis embedded at <code>control</code>, committed and pushed, is not the same Genesis that is running the apply: another version, a file whose version can't be read, or none at all. Another build of the same version only warns. So embed, commit and push (or merge) before you apply, each time you change Genesis; <code>--embed-mismatch-ok</code> applies anyway. The embedded copy reaches each deployment branch with its next delivery, and until then a command run on that branch is run by the copy delivered there before (section 8).</li>
   <li><strong>A task image with git 2.34.1 or later.</strong> The default is <code>genesiscommunity/concourse:latest</code>.</li>
   <li><strong>A <code>safe</code> other than 1.26.0</strong>, on your machine and in the task image. That one release exports secrets in a form Genesis doesn't read, and Genesis refuses its output by name. Use 1.26.1 or later. The deployment vault's mount can be KV version 1 or 2.</li>
-  <li><strong>Manifests kept in exodus</strong> (<code>manifest_store: exodus</code>), and every kit at 3.1.0 or later. The load refuses older ones.</li>
+  <li><strong>Manifests kept in exodus</strong> (<code>manifest_store: exodus</code>), and every environment's Genesis floor at 3.1.0 or later. The floor is the higher of the environment's <code>genesis.min_version</code>, where the kit's own minimum lands, and the repository's <code>minimum_version</code>. The load refuses a lower floor, and an environment with no floor at all.</li>
   <li><strong>Names that are valid git ref components</strong> for every environment and for the deployment type, because each becomes a branch name.</li>
   <li><strong>One exodus mount.</strong> Every environment's <code>genesis.exodus_mount</code> must resolve to the pipeline's <code>pipeline.exodus_mount</code> (default <code>/secret/exodus/</code>).</li>
   <li><strong>The services v3 requires</strong>, which v2 left optional:
@@ -67,7 +67,7 @@
     <ul>
       <li>an automation account for GitHub;</li>
       <li>an AppRole on the deployment vault;</li>
-      <li>your own admin GitHub token for the apply.</li>
+      <li>admin on the repository for one GitHub token, to set the branch rules: the automation account's, or your own in <code>GITHUB_AUTH_TOKEN</code> where the automation account has none (step 8).</li>
     </ul></li>
 </ul>
 
@@ -77,7 +77,7 @@
   <li><strong>Make <code>control</code>.</strong> Cut it from the current default branch, keeping its history, and make it the repository's default branch on GitHub:
 <pre><code>git switch -c control origin/&lt;default-branch&gt;
 git push -u origin control</code></pre>
-  History isn't carried into the deployment branches. Each deployment branch's first delivery is a single commit squashing control's applicable files. The branch must be named <code>control</code>: a different name, through <code>pipeline.source_control.control_branch</code>, isn't supported yet.</li>
+  History isn't carried into the deployment branches. Each deployment branch's first delivery is a single commit squashing control's applicable files. Name the branch <code>control</code>. <code>pipeline.source_control.control_branch</code> can name another, and is best left alone: <code>control</code> is the name every note and message assumes.</li>
   <li><strong>Clear old environment-named branches.</strong> Delete a branch named for an environment alone (<code>lab</code>), or rename it to the new form (<code>git branch -m lab lab/&lt;type&gt;</code>). Every clone then runs <code>git fetch --prune</code> once.</li>
   <li><strong>Write the configuration</strong> on <code>control</code>, with <code>genesis config</code> only. <code>.genesis/config</code> is generated, so don't edit it by hand. The order matters:
 <pre><code>genesis config --set version 3
@@ -96,13 +96,18 @@ git rm ci.yml</code></pre>
     </ul></li>
   <li><strong>Push <code>control</code></strong>; the apply refuses a <code>control</code> the remote doesn't have.</li>
   <li><strong>Apply, paused:</strong>
-<pre><code>GITHUB_AUTH_TOKEN=&lt;your admin token&gt; genesis pipeline-apply --paused</code></pre>
-  The apply does five things:
+<pre><code>genesis pipeline-apply --paused</code></pre>
+  The apply acts on GitHub with the automation account's token, the one <code>pipeline.source_control.api_token</code> names, or the HTTPS clone password where that key is unset. It reads the token from Concourse's store, so you need read access to its path. A <code>GITHUB_AUTH_TOKEN</code> in your shell matters in two cases only:
     <ul>
+      <li>where it has admin on the repository and the automation account's token has not, it sets the branch rulesets and the push hook, and the apply says so;</li>
+      <li>where the configuration names no token at all, as with SSH auth and no <code>api_token</code>, it makes every call.</li>
+    </ul>
+  The apply does these things, in this order:
+    <ul>
+      <li>writes the webhook token and the director credentials it owns (section 6), and checks every other secret;</li>
       <li>creates each <code>&lt;env&gt;/&lt;type&gt;</code> branch;</li>
-      <li>sets the branch rulesets;</li>
-      <li>writes the webhook token and the director credentials it owns (section 6);</li>
-      <li>checks every other secret;</li>
+      <li>sets the branch rulesets and, with <code>pipeline.provider.git.webhooks</code> on, the push hook;</li>
+      <li>reports what any environment whose file has gone left behind;</li>
       <li>records what it applied, and sets the pipeline, paused.</li>
     </ul>
   Run the apply and any push as separate commands, and check the apply's exit status before you push.</li>
@@ -118,16 +123,16 @@ git rm ci.yml</code></pre>
 <div class="callout"><strong>Pipeline names.</strong> <code>pipeline.name</code> defaults to the deployment type. If it would equal the v2 pipeline's name, choose another, for example <code>&lt;type&gt;-v3</code>. Applying v3 under the v2 name would overwrite the v2 pipeline, which this cutover forbids.</div>
 
 <h2>4. Repository settings: <code>ci.yml</code> to <code>.genesis/config</code></h2>
-<p>A <code>ci.yml</code> is refused by every pipeline command until it's removed. In <code>.genesis/config</code>, a key Genesis doesn't know is refused by name, and a retired key is refused naming its replacement. Set each key below with <code>genesis config --set &lt;key&gt; &lt;value&gt;</code>.</p>
+<p>While the pipeline is not yet enabled, a <code>ci.yml</code> is refused by every pipeline command. Once <code>pipeline.enabled</code> is true it only warns, and the v3 configuration wins; remove it all the same. In <code>.genesis/config</code>, a key Genesis doesn't know is refused by name, and a retired key is refused naming its replacement. Set each key below with <code>genesis config --set &lt;key&gt; &lt;value&gt;</code>.</p>
 <table>
   <tr><th>v2 <code>ci.yml</code></th><th>v3 <code>.genesis/config</code></th><th>Notes</th></tr>
   <tr><td><code>pipeline.name</code></td><td><code>pipeline.name</code></td><td>Defaults to the deployment type. See section 3's callout.</td></tr>
   <tr><td>(Concourse URL and team, from your fly target)</td><td><code>pipeline.provider.url</code>, <code>pipeline.provider.team</code></td><td>Both required. Each operator's own fly target is found by URL and team, or given with <code>--target</code>.</td></tr>
   <tr><td><code>git.uri</code>, <code>owner</code>, <code>repo</code>, <code>host</code></td><td><code>pipeline.source_control.repository</code></td><td><code>owner/repo</code>, or a URL. It can be left unset where the clone's remotes leave no doubt.</td></tr>
-  <tr><td><code>git.branch</code></td><td>none</td><td>The pipeline's branch is always <code>control</code>.</td></tr>
+  <tr><td><code>git.branch</code></td><td><code>pipeline.source_control.control_branch</code></td><td>Defaults to <code>control</code>. Leave it unset; see step 2.</td></tr>
   <tr><td><code>git.private_key</code></td><td><code>pipeline.source_control.auth: {type: ssh, path: &lt;p&gt;}</code></td><td>Read as <code>((&lt;p&gt;.private_key))</code>.</td></tr>
   <tr><td><code>git.username</code>, <code>git.password</code></td><td><code>pipeline.source_control.auth: {type: https, path: &lt;p&gt;}</code></td><td>Read as <code>((&lt;p&gt;.username))</code> and <code>((&lt;p&gt;.password))</code>. Use the automation account's token, not a person's.</td></tr>
-  <tr><td>(none)</td><td><code>pipeline.source_control.api_token</code></td><td>The token propagate opens pull requests with. Required with SSH auth wherever an environment sets <code>require_pr</code>; with HTTPS auth the clone's password serves.</td></tr>
+  <tr><td>(none)</td><td><code>pipeline.source_control.api_token</code></td><td>The automation account's GitHub token, as <code>&lt;path&gt;:&lt;key&gt;</code> or <code>((path.key))</code>. Propagate opens pull requests with it, and <code>genesis pipeline-apply</code>, <code>genesis propagate</code> and <code>genesis pipeline-status</code> run by hand act on GitHub with it, ahead of a <code>GITHUB_AUTH_TOKEN</code> in the shell. Required with SSH auth wherever an environment sets <code>require_pr</code>; with HTTPS auth the clone's password serves.</td></tr>
   <tr><td><code>git.commits.user_name</code>, <code>user_email</code></td><td><code>pipeline.source_control.identity.name</code>, <code>.email</code></td><td>Optional. Where either is left out, a task commits as <code>Concourse Bot &lt;concourse@pipeline&gt;</code>, as a v2 pipeline did.</td></tr>
   <tr><td><code>git.config</code> (resource options such as <code>check_every</code>, <code>webhook_token</code>)</td><td><code>pipeline.provider.git</code>: <code>webhooks</code>, <code>check_every</code>, <code>control_check_every</code></td><td><ul><li>The options aren't passed through.</li><li><code>check_every</code> sets the deployment branches' polling; <code>1h</code> is recommended with webhooks on. <code>control_check_every</code> sets control's.</li><li><code>webhooks: true</code> has the apply keep a token and a GitHub hook.</li></ul></td></tr>
   <tr><td><code>git.version_depth</code></td><td>none</td><td>A deploy takes its branch's tip.</td></tr>
@@ -137,12 +142,12 @@ git rm ci.yml</code></pre>
   <tr><td><code>vault.verify</code>, <code>no-strongbox</code>, <code>namespace</code></td><td>none</td><td>A task takes <code>secrets_provider</code>'s <code>insecure</code>, <code>strongbox</code> and <code>namespace</code>, the settings an operator's own run uses. <code>pipeline.vault</code> holds <code>auth</code> alone; <code>namespace</code> and <code>options</code> under it are refused at load.</td></tr>
   <tr><td><code>boshes.&lt;env&gt;.*</code> (director URL, CA, credentials, alias)</td><td>none</td><td>Tasks reach each director through Genesis and the vault AppRole. The director is the environment file's <code>genesis.bosh_env</code>. Only BOSH config tracking uses director credentials, and the apply copies those (section 6).</td></tr>
   <tr><td><code>layouts</code></td><td><code>genesis.pipeline.prior_env</code> and <code>genesis.pipeline.manual</code> in the environment files</td><td>Section 5. One pipeline per deployment root; several named layouts in one file have no counterpart.</td></tr>
-  <tr><td><code>slack.webhook</code>, <code>channel</code>, <code>username</code>, <code>icon</code></td><td><code>pipeline.notifications.slack.webhook</code> (a <code>path:key</code>), <code>.channel</code>, <code>.username</code>, <code>.icon</code>, <code>.mentions_on_failure</code></td><td>A Slack app's webhook ignores <code>channel</code>, <code>username</code> and <code>icon</code>.</td></tr>
+  <tr><td><code>slack.webhook</code>, <code>channel</code>, <code>username</code>, <code>icon</code></td><td><code>pipeline.notifications.slack.webhook</code> (a <code>path:key</code> or <code>((path.key))</code>), <code>.channel</code>, <code>.username</code>, <code>.icon</code>, <code>.mentions_on_failure</code></td><td>A Slack app's webhook ignores <code>channel</code>, <code>username</code> and <code>icon</code>.</td></tr>
   <tr><td><code>notifications: inline | parallel | grouped</code></td><td><code>pipeline.notifications.style</code></td><td>Same meanings. <code>email</code> is not emitted.</td></tr>
   <tr><td><code>registry.uri</code>, <code>username</code>, <code>password</code></td><td><code>pipeline.registry.uri</code>, <code>pipeline.registry.auth: {type: basic, path: &lt;p&gt;}</code></td><td>The <code>uri</code> prefixes only the images Genesis names by default. A task image you name with no domain is pulled from the registry's host, the first segment of <code>uri</code>, with its credentials; one named with a domain is taken as written.</td></tr>
   <tr><td><code>task.image</code>, <code>version</code>, <code>privileged</code></td><td><code>pipeline.provider.task.image</code>, <code>.version</code>, <code>.privileged</code></td><td></td></tr>
   <tr><td><code>locker.*</code></td><td><code>pipeline.locker.url</code>, <code>username</code>, <code>password</code>, <code>ca_cert</code>, <code>skip_ssl_validation</code></td><td>Required. <code>password</code> is written in Concourse's own form, for example <code>((locker/api.password))</code>. TLS verification is skipped unless you say otherwise, as under v2; see the callout below.</td></tr>
-  <tr><td>(none)</td><td><code>pipeline.shuttle</code>: <code>backend: s3</code>, <code>bucket</code>, <code>region</code>, <code>endpoint</code>, <code>auth</code>, <code>tls_skip_verify</code></td><td>Required. <code>auth</code> is a path holding <code>access_key_id</code> and <code>secret_access_key</code>, or a block naming each as <code>&lt;path&gt;:&lt;key&gt;</code> where they are stored under other names (section 6).</td></tr>
+  <tr><td>(none)</td><td><code>pipeline.shuttle</code>: <code>backend: s3</code>, <code>bucket</code>, <code>region</code>, <code>endpoint</code>, <code>auth</code>, <code>tls_skip_verify</code></td><td>Required. <code>auth</code> is a path holding <code>access_key_id</code> and <code>secret_access_key</code>, or a block naming each as <code>&lt;path&gt;:&lt;key&gt;</code> or <code>((path.key))</code> where they are stored under other names (section 6).</td></tr>
   <tr><td><code>public</code></td><td><code>pipeline.provider.public</code></td><td>False by default: build logs are private unless you set it.</td></tr>
   <tr><td><code>tagged: true</code></td><td><code>genesis.pipeline.provider.tag</code> per environment (section 5)</td><td><code>pipeline.provider.tagged</code> is not a key, and is refused as unknown.</td></tr>
   <tr><td><code>unredacted</code></td><td><code>pipeline.unredacted</code></td><td></td></tr>
@@ -196,7 +201,7 @@ git rm ci.yml</code></pre>
 <table>
   <tr><th>Secret, and what it is for</th><th>Named in <code>.genesis/config</code> by</th><th>Keys at that path</th><th>Who writes it</th></tr>
   <tr><td><strong>Clone credential.</strong> Every git resource and the <code>propagate</code> job clone and push with it.</td><td><code>pipeline.source_control.auth.path</code></td><td><code>private_key</code>, or <code>username</code> and <code>password</code></td><td>you</td></tr>
-  <tr><td><strong>Pull request token.</strong> <code>propagate</code> opens and updates pull requests with it.</td><td><code>pipeline.source_control.api_token</code></td><td>as named, for example <code>token</code></td><td>you, from the automation account</td></tr>
+  <tr><td><strong>The automation account's GitHub token.</strong> <code>propagate</code> opens and updates pull requests with it, and <code>pipeline-apply</code> acts on GitHub with it.</td><td><code>pipeline.source_control.api_token</code></td><td>as named, for example <code>token</code></td><td>you, from the automation account</td></tr>
   <tr><td><strong>Vault AppRole.</strong> Every task logs in to the deployment vault with it.</td><td><code>pipeline.vault.auth.path</code></td><td><code>role_id</code>, <code>secret_id</code></td><td>the vault owner</td></tr>
   <tr><td><strong>Shuttle.</strong> Deployment events and redeploy requests are read and written in the S3 bucket with it.</td><td><code>pipeline.shuttle.auth</code>, as a path or as a block naming each key</td><td><code>access_key_id</code>, <code>secret_access_key</code>, or the keys the block names</td><td>the bucket owner</td></tr>
   <tr><td><strong>Locker.</strong> Every deploy and redeploy takes its locks with it.</td><td><code>pipeline.locker.password</code></td><td>as written, for example <code>password</code></td><td>the locker owner</td></tr>
@@ -224,8 +229,8 @@ git rm ci.yml</code></pre>
 pipeline.shuttle.auth.secret_access_key  management-bucket:aws_secret_access_key
 pipeline.vault.auth.role_id              &lt;path&gt;:approle_id</code></pre>
   Each is set with <code>genesis config --set &lt;key&gt; &lt;value&gt;</code>.</li>
-  <li><strong>The apply's secret check.</strong> Before it sets anything, <code>pipeline-apply</code> looks every reference up where Concourse would and reports it as found, missing, or unverified (when it can't read the store). It never prints a value. A missing reference refuses the apply unless you give <code>--missing-secrets-ok</code>.</li>
-  <li><strong>Access the apply needs.</strong> The operator running it needs write access to the pipeline scope, and read access to the tracked directors' exodus records in the deployment vault.</li>
+  <li><strong>The apply's secret check.</strong> Before it cuts a branch or sets the pipeline, <code>pipeline-apply</code> writes the webhook token and the director credentials it owns, then looks every other reference up where Concourse would and reports it as found, missing, or unverified (when it can't read the store). It never prints a value. A missing reference refuses the apply unless you give <code>--missing-secrets-ok</code>.</li>
+  <li><strong>Access the apply needs.</strong> The operator running it needs write access to the pipeline scope, read access to the tracked directors' exodus records in the deployment vault, and read access to the path of the automation account's GitHub token, which the apply reads to act on GitHub.</li>
   <li><strong>Silence <code>safe set</code></strong> when you publish a secret by hand, because it echoes the value:</li>
 </ul>
 <pre><code>safe -T &lt;concourse-vault&gt; set concourse/&lt;team&gt;/github token="$(pbpaste)" &gt;/dev/null 2&gt;&amp;1; echo "rc=$?"</code></pre>
@@ -257,11 +262,20 @@ pipeline.vault.auth.role_id              &lt;path&gt;:approle_id</code></pre>
   <li><strong>Commands.</strong>
     <ul>
       <li><code>genesis repipe</code> (and <code>genesis push</code>), <code>genesis graph</code> and <code>genesis describe</code> are retired in 3.2. Each refuses, whatever it is given, and names its replacement: <code>pipeline-apply</code>, <code>pipeline-graph</code> and <code>pipeline-describe</code>. Update any script that calls them.</li>
-      <li>The commands a v2 task ran (<code>ci-pipeline-deploy</code>, <code>ci-show-changes</code>, <code>ci-generate-cache</code>) are retired.</li>
+      <li>The commands a v2 task ran (<code>ci-pipeline-deploy</code>, <code>ci-show-changes</code>, <code>ci-generate-cache</code>, <code>ci-pipeline-run-errand</code>) are retired.</li>
     </ul></li>
-  <li><strong>Deploying by hand.</strong> While the pipeline is enabled, <code>genesis &lt;env&gt; deploy</code> and <code>propagate</code> refuse at a terminal without <code>--force</code>, since a hand deploy takes none of the pipeline's locks. <code>--dry-run</code> is always allowed.</li>
+  <li><strong>Deploying by hand.</strong> While the pipeline is enabled under Concourse, <code>genesis &lt;env&gt; deploy</code> and <code>genesis propagate</code> are refused without <code>--force</code>, since a run by hand takes none of the pipeline's locks. <code>--force</code> works only at a terminal, where it asks for a typed acknowledgement that <code>-y</code> does not give; anywhere else the refusal stands. Pause the pipeline first. <code>--dry-run</code> is always allowed, with a warning.</li>
+  <li><strong>Which branch and which Genesis a command uses.</strong> <code>genesis &lt;env&gt; deploy</code>, <code>pending-changes</code>, <code>bosh</code> and <code>info</code> no longer work on the tree you are standing on. Each switches to the environment's deployment branch, <code>&lt;env&gt;/&lt;type&gt;</code>, and is run there by the Genesis embedded on that branch, then puts you back. It says so:
+<pre><code>Running this with the Genesis embedded on &lt;env&gt;/&lt;type&gt; (&lt;version&gt;).</code></pre>
+    <ul>
+      <li>Your tree has to be clean, and one such command runs at a time in a clone.</li>
+      <li>Until an environment's first delivery, its deployment branch carries nothing to read, and the command runs where you stand and says so.</li>
+      <li>After you change Genesis and embed it, a deployment branch keeps the copy it was delivered with until control is next delivered to it. A command on that branch is run by that older copy, and that branch's <code>.genesis/config</code> is judged by it, not by the Genesis you called.</li>
+      <li><code>--use-embed-branch &lt;branch&gt;|none</code> and <code>--use-config-branch &lt;branch&gt;</code>, ahead of the command, choose another branch's Genesis or configuration for one run. <code>--disable-pipeline</code> has one run act as though the repository had no pipeline; a deploy made with it is not tracked, and undoes the redeploy for that environment until its next pipeline deploy.</li>
+    </ul>
+    The note <em>Pipeline Branches and Commands</em> covers all of this, with diagrams.</li>
   <li><strong>Scripts that read an exit status.</strong> A Genesis command that fails no longer exits 1 for everything. Section 9 lists the codes; a wrapper that tests for exactly 1 needs changing.</li>
-  <li><strong>An older Genesis against the same director.</strong> Don't run one while 3.2 deploys there; section 9 says why, under the network claims lock.</li>
+  <li><strong>An older Genesis against the same director.</strong> Don't run one while 3.2 deploys there; section 9 says why, under the network claims lock. That includes one you did not choose: a deploy by hand is run by the Genesis embedded on the deployment branch, so read the "Running this with" line, and give <code>--use-embed-branch control</code> or <code>--use-embed-branch none</code> where that copy is too old.</li>
 </ul>
 
 <h2>9. What behaves differently</h2>
@@ -302,10 +316,10 @@ pipeline.vault.auth.role_id              &lt;path&gt;:approle_id</code></pre>
     </ul></li>
   <li><strong>Worker tags</strong> go only on the steps that need an environment's network: its deploy, redeploy and notify tasks, and its director's config checks. Untagged workers must reach GitHub, the vault, the locker, S3, Slack and Concourse itself.</li>
   <li><strong>Webhooks.</strong> With <code>webhooks</code> on, a push to <code>control</code> is checked at once, and <code>propagate</code> asks Concourse to check each branch it pushes. Other moves wait for the poll. GitHub allows twenty push hooks per repository.</li>
-  <li><strong>The apply is repeatable.</strong> It reports each write as new, changed or already in place.</li>
+  <li><strong>The apply is repeatable.</strong> It reports each thing it wrote, and each it found already as it should be: a branch as created, published or already present, a secret as generated, rotated, copied, updated or already in place.</li>
   <li><strong>Previews read your working tree; the apply reads <code>control</code>.</strong>
     <ul>
-      <li><code>pipeline-describe</code>, <code>pipeline-graph</code>, <code>pipeline-diff</code> and <code>pipeline-apply --dry-run</code> read the working tree, so a change can be checked before it is committed. A banner lists every way the tree differs from <code>control</code> on the remote, and <code>--from &lt;ref&gt;</code> previews a commit instead.</li>
+      <li><code>pipeline-describe</code>, <code>pipeline-graph</code>, <code>pipeline-diff</code> and <code>pipeline-apply --dry-run</code> read the working tree, so a change can be checked before it is committed. A banner lists every way the tree differs from <code>control</code> on the remote. On the first three, <code>--from &lt;ref&gt;</code> previews a commit instead; the apply's dry run takes no such option.</li>
       <li>A real apply runs only from <code>control</code>, committed and pushed.</li>
     </ul></li>
   <li><strong>Slack messages</strong> begin with an emoji naming their kind and link to their build.</li>
@@ -316,7 +330,7 @@ pipeline.vault.auth.role_id              &lt;path&gt;:approle_id</code></pre>
       <li><code>pipeline-apply --cleanup-orphans</code> removes those traces, after asking. It removes nothing where it couldn't read an orphan's vault records, since they are among the traces.</li>
       <li>Neither tears the deployment down. Where an orphan is still deployed, the apply says so: restore its file from its branch and run <code>genesis &lt;env&gt; terminate</code>.</li>
     </ul></li>
-  <li><strong>The network claims lock.</strong> A deploy that writes a director's network claims takes a lock in the vault, which 3.2 keeps in a secret of its own. An older Genesis keeps it elsewhere and doesn't see the new one. 3.2 refuses while an older Genesis holds a fresh lock, but the reverse isn't true, so don't run an older Genesis against a director while 3.2 deploys there.</li>
+  <li><strong>The network claims lock.</strong> A deploy that writes a director's network claims takes a lock in the vault, which 3.2 keeps in a secret of its own. An older Genesis keeps it elsewhere and doesn't see the new one. 3.2 refuses while an older Genesis holds a fresh lock, but the reverse isn't true, so don't run an older Genesis against a director while 3.2 deploys there. A deploy by hand can be handed to an older Genesis embedded on the deployment branch (section 8), which counts.</li>
 </ul>
 
 <h3>When the vault can't be read</h3>
@@ -349,7 +363,6 @@ pipeline.vault.auth.role_id              &lt;path&gt;:approle_id</code></pre>
   <li><strong>Errands and tasks</strong> run after a deploy.</li>
   <li><strong>A director's deploy refreshing</strong> the credential copies of the pipelines that track it. Until then, re-run <code>pipeline-apply</code> after a director's credentials rotate.</li>
   <li><strong>A watcher</strong> that checks a deployment branch when a pull request merges, instead of waiting for the poll.</li>
-  <li><strong>The apply using the pipeline's own GitHub token</strong> for the hook. It uses yours.</li>
   <li><strong>A per-environment polling interval</strong>, and per-environment notification settings.</li>
 </ul>
 
@@ -361,14 +374,14 @@ pipeline.vault.auth.role_id              &lt;path&gt;:approle_id</code></pre>
   <li><code>genesis config</code>: <code>version 3</code>, the pipeline block (section 4), <code>pipeline.enabled true</code> last.</li>
   <li><code>ci.yml</code> removed.</li>
   <li>Environment files: <code>prior_env</code>, <code>manual: false</code> on every formerly <code>auto</code> environment, tags, and tracking (section 5).</li>
-  <li>Genesis 3.2.x embedded.</li>
+  <li>Genesis 3.2.x embedded at <code>control</code>, committed and pushed, and the same Genesis that will run the apply.</li>
   <li>Secrets published at the team scope, with v2 key names changed where needed (section 6).</li>
   <li>Locker TLS settled: nothing to set where v2 relied on its default, or <code>skip_ssl_validation: false</code> with <code>ca_cert</code> where the locker is to be verified (section 4).</li>
   <li><code>safe</code> is not 1.26.0, on your machine and in the task image.</li>
   <li><code>pipeline.name</code> differs from the v2 pipeline's.</li>
   <li>Previews clean, and <code>pipeline-apply --dry-run</code> finding every secret.</li>
   <li><code>control</code> pushed.</li>
-  <li><code>genesis pipeline-apply --paused</code> run with an admin <code>GITHUB_AUTH_TOKEN</code>, and its exit status checked.</li>
+  <li><code>genesis pipeline-apply --paused</code> run, with admin on the repository held by the automation account's token or by a <code>GITHUB_AUTH_TOKEN</code> in your shell, and its exit status checked.</li>
   <li>The new pipeline reviewed and unpaused, and its first runs as <em>Expected First Runs</em> describes.</li>
   <li>Tools outside the pipeline updated (section 8).</li>
   <li>When every environment has deployed through v3: the v2 pipeline destroyed and its webhook removed, by hand.</li>

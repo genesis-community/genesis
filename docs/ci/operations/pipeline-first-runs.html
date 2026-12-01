@@ -34,52 +34,67 @@
 <h2>1. Summary</h2>
 <p>Until each environment has deployed once through a newly published pipeline, two of the pipeline's jobs behave in ways that look like faults and are not. Both clear by themselves after that first deploy.</p>
 <p><strong>The redeploy.</strong> A published pipeline has a <code>redeploy-&lt;env&gt;</code> job for every environment, beside its <code>deploy-&lt;env&gt;</code> job. A redeploy deploys again exactly the commit that last deployed successfully, which is how secrets, configs or stemcells changed outside git reach a running deployment without new content from propagation.</p>
-<div class="callout"><strong>The first redeploy runs on its own when the pipeline is published.</strong> Each <code>redeploy-&lt;env&gt;</code> job starts once, by itself, as soon as Concourse first checks the job's request queue. No one pressed anything.</div>
-<div class="callout"><strong>That run fails, and so does every redeploy until the environment has deployed once through the pipeline.</strong> A redeploy refuses unless the last successful deploy was made with Genesis 3.2.x or later from the environment's own deployment branch, which is what a pipeline deploy does. Nothing is deployed, nothing on the director changes, and the refusal says why.</div>
+<div class="callout"><strong>The first redeploy runs on its own when the pipeline is first unpaused.</strong> Concourse creates a new pipeline paused, and <code>genesis pipeline-apply</code> leaves it so unless it is given <code>--unpaused</code> or <code>pipeline.provider.pipeline_state_after_apply</code> is <code>unpaused</code>. Once the pipeline is unpaused, by the apply, by <code>genesis pipeline-resume</code> or in Concourse, each <code>redeploy-&lt;env&gt;</code> job starts once, by itself, as soon as Concourse first checks the job's request queue. No one pressed anything.</div>
+<div class="callout"><strong>That run fails, and so does every redeploy until the environment has deployed once from its deployment branch in a repository with the pipeline on.</strong> A redeploy refuses unless the last successful deploy recorded the deployment-branch commit it deployed, which a pipeline deploy does. Nothing is deployed, nothing on the director changes, and the refusal says why.</div>
 <p>After one successful deploy of an environment from its deployment branch, through the pipeline's <code>deploy-&lt;env&gt;</code> job, including a manual environment, whose deploy is started by hand, that environment's redeploy works. Sections 2 to 4 explain this. They apply only where the pipeline has redeploy jobs: <code>pipeline.redeploy.enabled: false</code> in <code>.genesis/config</code> emits none, and then there is no first redeploy to expect.</p>
 <p><strong>The chained deploy.</strong> An environment that names another as its <code>genesis.pipeline.prior_env</code> follows it: it takes only what its predecessor has deployed.</p>
-<div class="callout"><strong>A chained environment's deploy waits until its predecessor has deployed once through the pipeline.</strong> Until then, <code>deploy-&lt;env&gt;</code> for the follower does not start, even when pressed: its build stays pending. Nothing fails, and nothing is deployed.</div>
+<div class="callout"><strong>A chained environment's deploy waits until its predecessor has deployed once through the pipeline's own deploy job.</strong> A deploy of the predecessor by hand does not count for this. Until then, <code>deploy-&lt;env&gt;</code> for the follower does not start, even when pressed: its build stays pending. Nothing fails, and nothing is deployed.</div>
 <p>Section 5 explains this.</p>
 
 <h2>2. Why the first redeploy runs</h2>
-<p>The redeploy job is triggered by a request queue, a shuttle resource named <code>redeploy_&lt;env&gt;-&lt;type&gt;</code>, so that the job's own button, and in time other pipelines and the CLI, can ask for a redeploy. Concourse runs a job only when every resource it reads has a version, so the queue is given a starting version (its <em>seed</em>) to keep the button usable before anyone has written a request. Concourse starts a build whenever a triggering resource shows a version the job has not run on yet, and the seed is such a version. So the first check after publishing runs the job once.</p>
+<p>The redeploy job is triggered by a request queue, a shuttle resource named <code>redeploy_&lt;env&gt;-&lt;type&gt;</code>, so that the job's own button, and in time other pipelines and the CLI, can ask for a redeploy. Concourse runs a job only when every resource it reads has a version, so the queue is given a starting version (its <em>seed</em>) to keep the button usable before anyone has written a request. Concourse starts a build whenever a triggering resource shows a version the job has not run on yet, and the seed is such a version. A paused pipeline checks nothing, so the first check comes when the pipeline is first unpaused, and that check runs the job once.</p>
 <p>This is a property of how Concourse schedules jobs, not a choice made per environment, and it cannot be turned off without losing the redeploy's trigger. The run is made harmless instead, by the refusal in section 3.</p>
 
 <h2>3. Why the redeploy refuses</h2>
 <p>A redeploy takes the commit named in the environment's last successful deploy record and checks it out. It stands only on a recorded commit that is on the environment's deployment branch, <code>&lt;env&gt;/&lt;type&gt;</code>, and refuses everything else, because anything else is not a redeploy of what that branch delivered. On a newly published pipeline every environment is in one of two states, and both refuse:</p>
-<h3>3.1 No deploy recorded</h3>
-<p>The environment has never deployed successfully, or its newest record names no commit, which an older record format can.</p>
+<h3>3.1 No commit recorded</h3>
+<p>The environment has never deployed successfully, or its newest successful deploy recorded no commit. A deploy records its commit only in a repository with the pipeline on, so this is every environment whose last deploy was made before the repository had a pipeline: every environment migrating to one. It is also what a deploy made with <code>--disable-pipeline</code> leaves behind (section 4.3).</p>
 <pre><code>Refusing to target the deployed commit for &lt;env&gt;.
 
 No successful deploy recorded in /secret/exodus/&lt;env&gt;/&lt;type&gt;/deployments
 names a commit, so there is nothing on &lt;env&gt;/&lt;type&gt; to deploy again, and
-its tip may carry content that has never been deployed.</code></pre>
-<h3>3.2 Last deployed before the pipeline</h3>
-<p>The last deploy ran from the repository's old branch, which is every environment migrating to the pipeline. The commit may still exist elsewhere in the repository; it is refused all the same, because it is not on the deployment branch.</p>
+its tip may carry content that has never been deployed.
+
+Deploy &lt;env&gt; from &lt;env&gt;/&lt;type&gt; without the flag first.  Nothing was changed.</code></pre>
+<h3>3.2 A commit recorded that is not on the deployment branch</h3>
+<p>The newest successful deploy recorded a commit, and that commit is not on the environment's deployment branch: it was deployed from another branch with the pipeline on, or the deployment branch has been rewritten since. This is the rarer of the two. The commit may still exist elsewhere in the repository; it is refused all the same, because it is not on the deployment branch. The commit is shown by its first eight characters.</p>
 <pre><code>Refusing to target the deployed commit for &lt;env&gt;.
 
 The deployed commit &lt;sha&gt;, named by /secret/exodus/&lt;env&gt;/&lt;type&gt;/deployments,
 is not on &lt;env&gt;/&lt;type&gt;: it was deployed from another branch, before this
 pipeline delivered to &lt;env&gt;/&lt;type&gt;, or the branch has been rewritten since,
-and only a commit on the deployment branch can be stood on.</code></pre>
+and only a commit on the deployment branch can be stood on.
+
+Run the command without the flag, or deploy from &lt;env&gt;/&lt;type&gt; first.  Nothing was changed.</code></pre>
+<p class="small">Each message is wrapped to the width of the terminal or build log it is printed in, so only its paragraph breaks are fixed.</p>
 <p>Both exit with code 78 (configuration). The deploy branch's tip is never used in their place, since it may carry changes that have not been deployed yet, and deploying them is the <code>deploy-&lt;env&gt;</code> job's work, not the redeploy's.</p>
-<p>Where Slack is configured, the failure posts as usual, with a link to the build:</p>
-<pre><code>&lt;pipeline&gt;: Concourse redeploy of &lt;env&gt;-&lt;type&gt; failed (redeploy-&lt;env&gt; #1)</code></pre>
+<p>Where Slack is configured, the failure posts as usual, with a link to the build. It opens with the failure's emoji, and any names in <code>mentions_on_failure</code> come ahead of the text:</p>
+<pre><code>:x: &lt;pipeline&gt;: Concourse redeploy of &lt;env&gt;-&lt;type&gt; failed (redeploy-&lt;env&gt; #1)</code></pre>
 <p>The run takes and releases the environment's deployment locks like any redeploy, so a deploy started at the same moment waits for it, briefly, and then proceeds.</p>
 
 <h2>4. What to do</h2>
 
-<h3>4.1 After publishing</h3>
+<h3>4.1 After the pipeline is first unpaused</h3>
 <p>Nothing. Expect one failed <code>redeploy-&lt;env&gt;</code> build per environment, numbered <code>#1</code>, and leave it. Open it only to confirm the refusal is one of the two in section 3; any other failure is a real problem and should be read as one.</p>
+<p>To have no such build at all, pause each <code>redeploy-&lt;env&gt;</code> job while the new pipeline is still paused, with the command in section 6, and unpause the job once its environment has deployed.</p>
 
 <h3>4.2 Enable the redeploy for an environment</h3>
 <ol>
-  <li>Deploy the environment through the pipeline once, with its <code>deploy-&lt;env&gt;</code> job. For a manual environment, which is every one whose file does not set <code>genesis.pipeline.manual: false</code>, that is pressing the job's button after its <code>notify-&lt;env&gt;</code> job has posted the pending changes. The deploy records the deployment-branch commit it stood on.</li>
+  <li>Deploy the environment through the pipeline once, with its <code>deploy-&lt;env&gt;</code> job. For a manual environment, which is every one whose file does not set <code>genesis.pipeline.manual: false</code>, that is pressing the job's button. Where Slack is configured, its <code>notify-&lt;env&gt;</code> job posts the pending changes first; without Slack there is no such job, and the button is pressed directly. The deploy records the deployment-branch commit it stood on.</li>
   <li>Confirm the record, without deploying anything. This reads the environment as deployed and refuses with the messages of section 3 if the record is not yet usable:
 <pre><code>genesis &lt;env&gt; info --as-deployed</code></pre></li>
   <li>From then on, <code>redeploy-&lt;env&gt;</code>'s button redeploys that commit.</li>
 </ol>
-<p>The same holds for a deploy with Genesis 3.2.x or later run by hand while standing on the environment's deployment branch, since it records that branch's commit too. A deploy made from any other branch does not count.</p>
+<h3>4.3 A deploy by hand</h3>
+<p>A deploy by hand with the pipeline on enables the redeploy as well. Wherever you start it from, <code>genesis &lt;env&gt; deploy</code> switches to the environment's deployment branch itself, is run there by the Genesis embedded on that branch, and records that branch's commit. The branch you were standing on does not matter.</p>
+<p>It is not a step to take lightly under an automated provider, and the command says so:</p>
+<ul>
+  <li>It is refused without <code>--force</code>, with exit code 77, because a deploy by hand takes none of the pipeline's locks.</li>
+  <li><code>--force</code> works only at a terminal, where it asks you to type an acknowledgement. <code>-y</code> does not answer it.</li>
+  <li>Pause the pipeline first, so that it is not deploying to the same director.</li>
+</ul>
+<div class="callout"><strong>A deploy by hand enables the redeploy and nothing else.</strong> It writes no <code>_deployed</code> event, so it does not release a chained environment that is waiting (section 5), and it does not start the propagation that a pipeline deploy starts.</div>
+<div class="callout"><strong>A deploy made with <code>--disable-pipeline</code> counts for neither, and undoes the first.</strong> It records no commit, and the redeploy reads the newest successful record whatever it holds. So after such a deploy the environment's redeploy refuses again, as in section 3.1, until the environment next deploys with the pipeline on.</div>
 
 <h2>5. A chained deploy waits for its predecessor</h2>
 <p>When an environment sets <code>genesis.pipeline.prior_env</code>, its predecessor's deploy job draws a line to its own deploy job in the pipeline view, left to right in the order changes travel. The line is the <code>&lt;prior&gt;-&lt;type&gt;_deployed</code> event: the predecessor's <code>deploy-&lt;prior&gt;</code> writes it on success, and the follower's <code>deploy-&lt;env&gt;</code> reads it with <code>passed: [deploy-&lt;prior&gt;]</code>. Concourse draws a line between two jobs only for <code>passed</code>.</p>
@@ -92,11 +107,11 @@ and only a commit on the deployment branch can be stood on.</code></pre>
 </ul>
 
 <h3>5.1 What to do</h3>
-<p>Deploy the predecessor through the pipeline first, as section 4.2 describes. The follower's pending deploy, if one was pressed, then starts.</p>
-<p>Where the follower must deploy before its predecessor ever has, deploy it by hand with Genesis 3.2.x or later, standing on its deployment branch <code>&lt;env&gt;/&lt;type&gt;</code>. The pipeline's deploy job cannot do it, by design.</p>
+<p>Deploy the predecessor through the pipeline first, with its <code>deploy-&lt;prior&gt;</code> job, as section 4.2 describes. The follower's pending deploy, if one was pressed, then starts. A deploy of the predecessor by hand does not release the follower, since only the pipeline's job writes the event the follower waits on.</p>
+<p>Where the follower must deploy before its predecessor ever has, deploy the follower by hand, as section 4.3 describes, <code>--force</code> and all. The pipeline's deploy job cannot do it, by design.</p>
 
 <h2>6. Caveats</h2>
-<div class="callout"><strong>Changing the shuttle settings starts a redeploy again, and makes a chained deploy wait again.</strong> Concourse treats a resource whose settings changed as a new resource, with a new seed and none of the old one's history. After a change to <code>pipeline.shuttle</code> (bucket, endpoint, credentials) is applied, and after the shuttle credentials are rotated in the vault Concourse reads them from, since Concourse compares the settings with the credentials filled in:
+<div class="callout"><strong>Changing the shuttle settings starts a redeploy again, and makes a chained deploy wait again.</strong> Concourse treats a resource whose settings changed as a new resource, with a new seed and none of the old one's history. After a change to <code>pipeline.shuttle</code> (bucket, region, endpoint, <code>tls_skip_verify</code>, credentials) is applied, and after the shuttle credentials are rotated in the vault Concourse reads them from, since Concourse compares the settings with the credentials filled in:
 <ul style="margin:4pt 0 4pt 1.2em">
   <li>expect each <code>redeploy-&lt;env&gt;</code> job to run once more. For an environment that has already deployed through the pipeline that run is a real redeploy of its deployed commit, and it succeeds.</li>
   <li>expect each chained environment's deploy to wait again, as in section 5, until its predecessor next deploys through the pipeline.</li>
@@ -111,18 +126,19 @@ Pause the redeploy jobs first if a redeploy is unwanted:
   <tr><th>Name</th><th>Kind</th><th>What it is</th></tr>
   <tr><td><code>&lt;env&gt;/&lt;type&gt;</code></td><td>git branch</td><td>the environment's deployment branch, which propagation delivers to and every deploy stands on</td></tr>
   <tr><td><code>deploy-&lt;env&gt;</code></td><td>Concourse job</td><td>deploys the tip of <code>&lt;env&gt;/&lt;type&gt;</code>, the content propagation delivered; started by hand unless the environment sets <code>genesis.pipeline.manual: false</code></td></tr>
-  <tr><td><code>notify-&lt;env&gt;</code></td><td>Concourse job</td><td>for a manual environment, posts to Slack what a deploy of the branch would change, and that the deploy awaits a button press</td></tr>
+  <tr><td><code>notify-&lt;env&gt;</code></td><td>Concourse job</td><td>for a manual environment, posts to Slack what a deploy of the branch would change, and that the deploy awaits a button press. Present only where Slack is configured</td></tr>
   <tr><td><code>redeploy-&lt;env&gt;</code></td><td>Concourse job</td><td>runs <code>genesis &lt;env&gt; deploy --redeploy</code>: deploys again the commit the last successful deploy recorded</td></tr>
-  <tr><td><code>redeploy_&lt;env&gt;-&lt;type&gt;</code></td><td>Concourse resource (shuttle)</td><td>the redeploy's request queue and its trigger; its seed is what starts the first run</td></tr>
+  <tr><td><code>redeploy_&lt;env&gt;-&lt;type&gt;</code></td><td>Concourse resource (shuttle)</td><td>the redeploy's request queue and its trigger; its seed is what starts the first run, once the pipeline is unpaused</td></tr>
   <tr><td><code>&lt;env&gt;-&lt;type&gt;_deployed</code>, <code>_redeployed</code></td><td>Concourse resources (shuttle)</td><td>the events <code>deploy-&lt;env&gt;</code> and <code>redeploy-&lt;env&gt;</code> write on success; a follower's deploy reads its predecessor's <code>_deployed</code> with <code>passed</code>, and <code>propagate</code> triggers on it</td></tr>
   <tr><td><code>propagate</code></td><td>Concourse job</td><td>delivers control's changes to each environment's deployment branch, and a follower's when its predecessor deploys</td></tr>
   <tr><td><code>passed</code></td><td>Concourse <code>get</code> setting</td><td>limits a job's input to versions that came out of the named jobs; it is also what draws a line between jobs</td></tr>
   <tr><td><code>genesis.pipeline.prior_env</code></td><td>configuration key, environment file</td><td>names the environment this one follows, whose deployed changes it takes</td></tr>
-  <tr><td><code>pipeline.shuttle</code></td><td>configuration key, <code>.genesis/config</code></td><td>the bucket, endpoint and credentials every shuttle resource uses</td></tr>
+  <tr><td><code>pipeline.shuttle</code></td><td>configuration key, <code>.genesis/config</code></td><td>the bucket, region, endpoint, TLS setting and credentials every shuttle resource uses</td></tr>
+  <tr><td><code>pipeline.provider.pipeline_state_after_apply</code></td><td>configuration key, <code>.genesis/config</code></td><td><code>paused</code>, <code>unpaused</code> or <code>unchanged</code>, the default, which leaves a new pipeline paused as Concourse creates it; <code>--paused</code> and <code>--unpaused</code> on the apply say it for one run</td></tr>
   <tr><td><code>genesis.pipeline.manual</code></td><td>configuration key, environment file</td><td>set to <code>false</code>, lets the environment's deploy trigger on delivery; otherwise it waits for a button press, which is the default</td></tr>
-  <tr><td><code>/secret/exodus/&lt;env&gt;/&lt;type&gt;/deployments</code></td><td>vault path</td><td>the deploy records; a redeploy reads <code>git.commit</code> from the newest successful one</td></tr>
+  <tr><td><code>/secret/exodus/&lt;env&gt;/&lt;type&gt;/deployments</code></td><td>vault path</td><td>the deploy records; a redeploy reads <code>git.commit</code> from the newest successful one, which a deploy writes only with the pipeline on</td></tr>
 </table>
-<p class="small">The deploy record path shown is the default; a repository that sets its own exodus mount or secrets base has the same layout under it.</p>
+<p class="small">The deploy record path shown is the default. A repository that sets <code>genesis.exodus_mount</code>, or <code>genesis.secrets_mount</code> under which it defaults, has the same layout under that mount, and <code>pipeline.exodus_mount</code> has to name the same one.</p>
 
 </body>
 </html>
