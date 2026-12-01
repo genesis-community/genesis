@@ -124,6 +124,8 @@ use constant DEPLOYED_TARGET_HELP =>
 # refresh could make current, and offers no flag to ask with, so the gate
 # makes none for it at all.  A command that declares nothing is refreshed as
 # it always was.
+use constant BRANCH_OVERRIDES => ('use-embed-branch', 'use-config-branch'); # {{{
+# }}}
 use constant REFRESH_MODES => ('optional', 'never'); # {{{
 # }}}
 
@@ -174,7 +176,20 @@ our @global_options = ( # {{{
 	  "cwd|C=s" =>
 			"Effective working directory.  You can also specify the environment YAML ".
 			"file to use, in which case the working directory is the one containing ".
-			"the specified file.  Defaults to '.'"
+			"the specified file.  Defaults to '.'",
+
+		"use-embed-branch=s" =>
+			"For a command that acts on a deployed environment: run it with the ".
+			"Genesis embedded on #C{<branch>}, in place of the one embedded on ".
+			"the environment's deployment branch.  #C{none} has the Genesis you ".
+			"called do the work itself.",
+
+		"use-config-branch=s" =>
+			"For a command that acts on a deployed environment: read ".
+			"#C{.genesis/config} from #C{<branch>}, in place of the deployment ".
+			"branch's.  Given by itself, the Genesis you called does the work ".
+			"with that configuration; given with #C{--use-embed-branch}, that ".
+			"branch's embedded Genesis does.",
 	],
 	[
 		"bosh-env|e=s" =>
@@ -521,7 +536,11 @@ sub branch_carries_repository {
 
 		require Genesis::Top;
 		require Service::Git;
-		my $top = eval { Genesis::Top->new('.', no_vault => 1) };
+		# A deployed-state command reads this tree to find its way and does
+		# not judge it: the tree's own Genesis does that (D206).
+		my $unjudged = $COMMAND
+			&& (command_properties()->{branch_class} // '') eq DEPLOYED_STATE;
+		my $top = eval { Genesis::Top->new('.', no_vault => 1, repair_config => $unjudged) };
 		my $git = $top ? eval { Service::Git->new('.') } : undef;
 
 		$CONTEXT{$dir} = [$top, $git];
@@ -654,7 +673,10 @@ sub deployed_target {
 	# deployed commit.
 	require Genesis::Top;
 	require Genesis::Env;
-	my $env = Genesis::Env->bare($name, Genesis::Top->new($top->path));
+	# Read to find the record, and not judged: the tree may be a deployment
+	# branch, whose configuration its own Genesis answers for (D206).
+	my $env = Genesis::Env->bare($name,
+		Genesis::Top->new($top->path, repair_config => 1));
 
 	# A flagged run stands only on a recorded commit on the deployment
 	# branch (D128); a default run takes the tip, since it deploys nothing.
@@ -729,7 +751,12 @@ sub deployed_target {
 
 # _gate_branch_class - run a command under its declared class {{{
 sub _gate_branch_class {
-	my ($fn) = @_;
+	my ($body) = @_;
+
+	# Every way out of here but the deployed-state one reads no deployment
+	# branch, so the two options that say whose Genesis and whose
+	# configuration to read there have nothing to act on (D206).
+	my $fn = sub { _refuse_branch_overrides(); $body->() };
 
 	my $class = command_properties()->{branch_class};
 	return $fn->() unless $class;
@@ -752,6 +779,12 @@ sub _gate_branch_class {
 	if (defined($name) && length($name)) {
 		$name =~ s{^.*/}{};
 		$name =~ s/\.ya?ml$//;
+
+		# This is the copy the command was handed to: the Genesis that
+		# handed it over stands on the branch and holds the session (D206).
+		return $body->()
+			if ($ENV{GENESIS_BRANCH_SESSION_HELD} // '') eq $top->branch_for($name);
+
 		($target, $record) = deployed_target($name, $top);
 	}
 
@@ -761,7 +794,7 @@ sub _gate_branch_class {
 	return $fn->() unless $top->pipeline_enabled;
 
 	# A resolved target (--as-deployed on the secrets family) outranks the class.
-	return _gate_deployed_state($top, $git, $fn, $name,
+	return _gate_deployed_state($top, $git, $body, $name,
 			target => $target, record => $record)
 		if defined($target) || $class eq DEPLOYED_STATE;
 
@@ -813,7 +846,11 @@ sub _gate_deployed_state {
 	# already stripped of its leading directories and its suffix.  The
 	# deployed-commit resolver wants the same name off the same argument,
 	# and two derivations of one name are two chances to disagree.
-	return $fn->() unless defined($name) && length($name);
+	#
+	# Where no deployment branch is read after all, the command runs where
+	# it stands, and the options that act on such a branch are refused.
+	my $here = sub { _refuse_branch_overrides(); $fn->() };
+	return $here->() unless defined($name) && length($name);
 
 	# The environment's deployment branch, which every question below is
 	# asked of: whether there is one, whether it carries a repository, and
@@ -856,7 +893,7 @@ sub _gate_deployed_state {
 			"Already standing on #C{%s}, so no branch change is made and this ".
 			"runs on the working tree as it stands.",
 			$branch);
-		return $fn->();
+		return _run_on_branch($top, $git, $fn, $branch);
 	}
 
 	# An environment that has never been delivered has no branch to read,
@@ -880,7 +917,7 @@ sub _gate_deployed_state {
 			"Not reading the deployment branch #C{%s}: it does not exist yet, ".
 			"so this runs on #C{%s}.",
 			$branch, $git->current_branch // 'the current commit');
-		return $fn->();
+		return $here->();
 	}
 
 	require Service::Git::Session;
@@ -957,7 +994,7 @@ sub _gate_deployed_state {
 				: '',
 			$git->current_branch // 'the current commit');
 		$session->finish;
-		return $fn->();
+		return $here->();
 	}
 
 	$BRANCH_SESSION = $session;
@@ -991,7 +1028,7 @@ sub _gate_deployed_state {
 	# with 1.  A command that refuses therefore exits with its own code and
 	# the net puts the working tree back, which is the job the net exists
 	# for.
-	my @result = $fn->();
+	my @result = _run_on_branch($top, $git, $fn, $branch);
 	$session->finish;
 	$BRANCH_SESSION = undef;
 
@@ -1000,6 +1037,178 @@ sub _gate_deployed_state {
 	_reset_gate_context();
 
 	return wantarray ? @result : $result[0];
+} # }}}
+
+# _refuse_branch_overrides - refuse the two branch options where no deployment branch is read (D206) {{{
+sub _refuse_branch_overrides {
+	my @given = grep {defined get_options()->{$_}} BRANCH_OVERRIDES or return;
+	bail(
+		"%s no effect on this run: #G{%s} is not reading a deployment branch ".
+		"here.  %s to a command that acts on a deployed environment, in a ".
+		"repository with a pipeline.",
+		join(' and ', map {"#C{--$_}"} @given).(@given > 1 ? ' have' : ' has'),
+		$COMMAND, @given > 1 ? 'They apply' : 'It applies');
+} # }}}
+
+# _run_on_branch - run a deployed-state command with the Genesis its branch embeds (D206) {{{
+sub _run_on_branch {
+	my ($top, $git, $fn, $branch) = @_;
+	my ($embed_from, $config_from) = @{get_options()}{+BRANCH_OVERRIDES};
+
+	my $copy = _embedded_copy_for($top, $git, $branch, $embed_from, $config_from);
+
+	# Read by whichever Genesis runs the command, this one or the copy.
+	local $ENV{GENESIS_USE_CONFIG_BRANCH} = $config_from if defined $config_from;
+
+	return $fn->() unless $copy;
+	return _run_embedded_copy($copy, $branch);
+} # }}}
+
+# _embedded_copy_for - the unpacked copy to hand a command to, or undef to run it here {{{
+sub _embedded_copy_for {
+	my ($top, $git, $branch, $embed_from, $config_from) = @_;
+
+	# A configuration named by itself asks this Genesis to do the work.
+	return undef if defined($config_from) && !defined($embed_from);
+	return undef if defined($embed_from) && $embed_from eq 'none';
+
+	my $file = defined($embed_from)
+		? _embedded_file_on($top, $git, $embed_from)
+		: $top->path('.genesis/bin/genesis');
+	return undef unless -f $file;
+
+	require Genesis::Top;
+	my $theirs = Genesis::Top::genesis_file_identity($file);
+	return undef if Genesis::Top::same_genesis($theirs,
+		Genesis::Top::genesis_file_identity(abs_path($ENV{GENESIS_CALLBACK_BIN} || $0)));
+
+	my $from = $embed_from // $branch;
+	my $root = _unpack_embedded($file);
+	unless ($root) {
+		bail(
+			"Cannot run this with the Genesis embedded on #C{%s}: the file ".
+			"there is not a packed Genesis.  Nothing was run.", $from
+		) if defined $embed_from;
+		debug("the Genesis embedded on %s is not a packed one; running the command here", $from);
+		return undef;
+	}
+
+	# A copy says it knows the option by carrying the variable's name.
+	bail(
+		"Cannot use #C{--use-config-branch} with the Genesis embedded on ".
+		"#C{%s}%s: that copy predates the option and would read the ".
+		"deployment branch's own configuration.  Nothing was run.\n\n".
+		"Give #C{--use-embed-branch} a branch whose Genesis is this recent, ".
+		"or give #C{--use-config-branch} by itself to have this Genesis do ".
+		"the work.",
+		$from, defined $theirs->{label} ? " ($theirs->{label})" : ''
+	) if defined($config_from) && !run(
+		{passfail => 1, stderr => 0, output => 'reveal'},
+		'grep', '-rqs', 'GENESIS_USE_CONFIG_BRANCH', $root);
+
+	return {root => $root, from => $from, label => $theirs->{label}};
+} # }}}
+
+# _embedded_file_on - a branch's embedded Genesis, written out to be read {{{
+sub _embedded_file_on {
+	my ($top, $git, $ref) = @_;
+
+	my $remote = $top->source_control_remote;
+	my ($read) = grep {$git->branch_exists($_)} $ref, "$remote/$ref";
+	bail(
+		"Cannot run this with the Genesis embedded on #C{%s}: there is no ".
+		"such branch in this clone, nor on #C{%s} as this clone holds it.  ".
+		"Nothing was run.", $ref, $remote
+	) unless $read;
+
+	my ($path) = $git->prefixed('.genesis/bin/genesis');
+	my $held   = $git->read_blobs($read, $path)->{$path};
+	bail(
+		"Cannot run this with the Genesis embedded on #C{%s}: that branch ".
+		"carries none at #C{%s}.  Nothing was run.", $ref, $path
+	) unless $held;
+
+	my $file = workdir().'/genesis';
+	mkfile_or_fail($file, 0755, $held->{content});
+	return $file;
+} # }}}
+
+# _unpack_embedded - unpack a packed Genesis's runtime, or undef where the file is not one {{{
+sub _unpack_embedded {
+	my ($file) = @_;
+
+	open my $fh, '<', $file or return undef;
+	my $packed;
+	while (<$fh>) { $packed = 1, last if /^__(?:END|DATA)__$/ }
+	my $checksum = $packed ? <$fh> : undef;
+	my $payload  = $packed ? do { local $/; <$fh> } : undef;
+	close $fh;
+	return undef unless defined $payload && length $payload;
+
+	require MIME::Base64;
+	my $root = workdir();
+	local $SIG{PIPE} = 'IGNORE';
+	open my $tar, '|-', "tar -xzf - -C \"$root\" 2>/dev/null" or return undef;
+	binmode $tar;
+	print $tar MIME::Base64::decode_base64($payload);
+	close $tar;
+
+	return -f "$root/genesis" ? $root : undef;
+} # }}}
+
+# _run_embedded_copy - run the command as a child with an unpacked copy, and wait for it {{{
+sub _run_embedded_copy {
+	my ($copy, $branch) = @_;
+	my $bin = "$copy->{root}/genesis";
+	chmod 0755, $bin;
+
+	info(
+		"Running this with the Genesis embedded on #C{%s}%s.",
+		$copy->{from}, defined $copy->{label} ? " (#C{$copy->{label}})" : '');
+
+	# The stub is never run: it would replace the runtime this Genesis is
+	# running from.
+	local %ENV = (%ENV,
+		GENESIS_CALLBACK_BIN        => $bin,
+		GENESIS_LIB                 => "$copy->{root}/lib",
+		GENESIS_USING_EMBEDDED      => 1,
+		GENESIS_BRANCH_SESSION_HELD => $branch,
+	);
+
+	STDOUT->flush;
+	STDERR->flush;
+	my $pid = fork;
+	bail("Could not start the Genesis embedded on #C{%s}: %s", $copy->{from}, $!)
+		unless defined $pid;
+	unless ($pid) {
+		{ exec {$bin} $bin, _without_branch_overrides(@ARGV) };
+		print STDERR "Could not run $bin: $!\n";
+		require POSIX;
+		POSIX::_exit(Genesis::Exit::NOTFOUND);
+	}
+
+	# The session is this process's to close, so it outlives the child.
+	local $SIG{INT}  = sub { kill 'INT',  $pid };
+	local $SIG{TERM} = sub { kill 'TERM', $pid };
+	1 while waitpid($pid, 0) == -1 && $!{EINTR};
+
+	return ($? & 127) ? 128 + ($? & 127) : $? >> 8;
+} # }}}
+
+# _without_branch_overrides - a command line less the two branch options and their values {{{
+sub _without_branch_overrides {
+	my @kept;
+	while (@_) {
+		my $arg = shift;
+		push(@kept, $arg, splice(@_)), last if $arg eq '--';
+		my ($name, $joined) = $arg =~ /^--?(use-[a-z-]+)(=.*)?$/;
+		if (defined $name && grep {index($_, $name) == 0} BRANCH_OVERRIDES) {
+			shift unless defined $joined;
+			next;
+		}
+		push @kept, $arg;
+	}
+	return @kept;
 } # }}}
 
 sub has_command { # {{{
@@ -1895,8 +2104,9 @@ sub check_embedded_genesis { # {{{
 	return if $Genesis::RC->get('embedded_genesis','ignore') eq 'ignore';
 	return unless has_scope qw(repo env);
 
+	# Read for the path alone; the tree may be a deployment branch (D206).
 	require Genesis::Top;
-	my $top = Genesis::Top->new('.', no_vault => 1);
+	my $top = Genesis::Top->new('.', no_vault => 1, repair_config => 1);
 	my $embedded_genesis = $top->path('.genesis/bin/genesis');
 	return unless -f $embedded_genesis;
 	return if envset("GENESIS_USING_EMBEDDED");
@@ -1938,26 +2148,10 @@ sub check_embedded_genesis { # {{{
 		return;
 	}
 	return if ($embedded_version eq $Genesis::VERSION);
-	if ($Genesis::RC->get('embedded_genesis','ignore') ne "use" || command_properties->{no_use_embedded_genesis}) {
-		warning(
-			"Embedded genesis is $embedded_version, current version is $Genesis::VERSION"
-		);
-		return;
-	}
-
-	info "#Y{Running embedded Genesis ($embedded_version)...}\n";
-	my $embedded_root = workdir();
-	open my $bin, "|-", "tar -xzf - -C $embedded_root"
-		or bail("Could not use extract embedded Genesis");
-	print $bin $bincontents;
-	close $bin;
-
-	# run it!
-	$ENV{GENESIS_CALLBACK_BIN}   = "$embedded_root/genesis";
-	$ENV{GENESIS_LIB}            = "$embedded_root/lib";
-	$ENV{GENESIS_USING_EMBEDDED} = 1;
-	chmod 0755, "$embedded_root/genesis";
-	exit(system "$embedded_root/genesis", @ARGV);
+	warning(
+		"Embedded genesis is $embedded_version, current version is $Genesis::VERSION"
+	);
+	return;
 } # }}}
 
 sub check_version { # {{{

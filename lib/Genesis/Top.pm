@@ -1114,6 +1114,48 @@ sub packed_genesis_version {
 }
 
 # }}}
+# genesis_file_identity - what a Genesis file says it is, with its SHA-1 (D206) {{{
+sub genesis_file_identity {
+	my ($path) = @_;
+	return undef unless defined $path && -f $path;
+
+	# pack writes the line ahead of the stub's code.
+	open my $fh, '<', $path or return undef;
+	my $head = '';
+	for (1 .. 5) {
+		defined(my $line = <$fh>) or last;
+		$head .= $line;
+	}
+	close $fh;
+	my ($label, $commit, $dirty, $stamp) =
+		$head =~ /^# Genesis (\S+) \(([0-9a-f]+)(\+)?\) build (\S+)$/m;
+
+	require Digest::SHA;
+	my $sha1 = eval {Digest::SHA->new(1)->addfile($path, 'b')->hexdigest};
+
+	return {
+		label => $label, commit => $commit, stamp => $stamp,
+		dirty => $dirty ? 1 : 0, sha1 => $sha1,
+	};
+}
+
+# }}}
+# same_genesis - whether two identities are one Genesis (D206) {{{
+sub same_genesis {
+	my ($one, $other) = @_;
+	return 0 unless $one && $other;
+	return 0 if ($one->{label} // '') ne ($other->{label} // '');
+
+	my $stamped = defined $one->{label} && !grep {
+		!defined $one->{$_} || !defined $other->{$_} || $one->{$_} ne $other->{$_}
+	} qw/commit stamp/;
+	return 1 if $stamped && !$one->{dirty} && !$other->{dirty};
+
+	return defined $one->{sha1} && defined $other->{sha1}
+		&& $one->{sha1} eq $other->{sha1} ? 1 : 0;
+}
+
+# }}}
 # path - return the path of the repo, or absolute path of the specified relative path {{{
 sub path {
 	my ($self, $relative) = @_;
@@ -1162,10 +1204,39 @@ sub config {
 	return $self->{__config} if defined($self->{__config});
 	my $ref = $self->_memoize(sub {
 		my ($self) = @_;
-		return Genesis::Config->new($self->path(".genesis/config"));
+		return Genesis::Config->new(
+			$self->_config_from_branch // $self->path(".genesis/config"));
 	});
 	$self->_validate_config if -f $self->path(".genesis/config");
 	return $ref;
+}
+
+# }}}
+# _config_from_branch - another branch's .genesis/config written out, where one is named (D206) {{{
+sub _config_from_branch {
+	my ($self) = @_;
+	my $branch = $ENV{GENESIS_USE_CONFIG_BRANCH};
+	return undef unless defined $branch && length $branch;
+
+	# A tree written out from a commit reads its own file.
+	return undef if $self->{__materialised_tree};
+
+	require Service::Git;
+	my $git = Service::Git->new($self->path);
+	my ($read) = grep {$git->branch_exists($_)} $branch, map {"$_/$branch"} $git->remote_names;
+	bail({exitcode => CONFIG},
+		"Cannot read the configuration from #C{%s}, as #C{--use-config-branch} ".
+		"asks: there is no such branch in this clone.", $branch) unless $read;
+
+	my ($path) = $git->prefixed('.genesis/config');
+	my $held   = $git->read_blobs($read, $path)->{$path};
+	bail({exitcode => CONFIG},
+		"Cannot read the configuration from #C{%s}, as #C{--use-config-branch} ".
+		"asks: that branch carries no #C{%s}.", $branch, $path) unless $held;
+
+	my $file = workdir().'/config';
+	mkfile_or_fail($file, $held->{content});
+	return $file;
 }
 
 # }}}

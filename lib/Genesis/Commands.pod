@@ -181,6 +181,14 @@ C<define_command> may take, which are C<'optional'> and C<'never'>.  It is
 the list the registration is checked against, so a misspelled mode is a bug
 rather than a command quietly refreshed as though it had declared nothing.
 
+B<Branch-Override Constants>
+
+C<BRANCH_OVERRIDES> is the list of the two global options that say whose
+Genesis, and whose configuration, a deployed-state command uses, which are
+C<use-embed-branch> and C<use-config-branch>.  C<_refuse_branch_overrides>
+checks a run against it and C<_without_branch_overrides> strips it from the
+command line handed to an embedded copy.
+
 B<Branch-Class Constants>
 
 Each constant is the value of the C<branch_class> property in
@@ -360,6 +368,53 @@ C<undef> where it opened none. A command reads it rather than asking the git
 handle for a session, because C<< $git->session >> builds a fresh one on a
 handle that never opened any, and a fresh session answers
 C<finish_if_clean> false for a tree that is perfectly clean.
+
+=head2 The hand-off to the embedded Genesis
+
+The running Genesis answers for control's configuration.  A deployment
+branch's configuration was written by whichever Genesis last delivered to it,
+and is judged by the Genesis embedded on that branch, at
+F<.genesis/bin/genesis>, so that updating Genesis does not refuse commands
+about environments the new Genesis has not yet delivered to (D206).  The gate
+reads the tree it starts on without judging its configuration, by building
+its C<Genesis::Top> with C<repair_config>, and the command body builds its own
+C<Genesis::Top>, which is judged as always.
+
+Once the session stands on the deployment branch, C<_run_on_branch> runs the
+branch's embedded Genesis as a child process in place of the command's own
+body.  The parent keeps the session, forwards C<INT> and C<TERM> to the child,
+waits, closes the session and returns the child's exit status as the
+command's.  The child opens no second session, because the parent names the
+branch it holds in C<GENESIS_BRANCH_SESSION_HELD>.  The packed stub is never
+run directly, because it would replace the runtime under F<~/.genesis> that the
+parent is running from.  The copy's payload is unpacked into a work directory
+and its C<genesis> is run with C<GENESIS_LIB> and C<GENESIS_CALLBACK_BIN>
+pointing there, and C<GENESIS_USING_EMBEDDED> set to 1.
+
+A packed Genesis carries a line near its top, C<# Genesis E<lt>labelE<gt>
+(E<lt>commitE<gt>[+]) build E<lt>stampE<gt>>, where a C<+> after the commit
+means it was packed from a dirty tree.  L<Genesis::Top/same_genesis> settles
+whether the embedded copy is the running Genesis, and the running Genesis's
+identity is read from the file it was called as, C<$GENESIS_CALLBACK_BIN>,
+else C<$0>.  The running Genesis runs the command itself, and judges the
+configuration it reads in full, when the branch carries no embedded copy, when
+the embedded file is not a packed Genesis, when it is the same Genesis, when
+C<--use-embed-branch none> is given, and when C<--use-config-branch> is given
+alone.
+
+The global options C<--use-embed-branch E<lt>branchE<gt>> and
+C<--use-config-branch E<lt>branchE<gt>> steer this.  The first runs the
+command with the Genesis embedded on the named branch, where C<none> means the
+running Genesis does the work.  The second reads C<.genesis/config> from the
+named branch in place of the deployment branch's, and travels as the
+environment variable C<GENESIS_USE_CONFIG_BRANCH>, which
+L<Genesis::Top/config> honours.  Given together, the named copy runs with that
+configuration, and the run is refused where the unpacked copy does not contain
+the string C<GENESIS_USE_CONFIG_BRANCH>, because it predates the option.  Both
+options are refused on any run that does not go through the deployed-state
+gate, and on one that goes through it and reads no deployment branch after
+all: where no environment is named, where its branch does not exist yet, and
+where the branch carries no repository.
 
 =head1 FUNCTIONS
 
@@ -1072,6 +1127,10 @@ instead of saying so. The one state that has to be told apart is a file that
 is not in this tree, and a file test asks that and nothing else, which leaves
 every other failure loud.
 
+The C<Genesis::Top> built to read the deployed record is built with
+C<repair_config>, because the tree may be a deployment branch, whose
+configuration its own Genesis answers for.
+
 The record is in the vault, and the root the gate keeps carries none,
 because it is loaded with C<< no_vault => 1 >> so that reading a command's
 class announces no vault target. The read therefore loads the same root
@@ -1696,20 +1755,15 @@ Checks whether the current deployment repository contains an embedded
 Genesis binary at C<.genesis/bin/genesis> and, if so, compares its version
 to the running version.
 
-If the embedded version differs from the running version, behavior depends
-on the C<embedded_genesis> RC setting:
+If the embedded version differs from the running version, a warning is
+printed and execution continues, unless the C<embedded_genesis> RC setting is
+C<'ignore'>, in which case the check is skipped entirely.  This function never
+runs the embedded copy; running a command with the Genesis embedded on its
+deployment branch is C<_run_on_branch>'s job.
 
-=over 4
-
-=item C<'ignore'> - The check is skipped entirely.
-
-=item C<'warn'> (or no C<use> setting) - A warning is printed but execution continues.
-
-=item C<'use'> (and the command does not set C<no_use_embedded_genesis>) -
-The embedded genesis is extracted from the archive and re-executed,
-replacing the current process.
-
-=back
+The deployment repository's C<Genesis::Top> is built with C<repair_config>, so
+the tree is read for the path of the embedded file alone and its
+configuration is not judged.
 
 The check is skipped entirely when:
 
@@ -1734,24 +1788,15 @@ line is logged instead of a warning).
 
 =back
 
-B<Returns:> Nothing, or does not return if the embedded genesis is re-executed.
+B<Returns:> Nothing.
 
-B<Errors:>
-
-=over 4
-
-=item C<"Could not use extract embedded Genesis">
-
-Thrown via C<bail()> if the embedded genesis archive cannot be extracted.
-
-=back
+B<Errors:> this function raises none of its own.
 
 B<Examples:>
 
   check_embedded_genesis();
   # Returns: (nothing)  -- if versions match or check is skipped
-  # Or: prints a warning and returns  -- version mismatch, warn mode
-  # Or: (does not return)  -- re-execs embedded binary in use mode
+  # Or: prints a warning and returns  -- version mismatch
 
 =head2 check_prereqs
 
@@ -2269,6 +2314,13 @@ operator stood on.  C<_reset_gate_context> drops what is kept, and
 C<_gate_deployed_state> calls it on both sides of the command, once after
 the switch and once after the session restores.
 
+For a command whose registered class is C<DEPLOYED_STATE> the C<Top> is built
+with C<repair_config>, so the tree the command starts on is read and its
+configuration is not judged; the Genesis embedded on the deployment branch
+judges it.  Only the class is tested, so a run that reached the deployed-state
+gate by a deployed-commit flag under another class is built as that class
+says.  The command body builds its own C<Top>, which is judged as always.
+
 B<Returns:> the C<Genesis::Top> and the C<Service::Git> handle, either of
 which may be C<undef>.
 
@@ -2408,6 +2460,14 @@ named for it could never stand beside the deployment branch the name will
 need, so the gate reads the argument here and the predicate compares it
 there.
 
+The body is wrapped so that every way out except the deployed-state gate
+calls C<_refuse_branch_overrides> before it runs the command, since only that
+gate reads a deployment branch.  The function returns the body directly,
+before it resolves a deployed target, when C<GENESIS_BRANCH_SESSION_HELD>
+equals the deployment branch of the environment named, because the process is
+then the copy a command was handed to and the Genesis that handed it over
+holds the session.
+
 Runs the function where it stands -- gating nothing -- in five cases: the
 command declares no class; it declares C<branch_target =E<gt> 'control'>,
 which C<propagate> does because it switches to control inside its own
@@ -2465,7 +2525,7 @@ B<Errors:>
 
 =over 4
 
-=item The refusals belong to C<Genesis::BranchClass::assert_pre_deploy>.
+=item The refusals belong to C<Genesis::BranchClass::assert_pre_deploy> and C<_refuse_branch_overrides>.
 
 This function raises none of its own.  The branch refusal names the branch,
 the class it belongs to or the condition it failed, and the checkout,
@@ -2558,6 +2618,11 @@ refusal: whether either state should stop a command is each command's own
 question, and the deploy's classification of it answers differently from
 C<info>'s.
 
+The command is not called directly.  Both the arm that is already standing
+on the branch and the arm after the switch call it through
+C<_run_on_branch>, which hands it to the Genesis embedded on the branch where
+there is one to hand it to.
+
 The deployment root is compared against the git root with both paths
 resolved, because a root reached through a symlink, or named as F</var>
 where git answers F</private/var>, is one directory under two spellings and
@@ -2639,7 +2704,8 @@ came from before anything has moved.  C<ls_tree>, which is what asks the
 branch whether it carries a repository, refuses at C<Genesis::Exit::DATAERR>
 where git cannot resolve the ref.  This function itself bails in one case,
 which is a deployment root that resolves to somewhere outside the repository,
-because there is then no path on the branch to read it from.
+because there is then no path on the branch to read it from.  The refusals of
+C<_run_on_branch> can also end the command.
 
 B<Examples:>
 
@@ -2657,6 +2723,303 @@ B<Examples:>
   _gate_deployed_state($top, $git, $fn, 'qa');
   # `genesis qa deploy` run from qa/bosh opens no session at all, so the
   # operator's uncommitted edit is deployed rather than refused
+
+=head2 _refuse_branch_overrides
+
+  _refuse_branch_overrides();
+
+Refuses a run that was given C<--use-embed-branch> or C<--use-config-branch>
+where no deployment branch is read for them to act on.  The two names come
+from the constant C<BRANCH_OVERRIDES>.  Returns at once where neither was
+given.
+
+B<Returns:> nothing.
+
+B<Errors:>
+
+=over 4
+
+=item C<"%s no effect on this run: #G{%s} is not reading a deployment branch here.  %s to a command that acts on a deployed environment, in a repository with a pipeline.">
+
+The first C<%s> is the option or options given, each as C<--name>, followed
+by C<has> or C<have>; the second is the command's name; the third is C<It
+applies> or C<They apply>.
+
+=back
+
+B<Examples:>
+
+  _refuse_branch_overrides();
+  # Returns: (nothing)  -- neither option was given
+
+  _refuse_branch_overrides();
+  # dies: --use-embed-branch has no effect on this run: ...  -- given on
+  # a command outside the deployed-state gate
+
+=head2 _run_on_branch
+
+  my @out = _run_on_branch($top, $git, $fn, $branch);
+
+Runs a deployed-state command with the Genesis its deployment branch embeds,
+or here where there is none to hand it to.  It asks C<_embedded_copy_for> for
+the copy, using the values of C<--use-embed-branch> and
+C<--use-config-branch>, and sets C<GENESIS_USE_CONFIG_BRANCH> for the run
+where C<--use-config-branch> was given, so that whichever Genesis runs the
+command reads that configuration.  Where there is a copy the command is run
+by C<_run_embedded_copy>; otherwise C<$fn> is called here.
+
+B<Parameters:>
+
+=over 4
+
+=item C<$top>
+
+The C<Genesis::Top> the gate loaded.
+
+=item C<$git>
+
+The C<Service::Git> handle on the working tree.
+
+=item C<$fn>
+
+The command's own function, as a code reference taking no arguments.
+
+=item C<$branch>
+
+The environment's deployment branch, which the session stands on.
+
+=back
+
+B<Returns:> whatever C<$fn> returned, or the exit status of the embedded
+copy's run.
+
+B<Errors:> this function raises none of its own.  The refusals of
+C<_embedded_copy_for> and C<_run_embedded_copy> can end the command.
+
+B<Examples:>
+
+  my @out = _run_on_branch($top, $git, $fn, 'qa/bosh');
+  # Returns: what $fn returned  -- the branch embeds no other Genesis
+
+  my @out = _run_on_branch($top, $git, $fn, 'qa/bosh');
+  # Returns: (0)  -- the embedded copy ran the command and exited 0
+
+=head2 _embedded_copy_for
+
+  my $copy = _embedded_copy_for($top, $git, $branch, $embed_from, $config_from);
+
+Answers the unpacked copy of Genesis to hand a command to, or undef where the
+running Genesis runs it.  It answers undef where only C<$config_from> was
+given, where C<$embed_from> is C<none>, where the file is absent, where the
+file is the same Genesis as the running one (see L<Genesis::Top/same_genesis>),
+and where the file is not a packed Genesis and C<$embed_from> was not given.
+The file is read from C<$embed_from> where that was given, and from
+C<.genesis/bin/genesis> in the tree otherwise.  The running Genesis's identity
+is read from C<$GENESIS_CALLBACK_BIN>, else C<$0>.
+
+B<Parameters:>
+
+=over 4
+
+=item C<$top>
+
+The C<Genesis::Top> the gate loaded.
+
+=item C<$git>
+
+The C<Service::Git> handle on the working tree.
+
+=item C<$branch>
+
+The environment's deployment branch.
+
+=item C<$embed_from>
+
+The value of C<--use-embed-branch>, or undef.
+
+=item C<$config_from>
+
+The value of C<--use-config-branch>, or undef.
+
+=back
+
+B<Returns:> a hash reference with the keys C<root>, the directory the copy was
+unpacked into, C<from>, the branch it came from, and C<label>, the label it
+carries or undef; or undef where the running Genesis does the work.
+
+B<Errors:>
+
+=over 4
+
+=item C<"Cannot run this with the Genesis embedded on #C{%s}: the file there is not a packed Genesis.  Nothing was run.">
+
+C<%s> is the branch named by C<--use-embed-branch>.
+
+=item C<"Cannot use #C{--use-config-branch} with the Genesis embedded on #C{%s}%s: that copy predates the option and would read the deployment branch's own configuration.  Nothing was run.\n\nGive #C{--use-embed-branch} a branch whose Genesis is this recent, or give #C{--use-config-branch} by itself to have this Genesis do the work.">
+
+The first C<%s> is the branch the copy came from; the second is the copy's
+label in parentheses, or empty where it has none.  Raised where
+C<--use-config-branch> was given and the unpacked copy does not contain the
+string C<GENESIS_USE_CONFIG_BRANCH>.
+
+=back
+
+The refusals of C<_embedded_file_on> can also end the command.
+
+B<Examples:>
+
+  my $copy = _embedded_copy_for($top, $git, 'qa/bosh', undef, undef);
+  # Returns: {root => '/tmp/work/1', from => 'qa/bosh', label => '3.1.0'}
+
+  my $copy = _embedded_copy_for($top, $git, 'qa/bosh', 'none', undef);
+  # Returns: undef
+
+=head2 _embedded_file_on
+
+  my $file = _embedded_file_on($top, $git, $ref);
+
+Writes the Genesis embedded on the branch C<$ref> out to an executable file
+in the work directory, without checking the branch out.  The branch is read as
+a local branch, else as the same name under the control remote.
+
+B<Parameters:>
+
+=over 4
+
+=item C<$top>
+
+The C<Genesis::Top>, asked for its source-control remote.
+
+=item C<$git>
+
+The C<Service::Git> handle the branch is read through.
+
+=item C<$ref>
+
+The branch name.
+
+=back
+
+B<Returns:> the path of the file written.
+
+B<Errors:>
+
+=over 4
+
+=item C<"Cannot run this with the Genesis embedded on #C{%s}: there is no such branch in this clone, nor on #C{%s} as this clone holds it.  Nothing was run.">
+
+The first C<%s> is C<$ref>; the second is the remote's name.
+
+=item C<"Cannot run this with the Genesis embedded on #C{%s}: that branch carries none at #C{%s}.  Nothing was run.">
+
+The first C<%s> is C<$ref>; the second is the path of the embedded file within
+the repository.
+
+=back
+
+B<Examples:>
+
+  my $file = _embedded_file_on($top, $git, 'main');
+  # Returns: the path of a copy of main's .genesis/bin/genesis
+
+=head2 _unpack_embedded
+
+  my $root = _unpack_embedded($file);
+
+Unpacks the runtime a packed Genesis carries.  The payload is the base64 text
+after the C<__DATA__> or C<__END__> line and the checksum line that follows
+it, and it is a gzipped tar archive, which is extracted into a fresh work
+directory.
+
+B<Parameters:> the path of the file.
+
+B<Returns:> the work directory, where it now holds a C<genesis> file; undef
+where the file cannot be opened, carries no payload, or does not unpack to
+one.
+
+B<Errors:> this function raises none of its own.
+
+B<Examples:>
+
+  my $root = _unpack_embedded('.genesis/bin/genesis');
+  # Returns: '/tmp/work/2'  -- with /tmp/work/2/genesis and /tmp/work/2/lib
+
+  my $root = _unpack_embedded('/etc/hosts');
+  # Returns: undef
+
+=head2 _run_embedded_copy
+
+  my $status = _run_embedded_copy($copy, $branch);
+
+Runs the command as a child process with an unpacked copy, and waits for it.
+It runs the copy's C<genesis> with the command line less the two branch
+options, and with C<GENESIS_CALLBACK_BIN> and C<GENESIS_LIB> pointing into
+the copy, C<GENESIS_USING_EMBEDDED> set to 1 and C<GENESIS_BRANCH_SESSION_HELD>
+set to C<$branch>.  The packed stub is never run, because it would replace
+the runtime this Genesis is running from.  The parent keeps the session,
+forwards C<INT> and C<TERM> to the child, and waits.  It says which copy it is
+running in one C<info> line first.
+
+B<Parameters:>
+
+=over 4
+
+=item C<$copy>
+
+The hash reference C<_embedded_copy_for> answered.
+
+=item C<$branch>
+
+The deployment branch the session stands on.
+
+=back
+
+B<Returns:> the child's exit status, which is 128 plus the signal number where
+the child died of a signal.
+
+B<Errors:>
+
+=over 4
+
+=item C<"Could not start the Genesis embedded on #C{%s}: %s">
+
+The first C<%s> is the branch the copy came from, the second the system error
+from the failed C<fork>.
+
+=back
+
+A child that cannot execute the copy prints C<Could not run E<lt>pathE<gt>:
+E<lt>errorE<gt>> to standard error and exits C<Genesis::Exit::NOTFOUND>.
+
+B<Examples:>
+
+  my $status = _run_embedded_copy($copy, 'qa/bosh');
+  # Returns: 0  -- the child ran the command and succeeded
+
+=head2 _without_branch_overrides
+
+  my @argv = _without_branch_overrides(@ARGV);
+
+The command line less C<--use-embed-branch> and C<--use-config-branch> and
+their values, so the copy that is handed the command is not handed the options
+that chose it.  An option is dropped in its C<--name=value> form, or with the
+value that follows it, and with a single or a double leading dash.  A name is
+matched when it begins a name in C<BRANCH_OVERRIDES>, so an abbreviation
+matches too.  Everything from a bare C<--> on is kept.
+
+B<Parameters:> the arguments.
+
+B<Returns:> the arguments that remain, in order.
+
+B<Errors:> this function raises none of its own.
+
+B<Examples:>
+
+  my @argv = _without_branch_overrides('qa', 'info', '--use-embed-branch', 'main');
+  # Returns: ('qa', 'info')
+
+  my @argv = _without_branch_overrides('qa', '--use-config-branch=main', '--', '--use-embed-branch');
+  # Returns: ('qa', '--', '--use-embed-branch')
 
 =head2 _parse_two_pass
 

@@ -922,7 +922,21 @@ configuration at C<.genesis/config>. The result is memoized after the first
 load. If the config file exists on disk, C<_validate_config()> is called each
 time to ensure the schema version is supported.
 
+Where C<GENESIS_USE_CONFIG_BRANCH> names a branch, the configuration is
+loaded from the file L</_config_from_branch> writes out of that branch in
+place of C<.genesis/config>, except on a Top built with
+C<materialised_tree>, which reads its own file. The schema check is still
+made whenever C<.genesis/config> exists on disk, and judges the configuration
+that was loaded.
+
 B<Returns:> A C<Genesis::Config> object.
+
+B<Errors:> this method raises none of its own. The refusals for a named
+branch that cannot be read belong to L</_config_from_branch>.
+
+B<Limitations:> a write through a Top whose configuration came from another
+branch goes to the scratch copy written for it and not to any branch, so the
+change is lost when the process ends.
 
 B<Examples:>
 
@@ -1641,12 +1655,61 @@ carries no such line.
 
 B<Errors:> None; a payload that will not unpack answers undef.
 
-B<Limitations:> C<Genesis::Commands::check_embedded_genesis> reads the same
-line with code of its own, written before this; the two are not yet one.
-
 B<Examples:>
 
     packed_genesis_version(slurp('.genesis/bin/genesis'));   # '3.2.0'
+
+=head2 genesis_file_identity
+
+    my $identity = Genesis::Top::genesis_file_identity($path);
+
+What a Genesis file says it is, together with the SHA-1 of its bytes. A packed
+Genesis carries a line near its top, within the first five lines, of the form
+C<# Genesis E<lt>labelE<gt> (E<lt>commitE<gt>[+]) build E<lt>stampE<gt>>, where a C<+>
+after the commit means it was packed from a dirty tree. Plain function.
+
+B<Parameters:> the path of the file.
+
+B<Returns:> a hash reference with the keys C<label>, C<commit> and C<stamp>,
+which are undef where the file carries no such line, C<dirty>, which is 1 where
+the commit has a C<+> and 0 otherwise, and C<sha1>, the SHA-1 of the file in
+hex. It returns undef where the argument is undef or names no plain file.
+
+B<Errors:> this function raises none of its own.
+
+B<Examples:>
+
+    my $id = Genesis::Top::genesis_file_identity('.genesis/bin/genesis');
+    # Returns: {label => '3.2.0', commit => '1a2b3c4', stamp => '20261130', dirty => 0, sha1 => '...'}
+
+    Genesis::Top::genesis_file_identity('/no/such/file');
+    # Returns: undef
+
+=head2 same_genesis
+
+    my $same = Genesis::Top::same_genesis($one, $other);
+
+Whether two identities, as L</genesis_file_identity> answers them, are one
+Genesis. A different label is a different Genesis. Where the label, commit and
+stamp are all equal and neither is dirty, they are the same one. Otherwise,
+that is where the label is equal but either is dirty or the commit or stamp
+differs, and also where neither file carries the line, the SHA-1 of the two
+files settles it. Plain function.
+
+B<Parameters:> two identity hash references.
+
+B<Returns:> 1 where they are the same Genesis, 0 where they are not or where
+either argument is undef.
+
+B<Errors:> this function raises none of its own.
+
+B<Examples:>
+
+    Genesis::Top::same_genesis($id, $id);
+    # Returns: 1
+
+    Genesis::Top::same_genesis($id, undef);
+    # Returns: 0
 
 =head2 download_kit
 
@@ -4571,6 +4634,42 @@ B<Examples:>
 
     $top->config->clear('secrets_provider');
     $top->_save_config;   # updater_version is this Genesis's version
+
+=head2 _config_from_branch
+
+    my $file = $self->_config_from_branch;
+
+Where C<GENESIS_USE_CONFIG_BRANCH> names a branch (the variable
+C<--use-config-branch> sets), writes that branch's C<.genesis/config> out to a
+file in the work directory and answers its path. The branch is read as a local
+branch, else under each remote the clone holds. Answers undef where the
+variable is unset or empty, and on a Top built with C<materialised_tree>.
+
+B<Returns:> the path of the written file, or undef.
+
+B<Errors:>
+
+=over 4
+
+=item C<"Cannot read the configuration from #C{%s}, as #C{--use-config-branch} asks: there is no such branch in this clone.">
+
+C<%s> is the branch named. Exits C<Genesis::Exit::CONFIG>.
+
+=item C<"Cannot read the configuration from #C{%s}, as #C{--use-config-branch} asks: that branch carries no #C{%s}.">
+
+The first C<%s> is the branch named, the second the path of the
+configuration file within the repository. Exits C<Genesis::Exit::CONFIG>.
+
+=back
+
+B<Examples:>
+
+    local $ENV{GENESIS_USE_CONFIG_BRANCH} = 'main';
+    my $file = $top->_config_from_branch;
+    # Returns: the path of a copy of main's .genesis/config
+
+    my $none = $top->_config_from_branch;
+    # Returns: undef  (GENESIS_USE_CONFIG_BRANCH is not set)
 
 =head2 _refuse_config
 

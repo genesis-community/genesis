@@ -2791,6 +2791,9 @@ sub main {
 				) if ($ENV{GENESIS_PREFIX_TYPE} =~ /file$/ );
 				$path = shift @_;
 				$ENV{GENESIS_PREFIX_TYPE} = "option_c"
+			} elsif (!$cmd && @_ && grep {$arg eq "--$_"} Genesis::Commands::BRANCH_OVERRIDES) {
+				# Its value is a branch, which would read as a command or a file.
+				push @args, $arg, shift @_;
 			} else {
 				push @args, $arg;
 			}

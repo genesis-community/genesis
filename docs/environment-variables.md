@@ -13,7 +13,9 @@ Fundamental variables controlling Genesis operation and basic configuration.
 | `GENESIS_CONFIG_AUTOMATIC_UPGRADE` | Automatic upgrade configuration for Genesis. Controls automatic configuration upgrades during tests. | - | Test scripts | Test scripts (e.g., t/compiled.t, t/manifest.t) | - |
 | `GENESIS_MIN_VERSION` | Specifies the minimum Genesis version required for compatibility. | - | Dynamically set or retrieved by Genesis::Env | Genesis::Helpers (compatibility checks)<br />Genesis::Env (environment compatibility)<br />Genesis::Kit (semantic versioning validation) | - |
 | `GENESIS_MIN_VERSION_FOR_KIT` | Specifies the minimum Genesis version required for a specific kit. | - | Dynamically set by Genesis::Env | Genesis::Helpers (kit compatibility checks)<br />Genesis::Env (kit compatibility) | - |
-| `GENESIS_USING_EMBEDDED` | Indicates that Genesis is using an embedded mode. | `1` (when applicable) | Genesis::Commands | Genesis::Commands | - |
+| `GENESIS_USING_EMBEDDED` | Set for a Genesis that was handed a command as a repository's embedded copy, so that it does not look for an embedded copy to hand it on to. | `1` (when applicable) | Genesis::Commands | Genesis::Commands | - |
+| `GENESIS_BRANCH_SESSION_HELD` | Names the deployment branch whose session the calling Genesis is holding. A Genesis handed a deployed-state command for that branch runs it where it stands, and opens no session of its own. Set by Genesis; not for use by hand. | - | Genesis::Commands | Genesis::Commands | - |
+| `GENESIS_USE_CONFIG_BRANCH` | The branch to read `.genesis/config` from, in place of the tree in front of the command. Set from the `--use-config-branch` option, which is the way to use it. | - | Genesis::Commands (from `--use-config-branch`) | Genesis::Top | - |
 | `GENESIS_IS_HELPING_YOU` | Indicates whether Genesis is in a "helping" mode (e.g. providing extended information or assistance). | - | Genesis::Kit or user environment | Genesis::Commands (operation control)<br />Genesis::State (state management) | - |
 
 ## 2. Output, Logging & Display Control

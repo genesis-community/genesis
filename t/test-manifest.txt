@@ -363,6 +363,7 @@ unit-tests/genesis_commands_env-child_stdin.t  # what the /dev/null redirect doe
 unit-tests/genesis_commands_env-check_stemcells.t  # deploy stemcell gate: fix, advise, or stop
 unit-tests/genesis_commands_repo-init.t        # repo-init CLI (registration + option parsing; validate + execute in integration-tests/)
 unit-tests/genesis_commands_check-embedded-genesis_version.t  # embedded version read from packed $VERSION line; legacy form still accepted
+unit-tests/genesis_top-same_genesis.t                         # whether an embedded Genesis is the one running: label, commit and stamp, else SHA-1 (D206)
 unit-tests/genesis_commands_repo-init_no_commit_identity.t  # --no-commit needs no git identity; committing still does
 unit-tests/genesis_commands_repo-secrets_provider.t  # secrets-provider reads in repair mode, so a file the load refuses still answers
 unit-tests/genesis_commands_repo_ci-core.t     # repo CI commands
@@ -638,6 +639,7 @@ integration-tests/genesis_ci_compiler-schema_contract.t       # the compiler rea
 integration-tests/genesis_ci_compiler-declared_blocks.t       # every declared block the compiler uses reaches it
 integration-tests/branch_class-pre_deploy_refusal.t           # a pre-deploy command refuses off a deployment, pull request, or artifacts branch
 integration-tests/branch_class-deployed_state.t               # a deployed-state command reads the environment's own branch
+integration-tests/genesis_commands-embedded_handoff.t         # a deployed-state command is run by the Genesis embedded on its branch, which judges that branch's config (D206)
 integration-tests/genesis_new-no_session.t                    # genesis new opens no session, takes no switch lock, and restores no branch
 integration-tests/genesis_new-closing_advice.t                # genesis new names <env>/<type> under manual, and the pipeline under an automated provider
 integration-tests/genesis_new-manual_default.t                # T508: genesis new writes manual only where it has something to say, and never under the manual provider

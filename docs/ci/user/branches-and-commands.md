@@ -63,3 +63,43 @@ A deployment branch's tip is the newest thing delivered to an environment, which
 Naming either flag in a repository whose pipeline is off is refused at `CONFIG`. The deployed commit is recorded in every repository, but the branch session that makes checking it out safe opens only under a pipeline, so outside one there is nothing to assert the tree clean, to hold the switch lock, or to put you back where you started.
 
 Naming either flag for an environment whose file is not in the tree you are standing on is refused at `CONFIG` as well. That file travels on control and on the environment's own deployment branch, so standing on one environment's deployment branch and asking about another is the state that raises it.
+
+## Which Genesis runs a deployed-state command
+
+A deployment branch holds what was delivered to it: the environment's files, the repository's `.genesis/config` as it was then, and the Genesis embedded at `.genesis/bin/genesis` as it was then. The Genesis you call may be newer than all three. So the Genesis you call answers for control's configuration, and a deployment branch's configuration is read and judged by the Genesis embedded on that branch.
+
+For a deployed-state command, the Genesis you call switches to the deployment branch, runs the command with the Genesis embedded there, puts you back where you started, and exits with that command's exit code. It says so in one line:
+
+```
+Running this with the Genesis embedded on qa/bosh (3.2.0).
+```
+
+This is what the pipeline's own tasks do, so a command run by hand behaves as the pipeline's run of it would for that environment. It also means the command behaves as that embedded version does: an option that version does not have is refused by it, in its own words.
+
+The Genesis you call runs the command itself, and judges the branch's configuration itself, in three cases:
+
+| Case | Why |
+|------|-----|
+| The embedded Genesis is the one you called | There is nothing to hand over to. |
+| The branch carries no embedded Genesis | There is no other Genesis to judge it. |
+| The embedded file is not a packed Genesis | A script copied out of a source checkout cannot be run from there. |
+
+Two builds are the same Genesis when their version, commit and build time agree and neither was built from uncommitted changes. Where the version agrees and the rest does not, the two files are compared byte for byte.
+
+Two options change which Genesis and which configuration are used. They go ahead of the command, and apply only to a deployed-state command in a repository with a pipeline.
+
+| Option | Effect |
+|--------|--------|
+| `--use-embed-branch <branch>` | Run the command with the Genesis embedded on that branch. |
+| `--use-embed-branch none` | The Genesis you called runs the command itself. |
+| `--use-config-branch <branch>` | Read `.genesis/config` from that branch in place of the deployment branch's. Given by itself, the Genesis you called runs the command with that configuration. |
+| both | The Genesis embedded on the first branch runs the command with the second branch's configuration. |
+
+```
+genesis qa --use-config-branch control bosh vms
+genesis qa --use-embed-branch control --use-config-branch control bosh vms
+```
+
+The first is the one to reach for when an environment's deployment branch is older than the Genesis you have and its own embedded Genesis is not the one you want: the Genesis you called does the work with control's configuration, which it is expected to accept.
+
+With both options, the embedded Genesis has to be recent enough to know `--use-config-branch`. One that is not is refused before anything runs, since it would read the deployment branch's own configuration without saying so.
