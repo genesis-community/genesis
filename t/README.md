@@ -121,6 +121,14 @@ remove `t/tmp` by hand once done.  The next test started without the setting
 sweeps kept directories like any other, so don't inspect them while another
 run is going in the same checkout.
 
+No test in an ordinary run asks a service outside the machine.  The one that
+asks the live GitHub and GitLab services,
+`t/integration-tests/service_github-api.t`, is skipped unless
+`GENESIS_TEST_LIVE_SERVICES=1` is set, and what it checks is checked against
+a stand-in for `curl` in the unit tier.  Name the accounts whose keys it
+fetches in `GENESIS_TEST_GITHUB_USER` and `GENESIS_TEST_GITLAB_USER`; a lookup
+with no account named is skipped, and so is a service that cannot be reached.
+
 ---
 
 Profiling a test file:

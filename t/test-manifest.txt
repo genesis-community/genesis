@@ -39,6 +39,7 @@ unit-tests/ipv4-core.t
 unit-tests/boolean-core.t
 unit-tests/service_github-core.t
 unit-tests/service_github-mocked.t
+unit-tests/service_github-user_keys.t    # a user's public SSH keys from <host>/<user>.keys, against a stand-in for curl
 unit-tests/service_github-host.t         # a host's answers say whether it is GitHub; the cache, the retry once, and the refusal
 unit-tests/service_bosh-base.t
 unit-tests/service_bosh-create_env_proxy.t
@@ -490,7 +491,7 @@ integration-tests/genesis-data.t     # Data file operations (YAML/JSON load/save
 integration-tests/genesis-files.t    # File operations (mkfile_or_fail, slurp, humanize_path)
 integration-tests/service_git-refresh_scope.t   # the refresh reaches every branch and never prunes
 integration-tests/service_git_session-exit_paths.t   # the session restores on bail, die, and signal
-integration-tests/service_github-api.t   # GitHub/GitLab API integration (SSH key fetching, API methods)
+integration-tests/service_github-api.t   # the live GitHub and GitLab services, asked only with GENESIS_TEST_LIVE_SERVICES=1; skipped otherwise
 integration-tests/service_bosh_stemcells.t  # BOSH stemcell API integration (bosh.io)
 integration-tests/service_bosh_director.t   # BOSH Director constructor patterns (from_exodus, from_alias, from_environment)
 integration-tests/genesis_top-complete.t    # Genesis::Top with external vault and GitHub dependencies

@@ -1,3 +1,22 @@
+#!/usr/bin/env perl
+# Service::Github against the live services, for whoever asks for it.
+#
+# Everything this file checks is checked without a network elsewhere: the
+# key lookup in t/unit-tests/service_github-user_keys.t, and the API methods
+# in t/unit-tests/service_github-mocked.t, each against a stand-in for curl.
+# What is left here is the one thing a stand-in cannot say, which is whether
+# the real services still answer the way the stand-ins do.
+#
+# It used to run on every full run, by account name, and a slow or refused
+# answer from a service failed a run that had nothing to do with it.  So it
+# runs only when asked:
+#
+#   GENESIS_TEST_LIVE_SERVICES=1 prove -l t/integration-tests/service_github-api.t
+#
+# and it names no account.  A key lookup is made for the user named in
+# GENESIS_TEST_GITHUB_USER, and in GENESIS_TEST_GITLAB_USER for GitLab, and
+# is skipped where neither is given.  A host that cannot be reached skips its
+# rows and says so; it fails nothing.
 use strict;
 use warnings;
 
@@ -8,121 +27,79 @@ use Test::More;
 use Test::Exception;
 
 BEGIN {
+	plan skip_all => 'live services are asked only with GENESIS_TEST_LIVE_SERVICES=1'
+		unless $ENV{GENESIS_TEST_LIVE_SERVICES};
 	use_ok 'Service::Github';
 }
 
-subtest 'Service::Github SSH key methods' => sub {
-	plan tests => 4;
+# Whether a host answers at all, so that one which does not skips its rows.
+sub reachable {
+	my ($host) = @_;
+	return system('curl', '-s', '-o', '/dev/null', '--max-time', '10', "https://$host/") == 0;
+}
 
-	subtest 'get_user_ssh_keys with GitHub user' => sub {
-		plan tests => 4;
+# The keys a host serves for a user, with the error printed where there is one.
+sub keys_served {
+	my ($client, $user, $where) = @_;
+	my ($keys, $err) = $client->get_user_ssh_keys($user);
+	ok(!$err, "no error fetching the keys from $where") or diag("$where answered: $err");
+	isa_ok($keys, 'ARRAY', 'what came back') or return;
+	ok(scalar(@$keys) > 0, "found at least one key on $where");
+	ok(!(grep {!$client->validate_ssh_key($_)} @$keys), 'and every one is a public key');
+	return;
+}
 
-		my $gh = Service::Github->new(domain => 'github.com');
-		my ($keys, $err) = $gh->get_user_ssh_keys('dennisjbell');
+subtest 'a user\'s keys from GitHub' => sub {
+	my $user = $ENV{GENESIS_TEST_GITHUB_USER}
+		or plan skip_all => 'no user named in GENESIS_TEST_GITHUB_USER';
+	plan skip_all => 'github.com cannot be reached' unless reachable('github.com');
 
-		ok(!$err, 'no error fetching GitHub user keys');
-		ok($keys, 'returned keys array');
-		isa_ok($keys, 'ARRAY', 'keys is an array reference');
-		ok(scalar(@$keys) > 0, 'found at least one key for dennisjbell');
-	};
-
-	subtest 'get_user_ssh_keys with GitLab user' => sub {
-		plan tests => 4;
-
-		my $gitlab = Service::Github->new(domain => 'gitlab.com');
-		my ($keys, $err) = $gitlab->get_user_ssh_keys('sytses');
-
-		ok(!$err, 'no error fetching GitLab user keys');
-		ok($keys, 'returned keys array');
-		isa_ok($keys, 'ARRAY', 'keys is an array reference');
-		ok(scalar(@$keys) > 0, 'found at least one key for sytses on GitLab');
-	};
-
-	subtest 'get_user_ssh_keys error handling' => sub {
-		plan tests => 6;
-
-		my $gh = Service::Github->new(domain => 'github.com');
-
-		# Non-existent user
-		my ($keys, $err) = $gh->get_user_ssh_keys('thisuserdoesnotexist12345678');
-		ok($err, 'returns error for non-existent user');
-		ok(!$keys, 'returns undef keys for non-existent user');
-		like($err, qr/not found/i, 'error message mentions not found');
-
-		# Invalid username format
-		dies_ok { $gh->get_user_ssh_keys('invalid..username') }
-			'dies with invalid username format';
-		dies_ok { $gh->get_user_ssh_keys('') }
-			'dies with empty username';
-		dies_ok { $gh->get_user_ssh_keys(undef) }
-			'dies with undef username';
-	};
-
-	subtest 'get_user_ssh_keys validates returned keys' => sub {
-		plan tests => 2;
-
-		my $gh = Service::Github->new(domain => 'github.com');
-		my ($keys, $err) = $gh->get_user_ssh_keys('dennisjbell');
-
-		ok(!$err, 'successfully fetched keys');
-
-		# All returned keys should pass validation
-		my $all_valid = 1;
-		foreach my $key (@$keys) {
-			$all_valid = 0 unless $gh->validate_ssh_key($key);
-		}
-		ok($all_valid, 'all returned keys are valid SSH public keys');
-	};
+	keys_served(Service::Github->new(domain => 'github.com'), $user, 'github.com');
 };
 
-subtest 'Service::Github API methods' => sub {
-	plan tests => 2;
+subtest 'a user\'s keys from GitLab' => sub {
+	my $user = $ENV{GENESIS_TEST_GITLAB_USER}
+		or plan skip_all => 'no user named in GENESIS_TEST_GITLAB_USER';
+	plan skip_all => 'gitlab.com cannot be reached' unless reachable('gitlab.com');
 
-	subtest 'repos() and repo_names() integration' => sub {
-		plan tests => 7;
+	# A GitHub token in the shell is GitHub's, and is not sent to GitLab.
+	local @ENV{qw/GITHUB_USER GITHUB_AUTH_TOKEN/};
+	keys_served(Service::Github->new(domain => 'gitlab.com'), $user, 'gitlab.com');
+};
 
-		my $gh = Service::Github->new(org => 'genesis-community');
+subtest 'a user GitHub does not have' => sub {
+	plan skip_all => 'github.com cannot be reached' unless reachable('github.com');
 
-		# Test repos() fetches data from GitHub API
-		my $repos = $gh->repos();
-		isa_ok($repos, 'ARRAY', 'repos() returns array reference');
-		ok(scalar(@$repos) > 0, 'repos() returns at least one repository');
+	my ($keys, $err) = Service::Github->new(domain => 'github.com')
+		->get_user_ssh_keys('no-such-user-'.join('', map {int rand 10} 1 .. 12));
+	ok($err, 'an error comes back');
+	ok(!$keys, 'and no keys');
+	like($err // '', qr/not found/i, 'saying the user was not found') or diag("github.com answered: $err");
+};
 
-		# Verify repos have expected structure
-		my $first_repo = $repos->[0];
-		ok(exists $first_repo->{name}, 'repo has name field');
+subtest 'the default organisation\'s repositories' => sub {
+	plan skip_all => 'api.github.com cannot be reached' unless reachable('api.github.com');
 
-		# Test repo_names() without filter
-		my $all_names = $gh->repo_names();
-		isa_ok($all_names, 'ARRAY', 'repo_names() returns array reference');
-		ok(scalar(@$all_names) > 0, 'repo_names() returns at least one name');
+	my $gh    = Service::Github->new;
+	my $repos = eval {$gh->repos()};
+	plan skip_all => "api.github.com would not list them: $@" unless $repos;
 
-		# Test repo_names() with filter for genesis kits
-		my $kit_names = $gh->repo_names(qr/-genesis-kit$/);
-		my $has_kits = scalar(@$kit_names) > 0;
-		ok($has_kits, 'repo_names() with filter finds genesis kits');
+	isa_ok($repos, 'ARRAY', 'what repos() returns');
+	ok(scalar(@$repos) > 0, 'at least one repository');
+	ok(exists $repos->[0]{name}, 'each with a name');
 
-		# Verify filter actually works by checking all names match pattern
-		if ($has_kits) {
-			my $all_match = 1;
-			foreach my $name (@$kit_names) {
-				$all_match = 0 unless $name =~ /-genesis-kit$/;
-			}
-			ok($all_match, 'all filtered names match the pattern') if $all_match;
-		}
-	};
+	my $kits = $gh->repo_names(qr/-genesis-kit$/);
+	ok(scalar(@$kits) > 0, 'some of them kits');
+	ok(!(grep {$_ !~ /-genesis-kit$/} @$kits), 'and the filter kept only those');
+};
 
-	subtest 'API error handling' => sub {
-		plan tests => 2;
+subtest 'an organisation GitHub does not have' => sub {
+	plan skip_all => 'api.github.com cannot be reached' unless reachable('api.github.com');
 
-		# Test with non-existent organization
-		my $gh = Service::Github->new(org => 'thisorgdoesnotexist12345678');
-		my ($code, $status) = $gh->check();
-
-		ok($code != 200, 'check() returns non-200 for non-existent org');
-		ok(defined($status), 'check() returns error message for non-existent org');
-	};
+	my ($code, $status) = Service::Github
+		->new(org => 'no-such-org-'.join('', map {int rand 10} 1 .. 12))->check();
+	ok($code != 200, 'check() does not answer 200') or diag("api.github.com answered: $code");
+	ok(defined($status), 'and says why');
 };
 
 done_testing;
-# vim: ts=2 sw=2 sts=2 noet fdm=marker foldlevel=1
