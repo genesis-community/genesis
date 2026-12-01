@@ -375,10 +375,12 @@ The running Genesis answers for control's configuration.  A deployment
 branch's configuration was written by whichever Genesis last delivered to it,
 and is judged by the Genesis embedded on that branch, at
 F<.genesis/bin/genesis>, so that updating Genesis does not refuse commands
-about environments the new Genesis has not yet delivered to (D206).  The gate
-reads the tree it starts on without judging its configuration, by building
-its C<Genesis::Top> with C<repair_config>, and the command body builds its own
-C<Genesis::Top>, which is judged as always.
+about environments the new Genesis has not yet delivered to (D206).  Where
+the tree the command starts on is itself a deployment branch that does not
+load, the gate reads it without judging its configuration, through
+C<_unjudged_deployment_tree>.  Control, and any other tree, is judged as
+always, and the command body builds its own C<Genesis::Top>, which is judged
+as always too.
 
 Once the session stands on the deployment branch, C<_run_on_branch> runs the
 branch's embedded Genesis as a child process in place of the command's own
@@ -1141,9 +1143,10 @@ instead of saying so. The one state that has to be told apart is a file that
 is not in this tree, and a file test asks that and nothing else, which leaves
 every other failure loud.
 
-The C<Genesis::Top> built to read the deployed record is built with
-C<repair_config>, because the tree may be a deployment branch, whose
-configuration its own Genesis answers for.
+The C<Genesis::Top> built to read the deployed record is judged as the gate's
+own read of the tree was: it is built with C<repair_config> only where the
+gate's is (L<Genesis::Top/config_unjudged>), which is where the tree is a
+deployment branch, whose configuration its own Genesis answers for.
 
 The record is in the vault, and the root the gate keeps carries none,
 because it is loaded with C<< no_vault => 1 >> so that reading a command's
@@ -2328,15 +2331,23 @@ operator stood on.  C<_reset_gate_context> drops what is kept, and
 C<_gate_deployed_state> calls it on both sides of the command, once after
 the switch and once after the session restores.
 
-For a command whose registered class is C<DEPLOYED_STATE> the C<Top> is built
-with C<repair_config>, so the tree the command starts on is read and its
-configuration is not judged; the Genesis embedded on the deployment branch
-judges it.  Only the class is tested, so a run that reached the deployed-state
-gate by a deployed-commit flag under another class is built as that class
-says.  The command body builds its own C<Top>, which is judged as always.
+For a command whose registered class is C<DEPLOYED_STATE>, the configuration
+is asked for inside the load's C<eval>, since a C<Top> loads it at first
+asking and a tree that does not load could not otherwise be told from one
+that does.  Where it does not load, C<_unjudged_deployment_tree> reads the
+tree again with C<repair_config> and answers with that C<Top> only where the
+branch in front of the command is a deployment branch, whose configuration the
+Genesis embedded there judges (D206).  Any other tree that does not load,
+control's above all, yields C<undef>, and the command refuses it in its own
+words as it does for every other class.  Only the class is tested, so a run
+that reached the deployed-state gate by a deployed-commit flag under another
+class is loaded as that class says.
 
 B<Returns:> the C<Genesis::Top> and the C<Service::Git> handle, either of
 which may be C<undef>.
+
+B<Errors:> None of its own.  A load that fails is caught and answered with
+C<undef>.
 
 B<Examples:>
 
@@ -2345,6 +2356,40 @@ B<Examples:>
 
   my ($top, $git) = _gate_context();
   # Returns: (undef, undef)  (the directory is no deployment root)
+
+=head2 _unjudged_deployment_tree
+
+  my $top = _unjudged_deployment_tree();
+
+Reads the tree in front of the command without judging its configuration,
+and answers with it only where the branch checked out there is a deployment
+branch (D206).
+
+It is C<_gate_context>'s second reading, made after the judged one failed for
+a deployed-state command.  The C<Genesis::Top> is built with C<no_vault> and
+C<repair_config>, and the current branch is classified with
+L<Genesis::BranchClass/classify_branch>.  A deployment branch carries the
+configuration of its last delivery, which the Genesis embedded there judges,
+so the running Genesis reads it only to find the branch and the embedded
+copy.  Control, a feature branch, a pull request branch and a detached HEAD
+are not answered for, so their own refusal stands.
+
+B<Returns:> the unjudged C<Genesis::Top>, or C<undef> where the tree cannot be
+read at all, where it cannot be classified, or where it is not a deployment
+branch.
+
+B<Errors:> None of its own.  A read or a classification that fails is caught;
+the reason a classification failed is traced.
+
+B<Examples:>
+
+  # standing on qa/bosh, whose .genesis/config carries a retired key
+  my $top = _unjudged_deployment_tree();
+  # Returns: Genesis::Top, read with repair_config
+
+  # standing on control, whose .genesis/config carries an unknown key
+  my $top = _unjudged_deployment_tree();
+  # Returns: undef
 
 =head2 _reset_gate_context
 

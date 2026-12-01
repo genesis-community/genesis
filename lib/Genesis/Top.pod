@@ -942,6 +942,23 @@ B<Examples:>
 
     my $type = $top->config->get('deployment_type');
 
+=head2 config_unjudged
+
+    my $unjudged = $top->config_unjudged;
+
+Whether this C<Genesis::Top> was built with C<repair_config>, so that its
+configuration is read and not judged at load.  A caller that builds a second
+C<Top> over the same tree asks it, so that the two are judged alike.
+
+B<Returns:> 1 where the configuration is read without judging, 0 otherwise.
+
+B<Errors:> None.
+
+B<Examples:>
+
+    my $again = Genesis::Top->new($top->path,
+        repair_config => $top->config_unjudged);
+
 =head2 type
 
     my $type = $top->type;

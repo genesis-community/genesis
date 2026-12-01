@@ -598,17 +598,41 @@ sub branch_carries_repository {
 
 		require Genesis::Top;
 		require Service::Git;
-		# A deployed-state command reads this tree to find its way and does
-		# not judge it: the tree's own Genesis does that (D206).
-		my $unjudged = $COMMAND
+		my $deployed_state = $COMMAND
 			&& (command_properties()->{branch_class} // '') eq DEPLOYED_STATE;
-		my $top = eval { Genesis::Top->new('.', no_vault => 1, repair_config => $unjudged) };
+		my $top = eval {
+			my $read = Genesis::Top->new('.', no_vault => 1);
+			# The configuration loads at first asking, so it is asked for
+			# here, where a tree that does not load can still be told apart.
+			$read->config if $deployed_state;
+			$read;
+		};
+
+		# A deployment branch's configuration is its own Genesis's to judge
+		# (D206).  Where a deployed-state command starts on one that this
+		# Genesis would refuse, the tree is read to find the way and not
+		# judged.  Any other tree that does not load, control's above all,
+		# is left for the command to refuse as it always has.
+		$top //= _unjudged_deployment_tree() if $deployed_state;
 		my $git = $top ? eval { Service::Git->new('.') } : undef;
 
 		$CONTEXT{$dir} = [$top, $git];
 		return @{$CONTEXT{$dir}};
 	}
 
+	# _unjudged_deployment_tree - the tree in front of the command, unjudged, where it is a deployment branch (D206)
+	sub _unjudged_deployment_tree {
+		my $top = eval { Genesis::Top->new('.', no_vault => 1, repair_config => 1) }
+			or return undef;
+		require Genesis::BranchClass;
+		my $kind = eval {
+			Genesis::BranchClass::classify_branch(
+				$top, Service::Git->new('.')->current_branch)
+		} // '';
+		trace("the tree in front of the command could not be classified: %s", $@)
+			if $@;
+		return $kind eq 'deployment' ? $top : undef;
+	}
 	sub _reset_gate_context {
 		%CONTEXT = ();
 		return;
@@ -735,10 +759,10 @@ sub deployed_target {
 	# deployed commit.
 	require Genesis::Top;
 	require Genesis::Env;
-	# Read to find the record, and not judged: the tree may be a deployment
-	# branch, whose configuration its own Genesis answers for (D206).
+	# Read to find the record, and judged as the gate's own read of the
+	# tree was: not at all where that is a deployment branch (D206).
 	my $env = Genesis::Env->bare($name,
-		Genesis::Top->new($top->path, repair_config => 1));
+		Genesis::Top->new($top->path, repair_config => $top->config_unjudged));
 
 	# A flagged run stands only on a recorded commit on the deployment
 	# branch (D128); a default run takes the tip, since it deploys nothing.

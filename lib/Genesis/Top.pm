@@ -1212,6 +1212,12 @@ sub config {
 }
 
 # }}}
+# config_unjudged - whether this Top reads its configuration without judging it {{{
+sub config_unjudged {
+	return $_[0]{__config_repair} ? 1 : 0;
+}
+
+# }}}
 # _config_from_branch - another branch's .genesis/config written out, where one is named (D206) {{{
 sub _config_from_branch {
 	my ($self) = @_;
