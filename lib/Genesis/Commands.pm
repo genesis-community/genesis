@@ -52,7 +52,7 @@ use Cwd qw/getcwd abs_path/;
 
 use Genesis;
 use Genesis::State;
-use Genesis::Term qw/wrap terminal_width csprintf decolorize csize plain_error/;
+use Genesis::Term qw/wrap terminal_width csprintf decolorize csize plain_error boxed/;
 use Genesis::Log;
 use Genesis::Exit qw/CONFIG UNAVAILABLE/;
 
@@ -411,25 +411,37 @@ sub _warn_pipeline_disabled {
 	return unless has_scope('repo', 'env');
 
 	my $asked = get_options()->{'disable-pipeline'};
-	warning(
-		"The pipeline is off for this run, by %s.\n\n".
-		"Genesis is acting as though this repository had no pipeline:\n".
-		"\n[[  - >>The #C{pipeline} section of #C{.genesis/config} is not read, ".
-		"and nothing in it is checked.  The rest of the file is checked as always.\n".
-		"\n[[  - >>No branch is switched to, and no command is handed to an ".
+	my $by    = $asked ? '#C{--disable-pipeline}' : '#C{GENESIS_DISABLE_PIPELINE} in the environment';
+	my $title = 'The pipeline is off for this run';
+
+	# A box is ordinary output, which --quiet holds back; a warning is not.
+	return warning("%s, by %s.", $title, $by) if envset('QUIET');
+
+	info("\n%s\n", boxed($title, [
+		"Asked for by $by.  Genesis is acting as though this repository had ".
+		"#Y{no pipeline}:",
+		'',
+		"[[  - >>#Y{The pipeline section is not read.}  Nothing under ".
+		"#C{pipeline} in #C{.genesis/config} is checked.  The rest of the file ".
+		"is checked as always.",
+		'',
+		"[[  - >>#Y{No branch is switched to}, and no command is handed to an ".
 		"embedded Genesis.  This runs on the tree you are standing on, with the ".
-		"Genesis you called.\n".
-		"\n[[  - >>Nothing this run does is recorded for the pipeline.  A deploy ".
-		"made this way is not tracked as the environment's deployed commit and ".
-		"is not followed by a propagate, so the pipeline's jobs and ".
-		"#C{genesis pipeline-status} will not know of it.\n".
-		"\n[[  - >>The pipeline's own commands find no pipeline to work, as in ".
-		"any repository without one: #C{pipeline-apply} and #C{propagate} ".
-		"refuse.\n".
-		"\nNothing is changed in #C{.genesis/config}, and #C{genesis config} ".
-		"still reads and writes that file as it is.  %s to use the pipeline again.",
-		$asked ? '#C{--disable-pipeline}' : '#C{GENESIS_DISABLE_PIPELINE} in the environment',
-		$asked ? 'Run the command without the option' : 'Unset the variable');
+		"Genesis you called.",
+		'',
+		"[[  - >>#R{Nothing this run does is recorded for the pipeline.}  A ".
+		"deploy made this way is not tracked as the environment's deployed ".
+		"commit and is not followed by a propagate, so the pipeline's jobs and ".
+		"#C{genesis pipeline-status} will not know of it.",
+		'',
+		"[[  - >>#Y{The pipeline's own commands find no pipeline to work}, as in ".
+		"any repository without one: #C{pipeline-apply} and #C{propagate} refuse.",
+		'',
+		"#G{Nothing is changed in} #C{.genesis/config}, and #C{genesis config} ".
+		"still reads and writes that file as it is.  ".
+		($asked ? 'Run the command without the option' : 'Unset the variable').
+		" to use the pipeline again.",
+	], colour => 'Y'));
 	return;
 } # }}}
 

@@ -122,6 +122,6 @@ genesis qa --disable-pipeline bosh vms
 
 Nothing is written. `.genesis/config` keeps its own `pipeline.enabled`, and `genesis config` reads and writes that file as it is, whether or not the option is given.
 
-The run says all of this once, at length, before it does anything. A kit hook that calls Genesis back acts the same way and does not repeat it.
+The run says all of this once, in a yellow box titled `The pipeline is off for this run`, before it does anything. A kit hook that calls Genesis back acts the same way and does not repeat it. With `--quiet` the box is replaced by a one-line warning, so the pipeline is never switched off without a word.
 
 Setting `GENESIS_DISABLE_PIPELINE=1` in the environment asks for the same thing as the option. Prefer the option: a variable left set in a shell switches the pipeline off for every command run from it.

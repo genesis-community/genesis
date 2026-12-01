@@ -22,6 +22,7 @@ use Genesis qw/run/;
 
 $ENV{NOCOLOR} = 1;
 $ENV{GENESIS_OUTPUT_COLUMNS} = 999;
+$ENV{GENESIS_NO_BOXES} = 1;   # the notice's box in ASCII, to be read here
 delete $ENV{GENESIS_DISABLE_PIPELINE};
 
 my $h   = make_harness(envs => ['qa'], type => 'bosh');
@@ -66,6 +67,9 @@ subtest 'asked for off, it runs where the operator stands' => sub {
 	is($git->current_branch, $h->control, 'no branch was switched to');
 
 	is(notices($said), 1, 'it says once that the pipeline is off');
+	like($said, qr/^\+-+ The pipeline is off for this run -+\+$/m,
+		'in a box of its own, with that for a title');
+	unlike($said, qr/WARNING/, 'and not as a labelled warning');
 	like($said, qr/by #?C?\{?--disable-pipeline/, 'naming the option that asked');
 	like($said, qr/pipeline.*section.*not read/is, 'that the section is not read');
 	like($said, qr/tree you are standing on/i, 'that it runs where the operator stands');
@@ -76,6 +80,18 @@ subtest 'asked for off, it runs where the operator stands' => sub {
 	($said, $exit) = genesis('--disable-pipeline', 'qa', 'info');
 	is($exit, 0, 'the option is taken ahead of the environment too');
 	like($said, qr/marker:\s*control/, 'to the same effect');
+};
+
+# A box is printed as a command's ordinary output is, which --quiet holds
+# back.  A run with the pipeline off is not one to make in silence, so it
+# says so in one line, as a warning, which --quiet does not hold back.
+subtest 'told to be quiet, it still says so, in a line' => sub {
+	my ($said, $exit) = genesis('qa', '--disable-pipeline', '--quiet', 'info');
+	is($exit, 0, 'the command succeeds');
+	is(notices($said), 1, 'it says once that the pipeline is off');
+	unlike($said, qr/^\+-+ The pipeline is off/m, 'with no box');
+	like($said, qr/WARNING.*The pipeline is off for this run, by .*--disable-pipeline/s,
+		'as a warning naming the option');
 };
 
 subtest 'the variable asks the same, and a callback does not repeat it' => sub {

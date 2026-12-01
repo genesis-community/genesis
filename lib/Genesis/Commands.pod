@@ -2436,32 +2436,47 @@ B<Examples:>
 
   _warn_pipeline_disabled();
 
-Warns, once and at length, what a run with the pipeline off does (D207).  It
-returns without warning unless L<Genesis::Top/pipeline_disabled_by_request>
+Says, once and at length, what a run with the pipeline off does (D207).  It
+returns without a word unless L<Genesis::Top/pipeline_disabled_by_request>
 is true, when the run is inside a kit hook's callback (C<in_callback>), and
 when the command has no repository scope (C<has_scope('repo', 'env')> is
 false).
 
-The warning opens with the reason, naming C<--disable-pipeline> where the
-option was given and C<GENESIS_DISABLE_PIPELINE> in the environment
-otherwise.  It then lists what the run does: the C<pipeline> section of
+The notice is a box drawn by L<Genesis::Term/boxed>, with a yellow frame and
+the title C<The pipeline is off for this run>, printed through C<info> with a
+blank line before and after it.  It opens with who asked, naming
+C<--disable-pipeline> where the option was given and
+C<GENESIS_DISABLE_PIPELINE> in the environment otherwise.  It then lists what
+the run does, each point led by a phrase in colour: the C<pipeline> section of
 F<.genesis/config> is not read and nothing in it is checked; no branch is
 switched to and no command is handed to an embedded Genesis; nothing is
-recorded for the pipeline; and the pipeline's own commands find no pipeline
-to work.  It ends by saying that nothing is changed in F<.genesis/config>,
-and how to use the pipeline again.
+recorded for the pipeline, which is the one in red; and the pipeline's own
+commands find no pipeline to work.  It ends by saying that nothing is changed
+in F<.genesis/config>, and how to use the pipeline again.
+
+A box is ordinary output, which C<--quiet> holds back.  Under C<--quiet> the
+notice is one line through C<warning>, which is not held back, so the pipeline
+is never switched off in silence.
 
 B<Returns:> Nothing.
 
-B<Errors:> None of its own.  It prints one warning, which opens "The pipeline
-is off for this run, by %s.", where C<%s> is C<--disable-pipeline> or
-C<GENESIS_DISABLE_PIPELINE> in the environment.
+B<Errors:> None of its own.  Under C<--quiet> it prints one warning, "%s, by
+%s.", where the first C<%s> is the title above and the second is
+C<--disable-pipeline> or C<GENESIS_DISABLE_PIPELINE> in the environment.
+
+B<Limitations:> A log level set above warnings silences the one-line form as
+it does any warning.
 
 B<Examples:>
 
   _warn_pipeline_disabled();
+  # +-- The pipeline is off for this run ----------------------+
+  # | Asked for by --disable-pipeline.  Genesis is acting as   |
+  # | though this repository had no pipeline:                  |
+  # | ...                                                      |
+  # +----------------------------------------------------------+
+  # under --quiet:
   # [WARNING] The pipeline is off for this run, by --disable-pipeline.
-  #           ...
   # prints nothing where the pipeline is not off, or inside a callback
 
 =head2 _gate_branch_class
