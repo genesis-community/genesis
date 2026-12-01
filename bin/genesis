@@ -1537,8 +1537,9 @@ define_command("config", {
 			"more than one.\n".
 			"\n".
 			"A key that is not set is accepted -- the end state is the same ".
-			"either way -- but a key the schema does not define is refused, ".
-			"so a misspelling is reported rather than quietly doing nothing.",
+			"either way.  Where it is also a key the schema does not define, ".
+			"the run warns of it by name and goes on, so a misspelling is ".
+			"reported rather than quietly doing nothing.",
 	],
 }, 'Genesis::Commands::Core::config');
 
