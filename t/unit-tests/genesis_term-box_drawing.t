@@ -240,6 +240,25 @@ subtest 'boxed - colour does not move the right edge' => sub {
 	is_deeply [widths($box)], [(30) x 3], 'measured by what shows, not by the escapes';
 };
 
+subtest 'boxed - a colour tints the frame and the title, and nothing else' => sub {
+	local $ENV{NOCOLOR};           delete $ENV{NOCOLOR};
+	local $ENV{GENESIS_NO_UTF8};   delete $ENV{GENESIS_NO_UTF8};
+	local $ENV{GENESIS_NO_BOXES};  delete $ENV{GENESIS_NO_BOXES};
+	my $plain  = Genesis::Term::boxed('T', ['x and #C{cyan}'], width => 30);
+	my $tinted = Genesis::Term::boxed('T', ['x and #C{cyan}'], width => 30, colour => 'Y');
+	my @lines  = split /\n/, $tinted;
+
+	is_deeply [widths($tinted)], [(30) x 3], 'the box is the width it was';
+	is Genesis::Term::decolorize($tinted), Genesis::Term::decolorize($plain),
+		'and reads the same with the colour taken out';
+	isnt $tinted, $plain, 'but is not coloured as it was';
+	like $lines[0], qr/^\e\[[0-9;]+m\x{250F}/, 'the top edge is coloured';
+	like $lines[1], qr/^\e\[[0-9;]+m\x{2503}\e\[0m x and /, 'a wall is coloured, and the text beside it is not';
+	like $lines[1], qr/\e\[[0-9;]+m\x{2503}\e\[0m$/, 'the far wall too';
+	like $lines[2], qr/^\e\[[0-9;]+m\x{2517}/, 'and the bottom edge';
+	unlike((split /\n/, $plain)[1], qr/^\e\[/, 'with no colour named, a wall is plain');
+};
+
 subtest 'boxed - ASCII where boxes are turned off' => sub {
 	local $ENV{GENESIS_NO_BOXES} = 1;
 	my @lines = split /\n/, Genesis::Term::boxed('T', ['x'], width => 20);

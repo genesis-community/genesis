@@ -421,20 +421,24 @@ sub boxed {
 	my $width = $opts{width} // terminal_width();
 	my $inner = $width - 4;
 
-	my $label = csprintf('#Wk{%s}', $title);
+	# A colour tints the frame and puts the title on it; the body keeps its own.
+	my $tint  = $opts{colour};
+	my $frame = sub { defined $tint ? csprintf("#${tint}{%s}", $_[0]) : $_[0] };
+
+	my $label = csprintf(defined $tint ? "#k${tint}{%s}" : '#Wk{%s}', $title);
 	my $fill  = $width - 6 - csize($label);
-	my @out   = (boxify('top','left') . boxify('top','span') x 2 . " $label " .
-		boxify('top','span') x ($fill > 0 ? $fill : 0) . boxify('top','right'));
+	my @out   = ($frame->(boxify('top','left') . boxify('top','span') x 2) . " $label " .
+		$frame->(boxify('top','span') x ($fill > 0 ? $fill : 0) . boxify('top','right')));
 
 	for my $paragraph (@$paragraphs) {
 		my @lines = length($paragraph) ? split(/\n/, wrap($paragraph, $inner)) : ('');
 		for my $line (map {csprintf('%s', $_)} @lines) {
 			my $pad = $inner - csize($line);
-			push @out, boxify('line','left') . " $line" . ' ' x ($pad > 0 ? $pad : 0) .
-				' ' . boxify('line','right');
+			push @out, $frame->(boxify('line','left')) . " $line" . ' ' x ($pad > 0 ? $pad : 0) .
+				' ' . $frame->(boxify('line','right'));
 		}
 	}
-	push @out, boxify('bot','left') . boxify('bot','span') x ($width - 2) . boxify('bot','right');
+	push @out, $frame->(boxify('bot','left') . boxify('bot','span') x ($width - 2) . boxify('bot','right'));
 	return join("\n", @out);
 }
 

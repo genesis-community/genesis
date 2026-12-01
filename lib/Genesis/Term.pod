@@ -230,6 +230,12 @@ The body, one string per paragraph, in Genesis colour markup.
 The box's outer width; by default the terminal's, so the box and its wrapped
 text follow however wide the terminal is.
 
+=item C<colour>
+
+One Genesis colour letter, such as C<Y>. The frame is drawn in that colour and
+the title is set in black on it. The body keeps whatever colour its own markup
+gives it. Without it the frame is uncoloured and the title is white on black.
+
 =back
 
 B<Returns:>
