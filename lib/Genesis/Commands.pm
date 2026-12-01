@@ -178,6 +178,13 @@ our @global_options = ( # {{{
 			"file to use, in which case the working directory is the one containing ".
 			"the specified file.  Defaults to '.'",
 
+		"disable-pipeline" =>
+			"Act, for this run, as though the repository had no pipeline: the ".
+			"#C{pipeline} section of #C{.genesis/config} is not read, no branch ".
+			"is switched to, and nothing is recorded for the pipeline.  The run ".
+			"says so at length.  Nothing is written to #C{.genesis/config}.  ".
+			"Can also be asked for with \$GENESIS_DISABLE_PIPELINE.",
+
 		"use-embed-branch=s" =>
 			"For a command that acts on a deployed environment: run it with the ".
 			"Genesis embedded on #C{<branch>}, in place of the one embedded on ".
@@ -239,6 +246,9 @@ sub define_command { # {{{
 		# every command that says nothing means the branch tip.
 		default_target     => 'tip',
 		branch_class       => undef,
+		# A command that reads the pipeline's configuration as the file has
+		# it, whatever --disable-pipeline says: the one that edits the file.
+		pipeline_as_configured => 0,
 		branch_target      => undef,
 		branch_fast_forward => 0,
 		commits            => undef,
@@ -381,7 +391,46 @@ sub prepare_command { # {{{
 	trace "Preparing genesis command '$COMMAND'".($CALLED ne $COMMAND ? ' (called as $CALLED)':'');
 	parse_options(\@args);
 	set_logging_state();
+	_carry_pipeline_override();
 	return 1;
+} # }}}
+
+# _carry_pipeline_override - put --disable-pipeline where every Genesis of the run reads it (D207) {{{
+sub _carry_pipeline_override {
+	my $props = $COMMAND && $PROPS{$COMMAND} ? $PROPS{$COMMAND} : {};
+	return delete $ENV{GENESIS_DISABLE_PIPELINE} if $props->{pipeline_as_configured};
+	$ENV{GENESIS_DISABLE_PIPELINE} = 1 if get_options()->{'disable-pipeline'};
+	return;
+} # }}}
+
+# _warn_pipeline_disabled - say, once and at length, what a run with the pipeline off does (D207) {{{
+sub _warn_pipeline_disabled {
+	require Genesis::Top;
+	return unless Genesis::Top->pipeline_disabled_by_request;
+	return if in_callback;
+	return unless has_scope('repo', 'env');
+
+	my $asked = get_options()->{'disable-pipeline'};
+	warning(
+		"The pipeline is off for this run, by %s.\n\n".
+		"Genesis is acting as though this repository had no pipeline:\n".
+		"\n[[  - >>The #C{pipeline} section of #C{.genesis/config} is not read, ".
+		"and nothing in it is checked.  The rest of the file is checked as always.\n".
+		"\n[[  - >>No branch is switched to, and no command is handed to an ".
+		"embedded Genesis.  This runs on the tree you are standing on, with the ".
+		"Genesis you called.\n".
+		"\n[[  - >>Nothing this run does is recorded for the pipeline.  A deploy ".
+		"made this way is not tracked as the environment's deployed commit and ".
+		"is not followed by a propagate, so the pipeline's jobs and ".
+		"#C{genesis pipeline-status} will not know of it.\n".
+		"\n[[  - >>The pipeline's own commands find no pipeline to work, as in ".
+		"any repository without one: #C{pipeline-apply} and #C{propagate} ".
+		"refuse.\n".
+		"\nNothing is changed in #C{.genesis/config}, and #C{genesis config} ".
+		"still reads and writes that file as it is.  %s to use the pipeline again.",
+		$asked ? '#C{--disable-pipeline}' : '#C{GENESIS_DISABLE_PIPELINE} in the environment',
+		$asked ? 'Run the command without the option' : 'Unset the variable');
+	return;
 } # }}}
 
 sub run_command { # {{{
@@ -403,6 +452,7 @@ sub run_command { # {{{
 		}
 		warning({label => "DEPRECATED"}, $msg);
 	}
+	_warn_pipeline_disabled();
 	_gate_pipeline_on_legacy_ci_yml();
 
 	# The branch gate is handed the command rather than returning to it,

@@ -2969,11 +2969,13 @@ be asked for.  The dispatch gate in L<Genesis::Commands> already holds a
 handle built with C<no_vault>, so this is not the first read of the
 repository, only the first one that could ask for a vault.
 
-The read is raw.  It sees neither the schema defaults nor the environment
-overrides that L<Genesis::Top/pipeline_enabled> applies, so the two agree
-only while C<pipeline.enabled> defaults to false and declares no
+The read of the file is raw.  It sees neither the schema defaults nor the
+environment overrides that L<Genesis::Top/pipeline_enabled> applies, so the
+two agree only while C<pipeline.enabled> defaults to false and declares no
 environment variable, which is the case today.  A change to either side
-of that has to be made in both places.
+of that has to be made in both places.  The one override there is, a run
+asked to go without a pipeline (D207), is asked about by itself, ahead of
+the file, through L<Genesis::Top/pipeline_disabled_by_request>.
 
 B<Parameters:> None.  The repository is the current directory, which is
 where the command's own repository handle is built from.
@@ -2983,8 +2985,16 @@ otherwise.
 
 B<Errors:>
 
-Calls C<bail()> with C<Genesis::Exit/CONFIG> when C<pipeline.enabled> is
-false or absent.
+Calls C<bail()> with C<Genesis::Exit/CONFIG> in two cases.  The first is
+checked first, where L<Genesis::Top/pipeline_disabled_by_request> is true:
+
+=over 4
+
+=item C<"Refusing to apply.  This run was asked to go without a pipeline, by --disable-pipeline or GENESIS_DISABLE_PIPELINE, and pipeline-apply applies a configured pipeline.\n\nRun genesis pipeline-apply without it.  Nothing was written.">
+
+=back
+
+The second is where C<pipeline.enabled> is false or absent.
 
 B<Examples:>
 

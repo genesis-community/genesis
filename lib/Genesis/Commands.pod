@@ -416,6 +416,9 @@ gate, and on one that goes through it and reads no deployment branch after
 all: where no environment is named, where its branch does not exist yet, and
 where the branch carries no repository.
 
+Under C<--disable-pipeline> (D207) no gate runs, so nothing is handed off to
+an embedded Genesis, and the two branch options are refused.
+
 =head1 FUNCTIONS
 
 =head2 define_command
@@ -517,6 +520,13 @@ on the running deployment without being asked to, while C<--redeploy> and
 C<--as-deployed> select the deployed commit where the default does not.
 The gate reads it through L</deployed_target>, which resolves the commit and
 hands it to the branch session.  Defaults to C<'tip'>.
+
+=item C<pipeline_as_configured> - Boolean.  When true, the command reads
+the pipeline's configuration as the file has it, whatever
+C<--disable-pipeline> or C<GENESIS_DISABLE_PIPELINE> says, and
+L</_carry_pipeline_override> removes the variable for that run.  Only
+C<config> declares it, since it is the command that edits the file.  Defaults
+to false.
 
 =item C<refresh> - What the command wants of the branch-class gate's
 refresh, either C<'optional'>, which the command makes itself and the
@@ -742,7 +752,9 @@ B<Examples:>
 
 Sets up the active command by recording the invoked name, resolving it to
 the canonical command name, parsing command-line options from C<@args>,
-and configuring the logging subsystem.
+and configuring the logging subsystem.  It then calls
+L</_carry_pipeline_override>, so that every Genesis of the run reads the same
+answer to whether the pipeline is off.
 
 It also rebuilds the C<GENESIS_FULL_CALL> log header now that the command
 is known. The header names the command and shows the options in
@@ -782,7 +794,9 @@ Dispatches execution to the closure registered for the current command.
 If the command has a C<retired> property, C<run_command> bails with the
 retirement message and never invokes the function.  Otherwise, prints
 a deprecation warning if the command has a C<deprecated> property, then
-runs the two gates that stand in front of every command, which between them
+warns once if the pipeline is off for the run, through
+L</_warn_pipeline_disabled>, runs the two gates that stand in front of every
+command, which between them
 call the registered function with C<@COMMAND_ARGS>, and exits on the status
 that function chose.
 
@@ -2394,6 +2408,61 @@ B<Examples:>
 
   _gate_pipeline_on_legacy_ci_yml();
   # no return value; bails if a legacy ci.yml blocks a pipeline command
+
+=head2 _carry_pipeline_override
+
+  _carry_pipeline_override();
+
+Puts C<--disable-pipeline> where every Genesis of the run reads it (D207).
+Where the option was given, it sets C<GENESIS_DISABLE_PIPELINE> to C<1> in the
+environment, so a kit hook's callback and any child Genesis act the same way.
+Where the current command declares the C<pipeline_as_configured> property, it
+deletes the variable instead, so that command reads the file as it is.  Where
+the option was not given and the command does not declare the property, the
+environment is left as it is, so a variable set by hand keeps its effect.
+
+B<Returns:> The deleted value where the variable was removed; otherwise
+nothing.
+
+B<Errors:> None of its own.  It raises nothing.
+
+B<Examples:>
+
+  _carry_pipeline_override();
+  # With --disable-pipeline given: $ENV{GENESIS_DISABLE_PIPELINE} is 1
+  # For a command declaring pipeline_as_configured: the variable is removed
+
+=head2 _warn_pipeline_disabled
+
+  _warn_pipeline_disabled();
+
+Warns, once and at length, what a run with the pipeline off does (D207).  It
+returns without warning unless L<Genesis::Top/pipeline_disabled_by_request>
+is true, when the run is inside a kit hook's callback (C<in_callback>), and
+when the command has no repository scope (C<has_scope('repo', 'env')> is
+false).
+
+The warning opens with the reason, naming C<--disable-pipeline> where the
+option was given and C<GENESIS_DISABLE_PIPELINE> in the environment
+otherwise.  It then lists what the run does: the C<pipeline> section of
+F<.genesis/config> is not read and nothing in it is checked; no branch is
+switched to and no command is handed to an embedded Genesis; nothing is
+recorded for the pipeline; and the pipeline's own commands find no pipeline
+to work.  It ends by saying that nothing is changed in F<.genesis/config>,
+and how to use the pipeline again.
+
+B<Returns:> Nothing.
+
+B<Errors:> None of its own.  It prints one warning, which opens "The pipeline
+is off for this run, by %s.", where C<%s> is C<--disable-pipeline> or
+C<GENESIS_DISABLE_PIPELINE> in the environment.
+
+B<Examples:>
+
+  _warn_pipeline_disabled();
+  # [WARNING] The pipeline is off for this run, by --disable-pipeline.
+  #           ...
+  # prints nothing where the pipeline is not off, or inside a callback
 
 =head2 _gate_branch_class
 

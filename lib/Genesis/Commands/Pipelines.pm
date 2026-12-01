@@ -2693,6 +2693,15 @@ sub _apply_records {
 # operator's behalf is the wrong shape, so this refuses rather than
 # writing the key itself.
 sub _refuse_disabled_pipeline {
+	# Asked for off for the run (D207), the file's own value is not the reason.
+	bail(
+		{exitcode => CONFIG},
+		"Refusing to apply.  This run was asked to go without a pipeline, by ".
+		"#C{--disable-pipeline} or #C{GENESIS_DISABLE_PIPELINE}, and ".
+		"#C{pipeline-apply} applies a configured pipeline.\n\n".
+		"Run #C{genesis pipeline-apply} without it.  Nothing was written."
+	) if Genesis::Top->pipeline_disabled_by_request;
+
 	return 1 if Genesis::Config->new('.genesis/config')->get('pipeline.enabled');
 
 	bail(

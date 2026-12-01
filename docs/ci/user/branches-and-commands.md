@@ -103,3 +103,25 @@ genesis qa --use-embed-branch control --use-config-branch control bosh vms
 The first is the one to reach for when an environment's deployment branch is older than the Genesis you have and its own embedded Genesis is not the one you want: the Genesis you called does the work with control's configuration, which it is expected to accept.
 
 With both options, the embedded Genesis has to be recent enough to know `--use-config-branch`. One that is not is refused before anything runs, since it would read the deployment branch's own configuration without saying so.
+
+## Running one command without the pipeline
+
+`--disable-pipeline` has a single run act as though the repository had no pipeline. It is for the day the pipeline cannot be used, or when its own configuration is what stands in the way.
+
+```
+genesis qa --disable-pipeline bosh vms
+```
+
+| What changes for that run | |
+|------|-----|
+| The `pipeline` section of `.genesis/config` | Not read. Nothing in it is checked, so a key your Genesis no longer knows does not refuse the command. The rest of the file is checked as always. |
+| Branches | None is switched to. The command runs on the tree you are standing on, with the Genesis you called, and nothing is handed to an embedded Genesis. |
+| The pipeline's records | Nothing is recorded. A deploy made this way is not tracked as the environment's deployed commit and is not followed by a propagate, so the pipeline's jobs and `genesis pipeline-status` will not know of it. |
+| `genesis pipeline-apply` and `genesis propagate` | Refuse, as in any repository without a pipeline. |
+| `--use-embed-branch` and `--use-config-branch` | Refused, since no deployment branch is read. |
+
+Nothing is written. `.genesis/config` keeps its own `pipeline.enabled`, and `genesis config` reads and writes that file as it is, whether or not the option is given.
+
+The run says all of this once, at length, before it does anything. A kit hook that calls Genesis back acts the same way and does not repeat it.
+
+Setting `GENESIS_DISABLE_PIPELINE=1` in the environment asks for the same thing as the option. Prefer the option: a variable left set in a shell switches the pipeline off for every command run from it.

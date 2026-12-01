@@ -1486,6 +1486,7 @@ define_command("repo-init", {
 # }}}
 # genesis config - get or set repository configuration values {{{
 define_command("config", {
+	pipeline_as_configured => 1,
 	summary => "Get or set values in the deployment repository configuration.",
 	usage => "config [-G|--globals] [<key> ...] [-s|--set <key> <value>] [-u|--unset <key>]",
 	alias => 'c',

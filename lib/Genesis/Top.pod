@@ -1831,14 +1831,44 @@ answers for control's fact -- what control held as C<R> when the command
 started -- rather than for whatever the tree in front of the command happens
 to carry. See L</_shape> for what that means and its limits.
 
+Where L</pipeline_disabled_by_request> is true, it returns C<0> without
+reading the shape.
+
 B<Parameters:> None.
 
-B<Returns:> True when C<pipeline.enabled> is set; false otherwise.
+B<Returns:> True when C<pipeline.enabled> is set; false otherwise, and
+always false where the run asked for the pipeline off.
+
+B<Errors:> None of its own.
 
 B<Examples:>
 
     my $bool = $top->pipeline_enabled();
     # returns true in a repository with a pipeline, manual or not
+
+=head2 pipeline_disabled_by_request
+
+    my $bool = Genesis::Top->pipeline_disabled_by_request();
+    my $bool = $top->pipeline_disabled_by_request();
+
+Whether this run was asked to act as though there were no pipeline (D207).
+It is true where C<GENESIS_DISABLE_PIPELINE> is set in the environment, which
+is how C<--disable-pipeline> travels, so a kit hook's callback and any child
+Genesis give the same answer, and setting the variable by hand has the same
+effect.  It reads no object state, so it can be called on the class or on an
+object.
+
+B<Parameters:> None.
+
+B<Returns:> C<1> where C<GENESIS_DISABLE_PIPELINE> is set; C<0> otherwise.
+
+B<Errors:> None of its own.
+
+B<Examples:>
+
+    local $ENV{GENESIS_DISABLE_PIPELINE} = 1;
+    Genesis::Top->pipeline_disabled_by_request;
+    # Returns: 1
 
 =head2 pipeline_provider
 
@@ -2222,8 +2252,9 @@ banner can name it while the preview reads the working tree.
 B<Parameters:> None.
 
 B<Returns:> The failures, each as the configuration checks word it; an empty
-list where control passes, cannot be read, or this Top is itself a
-materialised tree.
+list where control passes, cannot be read, this Top is itself a
+materialised tree, or L</pipeline_disabled_by_request> is true, since control
+is not read then.
 
 B<Errors:> As L</_control_shape>.
 
@@ -4462,6 +4493,14 @@ carries is refused or warned about: the retired-key refusal, the version 2
 pipeline refusal, and everything after the version 3 schema are skipped.
 The version is still recorded and the version 2 gate still injected.
 
+Where L</pipeline_disabled_by_request> is true (D207), three things change
+and the rest of the file is judged as always.  The configuration's environment
+layer is given C<pipeline.enabled> as false, which outranks the file and is
+never saved.  The C<pipeline> section is judged as type C<any>, through
+L</_schema_as_judged>, so a section with a retired or unknown key refuses
+nothing.  The version 2 refusal of a C<pipeline> section, and the C<pipeline>
+section handler's check, are skipped.
+
 B<Returns:> C<1> on success. Raises on invalid or unsupported config versions.
 
 B<Errors:>
@@ -4498,6 +4537,36 @@ B<Examples:>
 
     $self->_validate_config;
     # Returns: 1 on success; raises on invalid schema
+
+=head2 _schema_as_judged
+
+    my $judged = $self->_schema_as_judged($schema);
+
+The schema to judge the configuration by, with the C<pipeline> section left
+unread where L</pipeline_disabled_by_request> is true (D207).  Where it is
+not, the schema is returned as it came.  Where it is, a shallow copy is
+returned in which C<pipeline> is of type C<any>, so nothing in that section
+is checked.
+
+B<Parameters:>
+
+=over 4
+
+=item C<$schema>
+
+The schema the configuration's version selects, as a hashref.
+
+=back
+
+B<Returns:> C<$schema> itself, or a copy of it with the C<pipeline> section
+declared as type C<any>.
+
+B<Errors:> None of its own.
+
+B<Examples:>
+
+    my $schema = $self->_schema_as_judged($self->_repo_config_schema);
+    # Returns: the schema unchanged, unless GENESIS_DISABLE_PIPELINE is set
 
 =head2 _check_config
 

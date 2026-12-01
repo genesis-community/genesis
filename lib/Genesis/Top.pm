@@ -1352,7 +1352,22 @@ sub _pr_branch_collisions {
 # with no pipeline and one with a manual pipeline read alike.
 sub pipeline_enabled {
 	my ($self) = @_;
+	return 0 if $self->pipeline_disabled_by_request;
 	return $self->_shape->config->get('pipeline.enabled') ? 1 : 0;
+}
+
+# }}}
+# pipeline_disabled_by_request - whether this run was asked to act as though there were no pipeline (D207) {{{
+sub pipeline_disabled_by_request {
+	return envset('GENESIS_DISABLE_PIPELINE') ? 1 : 0;
+}
+
+# }}}
+# _schema_as_judged - a schema with the pipeline section left unread where the run asked for that (D207) {{{
+sub _schema_as_judged {
+	my ($self, $schema) = @_;
+	return $schema unless $self->pipeline_disabled_by_request;
+	return {%$schema, pipeline => {type => 'any'}};
 }
 
 # }}}
@@ -1430,6 +1445,7 @@ sub assert_control_readable {
 sub control_config_problems {
 	my ($self) = @_;
 	return () if $self->{__materialised_tree};
+	return () if $self->pipeline_disabled_by_request; # control is not read (D207)
 	my $at = $self->_control_shape;
 	return () if !$at || $at == $self;
 	return @{$at->{__config_problems} || []};
@@ -2982,10 +2998,16 @@ sub _validate_config {
 	# Recorded afresh by each judgement; a writer's is of a different result.
 	delete $self->{__has_legacy_ci_yml};
 
+	# Asked for off, the section's one key answers false from a layer that is
+	# never saved, and nothing else in the section is read (D207).
+	my $unread = $self->pipeline_disabled_by_request;
+	$self->config->_update_source('env', 'pipeline.enabled', Genesis::Config::FALSE)
+		if $unread;
+
 	if ($is_integer && $config_version == 2){
 		$self->{__config_version} = 2;
-		$self->_refuse_v2_pipeline unless $self->{__config_repair}; # before the schema
-		$self->_check_config($self->_repo_config_schema_v2());
+		$self->_refuse_v2_pipeline unless $self->{__config_repair} || $unread; # before the schema
+		$self->_check_config($self->_schema_as_judged($self->_repo_config_schema_v2()));
 
 		my $ci_yml = $self->path('ci.yml');
 		$self->{__has_legacy_ci_yml} = 1
@@ -3000,7 +3022,7 @@ sub _validate_config {
 		$self->{__config_version} = 3;
 		# A repair refuses nothing, and is judged at its save.
 		local $self->{__problems} = $self->{__config_repair} ? undef : [];
-		$self->_check_config($self->_repo_config_schema());
+		$self->_check_config($self->_schema_as_judged($self->_repo_config_schema()));
 		return 1 if $self->{__config_repair};
 
 		# A check may die over a shape the schema already refused; that refusal stands.
@@ -3030,6 +3052,7 @@ sub _validate_config {
 		# Delegate validation of registered sections to their owning modules
 		for my $section (sort keys %_config_section_handlers) {
 			next unless $self->config->has($section);
+			next if $unread && $section eq 'pipeline';
 			my $handler = $_config_section_handlers{$section};
 			$handler->validate_config_section($self->config->get($section), $self)
 				if $handler->can('validate_config_section');
