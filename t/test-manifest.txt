@@ -40,6 +40,7 @@ unit-tests/boolean-core.t
 unit-tests/service_github-core.t
 unit-tests/service_github-mocked.t
 unit-tests/service_github-user_keys.t    # a user's public SSH keys from <host>/<user>.keys, against a stand-in for curl
+unit-tests/ci_release_notes-summary_tag.t # a commit tagged Release-Summary: replaces the release note blocks of every commit before it
 unit-tests/service_github-host.t         # a host's answers say whether it is GitHub; the cache, the retry once, and the refusal
 unit-tests/service_bosh-base.t
 unit-tests/service_bosh-create_env_proxy.t

@@ -91,6 +91,59 @@ The gate is local.  Git has no hook that runs for a pull request and
 GitHub runs none server-side, so a pull request is still gated only by
 CI.
 
+## Release notes
+
+The text of a release is built from commit messages.  When a release is
+prepared, `ci/scripts/release-notes` reads every commit since the last
+release and collects the blocks in their bodies that are shaped like
+this, with a blank line before and after the bracketed line:
+
+```
+[Bug Fixes]
+
+* `genesis deploy` no longer does the thing it should not have done.
+```
+
+- The bracketed line becomes a heading in the release, and headings are
+  sorted by name.  Blocks under the same heading are gathered together,
+  oldest first.  Keep to the headings already in use, such as
+  `Breaking Changes`, `New Features`, `Improvements` and `Bug Fixes`.
+- The text under it is published as it is written, and is rendered as
+  Markdown.  Text with no `* ` in it is made into one bullet.
+- A block runs to the next bracketed line or the end of the message.
+  A line starting `---` ends it early.
+- Anything outside a block is not published.
+
+A commit needs a block only where the change is one a user of Genesis
+should hear about.
+
+### Summarizing a release
+
+Where a release covers a long history, the blocks it would collect were
+written at different times and seldom read well together.  One commit
+can speak for all of them.  Give it a line that starts
+`Release-Summary:`, anywhere in its body, followed by the blocks that
+are to be the release text:
+
+```
+Release-Summary: v3.2.0
+
+[New Features]
+
+* ...
+```
+
+The blocks of every commit before it are then left out of the release.
+Its own are published, with those of any commit that follows it, so a
+fix made after the summary is still announced.  Where a release holds
+more than one such commit, the last one stands.  What follows the colon
+is for the reader and is not used.
+
+A link in the release text has to be a full URL, since a relative one
+resolves against the release page.  A link into the repository is best
+made through the release's tag, which exists by the time the release is
+published.
+
 ## Test your changes
 
 In order to test your changes, you can use the following development workflow:
