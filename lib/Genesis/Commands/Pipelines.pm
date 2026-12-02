@@ -68,7 +68,14 @@ sub apply {
 		? ()
 		: grep {$opts->{$_}} qw/output-dir debug-dir/;
 
-	info("\n#G{Applying the pipeline} for #C{%s}\n", $top->type);
+	# The name is given where it says more than the type does.  A shape that
+	# cannot be read is refused below, in its own words, not here.
+	my $named_as = eval {$top->pipeline_name};
+	if (defined $named_as && length $named_as && $named_as ne $top->type) {
+		info("\n#G{Applying the} #C{\"%s\"} #G{pipeline} for #C{%s}\n", $named_as, $top->type);
+	} else {
+		info("\n#G{Applying the pipeline} for #C{%s}\n", $top->type);
+	}
 	info(
 		"#Yi{This is a dry run.  Nothing below is written to the repository, ".
 		"the remote, or the vault%s.}\n",

@@ -110,6 +110,14 @@ pipeline to set. With C<--dry-run> it reports every one of those steps and
 writes nothing to the repository, the remote, or the vault, neither a branch,
 nor a protection setting, nor a record.
 
+Its report opens with C<Applying the pipeline for E<lt>typeE<gt>>, or, where
+C<pipeline.name> is set to something other than the deployment type,
+C<Applying the "E<lt>nameE<gt>" pipeline for E<lt>typeE<gt>>, since the name
+is what Concourse knows the pipeline by and where its own secrets are kept.
+The name is the working tree's in a dry run and control's otherwise, as every
+other part of the shape is. A shape that cannot be read costs the heading its
+name and nothing else: it is refused where it is next read, in its own words.
+
 Each part of what it reports opens with a heading after a blank line: the
 check of the secrets, the deployment branches, and the branch protection,
 which under Concourse names the push hook with it. The protection's heading
