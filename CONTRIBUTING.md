@@ -44,7 +44,7 @@ documentation but are not:
   which re-testing would otherwise regenerate.  Such a push requires
   `--no-verify`, deliberately.
 - `.md` files **under `t/`** — kit fixtures there carry a `README.md`
-  and a `ci/release_notes.md` that the compilation tests read.
+  that the compilation tests read.
 - `.pod` files — `t/sanity-tests/pod-complete.t` validates their
   structure, so a POD edit can genuinely fail the suite.
 - comment-only edits to `.pm` files — a comment may be commented-out

@@ -45,8 +45,8 @@ PENDING="$ROOT/.test-state.pending"
 #
 # The rule is "documentation, unless it lives in the test tree".  An
 # extension match alone is not safe: t/repos/compile-test-genesis-kit
-# carries a README.md and a ci/release_notes.md that the kit-compilation
-# tests consume, so a .md under t/ can absolutely change a result.
+# carries a README.md that the kit-compilation tests consume, so a .md
+# under t/ can absolutely change a result.
 #
 # Everything else blocks, and the exclusions are deliberate:
 #
