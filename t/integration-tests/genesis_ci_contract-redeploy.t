@@ -1,9 +1,9 @@
 #!/usr/bin/env perl
 # Proves T437: the pipeline `genesis pipeline-apply --dry-run` prints holds
 # the redeploy job pulled forward from Stage 6 as a manual one (contract b3,
-# 2026-10-28), with c11, d3, d4, e3, g1, g2 and g9.  Its triggers and its
-# queue hand-back stay at Stage 6 (Q44).  Each row names the contract row it
-# asserts.
+# 2026-10-28), with c11, d3, d4, e3, g1, g2 and g9, and T438, its request
+# queue and the hand-back (a7, c7, d5; D212).  Its other triggers stay
+# at Stage 6 (Q44).  Each row names the contract row it asserts.
 use strict;
 use warnings;
 use utf8;
@@ -119,10 +119,28 @@ subtest 'the redeploy request queue' => sub {
 	is_deeply($back{on_success}, [{return => 1}], 'd5: handed back on success with return');
 	is_deeply($back{on_failure}, [{return => 1, fail => 1}], 'd5: and on failure with return and fail');
 	is_deeply($back{on_error}, [{return => 1, fail => 1}], 'd5: and on error the same');
+	# An aborted redeploy answers too, or its requester waits with no end.
+	is_deeply($back{on_abort}, [{return => 1, fail => 1}], 'd5: and on abort the same (D212)');
 	ok(!grep({($_->{put} // '') eq $Q} map {plan_steps($_)} @{$p->{jobs} || []}),
 		'd5: and nothing ever puts it');
 	is(scalar(grep {my $j = $_; grep {($_->{resource} // $_->{get} // '') eq $Q} plan_steps($j)} @{$p->{jobs} || []}), 1,
 		'a7: and only the redeploy job reads it');
+};
+
+# The abort hand-back beside the abort's notification, where there is one
+# (D212); the subtest above has no Slack, so there it stands alone.
+subtest 'the abort hand-back beside a notification' => sub {
+	my $h = contract_harness(config => {'pipeline.notifications.slack.webhook' => 'slack:webhook'});
+	my ($p, $why) = dry_pipeline($h);
+	ok($p, 'the dry apply prints a pipeline') or return diag($why);
+
+	my $Q     = "redeploy_$DN";
+	my $rj    = pipeline_job($p, "redeploy-$ENV_NAME") || {};
+	my @abort = plan_steps(($rj->{plan}[0] || {})->{on_abort} || {});
+	is(scalar(grep {($_->{put} // '') eq 'slack'} @abort), 1, 'on abort it still tells Slack');
+	my @back = grep {$_->{get} && ($_->{resource} // '') eq $Q} @abort;
+	is(scalar(@back), 1, 'and hands the request back beside it');
+	ok($back[0] && $back[0]{params}{return} && $back[0]{params}{fail}, 'as failed');
 };
 
 done_testing;

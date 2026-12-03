@@ -54,7 +54,8 @@ sub plan_steps {
 	my ($node) = @_;
 	return () unless ref $node;
 	return map {plan_steps($_)} @$node if ref $node eq 'ARRAY';
-	my @inner = map {plan_steps($node->{$_})} grep {exists $node->{$_}} qw/plan do in_parallel ensure on_success on_failure/;
+	my @inner = map {plan_steps($node->{$_})} grep {exists $node->{$_}}
+		qw/plan do in_parallel try ensure on_success on_failure on_error on_abort/;
 	return ((grep {exists $node->{$_}} qw/get put task/) ? $node : (), @inner);
 }
 

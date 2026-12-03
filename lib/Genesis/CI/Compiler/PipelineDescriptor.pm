@@ -1208,8 +1208,8 @@ sub _lock_steps {
 # deployed commit from exodus and checks it out from the branch, which is
 # the job's one input and never its trigger (contract b3, c11, e3).  It
 # takes the deploy's locks and queue (g1, g2, g9), and its outcome hooks put
-# _ran on success and never run_propagate (d3, d4).  Its triggers and the
-# queue's hand-back are Stage 6 (Q44).
+# _ran on success and never run_propagate (d3, d4).  Its other triggers are
+# Stage 6 (Q44).
 sub _redeploy_job {
 	my ($self, $ast, $env, $alias, $deploy_type, $wf_data) = @_;
 
@@ -1241,14 +1241,15 @@ sub _redeploy_job {
 	my %hooks = $self->_outcome_hooks($ast, $env, $alias, $deploy_type, $wf_data, 1);
 
 	# The request is handed back, never put, so the job cannot re-trigger
-	# itself: returned on success, returned failed otherwise (contract d5).
-	# Concourse refuses two gets of one name in a job, so each hand-back
-	# gets the queue under a name of its own.
+	# itself: returned on success, returned failed otherwise, an abort
+	# included (contract d5, D212).  Concourse refuses two gets of one name in
+	# a job, so each hand-back gets the queue under a name of its own.
 	if ($run) {
 		my %back = (
 			on_success => ['returned', { return => JSON::PP::true }],
 			on_failure => ['failed',   { return => JSON::PP::true, fail => JSON::PP::true }],
 			on_error   => ['errored',  { return => JSON::PP::true, fail => JSON::PP::true }],
+			on_abort   => ['aborted',  { return => JSON::PP::true, fail => JSON::PP::true }],
 		);
 		for my $hook (sort keys %back) {
 			my ($as, $params) = @{$back{$hook}};
@@ -2139,9 +2140,15 @@ Concourse draw the chain; a seeded version never passed it, so the deploy
 waits until its predecessor has deployed through the pipeline once
 (contract c14, revised 2026-10-30).  Propagate's get of it carries no
 C<passed>, since it triggers and a new pipeline's propagate would wait on a
-deploy only it can feed.  The redeploy triggers on its queue and hands each request back in its outcome
-hooks.  C<auth> names the vault path holding the S3 C<access_key_id> and
-C<secret_access_key>.
+deploy only it can feed.  C<auth> names the vault path holding the S3
+C<access_key_id> and C<secret_access_key>.
+
+The redeploy triggers on its queue and hands each request back in its
+outcome hooks, by a C<get> of the queue under a name of its own, Concourse
+refusing two gets of one name in a job: C<-returned> on success with
+C<return>, and C<-failed>, C<-errored> and C<-aborted> with C<return> and
+C<fail> (contract d5, D212).  A requester that waits on its own put
+therefore has an answer however the redeploy ends.
 
 Where C<pipeline.notifications.slack> is set, every Slack message begins with
 the shortcode C<%NOTIFICATION_EMOJI> gives its kind, ahead of the mentions
