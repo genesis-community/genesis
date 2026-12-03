@@ -244,6 +244,28 @@ A block may also name a `path` and one key, the other being read from the path. 
 
 Each deployment `<env>-<type>` has three paths in the bucket: `<env>-<type>/deployed` and `<env>-<type>/redeployed`, the events its deploy and redeploy write, and `<env>-<type>/redeploy`, the queue its redeploy job takes requests from. A tool outside the pipeline asks for a redeploy by writing to that queue. `image` and `image_tag` choose the resource's image.
 
+Another pipeline asks by declaring a `shuttle` resource of its own, under any name, on the same bucket and the queue's path, and putting to it:
+
+```yaml
+resources:
+- name: ask-for-redeploy
+  type: shuttle
+  source:
+    bucket: genesis-pipelines
+    path:   <env>-<type>/redeploy
+    region: us-east-1
+    access_key_id:     ((shuttle.access_key_id))
+    secret_access_key: ((shuttle.secret_access_key))
+
+jobs:
+- name: needs-a-redeploy
+  plan:
+  - put: ask-for-redeploy
+    get_params: {wait: true}
+```
+
+With `wait`, the put does not finish until the redeploy has, and it fails if the redeploy failed, errored or was aborted. Each request has a redeploy of its own, in the order asked, so two that arrive together are both answered. A request written to any other path is never answered, and a put that waits on it does not end; give the put a `timeout` if that matters.
+
 ## pipeline.notifications
 
 ```yaml

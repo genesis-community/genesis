@@ -2,7 +2,7 @@
 # Proves T437: the pipeline `genesis pipeline-apply --dry-run` prints holds
 # the redeploy job pulled forward from Stage 6 as a manual one (contract b3,
 # 2026-10-28), with c11, d3, d4, e3, g1, g2 and g9, and T438, its request
-# queue and the hand-back (a7, c7, d5; D212).  Its other triggers stay
+# queue and the hand-back (a7, c7, d5; D212, D213).  Its other triggers stay
 # at Stage 6 (Q44).  Each row names the contract row it asserts.
 use strict;
 use warnings;
@@ -125,6 +125,17 @@ subtest 'the redeploy request queue' => sub {
 		'd5: and nothing ever puts it');
 	is(scalar(grep {my $j = $_; grep {($_->{resource} // $_->{get} // '') eq $Q} plan_steps($j)} @{$p->{jobs} || []}), 1,
 		'a7: and only the redeploy job reads it');
+
+	# Concourse picks a version for each get on its own, a hook's included.
+	# One that took the latest would answer another request than the one the
+	# build runs for, so the trigger and every hand-back take each in turn.
+	my @of_queue = grep {$_->{get} && ($_->{resource} // $_->{get}) eq $Q} plan_steps($rj);
+	is(scalar(@of_queue), 5, 'the job gets its queue five times: the trigger and four hand-backs');
+	is_deeply([map {$_->{get}} grep {($_->{version} // '') ne 'every'} @of_queue], [],
+		'c7, d5: each of them takes every request in turn (D213)');
+	is_deeply([map {$_->{get}} grep {$_->{get} && defined($_->{version}) && ($_->{resource} // $_->{get}) ne $Q}
+			map {plan_steps($_)} @{$p->{jobs} || []}], [],
+		'D213: and no other get in the pipeline names a version');
 };
 
 # The abort hand-back beside the abort's notification, where there is one

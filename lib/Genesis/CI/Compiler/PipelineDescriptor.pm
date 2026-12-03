@@ -1218,10 +1218,10 @@ sub _redeploy_job {
 	my $dn     = $wf_data->{deployment_name}{$env};
 
 	# A request on its queue is its one trigger, where there is a shuttle to
-	# carry it (contract c7).
+	# carry it (contract c7), and each request has a build of its own (D213).
 	my $run  = $self->_run_resource($ast, $dn);
 	my @gets = (
-		($run ? ({ get => $run->{name}, trigger => JSON::PP::true }) : ()),
+		($run ? ({ get => $run->{name}, trigger => JSON::PP::true, version => 'every' }) : ()),
 		{ get => $self->branch_resource_name($alias), trigger => JSON::PP::false },
 	);
 	if (my $tl_get = $self->_task_library_get($ast)) {
@@ -1243,7 +1243,9 @@ sub _redeploy_job {
 	# The request is handed back, never put, so the job cannot re-trigger
 	# itself: returned on success, returned failed otherwise, an abort
 	# included (contract d5, D212).  Concourse refuses two gets of one name in
-	# a job, so each hand-back gets the queue under a name of its own.
+	# a job, so each hand-back gets the queue under a name of its own.  Each
+	# takes every version as the trigger does, or it would answer another
+	# request than the build's (D213).
 	if ($run) {
 		my %back = (
 			on_success => ['returned', { return => JSON::PP::true }],
@@ -1253,7 +1255,8 @@ sub _redeploy_job {
 		);
 		for my $hook (sort keys %back) {
 			my ($as, $params) = @{$back{$hook}};
-			my $step  = { get => "$run->{name}-$as", resource => $run->{name}, params => $params };
+			my $step  = { get => "$run->{name}-$as", resource => $run->{name},
+				version => 'every', params => $params };
 			my $have  = $hooks{$hook};
 			my @steps = !$have ? ()
 				: $have->{in_parallel} ? @{$have->{in_parallel}} : ($have);
@@ -2148,7 +2151,12 @@ outcome hooks, by a C<get> of the queue under a name of its own, Concourse
 refusing two gets of one name in a job: C<-returned> on success with
 C<return>, and C<-failed>, C<-errored> and C<-aborted> with C<return> and
 C<fail> (contract d5, D212).  A requester that waits on its own put
-therefore has an answer however the redeploy ends.
+therefore has an answer however the redeploy ends.  The trigger and every
+hand-back take C<version: every> (D213).  Concourse picks a version for each
+get on its own, a hook's included, and for C<every> it picks by job and
+resource, so all five name one request and each request has a build of its
+own.  A get left at the latest would answer a newer request than the one
+the build runs for, and the older would never be answered.
 
 Where C<pipeline.notifications.slack> is set, every Slack message begins with
 the shortcode C<%NOTIFICATION_EMOJI> gives its kind, ahead of the mentions

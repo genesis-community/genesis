@@ -256,7 +256,7 @@ pipeline.vault.auth.role_id              &lt;path&gt;:approle_id</code></pre>
 
 <h2>8. Tools outside the pipeline</h2>
 <ul>
-  <li><strong>Redeploy requests.</strong> Anything that asked for a redeploy by writing to a v2 shuttle path, such as another pipeline or a secret-rotation job, now writes to the shuttle bucket at <code>&lt;env&gt;-&lt;type&gt;/redeploy</code>. Readers of deployment events read <code>&lt;env&gt;-&lt;type&gt;/deployed</code> and <code>/redeployed</code>.</li>
+  <li><strong>Redeploy requests.</strong> Anything that asked for a redeploy by writing to a v2 shuttle path, such as another pipeline or a secret-rotation job, now writes to the shuttle bucket at <code>&lt;env&gt;-&lt;type&gt;/redeploy</code>. A pipeline that asks declares a <code>shuttle</code> resource of its own, under any name, with the bucket, region and endpoint of <code>pipeline.shuttle</code> and that path, and puts to it. With <code>get_params: {wait: true}</code> on the put it waits for the redeploy, and fails if the redeploy failed, errored or was aborted. Each request has a redeploy of its own, in the order asked. A request written to any other path is never answered, and a put that waits on it does not end. Readers of deployment events read <code>&lt;env&gt;-&lt;type&gt;/deployed</code> and <code>/redeployed</code>.</li>
   <li><strong>Pipeline overrides and scripts</strong> keyed to v2 names (<code>&lt;env&gt;-&lt;type&gt;</code> jobs, <code>-changes</code>, <code>-cache</code>, <code>git</code>) match nothing in v3. Rename them using section 7.</li>
   <li><strong>GitHub webhooks.</strong> The apply manages only the hook that calls its own pipeline. Remove a v2 pipeline's hook by hand when you retire it.</li>
   <li><strong>Commands.</strong>
