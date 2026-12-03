@@ -64,7 +64,7 @@
 <p>In a repository with a pipeline, the environment files live on one branch, <strong>control</strong>, and what has been delivered to each environment lives on a branch of its own, its <strong>deployment branch</strong>. Which of the two a command works on is decided by the command, not by where you happen to be standing.</p>
 <ul>
   <li>A command that changes what will be delivered runs on control. It refuses anywhere else that Genesis writes.</li>
-  <li>A command that acts on a deployed environment (<code>deploy</code>, <code>bosh</code>, <code>info</code>, <code>pending-changes</code>) switches to that environment's deployment branch for you, and puts you back when it is done.</li>
+  <li>A command that acts on a deployed environment (<code>deploy</code>, <code>bosh</code>, <code>info</code>, <code>pending-changes</code>, and <code>do</code>, which runs a kit's addon) switches to that environment's deployment branch for you, and puts you back when it is done.</li>
   <li>On the deployment branch, the command is run by the Genesis <strong>embedded on that branch</strong>, which is the one that delivered it. The Genesis you called answers for control's configuration only.</li>
   <li>Three options change this for a single run: <code>--use-embed-branch</code>, <code>--use-config-branch</code> and <code>--disable-pipeline</code>. Section 6 and section 7 cover them.</li>
 </ul>
@@ -146,7 +146,7 @@
   <tr><td><code>pipeline-apply</code>, <code>pipeline-status</code>, <code>pipeline-describe</code>, <code>pipeline-hold</code>, <code>pipeline-release</code></td><td><code>[control]</code></td><td>Control</td><td>As above</td></tr>
   <tr><td><code>propagate</code></td><td><code>[control]</code></td><td>Control, which it goes to by itself</td><td>Anywhere. It leaves you where you started.</td></tr>
   <tr><td><code>deploy</code>, <code>pending-changes</code></td><td><code>[env branch]</code></td><td>The <strong>tip</strong> of <code>&lt;env&gt;/&lt;type&gt;</code></td><td>Anywhere. Genesis switches for you.</td></tr>
-  <tr><td><code>bosh</code>, <code>info</code></td><td><code>[env branch]</code></td><td>The <strong>deployed commit</strong> on <code>&lt;env&gt;/&lt;type&gt;</code></td><td>Anywhere. Genesis switches for you.</td></tr>
+  <tr><td><code>bosh</code>, <code>info</code>, <code>do</code></td><td><code>[env branch]</code></td><td>The <strong>deployed commit</strong> on <code>&lt;env&gt;/&lt;type&gt;</code></td><td>Anywhere. Genesis switches for you.</td></tr>
 </table>
 <p>The tip of a deployment branch is the newest thing delivered. The deployed commit is the one the environment is running, taken from its last successful deploy record. They differ whenever something has been delivered and not yet deployed.</p>
 <table>
@@ -217,6 +217,10 @@
   <tr><td>The environment has no deployment branch yet</td><td><code>Not reading the deployment branch qa/bosh: it does not exist yet</code></td></tr>
   <tr><td>The branch exists and nothing has been delivered to it</td><td><code>Not reading the deployment branch qa/bosh: it carries no repository yet</code></td></tr>
 </table>
+
+<h3>4.1 Commands a kit's hook runs</h3>
+<p>A kit's hook can call Genesis back. The helper's <code>bosh</code> function runs <code>genesis &lt;env&gt; bosh</code>, and a hook may run any other command the same way. Such a command runs inside the one that is running the hook, and stands where that one stands: on the same branch, at the same commit. It switches nothing and opens no session of its own, whichever environment it names.</p>
+<p class="keep">So a post-deploy hook that asks <code>bosh vms</code> for addresses reads the tree its deploy is standing on, and an addon run from control stands on the deployed commit of its environment's branch, with whatever it calls back.</p>
 
 <h2>5. Which Genesis runs the command</h2>
 <p>The Genesis you call is expected to accept control's configuration, and it is the one that judges it. A deployment branch's configuration was written by whichever Genesis delivered it, so it is judged by the Genesis embedded on that branch. The pipeline's own tasks run that embedded Genesis as well, so a command run by hand behaves as the pipeline's run of it would.</p>
@@ -362,7 +366,7 @@ genesis qa --use-embed-branch none info</code></pre>
 <h2>8. When a command refuses</h2>
 <table class="wrap split">
   <tr><th style="width:34%">What you see</th><th style="width:31%">What it means</th><th>What to do</th></tr>
-  <tr><td>"Configuration validation failed for .genesis/config", naming a key under <code class="nw">pipeline</code>, on <code class="nw">deploy</code>, <code class="nw">bosh</code>, <code class="nw">info</code> or <code class="nw">pending-changes</code></td><td>The Genesis that ran the command does not accept the configuration on the deployment branch. With no Genesis embedded there, that is the one you called.</td><td><code class="nw">--use-config-branch control</code>, to read control's configuration. Deliver control to the environment to cure it for good.</td></tr>
+  <tr><td>"Configuration validation failed for .genesis/config", naming a key under <code class="nw">pipeline</code>, on <code class="nw">deploy</code>, <code class="nw">bosh</code>, <code class="nw">info</code>, <code class="nw">do</code> or <code class="nw">pending-changes</code></td><td>The Genesis that ran the command does not accept the configuration on the deployment branch. With no Genesis embedded there, that is the one you called.</td><td><code class="nw">--use-config-branch control</code>, to read control's configuration. Deliver control to the environment to cure it for good.</td></tr>
   <tr><td>The same message on a <code class="nw">[control]</code> command</td><td>Control's own <code class="nw">.genesis/config</code> has a key your Genesis does not know</td><td>Remove it with <code class="nw">genesis config --unset &lt;key&gt;</code>, which reads a file other commands refuse. To get one command through first, <code class="nw">--disable-pipeline</code>.</td></tr>
   <tr><td>An "unknown option" or usage error from a command you know your Genesis has</td><td>The embedded Genesis on the deployment branch is older than the option</td><td><code class="nw">--use-embed-branch none</code>, or <code class="nw">--use-config-branch control</code> where its configuration is rejected as well</td></tr>
   <tr><td>"Cannot use --use-config-branch with the Genesis embedded on ..."</td><td>That embedded Genesis predates the option</td><td>Give <code class="nw">--use-config-branch</code> by itself</td></tr>

@@ -2720,8 +2720,8 @@ sub addon {
 		$script, $env->name, $env->type
 	) unless $script eq 'help';
 
-	$env->run_hook('addon', script => $script, args => \@args)
-		or exit 1;
+	# Returned, not exited on: the gate closes the branch session first.
+	return $env->run_hook('addon', script => $script, args => \@args) ? 0 : 1;
 }
 
 sub env_shell {

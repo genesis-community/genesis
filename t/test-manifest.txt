@@ -679,6 +679,7 @@ integration-tests/genesis_commands_env-deploy_exodus_record.t  # the dependency 
 integration-tests/genesis_commands_env-deploy_finish.t  # a kit hook that dirties the repository aborts at finish and exits non-zero
 integration-tests/genesis_commands_env-deploy_journey.t  # new, pipeline-apply, propagate, and deploy walked as one journey
 integration-tests/genesis_commands_env-post_deploy_child.t  # the propagate child after a manual deploy
+integration-tests/genesis_commands_env-hook_callback.t  # a command a kit's hook calls back with stands where the deploy running the hook stands (D211)
 integration-tests/genesis_commands_env-child_non_interactive.t  # the child has no terminal, so nothing asks it
 integration-tests/genesis_commands_env-child_withheld.t  # what withholds the propagate child, and what catches up
 integration-tests/genesis_commands_env-deployed_commit.t  # both deployed-commit flags share one sentence and refuse where no pipeline is enabled

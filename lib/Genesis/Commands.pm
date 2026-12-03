@@ -851,6 +851,11 @@ sub _gate_branch_class {
 	# Top is loaded, so an ungated command is not handed a root and a target.
 	return $fn->() if (command_properties()->{branch_target} // '') eq 'control';
 
+	# A Genesis started by the command that stands on a branch, a hook's
+	# callback or the copy a command was handed to, stands where that command
+	# does: it opens no session and makes no switch (D206, D211).
+	return $body->() if length($ENV{GENESIS_BRANCH_SESSION_HELD} // '');
+
 	# Only meaningful when the command has a repository to read a Top from.
 	return $fn->() unless has_scope('repo', 'env');
 
@@ -865,11 +870,6 @@ sub _gate_branch_class {
 	if (defined($name) && length($name)) {
 		$name =~ s{^.*/}{};
 		$name =~ s/\.ya?ml$//;
-
-		# This is the copy the command was handed to: the Genesis that
-		# handed it over stands on the branch and holds the session (D206).
-		return $body->()
-			if ($ENV{GENESIS_BRANCH_SESSION_HELD} // '') eq $top->branch_for($name);
 
 		($target, $record) = deployed_target($name, $top);
 	}
@@ -979,7 +979,7 @@ sub _gate_deployed_state {
 			"Already standing on #C{%s}, so no branch change is made and this ".
 			"runs on the working tree as it stands.",
 			$branch);
-		return _run_on_branch($top, $git, $fn, $branch);
+		return _standing_on($branch, sub {_run_on_branch($top, $git, $fn, $branch)});
 	}
 
 	# An environment that has never been delivered has no branch to read,
@@ -1114,7 +1114,7 @@ sub _gate_deployed_state {
 	# with 1.  A command that refuses therefore exits with its own code and
 	# the net puts the working tree back, which is the job the net exists
 	# for.
-	my @result = _run_on_branch($top, $git, $fn, $branch);
+	my @result = _standing_on($branch, sub {_run_on_branch($top, $git, $fn, $branch)});
 	$session->finish;
 	$BRANCH_SESSION = undef;
 
@@ -1126,6 +1126,13 @@ sub _gate_deployed_state {
 } # }}}
 
 # _refuse_branch_overrides - refuse the two branch options where no deployment branch is read (D206) {{{
+# _standing_on - run a command's body with its branch named to what it starts {{{
+sub _standing_on {
+	my ($branch, $run) = @_;
+	local $ENV{GENESIS_BRANCH_SESSION_HELD} = $branch;
+	return $run->();
+} # }}}
+
 sub _refuse_branch_overrides {
 	my @given = grep {defined get_options()->{$_}} BRANCH_OVERRIDES or return;
 	bail(

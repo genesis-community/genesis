@@ -2592,10 +2592,21 @@ there.
 The body is wrapped so that every way out except the deployed-state gate
 calls C<_refuse_branch_overrides> before it runs the command, since only that
 gate reads a deployment branch.  The function returns the body directly,
-before it resolves a deployed target, when C<GENESIS_BRANCH_SESSION_HELD>
-equals the deployment branch of the environment named, because the process is
-then the copy a command was handed to and the Genesis that handed it over
-holds the session.
+before it loads anything, when C<GENESIS_BRANCH_SESSION_HELD> is set.  The
+process was then started by a Genesis that stands on a branch, which is so in
+two cases: it is the copy a command was handed to (D206), or it is a command
+a kit's hook called back with (D211).  Either way it stands where the Genesis
+that started it stands, at the same commit, and opens no session and makes no
+switch, whichever environment it names and whatever its class.
+
+Without that, a hook's callback was a deployed-state command of its own.
+C<bosh> and C<info> ask for the deployed commit by default, so each opened a
+session to stand on it, and was refused the switch lock the command running
+the hook already held: C<Another Genesis process is using this working tree>.
+A helper that read addresses from C<bosh vms> got nothing, and a post-deploy
+hook failed a deploy that had succeeded.  Where the outer command held no
+lock, having started on its branch, the callback took it and moved the
+working tree to another commit and back underneath the deploy.
 
 Runs the function where it stands -- gating nothing -- in five cases: the
 command declares no class; it declares C<branch_target =E<gt> 'control'>,
@@ -2852,6 +2863,47 @@ B<Examples:>
   _gate_deployed_state($top, $git, $fn, 'qa');
   # `genesis qa deploy` run from qa/bosh opens no session at all, so the
   # operator's uncommitted edit is deployed rather than refused
+
+=head2 _standing_on
+
+  my @out = _standing_on($branch, sub { ... });
+
+Runs a command's body with the branch it stands on named in
+C<GENESIS_BRANCH_SESSION_HELD>, for the length of that body and no longer.
+Whatever the body starts inherits the name: a kit's hook, and so any Genesis
+that hook calls back with.  L</_gate_branch_class> reads it and runs such a
+command where it stands (D211).
+
+C<_gate_deployed_state> calls it from both of the arms that run a body on a
+deployment branch: the one that opened a session and switched, and the one
+that was already standing there.  The name is set in both, because a callback
+that opened a session of its own is refused the lock in the first and moves
+the working tree under the deploy in the second.
+
+B<Parameters:>
+
+=over 4
+
+=item $branch
+
+The deployment branch the body runs on.
+
+=item $run
+
+The code to run.  It is called in the caller's own context.
+
+=back
+
+B<Returns:> what C<$run> returns.
+
+B<Errors:> None of its own.  An exception from C<$run> passes through, and
+the variable is put back as it was on the way out.
+
+B<Examples:>
+
+  my @out = _standing_on('qa/bosh', sub { _run_on_branch($top, $git, $fn, 'qa/bosh') });
+  # Returns: what the command's body returned; a hook it ran saw
+  # GENESIS_BRANCH_SESSION_HELD=qa/bosh
 
 =head2 _refuse_branch_overrides
 

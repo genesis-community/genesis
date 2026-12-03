@@ -706,8 +706,16 @@ define_command("do", {
 		"Run an addon from the kit against your environment.  Except for rare ".
 		"circumstances, this requires the environment to already be deployed.  ".
 		"A list of addons available and any options they support can be found by ".
-		'running the `#g{$BIN} #M{<env>} #G{$CALLED} #c{list}` addon.',
+		'running the `#g{$BIN} #M{<env>} #G{$CALLED} #c{list}` addon.'.
+		"\n\n".
+		"In a repository with a pipeline, the addon runs on the environment's ".
+		"deployment branch, at the commit that was last deployed, and you are ".
+		"put back where you started when it ends.",
 	function_group => Genesis::Commands::ENVIRONMENT,
+	# An addon acts on the deployment as it was deployed, so it stands on the
+	# deployed commit of the environment's branch, as bosh and info do.
+	branch_class   => Genesis::Commands::DEPLOYED_STATE,
+	default_target => 'deployed',
 	scope => 'env',
 	option_group => Genesis::Commands::ENV_OPTIONS,
 	option_passthrough => 1,

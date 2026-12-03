@@ -26,7 +26,7 @@ A **pre-deploy** command changes what will be delivered, so it belongs on contro
 
 `genesis propagate` declares the same class and is excused the check, because it goes to control of its own accord inside its own session and leaves you on the branch you started on. It takes no argument and you can run it from anywhere.
 
-A **deployed-state** command reports on or acts on what was deployed, so it runs against a deployment branch and Genesis puts you back where you started when it finishes. The help listing marks it `[env branch]`. The commands in this class are `genesis <env> deploy`, `genesis <env> pending-changes`, `genesis <env> bosh`, and `genesis <env> info`.
+A **deployed-state** command reports on or acts on what was deployed, so it runs against a deployment branch and Genesis puts you back where you started when it finishes. The help listing marks it `[env branch]`. The commands in this class are `genesis <env> deploy`, `genesis <env> pending-changes`, `genesis <env> bosh`, `genesis <env> info`, and `genesis <env> do`, which runs a kit's addon.
 
 The class is declared once, at the command's registration, and the same declaration drives both the refusal and the help marker, so the listing and the refusal cannot disagree about what a command expects.
 
@@ -58,7 +58,7 @@ A deployment branch's tip is the newest thing delivered to an environment, which
 
 `--redeploy` on `genesis <env> deploy` and `--as-deployed` on `genesis <env> bosh`, `genesis <env> info`, `genesis <env> check-secrets`, `genesis <env> add-secrets`, `genesis <env> rotate-secrets`, and `genesis <env> remove-secrets` mean the same thing. Both target the deployed commit, which is checked out detached inside the branch session, and the branch you started on is restored when the command finishes.
 
-`genesis <env> bosh` and `genesis <env> info` target the deployed commit by default, because a report on an environment means a report on what it is running. The others target the tip unless you say otherwise.
+`genesis <env> bosh`, `genesis <env> info` and `genesis <env> do` target the deployed commit by default, because a report on an environment means a report on what it is running, and an addon acts on what is running. An environment that has never deployed through the pipeline has no such commit, and these run where you stand. The others target the tip unless you say otherwise.
 
 Naming either flag in a repository whose pipeline is off is refused at `CONFIG`. The deployed commit is recorded in every repository, but the branch session that makes checking it out safe opens only under a pipeline, so outside one there is nothing to assert the tree clean, to hold the switch lock, or to put you back where you started.
 
@@ -103,6 +103,16 @@ genesis qa --use-embed-branch control --use-config-branch control bosh vms
 The first is the one to reach for when an environment's deployment branch is older than the Genesis you have and its own embedded Genesis is not the one you want: the Genesis you called does the work with control's configuration, which it is expected to accept.
 
 With both options, the embedded Genesis has to be recent enough to know `--use-config-branch`. One that is not is refused before anything runs, since it would read the deployment branch's own configuration without saying so.
+
+## Commands a kit's hook runs
+
+A kit's hook can call back into Genesis. The helper's `bosh` function runs `genesis <env> bosh`, and a hook may run any other command the same way. Such a command runs inside the one that is running the hook, and it stands where that one stands: on the same branch, at the same commit. It opens no session and switches no branch, whichever environment it names and whichever class it declares.
+
+So while a deploy is running an environment's hooks on its deployment branch, a `genesis <env> bosh vms` or `genesis <env> info` from one of them reads that same tree, and does not go looking for the deployed commit as it would from your terminal. That is what a hook expects: it is asking about the deployment it is in the middle of.
+
+This holds under every command that runs on a deployment branch, which are `deploy`, `pending-changes`, `bosh`, `info` and `do`. So an addon you run from control stands on the deployed commit of its environment's branch while it runs, and what it calls back with stands there too.
+
+A hook run by a command outside that class, the `new` hook of `genesis new` for instance, starts its callbacks as you would start them yourself.
 
 ## Running one command without the pipeline
 

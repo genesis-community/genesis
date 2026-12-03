@@ -47,6 +47,8 @@ my %expected = (
 	'deploy'             => Genesis::Commands::DEPLOYED_STATE,
 	# T421: it reads what the branch's tip would deploy (D123).
 	'pending-changes'    => Genesis::Commands::DEPLOYED_STATE,
+	# An addon acts on what was deployed, so it stands where bosh does (D211).
+	'do'                 => Genesis::Commands::DEPLOYED_STATE,
 );
 
 subtest 'one class per pipeline-aware registration' => sub {
@@ -83,10 +85,11 @@ subtest 'every registration declares which commit it means' => sub {
 	# The default target sits beside the branch class, so one declaration
 	# says both which branch a command belongs to and which commit on that
 	# branch the command means.  info and the bosh subcommands report on the
-	# running deployment, so they name the deployed commit; every other
-	# command means the tip of the branch, and says so by saying nothing.
+	# running deployment, and an addon acts on it, so they name the deployed
+	# commit; every other command means the tip of the branch, and says so
+	# by saying nothing.
 	my %targets = map {$_ => 'tip'} keys %expected;
-	$targets{$_} = 'deployed' for qw/info bosh/;
+	$targets{$_} = 'deployed' for qw/info bosh do/;
 
 	for my $cmd (sort keys %targets) {
 		is(command_properties($cmd)->{default_target}, $targets{$cmd},
@@ -100,14 +103,14 @@ subtest 'every registration declares which commit it means' => sub {
 		'a command with no branch class still targets the tip');
 
 	# The sweep alone would pass for a tree where the declaration had moved
-	# from one of the two to a third command, and the rows above alone would
+	# from one of the three to a fourth command, and the rows above alone would
 	# pass for a tree that had given it to a command outside the class as
 	# well, so both are read.
 	my @deployed = sort grep {
 		(command_properties($_)->{default_target} // '') eq 'deployed'
 	} Genesis::Commands::commands();
-	is_deeply(\@deployed, ['bosh', 'info'],
-		'and they are the only two commands in the tree that declare it');
+	is_deeply(\@deployed, ['bosh', 'do', 'info'],
+		'and they are the only three commands in the tree that declare it');
 };
 
 subtest 'only the command that deploys fast-forwards its branch' => sub {
