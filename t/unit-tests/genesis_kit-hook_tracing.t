@@ -260,8 +260,12 @@ subtest 'dev mode\'s one warning says hooks are traced to the log' => sub {
 	my $said = $warned->(GENESIS_DEV_MODE => 1);
 	like($said, qr/GENESIS_DEV_MODE is set: secrets are being written/, 'dev mode warns about secrets');
 	like($said, qr/Bash hook.*traced.*GENESIS_HOOK_XTRACE=off/s, 'and says hooks are traced, and what stops it');
-	unlike($warned->(GENESIS_TRACE_SECRETS => 1), qr/hook/i, 'GENESIS_TRACE_SECRETS says nothing of hooks, tracing none');
-	unlike($warned->(GENESIS_DEV_MODE => 1, GENESIS_HOOK_XTRACE => 'off'), qr/hook/i, 'nor does dev mode with hook tracing off');
+	# The notice is looked for by its own words.  Dev mode also prints where
+	# its library is, and a checkout in a directory with "hook" in its name
+	# would answer a bare /hook/ by itself.
+	my $notice = qr/Bash hook|GENESIS_HOOK_XTRACE/;
+	unlike($warned->(GENESIS_TRACE_SECRETS => 1), $notice, 'GENESIS_TRACE_SECRETS says nothing of hooks, tracing none');
+	unlike($warned->(GENESIS_DEV_MODE => 1, GENESIS_HOOK_XTRACE => 'off'), $notice, 'nor does dev mode with hook tracing off');
 };
 
 # A hook names /bin/bash, which may be too old to keep a trace off stderr.
