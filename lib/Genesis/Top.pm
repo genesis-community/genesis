@@ -37,6 +37,8 @@ use Time::Piece;
 use constant DEFAULT_CONTROL_BRANCH  => 'control';
 use constant DEFAULT_PR_PREFIX       => 'pr/';
 use constant CONTROL_PR_PREFIX       => 'control-pr/';
+# Where GitHub looks for a repository's code owners, in its order.
+use constant CODEOWNERS_PATHS        => ('.github/CODEOWNERS', 'CODEOWNERS', 'docs/CODEOWNERS');
 use constant DEFAULT_PIPELINE_EXODUS_MOUNT => '/secret/exodus/';
 use constant CI_PIPELINE_CONTROL_KEY => 'control'; # key in pipeline.branches{} hash for the control branch
 use constant LATEST_CONFIG_VERSION   => 3;
@@ -1973,6 +1975,17 @@ sub pr_prefix {
 	return $self->_shape->config->get(
 		'pipeline.source_control.pr_prefix', DEFAULT_PR_PREFIX
 	);
+}
+
+# }}}
+# codeowners_at - the repository's CODEOWNERS file at a commit, where GitHub would read it (D217) {{{
+sub codeowners_at {
+	my ($self, $git, $commit) = @_;
+	my $held = $git->read_blobs($commit, CODEOWNERS_PATHS);
+	for my $path (CODEOWNERS_PATHS) {
+		return ($path, $held->{$path}{content}) if $held->{$path};
+	}
+	return ();
 }
 
 # }}}

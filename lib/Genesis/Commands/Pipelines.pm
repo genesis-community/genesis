@@ -180,10 +180,16 @@ sub apply {
 	if ($ENV{GITHUB_AUTH_TOKEN}) {
 		_say_github_token($named, $shell_token);
 		my $owner_repo = $top->source_control_repository;
+		# Whether control names code owners, whose review every branch that
+		# requires a pull request then requires (D218).
+		my ($owners) = $top->codeowners_at($top->git, $top->git->sha($top->control_branch));
+		info("  #C{%s} names the code owners, so a code owner's review is ".
+			"required on every branch that requires a pull request", $owners
+		) if defined $owners;
 		my @branches = ({
 			branch => $top->control_branch,
 			rules  => _protection_rules_for($top, $top->control_branch,
-				control => 1),
+				control => 1, code_owners => defined $owners),
 		});
 
 		# The topology's normalised require_pr, the reader the pipeline runs by.
@@ -193,7 +199,8 @@ sub apply {
 			push @branches, {
 				branch => $branch,
 				rules  => _protection_rules_for($top, $branch,
-					require_pr => $topology->{nodes}{$name}{require_pr}),
+					require_pr  => $topology->{nodes}{$name}{require_pr},
+					code_owners => defined $owners),
 			};
 		}
 		# The rulesets and the hook need admin on the repository, so with
@@ -1827,9 +1834,10 @@ sub _write_pr_summary {
 	my ($file, $environments) = @_;
 	my @lines = map {
 		my $pr = $_->{pr};
-		sprintf("%s: %s <%s|#%d>, %d commit%s", $_->{env}, $pr->{synced},
+		sprintf("%s: %s <%s|#%d>, %d commit%s%s", $_->{env}, $pr->{synced},
 			$pr->{url}, $pr->{number}, $pr->{commits} // 0,
-			($pr->{commits} // 0) == 1 ? '' : 's');
+			($pr->{commits} // 0) == 1 ? '' : 's',
+			$pr->{code_owners} ? ", needs a code owner's review" : '');
 	} grep {$_->{pr} && $_->{pr}{synced} && $_->{pr}{url}} @{$environments || []};
 	mkfile_or_fail($file, join('', map {"$_\n"} @lines));
 	return scalar @lines;
@@ -2676,15 +2684,22 @@ sub _apply_init_branches {
 			next;
 		}
 
+		# A branch that requires pull requests starts with the code owners
+		# control holds, so its first delivery is theirs to approve; this
+		# push is the last one made to it directly (D217).
+		my %owners = $top->pipeline_topology->{nodes}{$name}{require_pr}
+			? $top->codeowners_at($git, $git->sha($top->control_branch)) : ();
+		my $with = %owners ? sprintf(', starting with #C{%s}', (keys %owners)[0]) : '';
+
 		if ($opts{dry_run}) {
-			info("  #Y{would create} #C{%s}", $branch);
+			info("  #Y{would create} #C{%s}%s", $branch, $with);
 		} else {
 			$git->create_orphan_branch($branch,
-				files   => {init => INIT_FILE_BODY},
+				files   => {init => INIT_FILE_BODY, %owners},
 				message => Genesis::CI::Marker::seed_subject($branch),
 			);
 			$git->push_append_only($branch);
-			info("  #G{created} #C{%s}", $branch);
+			info("  #G{created} #C{%s}%s", $branch, $with);
 		}
 		push @{$report{created}}, $branch;
 	}
@@ -2733,7 +2748,7 @@ sub _protection_rules_for {
 	my %pr = (
 		required_approving_review_count   => 1,
 		dismiss_stale_reviews_on_push     => JSON::PP::false,
-		require_code_owner_review         => JSON::PP::false,
+		require_code_owner_review         => $opts{code_owners} ? JSON::PP::true : JSON::PP::false,
 		require_last_push_approval        => JSON::PP::false,
 		required_review_thread_resolution => JSON::PP::false,
 	);

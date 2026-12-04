@@ -768,6 +768,11 @@ sub deliver {
 	$pr->{commit}         = $written->{commit};
 	$record->{overwrote}  = $written->{overwrote};
 
+	# GitHub reads a pull request's code owners from the branch it is against,
+	# so it is that branch that is asked, as it stands before this lands (D217).
+	require Genesis::Top;
+	($pr->{code_owners}) = Genesis::Top->codeowners_at($git, $record->{branch});
+
 	return 'propagated';
 }
 

@@ -2280,6 +2280,32 @@ B<Examples:>
     $top->control_config_problems;
     # ('#R{ci}: unknown configuration key: expected one of ...')
 
+=head2 codeowners_at
+
+    my ($path, $content) = $top->codeowners_at($git, $commit);
+
+The repository's C<CODEOWNERS> file at a commit, where GitHub would read it
+(D217).  GitHub looks in C<.github/>, then at the top of the repository, then
+in C<docs/>, and takes the first it finds; C<CODEOWNERS_PATHS> holds the
+three in that order, and this answers the same one.  The paths are
+git-root-relative, the file belonging to the repository and not to a
+deployment root.
+
+It may be called on the class, since it reads nothing from the Top.
+
+B<Parameters:> a git handle, and the commit to read.
+
+B<Returns:> the path and the file's content, or an empty list where the
+commit holds none of the three.
+
+B<Errors:> Bails in L<Service::Git/read_blobs>'s words where git cannot read
+the commit.
+
+B<Examples:>
+
+    my ($path) = Genesis::Top->codeowners_at($git, $git->sha('control'));
+    # .github/CODEOWNERS
+
 =head2 control_pr_branch_for
 
     my $branch = $top->control_pr_branch_for('raise-the-qa-instance-count');

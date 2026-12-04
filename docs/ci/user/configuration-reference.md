@@ -139,6 +139,19 @@ pipeline:
 
 A `genesis propagate` with an environment that sets `require_pr` needs a GitHub token, the one the configuration names or `GITHUB_AUTH_TOKEN`, because what a reviewer decided is what decides whether that environment's pull request branch is rebuilt or left alone. Without one the run refuses before writing anything, naming the variable and those environments, and why the store gave no token where the configuration named one. `--dry-run` still runs, and says that a real run would refuse. A run by hand that takes the token from the store opens and updates pull requests as the automation account, as the pipeline's own does.
 
+**Code owners.** GitHub decides who must approve a pull request from the `CODEOWNERS` file on the branch the pull request is opened against. A delivery to an environment that sets `require_pr` is a pull request into that environment's deployment branch, so Genesis puts the repository's `CODEOWNERS` file on that branch for you. There is nothing to configure: keep the file on control, and it follows.
+
+- **Where the file is looked for.** Where GitHub looks, in its order: `.github/CODEOWNERS`, then `CODEOWNERS` at the top of the repository, then `docs/CODEOWNERS`. The first one found is the one delivered, at that same path.
+- **Which branches get it.** The deployment branch of each environment that sets `require_pr`. An environment that takes deliveries directly has no pull request to approve, and does not get it.
+- **When it arrives.** With each delivery. A change to `CODEOWNERS` alone starts no delivery, opens no pull request and starts no deploy; it reaches each branch with that environment's next delivery. A new deployment branch that `genesis pipeline-apply` creates starts with the file already on it.
+- **Enforcement.** Where control holds a `CODEOWNERS` file, `genesis pipeline-apply` sets "Require review from Code Owners" on every branch it requires a pull request on, control included where `control_requires_pr` is set. Where control holds none, it does not. The apply says so, in a run and under `--dry-run`, and names each new branch that starts with the file.
+- **The notice.** The Slack message for a pull request that propagate opens or updates ends "needs a code owner's review" once the deployment branch holds the file.
+
+Two things to expect:
+
+- A deployment branch that existed before you added `CODEOWNERS` gets the file with its next delivery, so that one pull request is still approved under the old rules. Run `genesis pipeline-apply` after adding the file, so the code owners' review is required from then on.
+- A change of owners is judged by the old owners on each branch until that branch's next delivery merges.
+
 Pull requests and branch protection are GitHub's API, and they are called on the repository's own host: `https://api.github.com` for github.com, and `https://<host>/api/v3`, GitHub Enterprise Server's API, for any other host.
 
 Nothing is asked only to find out whether a host is GitHub. The answers to those calls say it, by the `X-GitHub-Request-Id` and `X-GitHub-Media-Type` headers GitHub puts on every answer. A host other than github.com is remembered in `~/.genesis/cache/github-hosts.yml`, with the GitHub Enterprise Server version it answered with. A host that answers without those headers is asked once more, and then refused, naming the host, the address asked and what came back.

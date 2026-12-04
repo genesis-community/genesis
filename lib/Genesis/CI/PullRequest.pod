@@ -1025,6 +1025,14 @@ B<Returns:> C<propagated> where an aggregate was written, C<idempotent> where
 nothing was due, and C<undef> where the report is to settle the environment
 itself, which is a freeze and a preview.
 
+Where an aggregate was written, the pull request object also gains
+C<code_owners>: the path of the C<CODEOWNERS> file the deployment branch
+holds as it stands before this delivery lands, or nothing where it holds none
+(D217).  GitHub reads a pull request's code owners from the branch it is
+against, so that branch is the one asked, and a delivery that itself brings
+the file to the branch answers nothing.  The run's summary for Slack reads it
+to say that a code owner must review.
+
 B<Errors:>
 
 =over 4

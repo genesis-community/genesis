@@ -1704,6 +1704,16 @@ pipeline's git resource registers the head as a version and skips the commit.
 The name is the deployment slug, so two deployment roots serving one
 environment get a branch each rather than contending for one ref.
 
+Where the environment requires a pull request and control holds a
+C<CODEOWNERS> file, the root commit holds that file too, at the path it has
+on control (D217).  GitHub reads a pull request's code owners from the branch
+it is against, so the branch's first delivery is then theirs to approve, and
+this push is the last one made to the branch directly.  A branch that already
+exists is not given the file here: it cannot be pushed to once it requires
+pull requests, and its next delivery carries it.  The line that reports the
+branch, in a run and in a preview, ends ", starting with E<lt>pathE<gt>"
+where it does.
+
 Every question and every write names the remote that
 C<Genesis::Top/source_control_remote> answers with, the one that points at the
 repository or the clone's own pin. Reading whichever remote git lists first
@@ -3177,9 +3187,15 @@ No rule dismisses a stale approval anywhere. Review safety lives in the
 mechanism instead, so an approval survives the rebuild a later run pushes.
 GitHub's rulesets API refuses a pull request rule that leaves any of its five
 required parameters out, so the rule names them all: one approving review,
-C<dismiss_stale_reviews_on_push> false for the reason just given, and code
-owner review, last-push approval and thread resolution false, GitHub's own
-defaults, on which Genesis takes no view.
+C<dismiss_stale_reviews_on_push> false for the reason just given, and
+last-push approval and thread resolution false, GitHub's own defaults, on
+which Genesis takes no view.
+
+A code owner's review is required where C<code_owners> is true, which the
+caller sets where control holds a C<CODEOWNERS> file (D218).  A deployment
+branch that requires a pull request carries that file (D217), and without
+this GitHub would ask its owners for a review and not require one.  It holds
+for control's rule as for a deployment branch's.
 
 B<Parameters:>
 
@@ -3212,6 +3228,13 @@ The caller reads it off the pipeline topology, which is the same normalised
 answer the compiled pipeline runs that environment by, so a file spelling the
 key C<false> or C<no> reads as false here too. It is ignored under
 C<control>.
+
+=item C<code_owners>
+
+True where control holds a C<CODEOWNERS> file
+(L<Genesis::Top/codeowners_at>).  It sets C<require_code_owner_review> on
+whichever pull request rule the branch is given, and changes nothing for a
+branch given none.
 
 =back
 
@@ -3798,6 +3821,10 @@ early, and again with the run's environments once the pull requests are
 synced, so a partial run still lists what it opened. The pipeline's
 propagate job sends the file from its C<ensure>, and the Slack resource sends
 nothing for an empty one (contract d11).
+
+A line ends ", needs a code owner's review" where the pull request's
+C<code_owners> is set, which L<Genesis::CI::PullRequest/deliver> sets where
+the deployment branch already holds a C<CODEOWNERS> file (D217).
 
 B<Parameters:>
 

@@ -1599,7 +1599,33 @@ sub _propagation_file_kinds {
 	# precisely because the deployment needs them.
 	$out{$_} = 1 for $self->track_additional_files;
 
+	# The repository's code owners, where deliveries arrive as pull requests,
+	# since GitHub reads them from the branch a pull request is against
+	# (D217).  Git-root-relative already, and non-triggering.
+	if ($self->requires_pull_request) {
+		require Genesis::Top;
+		my ($path) = grep {-f $git->root."/$_"} Genesis::Top::CODEOWNERS_PATHS();
+		$out{$path} = 0 if defined $path;
+	}
+
 	return \%out;
+}
+
+# }}}
+# requires_pull_request - whether deliveries to this environment arrive as pull requests {{{
+#
+# genesis.pipeline.require_pr of the merged environment, read as the
+# topology reads it.
+sub requires_pull_request {
+	my ($self) = @_;
+	my $said = $self->lookup('genesis.pipeline.require_pr', '');
+	return 0 unless defined $said;
+	# A YAML true arrives as a boolean object, which reads as 1 or 0.
+	require Scalar::Util;
+	return 0 if ref($said) && !Scalar::Util::blessed($said);
+	$said = "$said";
+	return 0 unless length $said;
+	return $said =~ /^(false|no|0)$/i ? 0 : 1;
 }
 
 # }}}
@@ -1852,6 +1878,14 @@ sub _read_propagation_file_kinds_at {
 		my $prefixed = "$prefix$path";
 		next unless $tree{$prefixed} || $prefixed =~ m{/$};
 		$out{$prefixed} = $files{$path};
+	}
+
+	# The repository's code owners as the commit holds them, where deliveries
+	# arrive as pull requests (D217).  Outside the deployment root, so it
+	# takes no prefix, and non-triggering.
+	if ($env->requires_pull_request) {
+		my ($owners) = Genesis::Top->codeowners_at($git, $commit);
+		$out{$owners} = 0 if defined $owners;
 	}
 	return \%out;
 }
