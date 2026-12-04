@@ -514,6 +514,7 @@ integration-tests/genesis_commands_pipelines-apply_records.t # the apply records
 integration-tests/genesis_commands_pipelines-apply_on_control.t # the apply runs only on control, in step with the remote
 integration-tests/genesis_ci_provider-fly_floor.t           # a provider answers for its own toolchain, and the declared fly floor is enforced once
 integration-tests/genesis_commands_pipelines-apply_discovery.t # the apply computes each environment's dependency set, marks an unrenderable one incomplete, and records both beside its exodus record
+integration-tests/genesis_commands_pipelines-commit.t       # pipeline-commit commits a change, pushes it to control-pr/<summary> and opens a pull request against control (D214 to D216)
 integration-tests/genesis_commands_pipelines-apply_protection.t # the apply asks the repository to block force pushes, require linear history, and merge a deployment branch by rebase alone
 integration-tests/genesis_commands_pipelines-apply_orphaned_marker.t # a rewrite of control that drops a commit orphans every marker and every certified commit that named it
 integration-tests/genesis_commands_pipelines-apply_creation_only.t # branch creation belongs to the apply alone, so pipeline-prepare is gone and genesis new cuts no branch

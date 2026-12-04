@@ -56,6 +56,23 @@ subtest 'Genesis refuses to rewrite history on either protected class' => sub {
 	is($pr->[0]{status}, 'created', 'a lease on a PR branch is allowed');
 };
 
+subtest 'a spec may name another local branch to push from' => sub {
+	plan tests => 3;
+
+	my $h = make_harness(envs => ['lab'], vault => 0);
+	local_only_commit($h, $h->control, message => 'a change for review');
+	my $on_r = remote_sha($h, $h->control);
+	my $git  = $h->git('a');
+
+	my $sent = $git->push(remote => 'origin', refs => [
+		{branch => 'control-pr/a-change-for-review', from => $h->control, kind => 'pr'},
+	]);
+	is($sent->[0]{status}, 'created', 'the review branch is created on the remote');
+	is(remote_sha($h, 'control-pr/a-change-for-review'), tip_of($h, $h->control),
+		'at the tip of the branch it was pushed from');
+	is(remote_sha($h, $h->control), $on_r, 'whose own copy on the remote has not moved');
+};
+
 subtest 'a deployment branch that moved is rejected by the remote itself' => sub {
 	# Three rather than two, because run_genesis asserts the restoration of
 	# the working state in its own words and that assertion is counted here.

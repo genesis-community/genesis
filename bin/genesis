@@ -2406,6 +2406,58 @@ define_command("pipeline-release", {
 	],
 }, 'Genesis::Commands::Pipelines::pipeline_release');
 # }}}
+# genesis pipeline-commit - send a change to control for review {{{
+define_command("pipeline-commit", {
+	summary => "Send a change to control for review as a pull request.",
+	usage   => "pipeline-commit [-m \"<summary>\"] [-y] [--dry-run]",
+	description =>
+		"Commits what you have changed, pushes it to a pull request branch, ".
+		"and opens a pull request against control.\n".
+		"\n".
+		"What is staged is what is committed.  With nothing staged, every ".
+		"change to a tracked file and every new file that is not ignored is ".
+		"taken, listed, and asked about.  The commit is made on the branch ".
+		"you are on, control or a feature branch cut from it, under the ".
+		"summary you give.  Commits already on that branch and not yet on ".
+		"the remote go with it.\n".
+		"\n".
+		"The branch is pushed to #C{control-pr/<dashed-summary>} and the ".
+		"pull request is titled with the summary.  Its description lists ".
+		"the changed files by the environment each belongs to, and says ".
+		"where the change needs a #C{genesis pipeline-apply} once merged.\n".
+		"\n".
+		"The pull request is opened with #C{GITHUB_AUTH_TOKEN} where it is ".
+		"set, so that you are its author, and with the token ".
+		"#C{pipeline.source_control.api_token} names where it is not.\n".
+		"\n".
+		"Before anything is written it fetches control, checks that your ".
+		"branch holds control's tip, and runs the configuration checks on ".
+		"your working tree.  While a pull request it opened from this clone ".
+		"is still open, it refuses: merge that one and pull first.\n".
+		"\n".
+		"After the merge, #C{git pull --rebase} brings your branch level ".
+		"with control.  That depends on the pull request having been merged ".
+		"by rebase, or squashed from one commit.",
+	function_group => Genesis::Commands::PIPELINE,
+	scope          => 'repo',
+	branch_class   => Genesis::Commands::PRE_DEPLOY,
+	preview        => 'dry-run',
+	option_group   => Genesis::Commands::REPO_OPTIONS,
+	arguments      => [],
+	options => [
+		'message|m=s' =>
+			"The summary: the commit's subject, the pull request's title, and ".
+			"the name of its branch.  Asked for where it is not given.",
+
+		'yes|y' =>
+			"Take every change without asking.",
+
+		'dry-run|n' =>
+			"Print the files, the commit message and the pull request's text, ".
+			"and write nothing.",
+	],
+}, 'Genesis::Commands::Pipelines::pipeline_commit');
+# }}}
 # genesis pipeline-diff - show compiled vs live pipeline delta {{{
 define_command("pipeline-diff", {
 	summary => "Show the diff between compiled and live pipeline.",

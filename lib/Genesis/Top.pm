@@ -36,6 +36,7 @@ use Time::Piece;
 # exposed to end users.
 use constant DEFAULT_CONTROL_BRANCH  => 'control';
 use constant DEFAULT_PR_PREFIX       => 'pr/';
+use constant CONTROL_PR_PREFIX       => 'control-pr/';
 use constant DEFAULT_PIPELINE_EXODUS_MOUNT => '/secret/exodus/';
 use constant CI_PIPELINE_CONTROL_KEY => 'control'; # key in pipeline.branches{} hash for the control branch
 use constant LATEST_CONFIG_VERSION   => 3;
@@ -1458,6 +1459,14 @@ sub control_config_problems {
 }
 
 # }}}
+# worktree_config_problems - what the working tree's own configuration fails, without refusing {{{
+sub worktree_config_problems {
+	my ($self) = @_;
+	return () if $self->pipeline_disabled_by_request; # the section is not judged (D207)
+	return $self->_config_problems;
+}
+
+# }}}
 # shape_commit - the control commit the pipeline's shape was read at {{{
 #
 # The commit _shape resolved control to, which is control on T, or the local
@@ -1964,6 +1973,22 @@ sub pr_prefix {
 	return $self->_shape->config->get(
 		'pipeline.source_control.pr_prefix', DEFAULT_PR_PREFIX
 	);
+}
+
+# }}}
+# control_pr_branch_for - the branch a change to control is sent for review on (D214) {{{
+sub control_pr_branch_for {
+	my ($self, $name) = @_;
+	bug("#R{control_pr_branch_for} was handed no name for the branch")
+		unless defined($name) && length($name);
+	return CONTROL_PR_PREFIX . $name;
+}
+
+# }}}
+# is_control_pr_branch - whether a branch is one control_pr_branch_for names {{{
+sub is_control_pr_branch {
+	my ($self, $branch) = @_;
+	return index($branch // '', CONTROL_PR_PREFIX) == 0 ? 1 : 0;
 }
 
 # }}}

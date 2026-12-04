@@ -3087,8 +3087,10 @@ The remote to push to, by name. Optional: it defaults to L</pipeline_remote>.
 An arrayref of specs. Each carries C<branch>, and may carry C<kind>, which is
 C<deployment>, C<pr>, or C<control> and which reads as C<deployment> where a
 spec leaves it out. A spec may also carry C<expect>, the tip a
-C<--force-with-lease> is taken against, which only a C<pr> ref may have. No
-spec removes a branch, because a run never deletes one (D111). An empty list,
+C<--force-with-lease> is taken against, which only a C<pr> ref may have. A
+spec may carry C<from>, a local branch to push to C<branch> in place of the
+local branch of that name: a change sent for review (D214) leaves the branch
+it was made on for one named for the review. No spec removes a branch, because a run never deletes one (D111). An empty list,
 or none at all, is a no-op and not a failure.
 
 =back

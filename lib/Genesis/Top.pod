@@ -2280,6 +2280,67 @@ B<Examples:>
     $top->control_config_problems;
     # ('#R{ci}: unknown configuration key: expected one of ...')
 
+=head2 control_pr_branch_for
+
+    my $branch = $top->control_pr_branch_for('raise-the-qa-instance-count');
+
+The branch a change to control is sent for review on (D214): the name it is
+given, behind C<control-pr/>.  The one place that name is composed, as
+L</pr_branch_for> is for an environment's pull request branch.  The prefix
+is fixed and is not C<pipeline.source_control.pr_prefix>, which names the
+branches a propagate run writes and rewrites; this one is the operator's.
+
+B<Parameters:> the name, already reduced to what a branch may carry.
+
+B<Returns:> the branch's name.
+
+B<Errors:> A C<bug> where no name is given.
+
+B<Examples:>
+
+    $top->control_pr_branch_for('raise-the-qa-instance-count');
+    # control-pr/raise-the-qa-instance-count
+
+=head2 is_control_pr_branch
+
+    next unless $top->is_control_pr_branch($pr->{head}{ref});
+
+Whether a branch is one L</control_pr_branch_for> names.
+
+B<Parameters:> a branch's name, or undef.
+
+B<Returns:> 1 or 0.
+
+B<Errors:> None.
+
+B<Examples:>
+
+    $top->is_control_pr_branch('control-pr/raise-the-qa-instance-count');   # 1
+    $top->is_control_pr_branch('pr/qa/bosh');                               # 0
+
+=head2 worktree_config_problems
+
+    my @failed = $top->worktree_config_problems();
+
+What the configuration in the working tree fails, without refusing, so a
+command that is about to send that tree for review (D214) can say what would
+break before anything is committed.  L</control_config_problems> answers the
+same question of control as committed.
+
+B<Parameters:> None.
+
+B<Returns:> The failures, each as the configuration checks word it; an empty
+list where the tree passes, or where L</pipeline_disabled_by_request> is
+true, the C<pipeline> section not being judged then.
+
+B<Errors:> None of its own; a configuration file that cannot be read at all
+bails as loading it does.
+
+B<Examples:>
+
+    $top->worktree_config_problems;
+    # ('#R{pipeline.no_such_key}: unknown configuration key: ...')
+
 =head2 credential_components
 
     my $refs = Genesis::Top::credential_components(vault => $auth);

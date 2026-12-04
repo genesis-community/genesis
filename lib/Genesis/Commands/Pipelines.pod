@@ -650,6 +650,140 @@ B<Examples:>
   # Release every environment in the deployment root
   genesis pipeline-release
 
+=head2 pipeline_commit
+
+    genesis pipeline-commit -m "Raise the qa instance count"
+    genesis pipeline-commit --dry-run
+
+Sends a change to control for review in one command (D214): it commits what
+the operator changed, pushes the branch they stand on to
+C<control-pr/E<lt>dashed-summaryE<gt>>, and opens a pull request against
+control.
+
+The commit is made on the branch the operator is on, control or a feature
+branch cut from it, and not on a branch of its own.  That is how operators
+already work, and after the merge a rebasing pull drops the commit that landed
+under another hash.  The pull request is everything the branch is ahead of
+control's tip on the remote by, so commits made by hand beforehand go with it.
+
+In order, and writing nothing until the last three:
+
+=over 4
+
+=item 1.
+
+The shape is read from the working tree (L<Genesis::Top/read_shape_from_worktree>),
+so a fix for a control that fails its checks can itself be sent.  The gate
+has fetched control by then, the command being pre-deploy.
+
+=item 2.
+
+It refuses on a detached HEAD, where the clone holds no remote control, and
+where the branch does not descend from the remote control's tip.
+
+=item 3.
+
+L</_commit_change> says what would be committed.  With nothing changed and
+nothing ahead, it refuses.
+
+=item 4.
+
+The working tree's configuration is judged
+(L<Genesis::Top/worktree_config_problems>), the pipeline must be enabled in
+it, and the topology is built, which refuses in its own words where the
+environment files disagree.
+
+=item 5.
+
+L</_commit_token> finds the token (D215).  Outside a dry run it refuses with
+none, asks the host about the repository
+(L<Genesis::CI::Preflight/host_repository_problems>), and refuses where
+L</_commit_open_request> finds a pull request of this clone's still open
+(D216).
+
+=item 6.
+
+L</_commit_summary> settles the summary, and the branch is named from it:
+lower case, every run of other characters a dash, sixty characters at most.
+A name the remote already holds takes a numeric suffix, unless it is this
+very commit, left there by a run that pushed and then failed to open its pull
+request; that branch is used as it stands.
+
+=item 7.
+
+The plan is printed.  A dry run prints the pull request's text after it and
+ends.  A set of files this command chose, where nothing was staged, is asked
+about unless C<-y>.
+
+=item 8.
+
+It stages (C<git add -A>, unless the operator staged), commits, pushes with
+the operator's own git credentials, and opens the pull request with
+L</_commit_description> as its text.
+
+=back
+
+A Top is built with no vault where C<GITHUB_AUTH_TOKEN> is set, since the
+vault is wanted only to read the pipeline's token.
+
+B<Parameters:> none; an argument is a usage error.  Options: C<message>,
+C<yes>, C<dry-run>.
+
+B<Returns:> 0 where the pull request was opened, and after a dry run.
+
+B<Errors:>
+
+Every refusal before a write goes through L</_refuse_commit>, at
+C<Genesis::Exit/DATAERR>, and ends "Nothing was written."  A configuration
+with no pipeline enabled is refused at C<CONFIG> by
+C<Genesis::CI::Preflight::assert_pipeline_enabled>, and what the host
+answers about the repository by C<refuse_once>, at the code of its problem.
+
+A declined prompt bails at C<ABORTED>.
+
+A push the remote turns down bails at C<TEMPFAIL>, after the commit: the
+message says the change is committed and not pushed, and that a second run
+sends the commit as it stands.  A pull request GitHub will not create bails
+in L<Service::Github/create_pr>'s words, after the push; a second run finds
+the branch at the commit and opens the pull request without pushing.
+
+B<Limitations:>
+
+=over 4
+
+=item *
+
+After the merge the operator's branch is brought level by C<git pull
+--rebase>.  That depends on the merged change matching what was pushed: a
+rebase merge, or a squash of one commit.  A squash of several commits, or a
+change edited in review, is not dropped, and the pull stops on a conflict.
+
+=item *
+
+GitHub only, as the rest of the pull request code is.
+
+=item *
+
+The whole repository is staged, not the deployment root alone.
+
+=item *
+
+An option to add a commit to the open pull request is not built (D216).
+
+=back
+
+B<Examples:>
+
+  # Send every change, asked about first
+  genesis pipeline-commit -m "Raise the qa instance count"
+
+  # Send what is staged, or everything unasked
+  git add qa.yml && genesis pipeline-commit -m "Raise the qa instance count"
+  genesis pipeline-commit -m "Raise the qa instance count" -y
+
+  # See what would be sent
+  genesis pipeline-commit -m "Raise the qa instance count" --dry-run
+
 =head2 propagate
 
     genesis propagate
@@ -2256,6 +2390,203 @@ embed the running one.
 B<Examples:>
 
     _check_embedded_genesis($top, dry_run => 0, mismatch_ok => $opts->{'embed-mismatch-ok'});
+
+=head2 _refuse_commit
+
+  _refuse_commit("#C{%s} leaves nothing to name a branch with.", $summary);
+
+The one refusal L</pipeline_commit> raises before it writes.  It opens
+"Refusing to send this for review." and closes "Nothing was written.", so
+every such refusal reads alike and none is raised after the commit.
+
+B<Parameters:> a format and its arguments, as C<sprintf> takes them.
+
+B<Returns:> does not return.
+
+B<Errors:> Bails at C<Genesis::Exit/DATAERR>, always.
+
+B<Examples:>
+
+  _refuse_commit("A change needs a summary: one line that says what it does.");
+
+=head2 _commit_change
+
+  my $change = _commit_change($git, $tip);
+
+What a run would commit, and what the branch is ahead of control by.  What is
+staged is the whole of the change where anything is staged, since the
+operator chose it; otherwise it is every path git's status reports, a new
+file included.
+
+B<Parameters:> the git handle, and the commit of control's tip on the
+remote.
+
+B<Returns:> a hashref: C<files>, the paths to commit; C<staged>, whether the
+operator staged them; C<left>, changed paths that are not taken; C<status>,
+git's code for each path; and C<ahead>, a line for each commit after the tip,
+newest first.
+
+B<Errors:> Bails in L<Service::Git/log_subjects>'s words where git cannot
+read the range.
+
+B<Examples:>
+
+  my $change = _commit_change($git, $tip);
+  return unless @{$change->{files}} || @{$change->{ahead}};
+
+=head2 _commit_kind
+
+  info("  %-7s %s", _commit_kind($status->{$path}), $path);
+
+Git's two-letter status of a path as the word an operator reads: C<new>,
+C<deleted>, C<renamed> or C<changed>.
+
+B<Parameters:> the status code.
+
+B<Returns:> the word.
+
+B<Errors:> None.
+
+B<Examples:>
+
+  _commit_kind('??');   # new
+  _commit_kind(' M');   # changed
+
+=head2 _commit_token
+
+  local $ENV{GITHUB_AUTH_TOKEN} = $ENV{GITHUB_AUTH_TOKEN};
+  my $by = _commit_token($top);
+
+The token a pull request is opened with, the operator's first (D215):
+C<GITHUB_AUTH_TOKEN> where it is set, and otherwise the one the configuration
+names (L<Genesis::Top/pipeline_github_token>).  This is the reverse of
+L</_take_named_github_token>'s order, and on purpose.  The author of a pull
+request is whoever's token opened it, and GitHub stops only the author
+approving, so one opened by the pipeline's account could be approved by the
+operator who wrote the change.
+
+It assigns the variable and does not localise it, so the caller localises it
+first.
+
+B<Parameters:> the repository handle.
+
+B<Returns:> a hashref with C<token> and C<said>, a phrase naming where it
+came from, or with C<why> alone where there is none.
+
+B<Errors:> None. The value is never printed.
+
+B<Examples:>
+
+  my $by = _commit_token($top);
+  _refuse_commit("... is not set%s.", $by->{why} // '') unless $by->{token};
+
+=head2 _commit_open_request
+
+  my $open = _commit_open_request($top, $github, $owner_repo, $tip, $heads);
+
+An open pull request whose change this branch still carries (D216).  Each
+open pull request against control from a branch
+L<Genesis::Top/is_control_pr_branch> knows, and that the remote still holds,
+is fetched, and it is this clone's where its tip is in HEAD's history and not
+in control's.  Another operator's open pull request is not in HEAD's history
+and is passed over.
+
+B<Parameters:> the repository handle, the GitHub client, the C<owner/repo>
+pair, the commit of control's tip on the remote, and the remote's branch
+names as a set.
+
+B<Returns:> the pull request as GitHub gave it, or undef.
+
+B<Errors:> Bails in L<Service::Github/list_prs>'s words where the listing
+fails.
+
+B<Examples:>
+
+  if (my $open = _commit_open_request($top, $github, $repo, $tip, $heads)) {
+      _refuse_commit("... still open:\n\n    %s", $open->{html_url});
+  }
+
+=head2 _commit_summary
+
+  my $summary = _commit_summary($opts->{message}, $change);
+
+The one line a change is committed under, titled with and named by.  It is
+what C<-m> gave; or, with nothing left to commit, the subject of the newest
+commit the branch is ahead by; or asked for.  Runs of white space become one
+space.
+
+B<Parameters:> the option's value, and L</_commit_change>'s answer.
+
+B<Returns:> the summary.
+
+B<Errors:> Refuses through L</_refuse_commit> where it is empty.
+
+B<Examples:>
+
+  _commit_summary('Raise the qa instance count', $change);
+  _commit_summary(undef, $change);   # the newest commit's subject, or asked for
+
+=head2 _commit_description
+
+  my $body = _commit_description($top, $git, $tip, $summary,
+      files => \@paths, read => sub {...});
+
+A pull request's text: the summary, the changed files grouped by what they
+belong to, the reasons a C<pipeline-apply> is needed once it merges
+(L</_commit_apply_reasons>), and the commits.  It names files and never their
+content, because a pull request is read by everyone who can read the
+repository.
+
+A file in the deployment root belongs to each environment named for it or
+beneath it, as Genesis reads an environment's files by its name: C<us.yml>
+belongs to C<us-east> and C<us-west>.  One environment's file is listed under
+that environment, a file of several under a heading of its own with their
+names, a file under C<.genesis/> as the repository's own configuration, and
+anything else as another file.
+
+B<Parameters:> the repository handle, the git handle, the commit of control's
+tip on the remote, the summary, then C<files>, the changed paths, and
+C<read>, a sub that answers a path's content as the change leaves it.
+
+B<Returns:> the text, as Markdown.
+
+B<Errors:> Bails in L<Service::Git/read_blobs>'s or
+L<Service::Git/log_subjects>'s words where git cannot read the tip.
+
+B<Limitations:> an environment's whole set of files is not asked for, since
+that runs its kit's blueprint, so a file an environment takes through
+C<genesis.inherits>, or as an operations file, is listed as another file.
+
+B<Examples:>
+
+  _commit_description($top, $git, $tip, $summary,
+      files => [$git->diff_names($tip, 'HEAD')],
+      read  => sub {($git->read_blobs('HEAD', $_[0])->{$_[0]} || {})->{content}});
+
+=head2 _commit_apply_reasons
+
+  my @why = _commit_apply_reasons($git, $tip, \@files, $read);
+
+Why a change needs a C<pipeline-apply> once merged, where it does.  The
+pipeline's shape is the repository's configuration and each environment
+file's C<genesis.pipeline> block, so C<.genesis/config> changing is a reason,
+and so is a file in the deployment root whose block appears, goes, or
+differs between control's tip and the change.
+
+B<Parameters:> the git handle, the commit of control's tip on the remote, the
+changed paths, and a sub that answers a path's content as the change leaves
+it.
+
+B<Returns:> a sentence for each reason, in the order of the paths; an empty
+list where there is none.
+
+B<Errors:> Bails in L<Service::Git/read_blobs>'s words where git cannot read
+the tip.  A file that does not parse as YAML is read as having no block.
+
+B<Examples:>
+
+  my @why = _commit_apply_reasons($git, $tip, ['.genesis/config', 'qa.yml'], $read);
+  # ('`.genesis/config` changes', 'the `genesis.pipeline` block of `qa.yml` changes')
 
 =head2 _take_named_github_token
 

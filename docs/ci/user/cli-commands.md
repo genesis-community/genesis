@@ -140,6 +140,52 @@ The review state of each pull request is read with the GitHub token the configur
 
 `--json` emits the canonical status record instead of the tree. The tree renders the same record, so the two never disagree.
 
+## genesis pipeline-commit
+
+Sends a change to control for review: it commits what you changed, pushes it to a pull request branch, and opens a pull request against control.
+
+```
+genesis pipeline-commit -m "Raise the qa instance count"
+genesis pipeline-commit --dry-run
+```
+
+Run it where you made the change, on control or on a feature branch cut from it. It works whether or not `pipeline.source_control.control_requires_pr` is set.
+
+**What is committed.** What you have staged, where you have staged anything. With nothing staged, it takes every change to a tracked file and every new file that is not ignored, across the whole repository, lists them, and asks before going on. Commits you already made on the branch, and that the remote's control does not have yet, go into the same pull request.
+
+**The summary.** One line, from `-m` or asked for. It is the commit's subject, the pull request's title, and the name of the branch, which is pushed as `control-pr/<the-summary-in-dashes>`. With nothing left to commit and no `-m`, the newest commit's subject is used.
+
+**The pull request's description** lists the changed files under the environment each belongs to, by the name of the file: `us.yml` belongs to `us-east` and `us-west`. It says where the change needs a `genesis pipeline-apply` once it is merged, which is when `.genesis/config` changes or an environment file's `genesis.pipeline` block does. It names files and never shows what is in them.
+
+**Whose pull request it is.** It is opened with `GITHUB_AUTH_TOKEN` where that is set, so you are its author. GitHub does not let an author approve their own pull request, so a second person still has to. Where you have no token of your own, the token `pipeline.source_control.api_token` names is used, and the pipeline's account is the author. The push itself is always by your own git credentials.
+
+**Before anything is written** the command fetches control and refuses where:
+
+- your branch does not hold the tip of control on the remote. Pull first.
+- the working tree fails the configuration checks, the ones `genesis pipeline-describe` runs. Nothing that would break the pipeline's shape is sent for review.
+- there is nothing to send.
+- no GitHub token is to hand, or the repository's host is not GitHub.
+- a pull request this command opened from your clone is still open. Your branch still carries that change, so a second branch pushed from it would hold both. Merge the first and pull, then run it again.
+
+### After the merge
+
+```
+git pull --rebase origin control
+```
+
+Your branch still holds the commit you sent, and control now holds the same change under another hash. A rebasing pull sees that the two are the same change and drops yours, which leaves your branch level with control. Two things have to be true for that:
+
+- The pull rebases. A plain merging pull keeps both copies.
+- What was merged is what you pushed. A rebase merge is, and so is a squash of a single commit. A squash of several commits, or a change edited during review, is not, and the pull stops on a conflict. Reset your branch to the remote's control in that case.
+
+### Options
+
+`-m <summary>` gives the summary.
+
+`-y` takes every change without asking.
+
+`--dry-run` prints the files, the commit message, the branch and the pull request's text, and writes nothing.
+
 ## genesis pipeline-hold
 
 Holds propagation to an environment until somebody releases it.

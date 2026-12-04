@@ -2111,7 +2111,10 @@ sub _push_one {
 	_refuse_rewrite($branch, $remote)
 		if exists $spec->{expect} && $kind ne 'pr';
 
-	my $refspec = "refs/heads/$branch:refs/heads/$branch";
+	# A spec may name another local branch to push from: a change sent for
+	# review leaves the branch it was made on for one named for the review.
+	my $from    = length($spec->{from} // '') ? $spec->{from} : $branch;
+	my $refspec = "refs/heads/$from:refs/heads/$branch";
 
 	# A pull request branch takes its lease against the tip the run read, so
 	# the rewrite lands only where nobody has written since, and NULL_SHA

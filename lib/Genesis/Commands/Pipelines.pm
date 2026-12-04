@@ -7,7 +7,7 @@ use Genesis;
 use Genesis::State;
 use Genesis::Term qw/bullet boxed/;
 use Genesis::Commands;
-use Genesis::Exit qw/CONFIG ABORTED TEMPFAIL UNAVAILABLE/;
+use Genesis::Exit qw/CONFIG ABORTED TEMPFAIL UNAVAILABLE DATAERR/;
 use Genesis::Config;
 use Genesis::Top;
 use Genesis::Env;
@@ -518,6 +518,341 @@ sub pipeline_release {
 			if $record;
 	}
 	return 0;
+}
+
+# }}}
+# pipeline_commit - send a change to control for review (D214, D215, D216) {{{
+sub pipeline_commit {
+	command_usage(1) if @_;
+	require Genesis::UI;
+	my $opts    = get_options();
+	my $dry_run = $opts->{'dry-run'};
+
+	# The tree in front of the command is what would be reviewed, so it is
+	# what is read: a fix for a control that fails its checks can be sent.
+	# A vault is wanted only to read the pipeline's token, so an operator
+	# with one of their own is asked for none.
+	my $top = Genesis::Top->new('.',
+		length($ENV{GITHUB_AUTH_TOKEN} // '') ? (no_vault => 1) : ());
+	$top->read_shape_from_worktree;
+	my $git     = $top->git;
+	my $control = $top->control_branch;
+	my $remote  = $top->source_control_remote;
+
+	my $branch = $git->current_branch;
+	_refuse_commit(
+		"This clone stands on a detached HEAD, and a change is sent from a ".
+		"branch: #C{%s}, or one cut from it.", $control
+	) if !defined($branch) || $branch eq 'HEAD';
+
+	my $tip = $git->sha("refs/remotes/$remote/$control");
+	_refuse_commit(
+		"This clone holds no #C{%s/%s} to measure the change against.  Fetch it:".
+		"\n\n    git fetch %s %s\n", $remote, $control, $remote, $control
+	) unless $tip;
+	_refuse_commit(
+		"#C{%s} does not hold the tip of #C{%s/%s}, so its pull request would ".
+		"carry a control that has moved on.  Bring it level first:".
+		"\n\n    git pull --rebase %s %s\n",
+		$branch, $remote, $control, $remote, $control
+	) unless $git->is_ancestor($tip, 'HEAD');
+
+	my $change = _commit_change($git, $tip);
+	_refuse_commit(
+		"There is nothing to send: no file is changed, and #C{%s} holds no ".
+		"commit that #C{%s/%s} lacks.", $branch, $remote, $control
+	) unless @{$change->{files}} || @{$change->{ahead}};
+
+	if (my @failed = $top->worktree_config_problems) {
+		_refuse_commit(
+			"The working tree fails the configuration checks, so the change ".
+			"would break the pipeline's shape once merged:\n%s",
+			join('', map {"\n[[".bullet('', inline => 1, indent => 2).">>$_"} @failed));
+	}
+	Genesis::CI::Preflight::assert_pipeline_enabled($top, nothing_to => 'send a change to');
+	$top->pipeline_topology; # refuses in its own words where the files disagree
+
+	# With the operator's token they are the author, and cannot approve
+	# their own change; the pipeline's stands in where they have none (D215).
+	local $ENV{GITHUB_AUTH_TOKEN} = $ENV{GITHUB_AUTH_TOKEN};
+	my $by = _commit_token($top);
+	my ($github, $owner_repo, $heads);
+	unless ($dry_run) {
+		_refuse_commit(
+			"A pull request needs a GitHub token, and #C{GITHUB_AUTH_TOKEN} is ".
+			"not set%s.", $by->{why} // ''
+		) unless $by->{token};
+
+		$owner_repo = $top->source_control_repository;
+		$github     = $top->github_client;
+		Genesis::CI::Preflight::refuse_once(
+			problems => [Genesis::CI::Preflight::host_repository_problems($top, $github)],
+			action   => 'send this for review',
+			outcome  => 'Nothing was written.');
+
+		$heads = {map {($_ => 1)} $git->remote_heads($remote)};
+		if (my $open = _commit_open_request($top, $github, $owner_repo, $tip, $heads)) {
+			_refuse_commit(
+				"#C{%s} already carries a change whose pull request is still ".
+				"open:\n\n    %s\n\nA second branch pushed from here would hold ".
+				"both.  Merge that one and pull, then run this again:".
+				"\n\n    git pull --rebase %s %s\n",
+				$branch, $open->{html_url}, $remote, $control);
+		}
+	}
+
+	my $summary = _commit_summary($opts->{message}, $change);
+	my $slug    = lc($summary) =~ s/[^a-z0-9]+/-/gr =~ s/^-+|-+$//gr;
+	$slug       = substr($slug, 0, 60) =~ s/-+$//r;
+	_refuse_commit("#C{%s} leaves nothing to name a branch with.", $summary)
+		unless length $slug;
+
+	# A name the remote already holds is another change's, unless it is this
+	# very commit, pushed by a run that then failed to open its pull request.
+	my ($to, $pushed) = ($top->control_pr_branch_for($slug), 0);
+	for (my $n = 2; $heads && $heads->{$to}; $n++) {
+		$git->fetch_branches([$to]);
+		my $there = $git->sha("refs/remotes/$remote/$to") // '';
+		$pushed = 1 if !@{$change->{files}} && $there eq ($git->sha('HEAD') // '-');
+		last if $pushed;
+		$to = $top->control_pr_branch_for("$slug-$n");
+	}
+
+	info("\n#C{%s} will be sent for review:\n", $summary);
+	info("  #Yi{%-7s} %s", _commit_kind($change->{status}{$_}), $_) for @{$change->{files}};
+	info("  #Gi{%-7s} %s", 'commit', $_) for @{$change->{ahead}};
+	info("\n[[  #Ki{left as it is:} >>%s", join(', ', @{$change->{left}}))
+		if @{$change->{left}};
+	info("\n  from #C{%s} to #C{%s/%s}, for a pull request against #C{%s}%s\n",
+		$branch, $remote, $to, $control,
+		$by->{token} ? sprintf(', opened with %s', $by->{said}) : '');
+
+	if ($dry_run) {
+		info("The pull request would say:\n\n%s\n", _commit_description($top, $git, $tip, $summary,
+			files => [sort {$a cmp $b} @{$change->{files}}, $git->diff_names($tip, 'HEAD')],
+			read  => sub {-f $top->path($_[0]) ? slurp($top->path($_[0])) : undef}));
+		_caution("No GitHub token is to hand%s, so a real run would refuse.", $by->{why} // '')
+			unless $by->{token};
+		info("#Yi{Dry run:} nothing was committed, pushed or opened.");
+		return 0;
+	}
+
+	# What is staged is the operator's own choice of files, so only a set
+	# this command chose for them is asked about.
+	if (@{$change->{files}} && !$change->{staged} && !$opts->{yes}) {
+		bail({exitcode => ABORTED}, "Nothing was sent, and nothing was written.")
+			unless Genesis::UI::prompt_for_boolean("Send these for review?", 1);
+	}
+
+	if (@{$change->{files}}) {
+		$git->add('-A') unless $change->{staged};
+		$git->commit($summary);
+		info("  #Gi{committed} on #C{%s} as #C{%s}", $branch, substr($git->sha('HEAD'), 0, 7));
+	}
+
+	unless ($pushed) {
+		my ($sent) = @{$git->push(remote => $remote,
+			refs => [{branch => $to, from => $branch, kind => 'pr'}])};
+		bail({exitcode => TEMPFAIL},
+			"The change is committed on #C{%s}, and it could not be pushed to ".
+			"#C{%s/%s}:\n\n%s\n\nNo pull request was opened.  Put that right ".
+			"and run this again; it will send the commit as it stands.",
+			$branch, $remote, $to, ($sent->{reason} || $sent->{stderr} || 'git gave no reason')
+		) unless $sent->{ok};
+		info("  #Gi{pushed} to #C{%s/%s}", $remote, $to);
+	}
+
+	my $pr = $github->create_pr($owner_repo,
+		head  => $to,
+		base  => $control,
+		title => $summary,
+		body  => _commit_description($top, $git, $tip, $summary,
+			files => [$git->diff_names($tip, 'HEAD')],
+			read  => sub {($git->read_blobs('HEAD', $_[0])->{$_[0]} || {})->{content}}));
+	info("  #Gi{opened} %s\n", $pr->{html_url} // "pull request #$pr->{number}");
+	info("Once it is merged, bring #C{%s} level with:\n\n    git pull --rebase %s %s\n",
+		$branch, $remote, $control);
+	return 0;
+}
+
+# }}}
+# _refuse_commit - the one refusal pipeline-commit raises before it writes {{{
+sub _refuse_commit {
+	my ($format, @args) = @_;
+	bail({exitcode => DATAERR}, "Refusing to send this for review.  %s\n\nNothing was written.",
+		sprintf($format, @args) =~ s/%/%%/gr =~ s/\s+\z//r);
+}
+
+# }}}
+# _commit_change - what a run would commit, and what the branch is ahead by {{{
+#
+# What is staged is the whole of it where anything is; otherwise every
+# change git reports, a new file included.
+sub _commit_change {
+	my ($git, $tip) = @_;
+	my $status = $git->status;
+	my @staged = sort grep {$status->{$_} !~ /^[ ?!]/} keys %$status;
+	my @files  = @staged ? @staged : sort keys %$status;
+	my %taken  = map {($_ => 1)} @files;
+	return {
+		files  => \@files,
+		staged => scalar(@staged) ? 1 : 0,
+		left   => [sort grep {!$taken{$_}} keys %$status],
+		status => $status,
+		ahead  => [$git->log_subjects("$tip..HEAD", format => '%h %s')],
+	};
+}
+
+# }}}
+# _commit_kind - git's two-letter status of a file, as a word {{{
+sub _commit_kind {
+	my ($code) = @_;
+	return $code =~ /^(\?\?|A)/ ? 'new'
+	     : $code =~ /D/         ? 'deleted'
+	     : $code =~ /R/         ? 'renamed'
+	     :                        'changed';
+}
+
+# }}}
+# _commit_token - the token a pull request is opened with, the operator's first (D215) {{{
+#
+# Assigns GITHUB_AUTH_TOKEN, which the caller has localised.
+sub _commit_token {
+	my ($top) = @_;
+	return {token => $ENV{GITHUB_AUTH_TOKEN}, said => '#C{GITHUB_AUTH_TOKEN}'}
+		if length($ENV{GITHUB_AUTH_TOKEN} // '');
+	my $named = $top->pipeline_github_token;
+	return {why => $named->{why} // ', and the configuration names none'}
+		unless defined $named->{token};
+	$ENV{GITHUB_AUTH_TOKEN} = $named->{token};
+	return {token => $named->{token},
+		said => sprintf('the token at #C{%s}, which %s names', $named->{at}, $named->{named_by})};
+}
+
+# }}}
+# _commit_open_request - an open pull request whose change this branch still carries (D216) {{{
+sub _commit_open_request {
+	my ($top, $github, $owner_repo, $tip, $heads) = @_;
+	my $git     = $top->git;
+	my $control = $top->control_branch;
+	my $remote  = $top->source_control_remote;
+	for my $pr (@{$github->list_prs($owner_repo, state => 'open', base => $control)}) {
+		my $head = ($pr->{head} || {})->{ref} // '';
+		next unless $top->is_control_pr_branch($head) && ($pr->{base}{ref} // '') eq $control;
+		next unless $heads->{$head};
+		$git->fetch_branches([$head]);
+		my $sha = $git->sha("refs/remotes/$remote/$head") or next;
+		return $pr if $git->is_ancestor($sha, 'HEAD') && !$git->is_ancestor($sha, $tip);
+	}
+	return undef;
+}
+
+# }}}
+# _commit_summary - the one line a change is committed, titled and named by {{{
+#
+# Given, or the subject of the newest commit where there is nothing left to
+# commit, or asked for.
+sub _commit_summary {
+	my ($given, $change) = @_;
+	my $summary = $given;
+	($summary) = ($change->{ahead}[0] // '') =~ /^\S+\s+(.*)$/
+		if !defined($summary) && !@{$change->{files}};
+	$summary = Genesis::UI::prompt_for_line(undef, 'Summary of the change: ', undef)
+		unless defined $summary;
+	$summary = ($summary // '') =~ s/\s+/ /gr =~ s/^ | $//gr;
+	_refuse_commit("A change needs a summary: one line that says what it does.")
+		unless length $summary;
+	return $summary;
+}
+
+# }}}
+# _commit_description - a pull request's text: what changes, for whom, and what follows {{{
+#
+# Names files and never their content: a pull request is read by everyone
+# who can read the repository.
+sub _commit_description {
+	my ($top, $git, $tip, $summary, %opts) = @_;
+	my %seen;
+	my @files = grep {!$seen{$_}++} @{$opts{files}};
+
+	# A file in the deployment root belongs to each environment named for it
+	# or beneath it, as Genesis reads an environment's files by its name.
+	# Asking an environment for its whole set would run its kit's blueprint.
+	my @order    = @{$top->pipeline_topology->{order} || []};
+	my ($prefix) = $git->prefixed('');
+	$prefix //= '';
+
+	my (%own, @shared, @repository, @other);
+	for my $file (@files) {
+		my $path = $file;
+		my $here = $path =~ s/^\Q$prefix\E//;
+		my ($stem) = $here ? $path =~ m{^([^/]+)\.ya?ml$} : ();
+		my @envs   = defined($stem)
+			? grep {$_ eq $stem || index($_, "$stem-") == 0} @order : ();
+		if    (@envs == 1) { push @{$own{$envs[0]}}, $file }
+		elsif (@envs)      { push @shared, sprintf('- `%s` (%s)', $file, join(', ', @envs)) }
+		elsif ($here && $path =~ m{^\.genesis/}) { push @repository, "- `$file`" }
+		else               { push @other, "- `$file`" }
+	}
+
+	my @text = ($summary, '', '## What this changes', '');
+	for my $name (grep {$own{$_}} @order) {
+		push @text, "### $name", '', (map {"- `$_`"} @{$own{$name}}), '';
+	}
+	push @text, '### Shared by several environments', '', @shared, '' if @shared;
+	push @text, '### The repository\'s own configuration', '', @repository, '' if @repository;
+	push @text, '### Other files', '', @other, '' if @other;
+
+	if (my @why = _commit_apply_reasons($git, $tip, \@files, $opts{read})) {
+		push @text, '## After this merges', '',
+			'Run `genesis pipeline-apply`, because the pipeline\'s shape changes:', '',
+			(map {"- $_"} @why), '';
+	}
+
+	if (my @commits = $git->log_subjects("$tip..HEAD", format => '%h %s')) {
+		push @text, '## Commits', '', (map {"- $_"} reverse @commits), '';
+	}
+	return join("\n", @text);
+}
+
+# }}}
+# _commit_apply_reasons - why a change needs a pipeline-apply once merged, where it does {{{
+#
+# The shape is the repository's configuration and each environment file's
+# genesis.pipeline block, so a file is read for that block as control held it
+# and as the change leaves it.
+sub _commit_apply_reasons {
+	my ($git, $tip, $files, $read) = @_;
+	my ($prefix) = $git->prefixed('');
+	$prefix //= '';
+
+	my $held  = $git->read_blobs($tip, @$files);
+	my $json  = JSON::PP->new->canonical->allow_nonref;
+	my $block = sub {
+		my ($text) = @_;
+		return 'null' unless defined($text) && length($text);
+		my $yaml = eval {load_yaml($text)};
+		my $genesis = ref($yaml) eq 'HASH' ? $yaml->{genesis} : undef;
+		return $json->encode(ref($genesis) eq 'HASH' ? $genesis->{pipeline} : undef);
+	};
+
+	my @why;
+	for my $file (@$files) {
+		my $path = $file;
+		next unless $path =~ s/^\Q$prefix\E//;
+		if ($path eq '.genesis/config') {
+			push @why, "`$file` changes";
+			next;
+		}
+		next unless $path =~ m{^[^/]+\.ya?ml$};
+
+		my ($was, $now) = ($block->(($held->{$file} || {})->{content}), $block->($read->($file)));
+		next if $was eq $now;
+		push @why, $was eq 'null' ? "`$file` joins the pipeline"
+		         : $now eq 'null' ? "`$file` leaves the pipeline"
+		         :                  "the `genesis.pipeline` block of `$file` changes";
+	}
+	return @why;
 }
 
 # }}}

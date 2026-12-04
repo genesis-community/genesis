@@ -37,6 +37,8 @@ my %expected = (
 	# T392: the graph is describe's other reading, so it stands on the same branches.
 	'pipeline-graph'     => Genesis::Commands::PRE_DEPLOY,
 	'pipeline-diff'      => Genesis::Commands::PRE_DEPLOY,
+	# D214: it sends what will be delivered, from control or a branch cut from it.
+	'pipeline-commit'    => Genesis::Commands::PRE_DEPLOY,
 	'check-secrets'     => Genesis::Commands::PRE_DEPLOY,
 	'secrets'            => Genesis::Commands::PRE_DEPLOY,
 	'add-secrets'        => Genesis::Commands::PRE_DEPLOY,

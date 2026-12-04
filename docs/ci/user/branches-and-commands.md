@@ -38,6 +38,8 @@ The refusal switches nothing on purpose. You chose the branch you are on, so put
 
 Control itself is permitted, with one exception. Where `pipeline.source_control.control_requires_pr` is set, the branch protection it derives blocks a direct push, so a command that commits on control expects a feature branch instead and says so.
 
+`genesis pipeline-commit` is how a change made on either gets to control. It commits where you stand, pushes that to a pull request branch named `control-pr/<summary>`, and opens the pull request, so nothing is pushed to control directly. See [its entry in the CLI reference](cli-commands.md#genesis-pipeline-commit).
+
 ## The three conditions a feature branch has to meet
 
 A feature branch is permitted only where all three of these hold, and the refusal names the one that failed along with the command that fixes it.
