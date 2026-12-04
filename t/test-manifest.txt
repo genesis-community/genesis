@@ -57,6 +57,7 @@ unit-tests/genesis_command_line-privacy.t    # operator arguments stay out of lo
 unit-tests/genesis_cli-args_privacy.t        # arguments show by place, not spelling; parse errors stay out
 unit-tests/genesis-endpoint_privacy.t        # URL userinfo stays out of logs
 unit-tests/genesis_commands-private_output.t  # requested credentials skip log files
+unit-tests/genesis_env-requires_pull_request.t # an environment's require_pr is read as the topology reads it, each way of saying no included (D217)
 unit-tests/genesis_env-create_env_diff_privacy.t # create-env diffs list schema paths and positions only
 unit-tests/genesis_env-deploy_log_privacy.t  # saved deploy output omits diffs; open tasks keep the cache
 unit-tests/genesis_env-prune_failure_privacy.t  # a failed prune of an archived manifest quotes no spruce output
