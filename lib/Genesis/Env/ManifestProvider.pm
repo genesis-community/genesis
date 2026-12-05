@@ -582,6 +582,40 @@ sub _subset_plans {
 };
 
 # }}}
+# _spruce_path_value - what an unevaluated document holds at a path spruce named {{{
+#
+# spruce joins a path's components with dots and escapes none, so a key that
+# holds a dot, or is one, cannot be told from two components by its text.
+# The document says which it is: at a map the longest key that begins what is
+# left of the path is tried first, and at a list an item's index, name, key
+# or id.
+sub _spruce_path_value {
+	my ($what, $path) = @_;
+	return $what unless defined($path) && length($path);
+
+	my @labels;
+	if (ref($what) eq 'HASH') {
+		@labels = map {[$_, $what->{$_}]} sort {length($b) <=> length($a) || $a cmp $b} keys %$what;
+	} elsif (ref($what) eq 'ARRAY') {
+		for my $i (0 .. $#$what) {
+			my $item = $what->[$i];
+			push @labels, [$_, $item] for grep {defined && !ref}
+				(ref($item) eq 'HASH' ? @{$item}{qw/name key id/} : ()), $i;
+		}
+	}
+
+	for my $label (@labels) {
+		my ($name, $value) = @$label;
+		next unless length($name) && index($path, $name) == 0;
+		my $rest = substr($path, length($name));
+		next unless $rest eq '' || $rest =~ s/^\.//;
+		my $found = _spruce_path_value($value, $rest);
+		return $found if defined $found;
+	}
+	return undef;
+}
+
+# }}}
 # _adaptive_merge - merge as much as possible, deferring anything unmergible {{{
 sub _adaptive_merge {
 	my $self = shift;
@@ -596,10 +630,16 @@ sub _adaptive_merge {
 
 	my $orig_errors = join("\n", grep {$_ !~ /^\s*$/} lines($err));
 
+	# What spruce says of a merge that fails for good goes with the error as
+	# its detail, declared as the caller declared the merge's error output.
+	my (undef, $exposure) = Genesis::_declared_exposure({%opts});
+
 	# A path taken from spruce's errors is traced only once it is shown to
 	# be made of the merged files' keys; see Genesis::spruce_error_paths.
+	# Where secrets are traced on purpose it is traced as spruce gave it.
 	my $checked = sub {
 		my $path = shift;
+		return $path // '' if Genesis::secrets_traced();
 		my ($ok) = Genesis::spruce_error_paths(" - \$.$path: x", @files);
 		return $ok // sprintf('<unchecked path:%d bytes>', length($path // ''));
 	};
@@ -626,12 +666,14 @@ sub _adaptive_merge {
 		my @errs = map {$_ =~ /^ - \$\.([^:]*): (.*)$/; [$1,$2]} grep {/^ - \$\./} lines($err);
 		for my $err_details (@errs) {
 			my ($err_path, $err_msg) = @{$err_details};
-			my $val = struct_lookup($uneval, $err_path);
+			my $val = _spruce_path_value($uneval, $err_path);
 			my $orig_err_path = $err_path;
 			my $replaced = 0;
 			WANDER: while (! $val) {
 				trace "[adaptive_merge] Couldn't find direct dereference error, backtracing %s", $checked->($err_path);
-				unless ($err_path =~ s/.[^\.]+$//) {
+				# Up to the parent, by its last component: a key named for a
+				# dot ends the path in dots, and those go with it.
+				unless ($err_path =~ s/\.+[^.]*$// || $err_path =~ s/^[^.]+$//) {
 					if ($err_details->[1] =~ /^secret (.*) not found/) {
 						my $err_vault_path = $1;
 						trace "[adaptive_merge] vault path not found in merged manifest, looking in original content";
@@ -650,18 +692,26 @@ sub _adaptive_merge {
 							}
 						}
 					}
-					# spruce's message can quote a resolved value, so the bug
-					# names only the path, and only once it is checked.
-					bug("Internal error: Could not find the line causing a spruce error%s during adaptive merge.",
-						" at ".$checked->($orig_err_path));
+					# Nothing in the files is at the path spruce named, so
+					# there is nothing to defer.  spruce's message can quote
+					# a resolved value, so it goes as the error's detail.
+					bail(Genesis::failure_detail($exposure, $err),
+						"Could not merge %s environment files: spruce could not resolve ".
+						"an operator, and that operator could not be found in the ".
+						"environment's files to set it aside for the merge that has ".
+						"the kit.\n\n".
+						"What spruce said names the path.  If the operator is in a ".
+						"file of yours, #C{export GENESIS_UNEVALED_PARAMS=1} merges ".
+						"the files without resolving any.",
+						$self->env->name);
 				}
-				$val = struct_lookup($uneval, $err_path) || next;
+				$val = _spruce_path_value($uneval, $err_path) || next;
 				if (ref($val) eq "HASH") {
 					for my $sub_key (keys %$val) {
 						if ($val->{$sub_key} && $val->{$sub_key} =~ /\(\( *inject +([^\( ]*) *\)\)/) {
 							$err_path = $1;
 							trace "[adaptive_merge] Found inject on $sub_key, redirecting to $err_path";
-							$val = struct_lookup($uneval, $err_path);
+							$val = _spruce_path_value($uneval, $err_path);
 							next WANDER;
 						}
 					}
@@ -686,8 +736,9 @@ sub _adaptive_merge {
 	}
 
 	# spruce's errors can quote a resolved value, so the failure names the
-	# exit status, the known kinds of failure, and the checked paths.
-	bail(
+	# exit status, the known kinds of failure, and the checked paths, and
+	# what spruce said goes as its detail.
+	bail(Genesis::failure_detail($exposure, $err),
 		"Could not merge %s environment files: spruce exited %d (%s)%s\n\n".
 		"Efforts were made to work around resolving the original errors (%s), ".
 		"but if they caused the above errors, you may be able to partially ".

@@ -822,16 +822,31 @@ value, so it is never handed back: C<$warnings_string> is C<undef> when the
 first merge succeeds, and on the retry path it is
 C<Genesis::failure_summary> of the original errors, a fixed description.
 
+The operator at each failing path is found by L</_spruce_path_value>, which
+reads the path against the unevaluated document. That is what finds the
+operator under a key named C<.>, the usual way to write an C<inject>, whose
+path spruce ends in two dots, and under any key that holds a dot. Where the
+path leads to nothing the merge steps up to its parent, a path ending in dots
+included, and follows an C<inject> it finds there to what it injects.
+
 Paths taken from spruce's errors reach the trace only once
 C<Genesis::spruce_error_paths> shows them to be made of the merged files'
-keys; any other path is traced as its length.
+keys; any other path is traced as its length. With
+C<GENESIS_TRACE_SECRETS> set, a path is traced as spruce gave it.
 
 B<Errors:>
 
-Dies with C<"Internal error: Could not find the line causing a spruce error at %s during adaptive merge.">
-if a failing spruce error path cannot be traced back to a source location
-in the merged content. C<%s> is the checked path, or its length when it is
-not made of the merged files' keys. Spruce's message is never quoted.
+Both carry what spruce printed as the error's detail
+(C<Genesis::failure_detail>), declared as the caller declared the merge's
+error output. The terminal shows it, and a log file gets a note of its size
+unless that declaration is C<reveal>. Neither message quotes it.
+
+Dies with C<"Could not merge %s environment files: spruce could not resolve
+an operator, and that operator could not be found in the environment's
+files..."> where a failing path, and every parent of it, leads to nothing in
+the merged content, so there is nothing to defer. It suggests
+C<export GENESIS_UNEVALED_PARAMS=1>. This was an internal error that named
+only the path's length.
 
 Dies with C<"Could not merge %s environment files: spruce exited %d (%s)%s...">
 if all retry attempts are exhausted and the merge still fails. The
@@ -840,6 +855,23 @@ C<Genesis::failure_summary> of the final errors, and the checked paths spruce
 could not resolve. The message also describes the original errors and
 suggests C<export GENESIS_UNEVALED_PARAMS=1> as a partial workaround.
 
+B<Limitations:>
+
+=over 4
+
+=item *
+
+spruce's error line is read up to its first colon, so an operator under a
+key that holds a colon is not found, and the merge ends by the second error.
+
+=item *
+
+An operator is deferred by rewriting its text in the files' content, so one
+that is found and is not among the operators the rewrite knows is left as it
+is, and the merge ends by the second error.
+
+=back
+
 B<Examples:>
 
   my ($yaml, $warnings) = $provider->_adaptive_merge(
@@ -847,6 +879,40 @@ B<Examples:>
       $init_file, $kit_file, $env_file
   );
   # Returns: ($merged_yaml_string, $warnings_string_or_undef)
+
+=head2 _spruce_path_value
+
+  my $value = Genesis::Env::ManifestProvider::_spruce_path_value($document, $path);
+
+What an unevaluated document holds at a path spruce named in an error.
+
+spruce joins a path's components with dots and escapes none of them, so a key
+that holds a dot, or is one, cannot be told from two components by the path's
+text: C<blobstore..> is the key C<.> under C<blobstore>, and C<a.b.c> may be
+the key C<b.c> under C<a>. The document says which. At a map, each key that
+begins what is left of the path is tried, the longest first; at a list, each
+item by its index and by its C<name>, C<key> or C<id>, as spruce names a list's
+items. The first reading that leads to a value is taken.
+
+C<Genesis::struct_lookup> is not used for this, because it reads two dots as
+an escaped dot inside a key's name, which is its own convention and not
+spruce's, and it is left as it is for its other callers.
+
+B<Parameters:> the document, as parsed, and the path without its leading
+C<$.>. An empty path is the document itself.
+
+B<Returns:> the value at the path, or C<undef> where no reading of the path
+leads to one.
+
+B<Errors:> None.
+
+B<Examples:>
+
+  # properties: {blobstore: {'.': '(( inject ... ))'}}
+  _spruce_path_value($doc, 'properties.blobstore..');   # '(( inject ... ))'
+
+  # instance_groups: [{name: bosh, jobs: [{name: uaa, ...}]}]
+  _spruce_path_value($doc, 'instance_groups.bosh.jobs.uaa');
 
 =head2 _failure_paths
 
