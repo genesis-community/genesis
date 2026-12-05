@@ -983,10 +983,12 @@ sub _log {
 
 	# CONCEALED is past the level any log is set to, so an entry at it is
 	# recorded nowhere and is not kept.  Where the operator has asked for
-	# secrets in the trace it is a TRACE entry, labelled for what it is.
+	# secrets in the trace it is a TRACE entry, labelled HUSHED: a word no
+	# longer than the other labels, for output that is kept quiet.
 	if (uc($level) eq 'CONCEALED') {
 		return unless secrets_trace_asked();
 		$level = 'TRACE';
+		$label = 'HUSHED' unless $options->{label};
 	}
 
 	my ($s,$us) = gettimeofday;

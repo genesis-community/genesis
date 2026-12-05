@@ -59,6 +59,15 @@ for my $switch (qw/GENESIS_TRACE_SECRETS GENESIS_DEV_MODE/) {
 		like($log, qr/the command printed \Q$value\E/, 'the log file at TRACE holds it');
 		like($stderr, qr/the command printed \Q$value\E/, 'and so does a terminal at TRACE');
 
+		# The label says the entry is one that is kept quiet, in a word no
+		# longer than the other labels, so the column of them stays narrow.
+		# It is not SECRET: what a command printed can hold a secret and
+		# does not always.
+		like($log, qr/\[HUSHED\]\s+the command printed \Q$value\E/, 'the log labels it HUSHED');
+		like($stderr, qr/HUSHED\W+the command printed/, 'and so does the terminal');
+		unlike($log.$stderr, qr/CONCEALED/, 'neither names the level, which is the longer word');
+		cmp_ok(length('HUSHED'), '<=', length('NOTICE'), 'a label no longer than NOTICE');
+
 		($log, $stderr) = capture_trace {
 			Genesis::logger->concealed("the command printed %s", $value);
 		};
@@ -67,6 +76,11 @@ for my $switch (qw/GENESIS_TRACE_SECRETS GENESIS_DEV_MODE/) {
 
 		($log) = capture_trace { Genesis::logger->dump_var({level => 'CONCEALED'}, run_output => $value) };
 		like($log, qr/\Q$value\E/, 'a concealed dump is recorded as well');
+		like($log, qr/\[HUSHED\]/, 'under the same label');
+		unlike($log, qr/CONCEALED/, 'and not the level\'s name');
+
+		($log) = capture_trace { Genesis::logger->concealed({label => 'CUSTOM'}, "the command printed %s", $value) };
+		like($log, qr/\[CUSTOM\]\s+the command printed/, 'a label a caller gives is kept');
 	};
 }
 

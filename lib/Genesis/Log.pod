@@ -1418,9 +1418,15 @@ nowhere, and it is not kept in the buffer either.
 
 Setting C<GENESIS_TRACE_SECRETS>, which is a deliberate act, lowers
 C<CONCEALED> to C<TRACE>: the entry is then written wherever trace entries
-go, under the label C<CONCEALED>, and unscrubbed as everything is under
+go, under the label C<HUSHED>, and unscrubbed as everything is under
 that switch. C<GENESIS_DEV_MODE> does the same. The location annotation is
 left off, as for L</qtrace>.
+
+The label is not the level's name. C<HUSHED> is no longer than C<NOTICE>,
+so the column of labels in a log stays narrow, and it says what is true of
+every such entry: it is output that is kept quiet. It is not C<SECRET>,
+since what a command printed can hold a secret and does not always. A
+C<label> option given by the caller is used in its place.
 
 Any entry can be put at this level with the C<level> option, which is how a
 dumped value is concealed:
@@ -1437,7 +1443,7 @@ B<Examples:>
 
   local $ENV{GENESIS_TRACE_SECRETS} = 1;
   $logger->concealed("safe get printed %s", $out);
-  # written to every log at TRACE
+  # written to every log at TRACE, as: [HUSHED] safe get printed ...
 
 =head2 dump_var
 
