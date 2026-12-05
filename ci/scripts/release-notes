@@ -106,6 +106,7 @@ sub parse_commits {
 	print STDERR "  - parsing commits for release notes.";
 	my $re=qr/(?:(?:\A|\n\n)\[([^\]\n]*)\]\n\n)/;
 	my ($header,$note,@data);
+	my $summarized_at;
 	for my $commit (@commits) {
 		$commit->{body} ||= '';
 		$commit->{body} =~ s/\r\n/\n/g; #Windows
@@ -114,13 +115,16 @@ sub parse_commits {
 		# A commit carrying a line that starts "Release-Summary:" speaks for
 		# every commit before it: their notes are dropped, and its own, with
 		# those of any commit after it, are the release notes.  The line is
-		# taken out of what is parsed and left in the raw message.
+		# taken out of what is parsed and left in the raw message.  The raw
+		# messages start at this commit as well: what it speaks for was
+		# written at other times to other standards, and is not carried on.
 		my $body = $commit->{body};
 		my $summary = ($body =~ s/^Release-Summary:[^\n]*$//mg);
 		if ($summary) {
 			$body =~ s/\n+\z//;
 			delete $messages{$_} for grep {$_ ne 'Upstream Convergence'} keys %messages;
 			delete $_->{used} for @commits;
+			$summarized_at = $commit;
 		}
 
 		(undef, @data) = split($re, $body);
@@ -142,7 +146,13 @@ sub parse_commits {
 	my @entries;
 	push(@entries, "# $_\n\n".join("\n\n",@{$messages{$_}})) for (sort keys %messages);
 	my $release_notes = join("\n\n", @entries);
-	return ($release_notes, \@commits); # TBD: Maybe filter out commits that contained release notes
+
+	# With a summary, the commits handed on for the raw messages are the
+	# summary's own and those after it.
+	if ($summarized_at) {
+		shift @commits while @commits && $commits[0] != $summarized_at;
+	}
+	return ($release_notes, \@commits, $summarized_at ? 1 : 0); # TBD: Maybe filter out commits that contained release notes
 }
 
 sub get_releases {
@@ -281,10 +291,14 @@ sub calculate_software_updates {
 }
 
 sub build_commit_summaries {
-	my ($commits,$last_release, $url) = @_;
+	my ($commits,$last_release, $url, $summarized) = @_;
 	my $summary =
 		"---8<--- This line and everything below will be ignored ---8<---\n\n".
-		"### Raw commit messages since $last_release (oldest to latest)\n";
+		($summarized
+			? "### Raw commit messages since the release summary (oldest to latest)\n\n".
+			  "The summary speaks for every commit between $last_release and it, and ".
+			  "their messages are not repeated here.\n"
+			: "### Raw commit messages since $last_release (oldest to latest)\n");
 
 	for (@$commits) {
 		$summary .= sprintf(
@@ -317,7 +331,7 @@ bail "[ERROR] Missing the following required environment variables:\n%s", join("
 my $last_release = get_latest_commit_tag($last_release_path);
 
 header "Building Release Notes from commit messages since $last_release";
-my ($release_notes,$commits) = parse_commits($rc_path, $last_release_path);
+my ($release_notes,$commits,$summarized) = parse_commits($rc_path, $last_release_path);
 
 my $software_updates = '';
 unless ($ENV{NO_RELEASE_VERSIONS}) {
@@ -326,7 +340,7 @@ unless ($ENV{NO_RELEASE_VERSIONS}) {
 }
 
 qx(git -C $rc_path remote get-url origin) =~ /git\@github.com:(.*)$/;
-my $commit_summaries = build_commit_summaries($commits, $last_release, "https://github.com/$1");
+my $commit_summaries = build_commit_summaries($commits, $last_release, "https://github.com/$1", $summarized);
 
 open(NOTES, '>', "$notes_path")
 	or bail "Cannot open $notes_path for writing.";

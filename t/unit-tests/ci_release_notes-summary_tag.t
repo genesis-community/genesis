@@ -89,16 +89,19 @@ my @LATER = (
 );
 
 subtest 'with no summary commit, every block in the range is collected as before' => sub {
-	plan tests => 4;
-	my $notes = notes_for(@OLD, @LATER);
+	plan tests => 7;
+	my ($notes, $raw) = notes_for(@OLD, @LATER);
 	like($notes, qr/^# Improvements\n\n\* an improvement from long ago/m, 'an old block is under its heading');
 	like($notes, qr/^# TICKET-123$/m,                                      'whatever its heading is');
 	like($notes, qr/^# Bug Fixes\n\n\* a fix made after the summary/m,     'and so is the newest');
 	unlike($notes, qr/Only prose here/,                                    'prose outside a block is not');
+	like($raw, qr/Raw commit messages since v1\.0\.0/, 'the raw messages are those since the last release');
+	like($raw, qr/an improvement from long ago/,        'the oldest commit\'s among them');
+	like($raw, qr/Only prose here/,                     'and one that held no notes');
 };
 
 subtest 'a summary commit speaks for every commit before it' => sub {
-	plan tests => 8;
+	plan tests => 7;
 	my ($notes, $raw) = notes_for(@OLD, $SUMMARY, @LATER);
 	like($notes, qr/^# New Features\n\n\* the summary's feature/m,     'the summary\'s first block is collected');
 	like($notes, qr/^# Breaking Changes\n\n\* the summary's break/m,   'and its second');
@@ -107,7 +110,23 @@ subtest 'a summary commit speaks for every commit before it' => sub {
 	unlike($notes, qr/an improvement from long ago/,  'with its text');
 	unlike($notes, qr/TICKET-123/,                    'and so is the heading not meant for print');
 	unlike($notes, qr/Release-Summary/,               'the tag itself is not part of the text');
-	like($raw, qr/an improvement from long ago/,      'the raw messages below the scissors still hold every commit');
+};
+
+# The raw messages are kept below the scissors for whoever edits the release
+# text.  A long history's messages were written at different times to
+# different standards, and can name what the release text must not, so the
+# commits a summary speaks for are left out of them as well.
+subtest 'the raw messages start at the summary commit' => sub {
+	plan tests => 7;
+	my (undef, $raw) = notes_for(@OLD, $SUMMARY, @LATER);
+	unlike($raw, qr/an improvement from long ago/, 'an earlier commit\'s message is not written');
+	unlike($raw, qr/TICKET-123/,                   'nor is what it named');
+	unlike($raw, qr/An old improvement|A commit with no notes/, 'nor its subject');
+	like($raw, qr/#### Summarize the release/,     'the summary commit\'s own message is');
+	like($raw, qr/Release-Summary: v2\.0\.0/,      'whole, tag and all');
+	like($raw, qr/#### A fix made afterwards/,     'and so is a later commit\'s');
+	like($raw, qr/Raw commit messages since the release summary/,
+		'under a heading that says where they start');
 };
 
 subtest 'the tag is read wherever it stands in the body' => sub {
@@ -124,12 +143,14 @@ subtest 'the tag is read wherever it stands in the body' => sub {
 };
 
 subtest 'of two summaries the later one stands' => sub {
-	plan tests => 3;
-	my $notes = notes_for(@OLD, $SUMMARY,
+	plan tests => 5;
+	my ($notes, $raw) = notes_for(@OLD, $SUMMARY,
 		['Summarize again', "Release-Summary: v2.0.0, second draft\n\n[New Features]\n\n* the second summary's feature"]);
 	like($notes, qr/the second summary's feature/, 'the later summary is collected');
 	unlike($notes, qr/the summary's feature/,      'the earlier one is dropped with everything before it');
 	unlike($notes, qr/# Breaking Changes/,         'heading and all');
+	like($raw, qr/#### Summarize again/,           'the raw messages start at the later one');
+	unlike($raw, qr/#### Summarize the release/,   'and leave the earlier one out');
 };
 
 done_testing;

@@ -139,6 +139,11 @@ fix made after the summary is still announced.  Where a release holds
 more than one such commit, the last one stands.  What follows the colon
 is for the reader and is not used.
 
+The script also appends every commit's whole message below a cut line,
+for whoever edits the release text; that part is never published.  With
+a summary, those messages start at the summary commit too, and the
+messages of the commits it speaks for are not written.
+
 A link in the release text has to be a full URL, since a relative one
 resolves against the release page.  A link into the repository is best
 made through the release's tag, which exists by the time the release is
