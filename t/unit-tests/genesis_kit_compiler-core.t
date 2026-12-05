@@ -224,6 +224,66 @@ YAML
 };
 
 # ---------------------------------------------------------------------------
+# _update_version - a kit.yml that needs no change is not written
+#
+# Writing the file empties it for a moment, and a kit's source can be read
+# by something else at that moment: test files that compile the same kit
+# side by side have read it empty.  So where the version line already says
+# the version, or there is no version line to change, the file is left as
+# it is.  Its modification time, set a day back, tells whether it was
+# written.
+# ---------------------------------------------------------------------------
+subtest '_update_version - an unchanged kit.yml is not written' => sub {
+    plan tests => 7;
+
+    my $then = time - 86400;
+    my $aged = sub {
+        my ($file) = @_;
+        utime($then, $then, $file) or die "utime $file: $!";
+        return $file;
+    };
+    my $mtime = sub { (stat $_[0])[9] };
+
+    my $vdir = "$tmp/_update_version_unchanged";
+    system("mkdir -p $vdir");
+    my $cc = Genesis::Kit::Compiler->new($vdir);
+
+    my $same = "name:    test\nversion: 2.8.0\nauthor:  Test Author <test\@example.com>\n";
+    put_file("$vdir/kit.yml", $same);
+    $aged->("$vdir/kit.yml");
+    $cc->_update_version("2.8.0");
+    is $mtime->("$vdir/kit.yml"), $then,
+        'a kit.yml already at the version is not written';
+    is get_file("$vdir/kit.yml"), $same, 'and holds what it held';
+
+    my $none = "name:    test\nauthor:  Test Author <test\@example.com>\n";
+    put_file("$vdir/kit.yml", $none);
+    $aged->("$vdir/kit.yml");
+    $cc->_update_version("2.8.0");
+    is $mtime->("$vdir/kit.yml"), $then,
+        'a kit.yml with no version line is not written';
+    is get_file("$vdir/kit.yml"), $none, 'and holds what it held';
+
+    put_file("$vdir/kit.yml", $same);
+    $aged->("$vdir/kit.yml");
+    $cc->_update_version("2.9.0");
+    isnt $mtime->("$vdir/kit.yml"), $then,
+        'a kit.yml at another version is written';
+
+    # The whole compile, from a clean tree, which is where the version is
+    # updated at all.  A scaffolded kit is at 0.0.1.
+    my ($kitdir, $kit_cc) = init_kit_repo();
+    $aged->("$kitdir/kit.yml");
+    my $out = combined_from {
+        $kit_cc->compile("test", "0.0.1", workdir("compile-unchanged"), force => 1);
+    };
+    ok $kit_cc->{git_clean},
+        'a compile from a clean tree takes the path that updates the version';
+    is $mtime->("$kitdir/kit.yml"), $then,
+        'and leaves a kit.yml already at that version unwritten';
+};
+
+# ---------------------------------------------------------------------------
 # _lookup_test_params - parameter lookup
 # ---------------------------------------------------------------------------
 subtest '_lookup_test_params - parameter lookup' => sub {

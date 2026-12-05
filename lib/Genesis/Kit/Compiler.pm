@@ -401,13 +401,11 @@ sub _update_version {
 	my ($self, $version) = @_;
 	my $kit_yml = "$self->{root}/kit.yml";
 
-	# Read the original kit.yml
-	my $content = slurp($kit_yml);
+	my $original = slurp($kit_yml);
+	(my $content = $original) =~ s/^version:\s*.*/version: $version/m;
 
-	# Update the version line
-	$content =~ s/^version:\s*.*/version: $version/m;
-
-	# Write to the work directory
+	# Writing empties the file for a moment; see the POD.
+	return if $content eq $original;
 	mkfile_or_fail($kit_yml, $content);
 }
 

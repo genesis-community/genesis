@@ -607,6 +607,14 @@ B<Examples:>
 Reads C<kit.yml> from C<$root> and rewrites the C<version:> line to
 C<$version>. The updated content is written back to the same file.
 
+The file is written only when that changes it. Where the C<version:> line
+already says C<$version>, or the file has no C<version:> line, it is left
+untouched: a write opens the file for writing, which empties it until the
+content follows, and anything reading the kit's source at that moment
+finds an empty C<kit.yml>. Kits compiled from one source directory by
+several processes at once, as parallel test files do, have met exactly
+that.
+
 B<Parameters:>
 
 =over 4
@@ -621,11 +629,25 @@ B<Returns:>
 
 Nothing.
 
+B<Errors:>
+
+Bails through C<mkfile_or_fail> when C<kit.yml> has to be written and
+cannot be opened for writing.
+
+B<Limitations:>
+
+When the version does change, the write is still in place and not atomic,
+so the same moment exists for a reader then. A version line is never
+added to a C<kit.yml> that has none.
+
 B<Examples:>
 
     # Updates 'version: 0.0.1' to 'version: 2.8.0' in kit.yml
     $cc->_update_version("2.8.0");
     # kit.yml now contains: version: 2.8.0
+
+    # Called again with the same version: kit.yml is not written
+    $cc->_update_version("2.8.0");
 
 =head2 _prepare_hook_commit
 
