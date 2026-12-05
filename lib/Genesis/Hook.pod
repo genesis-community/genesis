@@ -892,6 +892,10 @@ is replaced with the unrecognized argument.
 C<"Failed to merge spruce files: spruce exited %d (%s)"> -- raised via C<bail()>
 in scalar context if C<spruce merge> exits with a non-zero status. The
 placeholders are spruce's exit code and C<Genesis::failure_summary> of what it printed.
+What spruce printed, which names each path it could not resolve and why, goes
+with the error as its detail (C<Genesis::failure_detail>). It is declared as
+the merge's error output is: C<conceal> unless the hook's options say
+otherwise, so the terminal shows it and a log file does not.
 
 =back
 

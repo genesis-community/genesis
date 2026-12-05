@@ -1880,7 +1880,8 @@ sub deploy {
 						{on_success => 'reveal', on_failure => 'conceal'},
 						'spruce merge --skip-eval $1 > $2',$new_path,$new_path_diff
 					);
-					bail "Error generating cloud config for diff: spruce exited %d (%s)", $rc, Genesis::failure_summary($err, $out) if $rc;
+					bail Genesis::failure_detail('conceal', $err, $out),
+						"Error generating cloud config for diff: spruce exited %d (%s)", $rc, Genesis::failure_summary($err, $out) if $rc;
 					info "[[  - >>checking for existing cloud config on #M{%s} BOSH director...", $env->bosh->{alias};
 					if ($env->bosh->has_config('cloud',$cloud_config_name)) {
 						my $old_path = "$cloud_config_dir/current-${cloud_config_name}.yml";

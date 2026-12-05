@@ -249,9 +249,11 @@ sub spruce_merge {
 
 	# A kit's merge can resolve secrets, so it is concealed unless the hook
 	# that asked for it declares otherwise in its options.
+	my (undef, $exposure) = Genesis::_declared_exposure({output => 'conceal', %$opts});
 	my ($out, $rc, $err) = run({output => 'conceal', %$opts}, 'spruce','merge', @spruce_opts, @files);
 	return ($out, $rc, $err) if wantarray; # allows caller to handle errors
-	bail "Failed to merge spruce files: spruce exited %d (%s)", $rc, Genesis::failure_summary($err, $out) if $rc;
+	bail Genesis::failure_detail($exposure, $err, $out),
+		"Failed to merge spruce files: spruce exited %d (%s)", $rc, Genesis::failure_summary($err, $out) if $rc;
 	return $out;
 }
 

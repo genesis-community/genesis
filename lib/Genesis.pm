@@ -2524,7 +2524,8 @@ sub to_yaml {
 	# As in load_yaml_file, the converted copy stays out of the trace.
 	# A parse error can quote the data, so only a summary of it is shown.
 	my ($out,$rc,$err) = run({ output => 'conceal', stderr => 0 }, qw/spruce merge --skip-eval/, $tmp);
-	bail("Error converting data to YAML: spruce exited %d (%s)", $rc, failure_summary($err)) if $rc;
+	bail(failure_detail('conceal', $err),
+		"Error converting data to YAML: spruce exited %d (%s)", $rc, failure_summary($err)) if $rc;
 	return $out if $out;
 }
 

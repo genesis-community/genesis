@@ -431,7 +431,15 @@ full merge fails, naming the manifest type and environment, spruce's exit
 code, and C<Genesis::failure_summary> of what spruce printed. The paths
 spruce could not resolve follow, once C<Genesis::spruce_error_paths> shows
 them to be made of the merged files' keys. Spruce's own message is never
-repeated, since it can quote a resolved credential.
+repeated in the message, since it can quote a resolved credential.
+
+That message is what a log file keeps, and it is not enough to act on: a key
+is shown as C<E<lt>keyE<gt>>, a list item by its index, and no reason is
+given. So what spruce printed, each path whole with what at it could not be
+resolved, goes with the error as its detail (C<Genesis::failure_detail>),
+declared as the manifest type's C<merge_exposure>. The terminal shows the
+detail; a log file gets a note of its size unless the declaration is
+C<reveal>.
 
 B<Examples:>
 
@@ -493,7 +501,9 @@ Dies with C<"Could not get subset %s from %s manifest: exited %d (%s)"> if
 the file-mode subset extraction command fails. The placeholders are the
 subset name, the source manifest type, the exit code, and
 C<Genesis::failure_summary> of what the command printed, which never
-repeats it.
+repeats it. What it printed goes with the error as its detail
+(C<Genesis::failure_detail>), declared C<conceal>, since the source can be
+an evaluated manifest: the terminal shows it and a log file does not.
 
 B<Examples:>
 
@@ -836,10 +846,15 @@ C<GENESIS_TRACE_SECRETS> set, a path is traced as spruce gave it.
 
 B<Errors:>
 
-Both carry what spruce printed as the error's detail
+Each carries what spruce printed as the error's detail
 (C<Genesis::failure_detail>), declared as the caller declared the merge's
 error output. The terminal shows it, and a log file gets a note of its size
-unless that declaration is C<reveal>. Neither message quotes it.
+unless that declaration is C<reveal>. No message quotes it.
+
+Dies with C<"Unable to merge files without evaluation: spruce exited %d (%s)">
+where the files cannot be merged even with no operator resolved, which is a
+fault in the files themselves. Its detail is declared C<reveal>, nothing
+being resolved in that merge.
 
 Dies with C<"Could not merge %s environment files: spruce could not resolve
 an operator, and that operator could not be found in the environment's

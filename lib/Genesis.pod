@@ -3454,7 +3454,9 @@ B<Errors:>
 
 Raised via C<bail> if spruce exits non-zero. C<SUMMARY> comes from
 C<failure_summary>, because spruce's own message can quote the data being
-converted.
+converted. What spruce printed goes with the error as its detail
+(L</failure_detail>), declared C<conceal>: the terminal shows it and a log
+file does not.
 
 =back
 

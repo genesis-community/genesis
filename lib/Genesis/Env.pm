@@ -8335,12 +8335,16 @@ sub _advise_stemcell_updates {
 sub _genesis_inherits {
 	my ($self,$file, @files) = @_;
 	my ($out,$rc,$err) = run({output => 'reveal', stderr => 0},'cat "$1" | spruce merge --skip-eval --go-patch --multi-doc | spruce json', $self->path($file));
-	bail "Error processing json in %s: spruce exited %d (%s)%s", $file, $rc, Genesis::failure_summary($err),
+	# Nothing is resolved in this read, so what spruce said of a file it
+	# could not read is revealed, as the read is declared.
+	bail Genesis::failure_detail('reveal', $err),
+		"Error processing json in %s: spruce exited %d (%s)%s", $file, $rc, Genesis::failure_summary($err),
 		Genesis::Env::ManifestProvider::_failure_paths($err, $self->path($file)) if $rc;
 
 	# Better error handling for empty output
 	if (!$out || $out =~ /^\s*$/) {
-		bail "Spruce returned empty output when processing file %s - the file may have YAML syntax errors or be empty", $file;
+		bail Genesis::failure_detail('reveal', $err),
+			"Spruce returned empty output when processing file %s - the file may have YAML syntax errors or be empty", $file;
 	}
 
 	my @contents = eval {

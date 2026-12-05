@@ -236,9 +236,10 @@ sub merge {
 			"%s manifest for %s/%s environment",
 			$manifest->type, $self->env->name, $self->env->type
 		);
-		# spruce's errors can quote a resolved value, so a failure reports
-		# the exit status, the known kinds of failure, and the paths spruce
-		# named.
+		# spruce's errors can quote a resolved value, so a failure's message
+		# reports the exit status, the known kinds of failure, and the paths
+		# spruce named as far as they can be checked.  What spruce said, with
+		# each path whole and its reason, goes as the error's detail.
 		($out,my $rc, my $err) = run({
 				output => $exposure,
 				stderr => 0,
@@ -246,7 +247,7 @@ sub merge {
 			},
 			'spruce', 'merge', @merge_opts, @$sources
 		);
-		bail({raw => 1}, "#R{%s}: spruce exited %d (%s)%s",
+		bail({raw => 1}, Genesis::failure_detail($exposure, $err), "#R{%s}: spruce exited %d (%s)%s",
 			"Unable to merge $descriptor", $rc, Genesis::failure_summary($out, $err),
 			_failure_paths($err, @$sources)
 		) if $rc;
@@ -348,7 +349,7 @@ sub get_subset {
 		my ($out, $rc, $err) = run({on_success => 'reveal', on_failure => 'conceal', stderr => 0}, @cmd);
 		popd;
 
-		bail (
+		bail (Genesis::failure_detail('conceal', $err),
 			"Could not get subset %s from %s manifest: exited %d (%s)",
 			$subset, $src_manifest->type, $rc, Genesis::failure_summary($out, $err)
 		) if $rc;
@@ -655,7 +656,7 @@ sub _adaptive_merge {
 		{ %opts, stderr => 0, on_success => 'reveal', on_failure => 'reveal' },
 		'set -o pipefail; spruce merge --multi-doc --go-patch --skip-eval "$@" | spruce json', @files
 	);
-	bail(
+	bail(Genesis::failure_detail('reveal', $uneval_err),
 		"Unable to merge files without evaluation: spruce exited %d (%s)",
 		$uneval_rc, Genesis::failure_summary($uneval_json, $uneval_err)
 	) if $uneval_rc;
