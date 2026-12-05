@@ -813,7 +813,8 @@ subtest 'compare_configs - a runtime config change is logged by its size' => sub
 	my $error;
 	($log, $stderr) = capture_trace { eval {$hook->compare_configs('dns', "releases: [\n", 'test-env-bosh.dns')}; $error = $@ };
 	like($error, qr/spruce diff exited 2/, 'a failed comparison says how spruce ended');
-	unlike($error.$log.$stderr, qr/\Q$said\E/, 'and not what it said');
+	unlike($error.$log, qr/\Q$said\E/, 'and not what it said, nor does the log');
+	like($stderr, qr/\Q$said\E/, 'which the terminal shows');
 };
 
 # ---------------------------------------------------------------------------

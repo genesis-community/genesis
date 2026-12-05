@@ -431,8 +431,8 @@ populated and contains C<$path>, the value is returned from the cache
 without a network request. Otherwise C<data($path)> is called.
 
 In scalar context, returns the credential value (or the value of C<$key>
-within it). In list context, returns the value and an error string (C<undef>
-when no error occurred).
+within it). In list context, returns the value, an error string (C<undef>
+when no error occurred), and what credhub printed where it failed.
 
 B<Parameters:>
 
@@ -455,8 +455,12 @@ In scalar context, returns the credential value, or the value of C<$key>
 within the credential's value hash when C<$key> is provided. Returns
 C<undef> if the credential or key does not exist.
 
-In list context, returns C<($value, $error)>. C<$error> is C<undef> on
-success and contains an error string on failure.
+In list context, returns C<($value, $error, $said)>. C<$error> is C<undef>
+on success and contains an error string on failure, which names how credhub
+ended and the kind of failure and never what it printed. C<$said> is what
+credhub printed on a failure. A caller that reports the error shows it with
+C<Genesis::show_failure_detail('conceal', $said)>; see L</data> for why
+this does not.
 
 B<Examples:>
 
@@ -496,10 +500,17 @@ The credential path relative to the base or absolute.
 
 B<Returns:> On success, a hash reference as decoded from the CredHub JSON
 response (contains a C<value> key). On failure, a hash reference
-C<{ error =E<gt> $err }>. What credhub prints on a failure can quote
-credential data, so C<$err> gives only its exit status and the kinds of
-failure that C<Genesis::failure_summary> recognized, such as
-C<credhub get exited 1 (not found)>.
+C<{ error =E<gt> $err, detail =E<gt> $said }>. What credhub prints on a
+failure can quote credential data, so C<$err> gives only its exit status
+and the kinds of failure that C<Genesis::failure_kind> recognized, such as
+C<credhub get exited 1 (not found)>, and C<$said> is what credhub printed,
+or C<undef> where it printed nothing.
+
+B<Limitations:> What credhub said is handed back and not shown here. A
+credential that is not there fails the same way as any other read, and to
+C<has>, and to a C<get> for a value alone, that is an answer and not a
+failure. A caller that reports the error shows C<$said> with
+C<Genesis::show_failure_detail('conceal', $said)>.
 
 B<Examples:>
 

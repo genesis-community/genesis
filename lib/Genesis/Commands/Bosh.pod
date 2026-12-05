@@ -301,7 +301,9 @@ B<Errors:>
 =item C<"Failed to fetch VM list: bosh exited %d (%s)">
 
 Raised (via C<bail()>) when the C<bosh vms --json> call fails.  The
-placeholders are bosh's exit code and C<Genesis::failure_summary> of its stderr.
+placeholders are bosh's exit code and C<Genesis::failure_kind> of its stderr.
+The stderr goes with the error as its detail (C<Genesis::failure_detail>),
+declared C<reveal>, the listing being handed no secret.
 
 =item C<"Failed to parse VM list: %s">
 
@@ -1533,8 +1535,11 @@ Raised (via C<bail()>) when the lock is gone at upload time.
 =item C<"Failed to upload cloud config %s to BOSH director: bosh exited %d (%s)">
 
 Raised (via C<bail()>) when the bosh upload fails.  The placeholders are the
-config name, bosh's exit code, and C<Genesis::failure_summary> of what bosh printed.
-The config itself is left out, since a config can carry credentials.
+config name, bosh's exit code, and C<Genesis::failure_kind> of what bosh printed.
+The config itself is left out, since a config can carry credentials.  What
+bosh printed goes with the error as its detail (C<Genesis::failure_detail>),
+declared C<conceal>, since it can quote the config: the terminal shows it
+and a log file does not.
 
 =item C<"Cloud config %s %s, but the network map could not be updated at %s:\n\n%s\n\n...">
 

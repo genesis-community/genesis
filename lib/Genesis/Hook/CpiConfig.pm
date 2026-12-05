@@ -36,7 +36,7 @@ sub done {
 	# it is shown only as private detail, and the results carry its kind.
 	if ($error) {
 		info({private => 1, raw => 1}, "%s\n", $error =~ s/\s+\z//r);
-		$self->{error} = Genesis::failure_summary($error);
+		$self->{error} = Genesis::failure_kind($error);
 	} else {
 		$self->{error} = undef;
 	}

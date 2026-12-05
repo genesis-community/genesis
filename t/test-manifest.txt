@@ -70,6 +70,7 @@ unit-tests/genesis_helpers-move_secrets_to_credhub.t  # secret moves are exact, 
 unit-tests/genesis_helpers-bosh_fallback.t  # a hook's direct bosh runs with debug logging off and its argv exact
 unit-tests/trace_capture-harness.t  # capture_trace sees child fds, fresh registry
 unit-tests/genesis_failure-diagnostics.t     # failed credential commands report privately
+unit-tests/genesis_failure-words_shown.t     # a failed command's words reach the terminal at every site that names its kind
 unit-tests/service_credhub-trace_privacy.t   # credhub output never reaches a log
 unit-tests/service_vault-query_privacy.t   # vault queries keep safe output and failed writes out of logs
 unit-tests/service_vault-read_failure_privacy.t  # failed vault reads and requests are described without safe output

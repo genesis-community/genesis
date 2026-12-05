@@ -458,7 +458,7 @@ subtest 'bosh_configs_compare - a spruce failure is reported as an error, by how
 	like($all, qr/cloud config test-env\.cf on parent could not be compared with the director's copy/,
 		'the config is reported as not compared');
 	like($all, qr/spruce diff exited 2 \(.*could not parse its input\)/, 'how spruce failed is shown');
-	unlike($all, qr/unable to parse data|did not find expected/, 'not what spruce said, which can quote the config');
+	like($all, qr/unable to parse data|did not find expected/, 'and so is what spruce said, on the terminal');
 	unlike($all, qr/\b(different|identical)\b/, 'it is not reported as different or identical');
 };
 
@@ -508,7 +508,7 @@ subtest 'bosh-configs logs a config change by its size, never its text' => sub {
 		unlike($log, qr/\Q$_\E/, "$action keeps a value out of the log") for ($old, $new, $body, $said);
 		like($terminal, qr/\Q$new\E/, "$action shows the diff on the terminal");
 		like($terminal, qr/\Q$body\E/, "$action shows the missing config on the terminal");
-		unlike($terminal, qr/\Q$said\E/, "$action does not repeat what spruce said, even on the terminal");
+		like($terminal, qr/\Q$said\E/, "$action shows what spruce said of the failed comparison on the terminal");
 	}
 };
 

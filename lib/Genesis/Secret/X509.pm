@@ -505,11 +505,15 @@ sub _import_from_credhub {
 	my ($out, $rc, $err) = $self->plan->store->service->x509_renew(
 		$self->full_path, ($signed_by ? (signed_by => $signed_by) : ())
 	);
-	# safe's own messages can quote the certificate, so they are described.
-	return ('error', $rc
-		? sprintf("safe x509 renew exited %d (%s)", $rc, Genesis::failure_summary($out, $err))
-		: "safe x509 renew did not report renewing the certificate"
-	) unless $rc == 0 && $out =~ /^\s*Renewed x509 certificate at/;
+	# safe's own messages can quote the certificate, so they are shown
+	# concealed and the message describes them.
+	unless ($rc == 0 && $out =~ /^\s*Renewed x509 certificate at/) {
+		Genesis::show_failure_detail('conceal', $err, $out);
+		return ('error', $rc
+			? sprintf("safe x509 renew exited %d (%s)", $rc, Genesis::failure_kind($out, $err))
+			: "safe x509 renew did not report renewing the certificate"
+		);
+	}
 
 	# load secret and check that it contains crl and serial
 	$self->load();

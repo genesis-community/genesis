@@ -107,10 +107,11 @@ subtest 'a failed command\'s words are the error\'s detail, which GENESIS_TRACE_
 	like($error->detail // '', qr/\Q$err_secret\E/, 'a redacted command\'s stderr is in its detail as well');
 
 	capture_trace {
-		eval { read_json_from(run({stderr => 0, speaking}, "$speak; exit 2")); 1 } or $died = "$@";
+		eval { read_json_from(run({stderr => 0, speaking}, "$speak; exit 2")); 1 } or $died = $@;
 	};
-	like($died // '', qr/exited 2/, 'read_json_from still gives the exit code');
-	like($died // '', qr/\Q$err_secret\E/, 'and quotes the stderr');
+	like("$died", qr/exited 2/, 'read_json_from still gives the exit code');
+	unlike("$died", qr/\Q$err_secret\E/, 'and does not quote the stderr, switch or no switch');
+	like(ref($died) ? $died->detail // '' : '', qr/\Q$err_secret\E/, 'which is in its error\'s detail');
 };
 
 subtest 'read_json_from describes a failed command\'s stderr' => sub {

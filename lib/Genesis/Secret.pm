@@ -258,8 +258,11 @@ sub import_from_credhub {
 	return ('error', "credhub import path unknown for secret")
 		unless $self->from_manifest && $self->var_name;
 
-	my ($value, $err) = $self->credhub->get(split(/\./,$self->var_name,2));
-	return ('error', $err) if $err;
+	my ($value, $err, $said) = $self->credhub->get(split(/\./,$self->var_name,2));
+	if ($err) {
+		Genesis::show_failure_detail('conceal', $said);
+		return ('error', $err);
+	}
 
 	return $self->_import_from_credhub($value);
 }

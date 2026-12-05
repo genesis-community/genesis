@@ -253,7 +253,7 @@ sub spruce_merge {
 	my ($out, $rc, $err) = run({output => 'conceal', %$opts}, 'spruce','merge', @spruce_opts, @files);
 	return ($out, $rc, $err) if wantarray; # allows caller to handle errors
 	bail Genesis::failure_detail($exposure, $err, $out),
-		"Failed to merge spruce files: spruce exited %d (%s)", $rc, Genesis::failure_summary($err, $out) if $rc;
+		"Failed to merge spruce files: spruce exited %d (%s)", $rc, Genesis::failure_kind($err, $out) if $rc;
 	return $out;
 }
 

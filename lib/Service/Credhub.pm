@@ -138,7 +138,7 @@ sub get {
 		? {value => $self->{cached}{$path}}
 		: $self->data($path);
 	my $value = defined($key) ? $data->{value}->{$key} : $data->{value};
-	return wantarray ? ($value, $data->{error}) : $value;
+	return wantarray ? ($value, $data->{error}, $data->{detail}) : $value;
 }
 
 sub data {
@@ -152,10 +152,17 @@ sub data {
 		'credhub', 'get', '-j', '-n', $self->_full_path($path)
 	);
 	# What credhub prints on a failure can quote credential data, so the
-	# error names the exit status and the known kinds of failure only.
-	return {error => sprintf("credhub get exited %d (%s)", $rc, Genesis::failure_summary(
-		$out, decolorize($err // '') =~ s/\AWARNING: Two different login methods were detected.*?\n\n\n//sr
-	))} if $rc;
+	# error names the exit status and the known kinds of failure only.  A
+	# credential that is not there fails the same way and is no failure to
+	# `has`, so what credhub said is handed back and not shown here: a
+	# caller that reports the error shows it, concealed.
+	if ($rc) {
+		my $said = decolorize($err // '') =~ s/\AWARNING: Two different login methods were detected.*?\n\n\n//sr;
+		return {
+			error  => sprintf("credhub get exited %d (%s)", $rc, Genesis::failure_kind($out, $said)),
+			detail => Genesis::failure_detail('conceal', $said, $out)->{detail},
+		};
+	}
 	return scalar(read_json_from($out,$rc,$err));
 }
 

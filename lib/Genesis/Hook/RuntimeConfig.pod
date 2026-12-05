@@ -838,6 +838,12 @@ Otherwise, calls the BOSH client's C<upload_config> method. On failure, logs
 the error, discards any secrets registered for this build, and returns
 C<undef>. On success, returns C<1>.
 
+The error logged is C<"Failed to upload %s runtime config: bosh exited %d
+(%s)">, the last placeholder being C<Genesis::failure_kind> of what bosh
+printed. What bosh printed follows it through
+C<Genesis::show_failure_detail>, declared C<conceal> since it can quote the
+config: the terminal shows it and a log file does not.
+
 B<Parameters:>
 
 =over 4
@@ -1052,7 +1058,9 @@ B<Errors:>
 
 C<"Failed to get runtime configs: bosh exited %d (%s)"> -- raised via C<bail()>
 if the BOSH command fails. The placeholders are bosh's exit code and
-C<Genesis::failure_summary> of its stderr.
+C<Genesis::failure_kind> of its stderr. The stderr goes with the error as
+its detail (C<Genesis::failure_detail>), declared C<reveal>, the listing
+being handed no secret.
 
 =back
 

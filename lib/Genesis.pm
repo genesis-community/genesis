@@ -486,6 +486,20 @@ sub failure_detail {
 }
 
 # }}}
+# show_failure_detail - show what a failed command said, where it failed {{{
+#
+# For a failure Genesis reports and carries on from, or hands back as a
+# message for its caller to print: there is no error to carry the command's
+# words, so they are shown here, as an error's detail is.
+sub show_failure_detail {
+	my ($exposure, @streams) = @_;
+	my $said = failure_detail($exposure, @streams)->{detail};
+	return unless defined $said;
+	logger->error({private => ($exposure eq 'reveal' ? 0 : 1), raw => 1, offset => 1}, "%s", $said);
+	return 1;
+}
+
+# }}}
 # carried_detail - the bail options that hand a caught error's detail on {{{
 #
 # For a caller that reports a caught error inside a message of its own:
@@ -811,7 +825,7 @@ sub traced_endpoint {
 	return sprintf("<redacted:%d bytes>", length($value));
 }
 
-# What failure_summary() may report about a failed command.  A command's
+# What failure_kind() may report about a failed command.  A command's
 # own diagnostics can quote whatever it was handed, credentials included,
 # so a failure is described only by which of these it matched.
 our @FAILURE_DIAGNOSTICS = (
@@ -828,7 +842,7 @@ our @FAILURE_DIAGNOSTICS = (
 	[qr/\$\(\(|operator|spruce|unresolved|unable to resolve|could not find|cannot find|could not be found/i          => 'could not resolve a reference'],
 );
 
-# The fields of BOSH's manifests and configs that failure_summary() may
+# The fields of BOSH's manifests and configs that failure_kind() may
 # name when the director says one is missing or has the wrong type.  The
 # director names the field it looked for, so a name from this list is its
 # own word, not the operator's.
@@ -845,33 +859,10 @@ our %BOSH_CONFIG_FIELDS = map {($_ => 1)} qw(
 	lifecycle env
 );
 
-# failure_summary - a failed command's diagnostic that is safe to show
-#
-# Returns the fixed descriptions from @FAILURE_DIAGNOSTICS that the
-# command's output or stderr matched, joined with "; ", followed by a bosh
-# task ID, an HTTP status, the director's numeric error code, and any field
-# in %BOSH_CONFIG_FIELDS the director said was missing or of the wrong
-# type, when the streams name them.  Nothing else the
-# command printed is returned, not even text shaped like a manifest path,
-# since a stream can carry anything.  When nothing matched, it says that
-# the command's own messages are withheld and why, so the operator knows
-# the terse report is deliberate.  spruce_error_paths() can add the paths
-# of a failed merge, once they are checked against the merged files.
-sub failure_summary {
-	my $kind = failure_kind(@_);
-	# Where secrets are being traced on purpose, what the command said
-	# follows its kind.
-	my @said = map {s/\s+\z//r} grep {defined && /\S/} @_;
-	return $kind.join("\n", '', @said) if @said && secrets_traced();
-	return $kind unless $kind =~ /no known kind of failure\z/;
-	return "$kind; its own messages are withheld, since they can quote credentials";
-}
-
 # failure_kind - the kinds of failure a command's streams name, and no words {{{
 #
-# What failure_summary is made from, for a caller that sends the command's
-# own words on as an error's detail and so has nothing to say about their
-# being withheld.
+# For a failure's message, which a log file keeps.  The command's own words
+# go beside it: failure_detail on a bail, show_failure_detail elsewhere.
 sub failure_kind {
 	my $text = join("\n", grep {defined} @_);
 	my %seen;
@@ -1793,9 +1784,9 @@ sub read_json_from {
 		$err = $@; # previous error was non-fatal, so override
 	}
 	return ($json,$rc,$err) if (wantarray);
-	# A failed command's stderr can quote a credential, so it is described
-	# rather than shown.  A parse error from load_json is fixed text.
-	bail("The command exited %d (%s)", $rc, failure_summary($err)) if $rc && $err;
+	# Whose command it was is not known here, so its stderr is concealed.  A
+	# parse error from load_json is fixed text.
+	bail(failure_detail('conceal', $err), "The command exited %d (%s)", $rc, failure_kind($err)) if $rc && $err;
 	bail($err) if $err && $err ne "";
 	return $json;
 }
@@ -2110,13 +2101,14 @@ sub change_counts {
 # compare_failure - why spruce could not compare two documents {{{
 #
 # spruce diff exits 2 or more when it cannot compare, and what it printed
-# then is the reason.  That can quote either document, so the reason is
-# given as its exit status and the fixed kinds of failure it matched.
+# then is the reason.  That can quote either document, so it is shown here,
+# concealed, and the message handed back names how spruce ended.
 sub compare_failure {
 	my ($rc, $out) = @_;
 	return sprintf("spruce diff exited %d with no output", $rc)
 		unless defined($out) && $out =~ /\S/;
-	return sprintf("spruce diff exited %d (%s)", $rc, failure_summary($out));
+	show_failure_detail('conceal', $out);
+	return sprintf("spruce diff exited %d (%s)", $rc, failure_kind($out));
 }
 
 # }}}
@@ -2525,7 +2517,7 @@ sub to_yaml {
 	# A parse error can quote the data, so only a summary of it is shown.
 	my ($out,$rc,$err) = run({ output => 'conceal', stderr => 0 }, qw/spruce merge --skip-eval/, $tmp);
 	bail(failure_detail('conceal', $err),
-		"Error converting data to YAML: spruce exited %d (%s)", $rc, failure_summary($err)) if $rc;
+		"Error converting data to YAML: spruce exited %d (%s)", $rc, failure_kind($err)) if $rc;
 	return $out if $out;
 }
 

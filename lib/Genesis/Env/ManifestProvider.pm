@@ -248,7 +248,7 @@ sub merge {
 			'spruce', 'merge', @merge_opts, @$sources
 		);
 		bail({raw => 1}, Genesis::failure_detail($exposure, $err), "#R{%s}: spruce exited %d (%s)%s",
-			"Unable to merge $descriptor", $rc, Genesis::failure_summary($out, $err),
+			"Unable to merge $descriptor", $rc, Genesis::failure_kind($out, $err),
 			_failure_paths($err, @$sources)
 		) if $rc;
 	}
@@ -351,7 +351,7 @@ sub get_subset {
 
 		bail (Genesis::failure_detail('conceal', $err),
 			"Could not get subset %s from %s manifest: exited %d (%s)",
-			$subset, $src_manifest->type, $rc, Genesis::failure_summary($out, $err)
+			$subset, $src_manifest->type, $rc, Genesis::failure_kind($out, $err)
 		) if $rc;
 		return (undef, $file);
 	}
@@ -658,7 +658,7 @@ sub _adaptive_merge {
 	);
 	bail(Genesis::failure_detail('reveal', $uneval_err),
 		"Unable to merge files without evaluation: spruce exited %d (%s)",
-		$uneval_rc, Genesis::failure_summary($uneval_json, $uneval_err)
+		$uneval_rc, Genesis::failure_kind($uneval_json, $uneval_err)
 	) if $uneval_rc;
 	my $uneval = read_json_from($uneval_json, 0, '');
 
@@ -744,12 +744,12 @@ sub _adaptive_merge {
 		"Efforts were made to work around resolving the original errors (%s), ".
 		"but if they caused the above errors, you may be able to partially ".
 		"resolve this issue by using #C{export GENESIS_UNEVALED_PARAMS=1}",
-		$self->env->name, $rc, Genesis::failure_summary($out, $err),
-		_failure_paths($err, @files), Genesis::failure_summary($orig_errors)
+		$self->env->name, $rc, Genesis::failure_kind($out, $err),
+		_failure_paths($err, @files), Genesis::failure_kind($orig_errors)
 	) if $rc;
 
 	# What spruce said about the original errors is described, not repeated.
-	return (wantarray ? ($out, Genesis::failure_summary($orig_errors)) : $out)
+	return (wantarray ? ($out, Genesis::failure_kind($orig_errors)) : $out)
 }
 
 # }}}

@@ -642,7 +642,7 @@ and the deployment root path.
 
 The C<blueprint> hook exited with a non-zero exit code. The placeholders
 are how the hook ended, as L</_hook_ended> describes it, and the kind of
-failure C<Genesis::failure_summary> finds in its stdout. The stdout itself
+failure C<Genesis::failure_kind> finds in its stdout. The stdout itself
 is not shown, since a hook can print credential values.
 
 =item C<"Could not determine which YAML files to merge: 'blueprint' specified no files">
@@ -1547,7 +1547,7 @@ through L</_run_config_hook_module>, which runs every step of the kit's
 code inside an C<eval> with C<$Genesis::BAIL_IS_PRIVATE> set, so a bail in
 the hook leaves the trace only its size, and then bails itself with a fixed
 message naming the hook and the kit and the kind of failure
-C<Genesis::failure_summary> finds. The message the hook died with, with its
+C<Genesis::failure_kind> finds. The message the hook died with, with its
 colors and any C<[FATAL]> prefix removed, is logged here as private detail
 at the error level, so the console shows it, terminal or not, no log file
 holds it, and it is still shown under C<--quiet>.
@@ -1570,7 +1570,7 @@ B<Examples:>
   if (my $died = $@) {
     _show_config_failure($died);
     bail("Could not synthesize a config with the #C{%s} hook in kit %s (%s)",
-      $hook, $self->id, Genesis::failure_summary($died));
+      $hook, $self->id, Genesis::failure_kind($died));
   }
 
 =head2 _run_config_hook_module
@@ -1627,7 +1627,7 @@ B<Errors:>
 =item C<"Could not synthesize a config with the #C{%s} hook in kit %s (%s)">
 
 A step of the module died. The placeholders are the hook name, the kit
-identity, and the kind of failure C<Genesis::failure_summary> finds.
+identity, and the kind of failure C<Genesis::failure_kind> finds.
 
 =item C<"Could not run '%s' hook successfully!">
 
@@ -1653,7 +1653,7 @@ private detail, so a terminal shows it as printed, a redirected stderr gets
 a note that it was withheld, and no log file gets it. A failed hook's
 stderr is why it failed, so it is logged at the error level, which a
 terminal still shows under C<--quiet>, and anything else at the info
-level. The failure itself is described by C<Genesis::failure_summary> of
+level. The failure itself is described by C<Genesis::failure_kind> of
 both streams.
 
 B<Parameters:>

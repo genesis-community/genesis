@@ -108,7 +108,8 @@ subtest 'a deploy shows cloud config changes on the terminal only' => sub {
 	};
 	like($error, qr/Error comparing cloud configs: spruce diff exited 2 \(could not parse its input\)/,
 		'a failed comparison says how spruce ended');
-	unlike($error.$log.$stderr, qr/\Q$said\E/, 'and not what it said');
+	unlike($error.$log, qr/\Q$said\E/, 'and not what it said, nor does the log');
+	like($stderr, qr/\Q$said\E/, 'which the terminal shows');
 };
 
 done_testing;

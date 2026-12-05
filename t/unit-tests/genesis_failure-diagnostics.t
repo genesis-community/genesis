@@ -263,31 +263,32 @@ subtest 'a parse error keeps no input even when it looks like the delimiter' => 
 	like($died // '', qr/\(expected a literal\)/, 'and what kind of failure it was');
 };
 
-subtest 'failure_summary never repeats text from the stream' => sub {
+subtest 'failure_kind never repeats text from the stream' => sub {
 	my $marker = fake_secret('pathlike');
-	my $summary = Genesis::failure_summary(" - \$.$marker: permission denied\n\$.a.$marker\n");
+	my $summary = Genesis::failure_kind(" - \$.$marker: permission denied\n\$.a.$marker\n");
 	unlike($summary, qr/fake-pathlike/, 'a value shaped like a path is not repeated');
 	like($summary, qr/permission denied/, 'the kind of failure is still named');
-	unlike(Genesis::failure_summary("fake-unknown-text"), qr/fake-unknown-text/, 'nor is unrecognized text');
-	like(Genesis::failure_summary("fake-unknown-text"), qr/withheld/, 'which says why there is no more detail');
+	unlike(Genesis::failure_kind("fake-unknown-text"), qr/fake-unknown-text/, 'nor is unrecognized text');
+	is(Genesis::failure_kind("fake-unknown-text"), 'no known kind of failure', 'which is said to be of no known kind');
+	unlike(Genesis::failure_kind("fake-unknown-text"), qr/withheld/,
+		'and nothing says the words are withheld: they go beside the message, as the error\'s detail');
 };
 
-# Setting GENESIS_TRACE_SECRETS is a deliberate act, and it is how an
-# operator reads a failure whose kind is not enough to act on.
-subtest 'failure_summary quotes the stream under GENESIS_TRACE_SECRETS' => sub {
+# The kind is for a message, which a log file keeps, so it is the same
+# with GENESIS_TRACE_SECRETS set.  What the command said is the detail
+# beside it, and that is what the switch lets a log file record.
+subtest 'failure_kind is the same under GENESIS_TRACE_SECRETS' => sub {
 	local $ENV{GENESIS_TRACE_SECRETS} = 1;
 	my $marker = fake_secret('quoted');
 	my $summary;
-	capture_trace { $summary = Genesis::failure_summary("$marker: permission denied\n", "more of $marker\n") };
-	like($summary, qr/\Apermission denied/, 'the kind of failure still leads');
-	like($summary, qr/\Q$marker\E: permission denied\nmore of \Q$marker\E\z/, 'and what the command said follows it');
-	capture_trace { $summary = Genesis::failure_summary("fake-unknown-text\n") };
-	like($summary, qr/fake-unknown-text/, 'unrecognized text is quoted as well');
-	unlike($summary, qr/withheld/, 'so nothing says it was withheld');
+	capture_trace { $summary = Genesis::failure_kind("$marker: permission denied\n", "more of $marker\n") };
+	is($summary, 'permission denied', 'the kind of failure is all there is');
+	capture_trace { $summary = Genesis::failure_kind("fake-unknown-text\n") };
+	is($summary, 'no known kind of failure', 'and unrecognized text is not quoted');
 };
 
-subtest 'failure_summary names a write that held no data' => sub {
-	my $summary = Genesis::failure_summary(
+subtest 'failure_kind names a write that held no data' => sub {
+	my $summary = Genesis::failure_kind(
 		"POST /secret/x: HTTP status 400\n",
 		"{\"errors\":[\"missing data fields\"]}\n",
 	);
@@ -295,9 +296,9 @@ subtest 'failure_summary names a write that held no data' => sub {
 	unlike($summary, qr/withheld/, 'so the report is not left empty');
 };
 
-subtest 'failure_summary names a bosh task and HTTP status' => sub {
+subtest 'failure_kind names a bosh task and HTTP status' => sub {
 	my $marker = fake_secret('task-text');
-	my $summary = Genesis::failure_summary(
+	my $summary = Genesis::failure_kind(
 		"Task 4417 | 10:01:02 | Error: $marker\n",
 		"Director responded with non-successful status code '401' response '$marker'\n",
 	);
@@ -306,22 +307,22 @@ subtest 'failure_summary names a bosh task and HTTP status' => sub {
 	like($summary, qr/\bHTTP status 401\b/, 'and the HTTP status');
 	unlike($summary, qr/\Q$marker\E/, 'but nothing else the stream held');
 
-	$summary = Genesis::failure_summary("Expected task '93' to succeed but state is 'error'\n$marker");
+	$summary = Genesis::failure_kind("Expected task '93' to succeed but state is 'error'\n$marker");
 	like($summary, qr/\btask 93\b/, 'a task named in quotes is found too');
-	like($summary, qr/withheld/, 'and the rest is still withheld');
+	is($summary, 'task 93; no known kind of failure', 'and the rest is left out, its kind not being known');
 
-	$summary = Genesis::failure_summary("HTTP/1.1 503 Service Unavailable\n");
+	$summary = Genesis::failure_kind("HTTP/1.1 503 Service Unavailable\n");
 	like($summary, qr/\bHTTP status 503\b/, 'an HTTP status line is read');
-	unlike(Genesis::failure_summary("status code '4011'"), qr/HTTP status/, 'only a three-digit status counts');
-	unlike(Genesis::failure_summary("password: Task 12345678901234"), qr/task \d/, 'and a task ID is a plausible number');
+	unlike(Genesis::failure_kind("status code '4011'"), qr/HTTP status/, 'only a three-digit status counts');
+	unlike(Genesis::failure_kind("password: Task 12345678901234"), qr/task \d/, 'and a task ID is a plausible number');
 };
 
-subtest 'failure_summary names a BOSH validation failure by kind, field, and code' => sub {
+subtest 'failure_kind names a BOSH validation failure by kind, field, and code' => sub {
 	my $marker = fake_secret('config-value');
 	my $response = sub {
 		sprintf("Director responded with non-successful status code '400' response '{\"code\":%s,\"description\":\"%s\"}'\n", @_)
 	};
-	my $summary = Genesis::failure_summary($response->(440001,
+	my $summary = Genesis::failure_kind($response->(440001,
 		"Required property 'azs' was not specified in object ({\\\"name\\\"=>\\\"$marker\\\", \\\"code\\\"=>1234})"));
 	like($summary, qr/a required property is missing/, 'a missing property is named as such');
 	like($summary, qr/\bfield azs\b/, 'with the field the director looked for');
@@ -329,13 +330,13 @@ subtest 'failure_summary names a BOSH validation failure by kind, field, and cod
 	like($summary, qr/\bHTTP status 400\b/, 'and the HTTP status');
 	unlike($summary, qr/\Q$marker\E|1234/, 'but nothing from the config');
 
-	$summary = Genesis::failure_summary($response->(40000,
+	$summary = Genesis::failure_kind($response->(40000,
 		"Property 'cloud_properties' value (\\\"$marker\\\") did not match the required type 'Hash'"));
 	like($summary, qr/a property has the wrong type/, 'a property of the wrong type is named as such');
 	like($summary, qr/\bfield cloud_properties\b/, 'with its field');
 	unlike($summary, qr/\Q$marker\E/, 'and not its value');
 
-	$summary = Genesis::failure_summary($response->(40001,
+	$summary = Genesis::failure_kind($response->(40001,
 		"Required property 'zz_not_a_field' was not specified in object ({})"));
 	like($summary, qr/a required property is missing/, 'a field BOSH does not define is still a missing property');
 	unlike($summary, qr/zz_not_a_field/, 'but is not named');

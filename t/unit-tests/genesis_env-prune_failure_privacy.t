@@ -49,7 +49,8 @@ subtest 'a failed prune is described without what spruce printed' => sub {
 	my ($log, $stderr) = capture_trace { $env->last_deployed_manifest() };
 	like($log, qr/could not be retroactively pruned:\s+spruce\s+exited\s+2\s+\(could\s+not\s+resolve\s+a\s+reference\)/,
 		'the traced error names how spruce ended and the kind of failure');
-	unlike($log.$stderr, qr/\Q$secret\E/, 'and quotes nothing spruce printed');
+	unlike($log, qr/\Q$secret\E/, 'and quotes nothing spruce printed');
+	like($stderr, qr/\Q$secret\E/, 'which the terminal shows, being why the prune failed');
 };
 
 done_testing;

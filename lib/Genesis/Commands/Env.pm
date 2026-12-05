@@ -29,6 +29,7 @@ sub _require_root_ca {
 	# How safe ended is the answer: it reports a failed check on stderr.
 	my ($out, $rc, $err) = $vault->x509_validate($path, ca => 1);
 	bail(
+		Genesis::failure_detail('reveal', $err, $out),
 		"No CA certificate found in vault under '#C{%s}': safe exited %d (%s)",
 		$path, $rc, Genesis::failure_kind($out, $err)
 	) if $rc;
@@ -1881,7 +1882,7 @@ sub deploy {
 						'spruce merge --skip-eval $1 > $2',$new_path,$new_path_diff
 					);
 					bail Genesis::failure_detail('conceal', $err, $out),
-						"Error generating cloud config for diff: spruce exited %d (%s)", $rc, Genesis::failure_summary($err, $out) if $rc;
+						"Error generating cloud config for diff: spruce exited %d (%s)", $rc, Genesis::failure_kind($err, $out) if $rc;
 					info "[[  - >>checking for existing cloud config on #M{%s} BOSH director...", $env->bosh->{alias};
 					if ($env->bosh->has_config('cloud',$cloud_config_name)) {
 						my $old_path = "$cloud_config_dir/current-${cloud_config_name}.yml";

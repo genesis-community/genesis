@@ -345,7 +345,7 @@ sub build {
 		info("#R{failed}".pretty_duration(gettimeofday() - $start_time));
 		error({prefix => '    '},
 			"Could not synthesize the #C{%s} runtime config (%s)",
-			$build, Genesis::failure_summary($msg)
+			$build, Genesis::failure_kind($msg)
 		);
 		info({private => 1, prefix => '    '}, "%s", $msg) if defined($msg) && length($msg);
 		delete $self->{secrets}{$build};
@@ -458,7 +458,8 @@ sub upload_runtime_config {
 	my ($out, $rc, $err) = $self->bosh->upload_config($config_data, 'runtime', $config_name);
 	if ($rc) {
 		info("#R{failed}".pretty_duration(gettimeofday() - $start_time));
-		error("Failed to upload %s runtime config: bosh exited %d (%s)", $description, $rc, Genesis::failure_summary($err, $out));
+		error("Failed to upload %s runtime config: bosh exited %d (%s)", $description, $rc, Genesis::failure_kind($err, $out));
+		Genesis::show_failure_detail('conceal', $err, $out);
 		delete $self->{secrets}{$build};
 		return undef;
 	}
@@ -610,7 +611,10 @@ sub _get_exodus_secret {
 sub _get_runtime_configs {
 	my ($self, $name) = @_;
 	my ($data, $rc, $err) = $self->bosh->runtime_configs($name);
-	bail("Failed to get runtime configs: bosh exited %d (%s)", $rc, Genesis::failure_summary($err)) if $rc;
+	bail(
+		Genesis::failure_detail('reveal', $err),
+		"Failed to get runtime configs: bosh exited %d (%s)", $rc, Genesis::failure_kind($err)
+	) if $rc;
 	return $data->{Tables}[0]{Rows};
 }
 

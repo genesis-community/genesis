@@ -1243,7 +1243,8 @@ subtest '_check_cpi_config - a CPI config change is logged by its size' => sub {
 	local *Genesis::Env::spruce_diff = sub { return ("unable to parse data from new: yaml: $said", 2, undef) };
 	($log, $stderr) = capture_trace { $result = Genesis::Env::_check_cpi_config(cpi_check_env()) };
 	is $result->{state}, 'error', 'a failed comparison is an error';
-	unlike $result->{msg}.$log.$stderr, qr/\Q$said\E/, 'and nothing spruce said is kept';
+	unlike $result->{msg}.$log, qr/\Q$said\E/, 'and nothing spruce said is kept in its message or the log';
+	like $stderr, qr/\Q$said\E/, 'which the terminal shows';
 };
 
 # ======================================================================

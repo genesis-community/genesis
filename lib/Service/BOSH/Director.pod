@@ -752,7 +752,8 @@ B<Errors:>
 
 Dies with C<"Unable to connect to #M{%s} BOSH director:\n%s - %s"> when
 the status is C<error> or C<unreachable>. C<%s> placeholders are the alias,
-the status string, and the error message.
+the status string, and the error message. Where the status carries what
+C<bosh env> printed, that goes with the error as its detail, revealed.
 
 Dies with C<"Unable to connect to #M{%s} BOSH director: no active session.  Please log in and try again.">
 when the status is C<unauthorized>. C<%s> is the alias.
@@ -801,7 +802,18 @@ One of C<'ok'>, C<'unreachable'>, C<'error'>, or C<'unauthorized'>.
 
 A human-readable message describing the status.
 
+=item detail, detail_exposure
+
+Only where C<bosh env> failed and printed something: what it printed, and
+C<reveal>, C<bosh env> being handed no secret. They are the options
+C<Genesis::failure_detail> makes, for a caller that reports the failure.
+
 =back
+
+B<Limitations:> What C<bosh env> said is handed back and not shown here. A
+status is also asked where a director that does not answer is no failure,
+as L</director_info> does, so showing it is left to the caller that reports
+one: L</connect_and_validate> gives it to its C<bail>.
 
 B<Errors:>
 
@@ -812,8 +824,11 @@ where C<URL> and C<PROXY> are the director's L</url> and C<BOSH_ALL_PROXY>
 reduced to their scheme, host, and port by C<Genesis::traced_endpoint>, which
 leaves out any userinfo, path, and query string (such as C<private-key>). L</connect_and_validate>
 turns that result into its C<unreachable> error. When C<bosh env> fails
-or dies, through the proxy or not, the result is C<error>, and the
-message carries C<bosh>'s stderr or the exception text.
+or dies, through the proxy or not, the result is C<error>. Where it died,
+the message is the exception text. Where it failed, the message is
+C<"bosh env exited %d (%s)">, the last placeholder being
+C<Genesis::failure_kind> of what it printed, and what it printed is in
+C<detail>.
 
 B<Examples:>
 

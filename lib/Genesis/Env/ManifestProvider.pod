@@ -428,7 +428,7 @@ error), C<$warnings> is a string of warnings from spruce in adaptive mode
 
 B<Errors:> Bails with C<"Unable to merge %s: spruce exited %d (%s)"> when a
 full merge fails, naming the manifest type and environment, spruce's exit
-code, and C<Genesis::failure_summary> of what spruce printed. The paths
+code, and C<Genesis::failure_kind> of what spruce printed. The paths
 spruce could not resolve follow, once C<Genesis::spruce_error_paths> shows
 them to be made of the merged files' keys. Spruce's own message is never
 repeated in the message, since it can quote a resolved credential.
@@ -500,7 +500,7 @@ if the subset plan specifies more than one operator.
 Dies with C<"Could not get subset %s from %s manifest: exited %d (%s)"> if
 the file-mode subset extraction command fails. The placeholders are the
 subset name, the source manifest type, the exit code, and
-C<Genesis::failure_summary> of what the command printed, which never
+C<Genesis::failure_kind> of what the command printed, which never
 repeats it. What it printed goes with the error as its detail
 (C<Genesis::failure_detail>), declared C<conceal>, since the source can be
 an evaluated manifest: the terminal shows it and a log file does not.
@@ -830,7 +830,7 @@ In list context, returns C<($merged_yaml, $warnings_string)>. In scalar
 context, returns only C<$merged_yaml>. Spruce's stderr can quote a resolved
 value, so it is never handed back: C<$warnings_string> is C<undef> when the
 first merge succeeds, and on the retry path it is
-C<Genesis::failure_summary> of the original errors, a fixed description.
+C<Genesis::failure_kind> of the original errors, a fixed description.
 
 The operator at each failing path is found by L</_spruce_path_value>, which
 reads the path against the unevaluated document. That is what finds the
@@ -866,7 +866,7 @@ only the path's length.
 Dies with C<"Could not merge %s environment files: spruce exited %d (%s)%s...">
 if all retry attempts are exhausted and the merge still fails. The
 placeholders are the environment name, spruce's exit code, the
-C<Genesis::failure_summary> of the final errors, and the checked paths spruce
+C<Genesis::failure_kind> of the final errors, and the checked paths spruce
 could not resolve. The message also describes the original errors and
 suggests C<export GENESIS_UNEVALED_PARAMS=1> as a partial workaround.
 

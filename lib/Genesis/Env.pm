@@ -3006,7 +3006,8 @@ sub upload_director_cpi_config {
 	my ($out, $rc, $err) = $bosh->upload_config($config, 'cpi', $bosh_config_name);
 	if ($rc) {
 		info("#G{failed}" . pretty_duration(gettimeofday - $tstart, 2, 5));
-		error("Failed to upload the cpi-config: bosh exited %d (%s)", $rc, Genesis::failure_summary($err, $out));
+		error("Failed to upload the cpi-config: bosh exited %d (%s)", $rc, Genesis::failure_kind($err, $out));
+		Genesis::show_failure_detail('conceal', $err, $out);
 		return 0;
 	}
 	info("#G{done}" . pretty_duration(gettimeofday - $tstart, 2, 5));
@@ -4897,9 +4898,10 @@ sub last_deployed_manifest {
 						);
 						if ($rc) {
 							# What spruce printed can quote the manifest.
+							Genesis::show_failure_detail('conceal', $err, $pruned_data);
 							push(@errors, sprintf(
 								"Manifest is not pruned, and could not be retroactively pruned: spruce exited %d (%s)",
-								$rc, Genesis::failure_summary($err, $pruned_data)
+								$rc, Genesis::failure_kind($err, $pruned_data)
 							));
 							last;
 						}
@@ -6274,12 +6276,15 @@ sub extract_manifest_exodus {
 		for my $target (@int_keys) {
 			my ($secret,$key) = ($exodus->{$target} =~ /^\(\(([^\.]*)(?:\.(.*))?\)\)$/);
 			next unless $secret;
-			my ($out, $err) = $credhub->get($secret, $key);
-			error(
-				"Could not retrieve %s under %s:\n%s",
-				$key ? "$secret.$key" : $secret,
-				$credhub->base, $err
-			) if $err;
+			my ($out, $err, $said) = $credhub->get($secret, $key);
+			if ($err) {
+				error(
+					"Could not retrieve %s under %s:\n%s",
+					$key ? "$secret.$key" : $secret,
+					$credhub->base, $err
+				);
+				Genesis::show_failure_detail('conceal', $said);
+			}
 			$exodus->{$target} = $out;
 		}
 	}
@@ -7362,7 +7367,8 @@ sub bosh_logs {
 
 		my ($out, $rc, $err) = run({output => 'reveal'}, "tar", "-zxf", $archive, "-C", $target_dir);
 		if ($rc) {
-			warning("failed to extract archive %s: tar exited %d (%s)", $file_name, $rc, Genesis::failure_summary($out));
+			warning("failed to extract archive %s: tar exited %d (%s)", $file_name, $rc, Genesis::failure_kind($out));
+			Genesis::show_failure_detail('reveal', $out, $err);
 		} else {
 			info("- extracted archive %s", $file_name);
 		}
@@ -7602,12 +7608,13 @@ sub _fix_cpi_config {
 		);
 		if ($rc) {
 			info("#R{failed}".pretty_duration(gettimeofday() - $start));
+			Genesis::show_failure_detail('conceal', $err, $out);
 			return {
 				result => 'error',
 				fatal  => 1,
 				msg    => sprintf(
 					"failed to upload CPI config: bosh exited %d (%s)",
-					$rc, Genesis::failure_summary($err, $out)
+					$rc, Genesis::failure_kind($err, $out)
 				),
 			}
 		}
@@ -8338,7 +8345,7 @@ sub _genesis_inherits {
 	# Nothing is resolved in this read, so what spruce said of a file it
 	# could not read is revealed, as the read is declared.
 	bail Genesis::failure_detail('reveal', $err),
-		"Error processing json in %s: spruce exited %d (%s)%s", $file, $rc, Genesis::failure_summary($err),
+		"Error processing json in %s: spruce exited %d (%s)%s", $file, $rc, Genesis::failure_kind($err),
 		Genesis::Env::ManifestProvider::_failure_paths($err, $self->path($file)) if $rc;
 
 	# Better error handling for empty output
@@ -8998,8 +9005,9 @@ sub _show_create_env_differences {
 		return {} unless defined($file) && -f $file;
 		my ($data, $rc, $err) = load_yaml_file($file);
 		$self->_cleanup_and_bail(
+			Genesis::failure_detail('conceal', $err),
 			"Failed to read the %s for comparison: spruce exited %d (%s)",
-			$what, $rc, Genesis::failure_summary($err)
+			$what, $rc, Genesis::failure_kind($err)
 		) if $rc;
 		return $data;
 	};

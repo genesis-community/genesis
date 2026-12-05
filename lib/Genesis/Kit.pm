@@ -616,7 +616,7 @@ EOF
 	if ($hook eq 'blueprint') {
 		bail(
 			"Could not determine which YAML files to merge: 'blueprint' hook %s (%s)",
-			$ended, Genesis::failure_summary($out, $err)
+			$ended, Genesis::failure_kind($out, $err)
 		) if ($rc != 0);
 
 		$out =~ s/^\s+//;
@@ -630,7 +630,7 @@ EOF
 	if (grep { $_ eq $hook}  qw/features/) {
 		bail(
 			"Could not run feature hook in kit %s: 'features' hook %s (%s)",
-			$self->id, $ended, Genesis::failure_summary($out, $err)
+			$self->id, $ended, Genesis::failure_kind($out, $err)
 		) unless $rc == 0;
 		$out =~ s/^\s+//;
 		return [split(/\s+/, $out)];
@@ -666,7 +666,7 @@ EOF
 		if (grep {defined && length} ($out, $err)) {
 			bail(
 				"Could not run '%s' hook successfully: it %s (%s)",
-				$hook, $ended, Genesis::failure_summary($out, $err)
+				$hook, $ended, Genesis::failure_kind($out, $err)
 			);
 		} else {
 			bail("Could not run '%s' hook successfully: it %s", $hook, $ended);
@@ -698,7 +698,7 @@ sub _run_config_hook_module {
 		_show_config_failure($died);
 		bail(
 			"Could not synthesize a config with the #C{%s} hook in kit %s (%s)",
-			$hook, $self->id, Genesis::failure_summary($died)
+			$hook, $self->id, Genesis::failure_kind($died)
 		);
 	};
 	trace("Using cached results for '%s' hook for env %s", $hook, $env ? $env->name : "(none)") if $cached;

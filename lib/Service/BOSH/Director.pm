@@ -350,11 +350,13 @@ sub connect_and_validate {
 		$waiting=1;
 	}
 
-	my ($status, $msg) = $self->status()->@{qw(status msg)};
+	my $found = $self->status();
+	my ($status, $msg) = $found->@{qw(status msg)};
 	if ($status ne 'ok') {
 		error("#R{%s - %s!}\n", $status, $msg) if $waiting;
 		dump_stack;
 		bail(
+			(defined($found->{detail}) ? {detail => $found->{detail}, detail_exposure => $found->{detail_exposure}} : {}),
 			"Unable to connect to #M{%s} BOSH director:\n%s - %s",
 			$self->{alias}, $status, $msg
 		) if $status =~ /error|unreachable/;
@@ -402,9 +404,16 @@ sub status {
 	}
 
 	($err,$rc) = ($@,70)if ($@); # 70 is EX_SOFTWARE in sysexits.h,denoting internal software error
-	# bosh's stderr is described, never shown; an exception from execute
-	# is Genesis's own message.
-	return {status => 'error', msg => ($@ ? $err : sprintf("bosh env exited %d (%s)", $rc, Genesis::failure_summary($err, $out)))} if ($rc);
+	# An exception from execute is Genesis's own message.  What bosh said
+	# is handed back beside the message and not shown here, since a status
+	# is also asked where a director that does not answer is no failure;
+	# connect_and_validate, which reports it, sends it on as detail.
+	return {status => 'error', msg => $err} if $rc && $@;
+	return {
+		status => 'error',
+		msg    => sprintf("bosh env exited %d (%s)", $rc, Genesis::failure_kind($err, $out)),
+		%{Genesis::failure_detail('reveal', $err, $out)},
+	} if $rc;
 	return {status => 'unauthorized', msg => 'not logged in'} if ($out =~ /\(not logged in\)/);
 
 	# `bosh env --json` transposes its table, so the whole director summary

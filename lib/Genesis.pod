@@ -1056,6 +1056,58 @@ B<Examples:>
     failure_detail('conceal', undef, '');
     # {}
 
+=head2 show_failure_detail
+
+    error("Failed to upload the cpi-config: bosh exited %d (%s)", $rc, failure_kind($err, $out));
+    show_failure_detail('conceal', $err, $out);
+    return 0;
+
+Shows what a failed command said, where it failed. It is for a failure
+that has no error to carry the words: one Genesis reports and carries on
+from, and one that is handed back as a message for the caller to print.
+The words are logged as an error's detail is by L</show_error_detail>: at
+the error level, so the console gets them under C<--quiet> too, and as a
+private entry unless C<$exposure> is C<reveal>, so a log file gets a note
+of their size.
+
+Where the caller bails, give the words to the C<bail> with
+L</failure_detail> and do not call this as well.
+
+B<Parameters:>
+
+=over 4
+
+=item C<$exposure>
+
+How the method declares the command's error output, C<conceal> or
+C<reveal>, as for L</failure_detail>.
+
+=item C<@streams>
+
+What the command printed. Undefined and blank ones are skipped.
+
+=back
+
+B<Returns:> C<1> where something was shown, and nothing where the streams
+were empty.
+
+B<Errors:> Calls C<bug> where C<$exposure> is neither C<reveal> nor
+C<conceal>.
+
+B<Limitations:> It shows the words at once, so they appear before a
+message the caller prints afterward. A failure that is also asked about
+quietly, where "no" is an answer, must not call this: C<Service::Credhub>'s
+C<data> and C<Service::BOSH::Director>'s C<status> hand the words back
+beside their message for the caller that reports the failure.
+
+B<Examples:>
+
+    show_failure_detail('reveal', "tar: unexpected end of file\n");
+    # logs 'tar: unexpected end of file' at the error level; returns 1
+
+    show_failure_detail('conceal', undef, '');
+    # logs nothing; returns nothing
+
 =head2 carried_detail
 
     bail(carried_detail($caught), "Two steps failed:\n  - %s", join("\n  - ", @messages));
@@ -1585,8 +1637,9 @@ A message string to C<bail> with if the command exits non-zero. The message
 adds how the command ended, as its exit code or the signal that killed it.
 Where the call declared C<< on_failure => 'reveal' >>, what the command
 printed follows, its stderr and then its output. Where it declared
-C<conceal>, the message adds C<failure_summary> of what it printed, which
-names a kind of failure and never repeats the text.
+C<conceal>, the message adds C<failure_kind> of what it printed, which
+names a kind of failure and never repeats the text, and the text goes with
+the error as its detail.
 
 =item C<env>
 
@@ -1863,43 +1916,22 @@ B<Examples:>
   my $kind = Genesis::failure_kind($out, $err);
 
 Names the kinds of failure a command's output and stderr match, and repeats
-none of their words: the fixed descriptions of
-C<@Genesis::FAILURE_DIAGNOSTICS>, then a bosh task, an HTTP status, the
-director's error code and the config fields it named, as
-L</failure_summary> describes them. Where nothing matched it answers
-C<no known kind of failure>.
-
-It is what C<failure_summary> is made from. Use it where the command's own
-words are sent on as an error's detail, so the message has no need to say
-anything was withheld: C<run> does for a call whose error output was
-declared C<conceal>.
-
-B<Parameters:> C<@texts>, the command's streams; undefined ones are skipped.
-
-B<Returns:> A string.
-
-B<Errors:> None.
-
-B<Examples:>
-
-  Genesis::failure_kind('', "Error: permission denied on secret/x:password=abc");
-  # Returns: 'permission denied'
-
-  Genesis::failure_kind("something nobody has seen before");
-  # Returns: 'no known kind of failure'
-
-=head2 failure_summary
-
-  my $diagnostic = Genesis::failure_summary($out, $err);
-
-Describes a failed command without repeating anything it printed. A
-command's own diagnostics can quote whatever it was handed, credentials
+none of their words. It is for a failure's message, which a log file keeps.
+A command's own diagnostics can quote whatever it was handed, credentials
 included, so this returns only the fixed descriptions in
 C<@Genesis::FAILURE_DIAGNOSTICS> whose patterns the output or stderr
 matched, such as C<permission denied> or C<could not parse its input>,
-joined with C<; >. If none matched, it says that the command's own messages
-are withheld because they can quote credentials, so an operator can tell a
-deliberately terse report from a missing one.
+joined with C<; >. Where nothing matched it answers
+C<no known kind of failure>.
+
+A kind is seldom enough to act on, so what the command said goes beside the
+message and never in place of it: as the error's detail through
+L</failure_detail> where the caller bails, and through
+L</show_failure_detail> where it reports the failure and carries on, or
+hands a message back for its caller to print. C<run> does the first itself
+for a call with C<onfailure> whose error output was declared C<conceal>.
+C<t/unit-tests/genesis_failure-words_shown.t> reads every sub in C<lib/>
+that calls this and fails where one does neither.
 
 Metadata follows the descriptions when the streams name it, because
 operators need it to look a failure up. A bosh task, as in C<Task 4417> or
@@ -1921,22 +1953,28 @@ Nothing else taken from the streams is returned, not even text shaped like
 a manifest path, since a stream can hold a value of any shape. Use
 C<spruce_error_paths> to name the paths of a failed merge.
 
-Where C<GENESIS_TRACE_SECRETS> is set, which is a deliberate act, what the
-command printed follows its description, one stream to a paragraph, and
-nothing is said to be withheld. That is how an operator reads a failure
-whose kind is not enough to act on.
+The answer is the same with C<GENESIS_TRACE_SECRETS> set. That switch lets
+a log file record the detail beside the message; it adds nothing to the
+message.
+
+B<Parameters:> C<@texts>, the command's streams; undefined ones are skipped.
 
 B<Returns:> A string.
 
+B<Errors:> None.
+
 B<Examples:>
 
-  Genesis::failure_summary('', "Error: permission denied on secret/x:password=abc");
+  Genesis::failure_kind('', "Error: permission denied on secret/x:password=abc");
   # Returns: 'permission denied'
 
-  Genesis::failure_summary("Task 4417 | Error: ...", "status code '401'");
+  Genesis::failure_kind("something nobody has seen before");
+  # Returns: 'no known kind of failure'
+
+  Genesis::failure_kind("Task 4417 | Error: ...", "status code '401'");
   # Returns: 'authentication failed; task 4417; HTTP status 401'
 
-  Genesis::failure_summary(q{... status code '400' response '{"code":440001,}.
+  Genesis::failure_kind(q{... status code '400' response '{"code":440001,}.
     q{"description":"Required property 'azs' was not specified in object (...)"}'});
   # Returns: 'a required property is missing; HTTP status 400;
   #           BOSH error code 440001; field azs'
@@ -2360,7 +2398,7 @@ In scalar context, calls C<bail> with the JSON parse error if C<$out> is not val
 (and C<$rc> is zero). In list context, returns the data (possibly C<undef>),
 the original C<$rc>, and any error message encountered during parsing. When
 C<$rc> is non-zero, the C<$err> returned in list context is the command's
-own stderr, which the caller must not log; C<failure_summary> describes it.
+own stderr, which the caller must not log; C<failure_kind> describes it.
 
 B<Parameters:>
 
@@ -2399,8 +2437,10 @@ B<Errors:>
 =item C<The command exited %d (%s)>
 
 In scalar context, when C<$rc> is non-zero and C<$err> holds the command's
-stderr. The placeholders are the exit code and C<failure_summary> of the
-stderr, which never repeats it.
+stderr. The placeholders are the exit code and C<failure_kind> of the
+stderr, which never repeats it. The stderr goes with the error as its
+detail (L</failure_detail>), declared C<conceal>, since whose command it
+was is not known here: the terminal shows it and a log file does not.
 
 =item The C<load_json> error
 
@@ -2429,8 +2469,9 @@ what a credential or a write carried, and so does C<GENESIS_DEV_MODE>, which is
 a superset of it. The first time it answers yes it logs a warning naming
 whichever of the two is set; under dev mode the warning also says that each
 Bash hook is traced to the trace log, unless C<GENESIS_HOOK_XTRACE> names a
-destination or says C<off>. A failed command's message quotes what the
-command said where this answers yes (see L</failure_summary>).
+destination or says C<off>. What a failed command said is the detail beside
+its message (see L</failure_detail>), and a log file records that detail
+where this answers yes; the message itself is the same either way.
 
 B<Returns:> 1 where C<GENESIS_TRACE_SECRETS> or C<GENESIS_DEV_MODE> is set,
 else 0.
@@ -2652,9 +2693,12 @@ B<Examples:>
 
 Says why C<spruce diff> could not compare two documents. spruce exits 2 or
 more when it cannot compare, and what it printed then is the reason, which
-can quote either document. So the reason is given as spruce's exit status
-and the fixed kinds of failure from C<failure_summary> that its output
-matched, and never as the output itself.
+can quote either document. So the reason handed back is spruce's exit
+status and the fixed kinds of failure from C<failure_kind> that its output
+matched, and never the output itself. The output is shown as this is
+called, through L</show_failure_detail>, declared C<conceal>: the terminal
+gets it and a log file gets a note of its size. Call this once for a
+failed comparison, where the failure is being reported.
 
 B<Returns:> Text such as C<"spruce diff exited 2 (could not parse its
 input)">, or C<"spruce diff exited 2 with no output">.
@@ -3453,7 +3497,7 @@ B<Errors:>
 =item C<"Error converting data to YAML: spruce exited RC (SUMMARY)">
 
 Raised via C<bail> if spruce exits non-zero. C<SUMMARY> comes from
-C<failure_summary>, because spruce's own message can quote the data being
+C<failure_kind>, because spruce's own message can quote the data being
 converted. What spruce printed goes with the error as its detail
 (L</failure_detail>), declared C<conceal>: the terminal shows it and a log
 file does not.

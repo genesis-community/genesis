@@ -217,7 +217,10 @@ sub broadcast {
 	my $env = Genesis::Top->new('.')->load_env($env_name)->with_vault()->with_bosh();
 	my $bosh = $env->bosh;
 	my ($out,$rc, $err) = $bosh->vms;
-	bail("Failed to fetch VM list: bosh exited %d (%s)", $rc, Genesis::failure_summary($err)) if $rc;
+	bail(
+		Genesis::failure_detail('reveal', $err),
+		"Failed to fetch VM list: bosh exited %d (%s)", $rc, Genesis::failure_kind($err)
+	) if $rc;
 	my @vms = ();
 	eval {
 		@vms = @{$out->{Tables}[0]{Rows}};
@@ -1144,8 +1147,9 @@ sub _bosh_configs_upload_cloud {
 	if ($rc) {
 		info "#R{failed}";
 		bail(
+			Genesis::failure_detail('conceal', $err, $out),
 			"Failed to upload cloud config %s to BOSH director: bosh exited %d (%s)",
-			$config->{name}, $rc, Genesis::failure_summary($err, $out)
+			$config->{name}, $rc, Genesis::failure_kind($err, $out)
 		);
 	}
 	info "#G{done}";

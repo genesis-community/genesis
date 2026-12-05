@@ -73,14 +73,15 @@ subtest 'GENESIS_TRACE_SECRETS puts values in the trace, on purpose' => sub {
 		like($got // '', qr/\Q$value\E/, "$what: the caller gets the value");
 		like($log, qr/\Q$value\E/, "$what: the value is in the trace");
 	}
-	my $error;
+	my ($error, $said);
 	my $log = capture_trace {
 		local $ENV{FAKE_ERR} = "refused: $value";
 		local $ENV{FAKE_RC} = 1;
-		(undef, $error) = $ch->get('y');
+		(undef, $error, $said) = $ch->get('y');
 	};
 	like($error // '', qr/credhub get exited 1/, 'a failed read still gives the exit code');
-	like($error // '', qr/refused: \Q$value\E/, 'and quotes what credhub said');
+	unlike($error // '', qr/\Q$value\E/, 'and does not quote what credhub said, switch or no switch');
+	like($said // '', qr/refused: \Q$value\E/, 'which comes back beside it for the caller that reports the failure');
 	received();
 };
 
