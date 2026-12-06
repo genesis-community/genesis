@@ -16,7 +16,7 @@ sub usage {
 	my ($error) = @_;
 	print STDERR "pack: $error\n\n" if $error;
 	print STDERR <<'USAGE';
-usage: ./pack [--keep-pod] [VERSION [OUTFILE]]
+usage: ./pack [--keep-pod] [--rc] [--print-version] [VERSION [OUTFILE]]
 
 Builds the self-extracting genesis executable.
 
@@ -29,6 +29,16 @@ Arguments:
               changes.  Set GENESIS_PACK_PATH to change only the directory.
 
 Options:
+  --rc        Build a release candidate of VERSION, numbered by the commit
+              being built: its time, in UTC, to the second.  VERSION is
+              given without a candidate number.  Nobody chooses the number,
+              two people building one commit get one label, and a later
+              commit gets a higher one.  With uncommitted changes in bin/
+              or lib/ it warns, since the number is then older than what is
+              built.
+  --print-version
+              Print the version the build would be branded with, and build
+              nothing.
   --keep-pod  Leave the .pod files in the runtime archive.  They are
               stripped by default: the documentation is larger than the
               code, nothing reads it at runtime, and releases publish it
@@ -38,6 +48,8 @@ Examples:
   ./pack                     -> ./genesis-dev-a1b2c3d4e5
   ./pack 3.2.0               -> ./genesis-3.2.0
   ./pack v3.2.0 ~/bin/g32    -> ~/bin/g32
+  ./pack --rc 3.2.0          -> ./genesis-3.2.0-rc20261205230359
+  ./pack --rc 3.2.0 ~/bin/g32 -> ~/bin/g32, branded 3.2.0-rc20261205230359
   ./pack --keep-pod v3.2.0   -> ./genesis-3.2.0, documentation included
 
 USAGE
@@ -46,10 +58,11 @@ USAGE
 
 usage() if grep {/^(-h|--help)$/} @ARGV;
 
-# Removed from @ARGV before the positional version/output are read, so the
+# Removed from @ARGV before the positional version/output are read, so a
 # flag can appear anywhere on the command line.
-my $keep_pod = 0;
-@ARGV = grep {$_ eq '--keep-pod' ? do {$keep_pod = 1; 0} : 1} @ARGV;
+my %flag = map {($_ => 0)} qw(--keep-pod --rc --print-version);
+@ARGV = grep {exists $flag{$_} ? do {$flag{$_} = 1; 0} : 1} @ARGV;
+my ($keep_pod, $candidate, $print_version) = @flag{qw(--keep-pod --rc --print-version)};
 
 if (my ($opt) = grep {/^-/} @ARGV) {
 	usage("unrecognised option '$opt'");
@@ -63,6 +76,57 @@ usage(sprintf("expected at most 2 arguments, got %d: %s", scalar @ARGV, join(' '
 
 usage("'$ARGV[0]' is not a version")
 	if @ARGV && $ARGV[0] !~ $SEMVER;
+
+if ($candidate) {
+	usage("--rc needs the version the candidate is for, as in: ./pack --rc 3.2.0")
+		unless @ARGV;
+	usage("'$ARGV[0]' already has a candidate number or build metadata; --rc makes ".
+	      "the number itself, so give the version alone, as in: ./pack --rc 3.2.0")
+		if $ARGV[0] =~ /rc|\+/i;
+}
+
+# ---
+# Version Handling
+# ---
+my $stub_out = ($ENV{GENESIS_PACK_PATH}||".")."/genesis-";
+my $VERSION = $ARGV[0] || '';
+
+chomp(my $sha1 = qx(git rev-parse HEAD 2>/dev/null));
+$sha1 = substr($sha1, 0, 10);
+
+my $dirty = qx(git status --porcelain bin/genesis lib/ 2>/dev/null) ? 1 : 0;
+
+if ($candidate) {
+	# The candidate's number is the time of the commit being built, so it
+	# does not depend on who builds it or when.
+	chomp(my $committed = qx(git log -1 --format=%ct HEAD 2>/dev/null));
+	die "pack: there is no commit to take the candidate number from; --rc needs ".
+	    "to be run in the genesis git repository.\n"
+		unless $committed =~ /^\d+$/;
+	$VERSION .= '-rc'.strftime("%Y%m%d%H%M%S", gmtime($committed));
+	warn "pack: bin/genesis or lib/ has uncommitted changes, so this candidate's ".
+	     "number, which is the last commit's, is older than what is being built.\n"
+		if $dirty;
+}
+
+if ($VERSION) {
+	$VERSION =~ s/^v//i;
+	$stub_out .= $VERSION;
+} else {
+	$VERSION = '2.x.x-dev';
+	$stub_out .= "dev-$sha1";
+}
+
+if ($dirty) {
+	$sha1 .= '+';
+	$stub_out .= '-dirty';
+}
+$stub_out = $ARGV[1] if $ARGV[1];
+
+if ($print_version) {
+	print "$VERSION\n";
+	exit 0;
+}
 
 system "perl -c -Ilib bin/genesis";
 die "Perl compilation failed, not packing\n" if $?;
@@ -83,29 +147,6 @@ unless ($keep_pod) {
 	system 'find pkg/lib -name "*.pod" -delete';
 	die "Could not strip documentation from the package staging area\n" if $?;
 }
-
-# ---
-# Version Handling
-# ---
-my $stub_out = ($ENV{GENESIS_PACK_PATH}||".")."/genesis-";
-my $VERSION = $ARGV[0] || '';
-
-chomp(my $sha1 = qx(git rev-parse HEAD));
-$sha1 = substr($sha1, 0, 10);
-
-if ($VERSION) {
-	$VERSION =~ s/^v//i;
-	$stub_out .= $VERSION;
-} else {
-	$VERSION = '2.x.x-dev';
-	$stub_out .= "dev-$sha1";
-}
-
-if (qx(git status --porcelain bin/genesis lib/)) {
-	$sha1 .= '+';
-	$stub_out .= '-dirty';
-}
-$stub_out = $ARGV[1] if $ARGV[1];
 
 my $BUILD = "($sha1) build ".strftime("%Y%m%d.%H%M%S", gmtime);
 

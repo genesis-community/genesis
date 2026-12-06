@@ -83,3 +83,32 @@ belongs inline.  An option nothing calls is deleted, not documented.
 
 Every method costs its `=head2` before it is written, so a new method
 is never the cheap choice; make it earn its place.
+
+Building a Release Candidate by Hand
+------------------------------------
+
+`./pack` builds the executable, and `./pack --help` lists its forms.
+A build made to try a change on another machine is a candidate of the
+release it is heading for, and `--rc` numbers it:
+
+    ./pack --rc 3.2.0     # ./genesis-3.2.0-rc20261205230359
+
+The number is the time of the commit being built, in UTC, to the
+second.  Nobody chooses it, so two people building one commit get one
+label, and a later commit gets a higher one.  Genesis ranks every
+candidate of a release below the release itself, and ranks candidates
+among themselves by that number, which is what `genesis update` and an
+environment's minimum version go by.  Do not number a candidate by
+hand: a number picked from memory, or from the day's date, says
+nothing about which commit was built.
+
+Build from a clean tree.  With uncommitted changes in `bin/` or `lib/`
+pack warns, because the number is then the last commit's and so older
+than what was built.  `./pack --rc 3.2.0 --print-version` prints the
+label and builds nothing.
+
+The release pipeline numbers its own candidates in sequence, `rc.1`,
+`rc.2` and so on, and that is unchanged.  The two schemes do not order
+against each other: a label made by `--rc` ranks above any `rc.N`,
+whichever was built first.  Labels made by `--rc` are for builds made
+by hand; a candidate that is published comes from the pipeline.
