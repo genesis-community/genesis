@@ -121,7 +121,19 @@ Pause the redeploy jobs first if a redeploy is unwanted:
 <pre style="margin:6pt 0 0"><code>fly -t &lt;target&gt; pause-job -j &lt;pipeline&gt;/redeploy-&lt;env&gt;</code></pre></div>
 <p>Re-running <code>genesis pipeline-apply</code> with no change, or with changes to anything other than the shuttle, does none of this: each event resource keeps its versions.</p>
 
-<h2>7. Reference</h2>
+<h2>7. The first propagate build after a Genesis upgrade</h2>
+<p>This one is not a new pipeline's, and it can meet any pipeline once: the first <code>propagate</code> build after a commit that embeds a newer Genesis in the repository.</p>
+<p>A <code>propagate</code> build is run by the Genesis embedded on the control commit the build was given, and that commit can be older than control's tip, where two pushes arrive close together or something other than a control commit starts the build. The run then delivers the tip. Where the tip embeds a newer Genesis than the commit the build was given, the run hands over to it before it reads the tip's configuration, and says so:</p>
+<pre><code>This build was given control@1fec0517, and origin/control has moved on since.  The tip embeds a newer Genesis (3.2.1, where control@1fec0517 embeds 3.2.0), so handing over to it to propagate control@005f6dd6.</code></pre>
+<div class="callout"><strong>The Genesis that decides whether to hand over is the older one.</strong> A repository whose embedded Genesis predates this hand-over, which is any embedded before 3.2.0 was released, reads the tip's configuration first. If the same push that embedded the newer Genesis also set a configuration key only the newer one knows, that build fails:
+<pre style="margin:6pt 0 0"><code>origin/control at &lt;tip&gt; fails the configuration checks, so the pipeline's shape cannot be read from it:
+  pipeline.&lt;key&gt;: unknown configuration key</code></pre>
+Nothing is delivered and nothing is deployed.</div>
+<h3>7.1 What to do</h3>
+<p>Nothing is wrong with the repository. The build Concourse makes for the tip itself is run by the newer Genesis and succeeds; if none has started, start <code>propagate</code> again once Concourse has found the tip.</p>
+<p>To avoid the failed build, embed a newer Genesis in a commit of its own and push that first. Set any key only the newer Genesis knows in a later push, by which time every build is run by a Genesis that knows it.</p>
+
+<h2>8. Reference</h2>
 <table>
   <tr><th>Name</th><th>Kind</th><th>What it is</th></tr>
   <tr><td><code>&lt;env&gt;/&lt;type&gt;</code></td><td>git branch</td><td>the environment's deployment branch, which propagation delivers to and every deploy stands on</td></tr>

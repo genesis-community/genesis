@@ -2944,10 +2944,24 @@ tracking ref.
 
 A control whose tree fails the configuration checks is refused at C<CONFIG>
 before any of that, through L<Genesis::Top/assert_control_readable>, naming
-control, its commit and each failure (D112, noted 2026-10-16).  A local
-control whose C<.genesis/config> has no C<pipeline> section is refused at
-C<CONFIG> next, since there is no pipeline to ask R about (D64, noted
-2026-10-10).
+control, its commit and each failure (D112, noted 2026-10-16).  A pipeline
+task does not ask that here (D210).  Concourse's git resource clones control
+at its tip and then checks out the version the build was given, so the
+clone's own record of R may already be a tip that embeds a newer Genesis and
+sets a key only that Genesis knows, and the one running would refuse it
+before it had looked at who should read it.  A task's control is judged
+where the shape is read from the snapshot, below, after the hand-over has
+been considered.  A local control whose C<.genesis/config> has no
+C<pipeline> section is refused at C<CONFIG> next, since there is no pipeline
+to ask R about (D64, noted 2026-10-10).
+
+Once the snapshot is read and control stands where it may, a task that has
+found nothing wrong with its own tree considers handing over to the tip's
+embedded Genesis (L</_hand_to_newer_genesis>), before control's
+configuration is read from the snapshot, since that Genesis may be the only
+one that can read it.  A task that has already found a problem with its own
+tree does neither: it goes to the one refusal, naming what it left unasked,
+and judges no configuration it was never going to use.
 
 The questions, in order: the clone itself
 (L<Genesis::CI::Preflight/repository_problems($git)>); the snapshot; the
@@ -3091,12 +3105,11 @@ through L<Service::Git/stand_on_fast_forward>, and says which commit the
 build was given and which it propagates. Nothing moves control on R. The
 build Concourse later makes for the tip finds nothing left to deliver.
 
-Where the tip's C<.genesis/bin/genesis> differs from the given commit's, the
-run replaces itself with the tip's, with its own arguments, so the tip is
-read by the Genesis it embeds (D130). The switch lock is let go first, and
-C<GENESIS_PROPAGATE_TIP> is set to the tip, so the replacement goes on as
-itself even where R has moved again. A tip that carries no executable
-Genesis leaves the run going on as itself.
+It is the last thing the first stage does, once nothing is left to refuse,
+so a run that is refused has moved nothing.  Whether the run should instead
+become the tip's embedded Genesis is settled earlier, by
+L</_hand_to_newer_genesis>, which does not return where it hands over; this
+is what a run that carried on as itself does.
 
 B<Parameters:>
 
@@ -3124,8 +3137,85 @@ Control's commit on R, as the snapshot read it.
 
 =back
 
-B<Returns:> Nothing, where the run goes on; it does not return where it
-hands over.
+B<Returns:> Nothing.
+
+B<Errors:> What L<Service::Git/stand_on_fast_forward> raises.
+
+B<Examples:>
+
+  _take_control_tip($top, $git, $session, '1fec0517...', '005f6dd6...');
+  # says "This build was given control@1fec0517, and origin/control has
+  # moved on since, so propagating from control@005f6dd6, the remote's tip."
+  # and returns with the clone on control at 005f6dd6
+
+=head2 _hand_to_newer_genesis
+
+  _hand_to_newer_genesis($top, $git, $session, $namespace, $given, $tip);
+
+Where a pipeline task was given a control commit older than R's tip, and the
+tip embeds a newer Genesis than the given commit does, the run replaces
+itself with the tip's C<.genesis/bin/genesis>, with its own arguments, so
+the tip is read by the Genesis it embeds (D130, D210).  It is asked before
+the tip's configuration is read, because a commit that bumps the embedded
+Genesis may also set a key only the new one knows.
+
+B<Newer, and not merely different.>  A build is never handed back to an
+older Genesis.  The exits, cheapest first: C<GENESIS_PROPAGATE_TIP> is set,
+so this run is already the one handed to; the tip's copy is not an
+executable file in the tip's tree; the two copies are the same blob.  Only
+then are the two read out of the object database and each asked which
+Genesis it is, by the line pack writes ahead of the code
+(L<Genesis::Top/embedded_label>).  Each label is put to C<semver> before the
+two are compared, because the comparison answers "equal" for a label it
+cannot read.  The run carries on as itself, saying why, where the given
+commit embeds no copy or either copy does not say which Genesis it is; and
+carries on, saying so at debug level, where the tip's is the same version or
+an older one.
+
+B<The hand-over.>  The clone's control is moved to the tip and the working
+tree stood on it (L<Service::Git/stand_on_fast_forward>), so the new process
+starts where a task given the tip would.  What is executed is the file in
+that checkout.  An exec runs no C<END> block, so what this run holds is let
+go first: the snapshot it read R into is cleared, having not yet been
+promoted; the switch lock is released; the directory holding git's
+provisioned credentials is removed, the new process provisioning its own
+(L<Service::Git/reset_ci_credentials>); and C<GENESIS_LIB> is dropped from
+the environment, so the tip's Genesis cannot load this one's library.
+C<GENESIS_PROPAGATE_TIP> is set to the tip, so the replacement goes on as
+itself even where R has moved again.
+
+B<Parameters:>
+
+=over 4
+
+=item C<$top>
+
+The C<Genesis::Top> the run was opened on.
+
+=item C<$git>
+
+The C<Service::Git> handle on the clone.
+
+=item C<$session>
+
+The branch session whose lock the run holds.
+
+=item C<$namespace>
+
+The ref namespace the snapshot of R was read into.
+
+=item C<$given>
+
+The commit the working tree stood on when the run began.
+
+=item C<$tip>
+
+Control's commit on R, as the snapshot read it.
+
+=back
+
+B<Returns:> Nothing, where the run goes on as itself; it does not return
+where it hands over.
 
 B<Errors:>
 
@@ -3138,16 +3228,53 @@ start the tip's Genesis.
 
 =item *
 
-What L<Service::Git/stand_on_fast_forward> raises.
+What L<Service::Git/stand_on_fast_forward> and L<Service::Git/read_blobs>
+raise.
 
 =back
 
 B<Examples:>
 
-  _take_control_tip($top, $git, $session, '1fec0517...', '005f6dd6...');
-  # says "This build was given control@1fec0517, and origin/control has
-  # moved on since, so propagating from control@005f6dd6, the remote's tip."
-  # and returns with the clone on control at 005f6dd6
+  _hand_to_newer_genesis($top, $git, $session, $ns, '1fec0517...', '005f6dd6...');
+  # says "This build was given control@1fec0517, and origin/control has moved
+  # on since.  The tip embeds a newer Genesis (3.2.0-rc20261205230359, where
+  # control@1fec0517 embeds 3.2.0-rc20261201101500), so handing over to it to
+  # propagate control@005f6dd6." and execs the tip's .genesis/bin/genesis
+
+  # The tip's copy is unbranded:
+  # says "The tip carries a different .genesis/bin/genesis, but the one at
+  # the tip does not say which Genesis it is, so this Genesis carries on."
+  # and returns
+
+B<Limitations:>
+
+=over 4
+
+=item *
+
+A pipeline task's alone.  A run by hand whose control is behind is refused
+outright, and a Genesis that differs from the repository's is warned of by
+L<Genesis::Commands/check_embedded_genesis>.
+
+=item *
+
+A repository whose embedded copy predates this still judges the tip before
+it hands over, so a commit that sets a key only a newer Genesis knows should
+follow the commit that embeds that Genesis, in a push of its own.
+
+=item *
+
+What is compared is the two embedded copies, by the labels they carry, and
+not the Genesis that is running.  In a task they are the same thing, since
+the task runs the given commit's copy.
+
+=item *
+
+That the git resource leaves a clone with its record of R at the tip was
+read from the resource's source and reproduced in a test clone made the same
+way; it has not been observed on a Concourse worker.
+
+=back
 
   _take_control_tip($top, $git, $session, '1fec0517...', 'a1b2c3d4...');
   # where a1b2c3d4 embeds another Genesis: says so, and runs

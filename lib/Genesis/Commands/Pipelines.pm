@@ -1615,11 +1615,14 @@ sub _propagate_check_first {
 
 	my $dry_run = $opts->{'dry-run'} ? 1 : 0;
 	my $control = $top->control_branch;
-	$top->assert_control_readable;
 
 	# A task's control trails R by Concourse's check, not by anyone's intent (D30).
 	my $in_task = $ENV{GENESIS_PIPELINE_TASK} && !$dry_run ? 1 : 0;
 	my $given   = $git->sha('HEAD');
+
+	# A task's record of R may already be a tip its Genesis cannot read, so
+	# it judges control once it has refreshed and looked at who should (D210).
+	$top->assert_control_readable unless $in_task;
 
 	# No pipeline section on the local control: nothing to ask R about (D64).
 	if ($git->branch_exists("refs/heads/$control")) {
@@ -1690,7 +1693,18 @@ sub _propagate_check_first {
 		$not_checked = {
 			because => 'the topology is read from control',
 			checks  => \@reads_control};
+	} elsif ($in_task && @problems) {
+		# Refused for its own tree, a task neither hands over nor reads control.
+		push @problems, @unapplied;
+		$not_checked = {
+			because => "this build's own tree is refused first",
+			checks  => \@reads_control};
 	} else {
+		# Before control's configuration is read, since the tip's Genesis may
+		# be the only one that can read it.  It does not return where it execs.
+		_hand_to_newer_genesis($top, $git, $session, $ns, $given,
+			$git->snapshot_refs(namespace => $ns)->{$control}) if $in_task;
+
 		# A preview with control ahead assumes it pushed, reading the local shape (D30).
 		my $ahead = $dry_run && ((
 			$git->resolve_branch($control, tracking => $ns) // {})->{state} // ''
@@ -1813,16 +1827,60 @@ sub _take_control_tip {
 		"propagating from #C{%s@%s}, the remote's tip.",
 		$control, substr($given, 0, 8), $top->source_control_remote, $control,
 		$control, substr($tip, 0, 8));
+	return;
+}
 
-	my ($bin) = $git->prefixed('.genesis/bin/genesis');
-	my $path  = $top->path('.genesis/bin/genesis');
-	return if $ENV{GENESIS_PROPAGATE_TIP} || !-x $path
-		|| ($git->rev_parse("$given:$bin") // '') eq ($git->rev_parse("$tip:$bin") // '');
+# }}}
+# _hand_to_newer_genesis - a task whose tip embeds a newer Genesis becomes it {{{
+sub _hand_to_newer_genesis {
+	my ($top, $git, $session, $ns, $given, $tip) = @_;
+	return unless defined $tip && defined $given && $given ne $tip
+		&& $git->is_ancestor($given, $tip);
 
-	info("The tip carries a different #C{.genesis/bin/genesis}, so handing ".
-		"over to it to propagate #C{%s@%s}.", $control, substr($tip, 0, 8));
+	# The cheap exits first: already handed to, not runnable, or unchanged.
+	return if $ENV{GENESIS_PROPAGATE_TIP};
+	my $embedded = '.genesis/bin/genesis';
+	my ($bin)    = $git->prefixed($embedded);
+	my ($listed) = run({dir => $top->path, stderr => 0, output => 'reveal'},
+		'git', 'ls-tree', $tip, '--', $embedded);
+	return unless ($listed // '') =~ /^100755 blob /;
+	return if ($git->rev_parse("$given:$bin") // '') eq ($git->rev_parse("$tip:$bin") // '');
+
+	# Newer, and not merely different: each copy says which Genesis it is.
+	my $control = $top->control_branch;
+	my $at      = sprintf('%s@%s', $control, substr($given, 0, 8));
+	my %label   = (
+		$at       => $git->read_blobs($given, $bin)->{$bin},
+		'the tip' => $git->read_blobs($tip, $bin)->{$bin},
+	);
+	return info("The tip carries a different #C{%s}, but #C{%s} embeds none to ".
+		"compare it with, so this Genesis carries on.", $embedded, $at)
+		unless $label{$at};
+	$_ = Genesis::Top::embedded_label($_->{content}) for values %label;
+	for my $where ($at, 'the tip') {
+		return info("The tip carries a different #C{%s}, but the one at %s does ".
+			"not say which Genesis it is, so this Genesis carries on.",
+			$embedded, $where eq $at ? "#C{$at}" : $where)
+			unless defined $label{$where} && defined scalar semver($label{$where});
+	}
+	return debug("The tip embeds Genesis #C{%s}, which is no newer than the #C{%s} ".
+		"at #C{%s}, so this Genesis carries on.", $label{'the tip'}, $label{$at}, $at)
+		if new_enough($label{$at}, $label{'the tip'});
+
+	$git->stand_on_fast_forward($control, $tip);
+	info("This build was given #C{%s}, and #C{%s/%s} has moved on since.  The ".
+		"tip embeds a newer Genesis (#C{%s}, where #C{%s} embeds #C{%s}), so ".
+		"handing over to it to propagate #C{%s@%s}.",
+		$at, $top->source_control_remote, $control,
+		$label{'the tip'}, $at, $label{$at}, $control, substr($tip, 0, 8));
+
+	# An exec skips every END block, so what this run holds is let go here.
+	$git->clear_snapshot(namespace => $ns);
 	$session->release_lock;
+	Service::Git::reset_ci_credentials();
+	delete $ENV{GENESIS_LIB}; # or the tip's Genesis loads this one's library
 	$ENV{GENESIS_PROPAGATE_TIP} = $tip;
+	my $path = $top->path($embedded);
 	$_->flush for (*STDOUT{IO}, *STDERR{IO});
 	exec {$path} $path, @ARGV
 		or bail("Failed to run #C{%s}: %s", $path, $!);

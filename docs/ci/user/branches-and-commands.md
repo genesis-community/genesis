@@ -108,6 +108,28 @@ The first is the one to reach for when an environment's deployment branch is old
 
 With both options, the embedded Genesis has to be recent enough to know `--use-config-branch`. One that is not is refused before anything runs, since it would read the deployment branch's own configuration without saying so.
 
+## Which Genesis runs propagate in a pipeline task
+
+A pipeline task runs `genesis propagate` with the Genesis embedded on the control commit the build was given. That commit can be older than control's tip: two pushes close together, or a build started by something other than a control commit, leave Concourse's check behind. The run then delivers the tip, and says so, naming both commits.
+
+Where the tip embeds a newer Genesis than the commit the build was given, the run hands over to it: it moves its clone's control forward to the tip and replaces itself with the Genesis embedded there, with the same arguments. It does this before it reads the tip's configuration, because a commit that brings a newer Genesis may also set a key only that Genesis knows.
+
+```
+This build was given control@1fec0517, and origin/control has moved on since.  The tip embeds a newer Genesis (3.2.1, where control@1fec0517 embeds 3.2.0), so handing over to it to propagate control@005f6dd6.
+```
+
+"Newer" is told by the version each embedded copy says it is. The run carries on with the Genesis it has, and says why, in these cases:
+
+| Case | Why |
+|------|-----|
+| The tip embeds the same Genesis | There is nothing to hand over to. |
+| The tip embeds the same version, or an older one | A build is never handed back to an older Genesis. |
+| Either copy does not say which Genesis it is, or the given commit embeds none | The two cannot be told apart, so the one running reads the tip. |
+
+This applies to a pipeline task alone. Run by hand, `genesis propagate` uses the Genesis you called, and a control that is behind its remote is refused.
+
+**When you bring a newer Genesis into a repository, embed it in a commit of its own and push that first.** Set any configuration key only the new Genesis knows in a later push. A repository whose embedded Genesis predates this hand-over still reads the tip's configuration before it looks at which Genesis the tip embeds, so a single push that does both can fail one propagate build with `unknown configuration key`. The build Concourse makes for the tip itself then succeeds, since it is run by the new Genesis.
+
 ## Commands a kit's hook runs
 
 A kit's hook can call back into Genesis. The helper's `bosh` function runs `genesis <env> bosh`, and a hook may run any other command the same way. Such a command runs inside the one that is running the hook, and it stands where that one stands: on the same branch, at the same commit. It opens no session and switches no branch, whichever environment it names and whichever class it declares.

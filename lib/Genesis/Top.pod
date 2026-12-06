@@ -1702,6 +1702,34 @@ B<Examples:>
     Genesis::Top::genesis_file_identity('/no/such/file');
     # Returns: undef
 
+=head2 embedded_label
+
+    my $label = Genesis::Top::embedded_label($content);
+
+The version a packed Genesis says it is, read from its content and not from
+a file: the label on the line L</genesis_file_identity> reads, looked for
+within the same first five lines. It is for a copy that is in a commit and
+not on disk, such as the one a control commit embeds. Plain function.
+
+B<Parameters:> the content of a Genesis file, or its opening.
+
+B<Returns:> the label, or undef where the content is undef or carries no such
+line among its first five.
+
+B<Errors:> this function raises none of its own.
+
+B<Examples:>
+
+    my $blob = $git->read_blobs($commit, '.genesis/bin/genesis')->{'.genesis/bin/genesis'};
+    Genesis::Top::embedded_label($blob->{content});
+    # Returns: '3.2.0-rc20261205230359'
+
+    Genesis::Top::embedded_label("#!/bin/sh\necho not genesis\n");
+    # Returns: undef
+
+B<Limitations:> a label is whatever the file says; nothing here checks it
+against the code that follows.
+
 =head2 same_genesis
 
     my $same = Genesis::Top::same_genesis($one, $other);
@@ -3526,6 +3554,28 @@ B<Examples:>
 
 These methods are internal to the implementation. They may change without
 notice and should not be called directly.
+
+=head2 _identity_line
+
+    my ($label, $commit, $dirty, $stamp) = Genesis::Top::_identity_line($head);
+
+The parts of the line pack writes into a Genesis file, read out of the text
+it is given.  L</genesis_file_identity> and L</embedded_label> both read the
+line through it, so a file and a copy known only by its content cannot come
+to be read by two different patterns. Plain function.
+
+B<Parameters:> the first lines of a Genesis file, as text.
+
+B<Returns:> the label, the commit, C<+> where the build was from a dirty tree
+(undef otherwise) and the build stamp; an empty list where the text has no
+such line.
+
+B<Errors:> this function raises none of its own.
+
+B<Examples:>
+
+    Genesis::Top::_identity_line("#!/usr/bin/perl\n\n# Genesis 3.2.0 (1a2b3c4d5e+) build 20261130.101500\n");
+    # Returns: ('3.2.0', '1a2b3c4d5e', '+', '20261130.101500')
 
 =head2 _roots_at
 

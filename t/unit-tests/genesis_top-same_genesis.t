@@ -70,6 +70,29 @@ subtest 'the identity is read off the line the pack writes' => sub {
 		'a line further down the file is not the identity');
 };
 
+# A copy that is in a commit and not on disk is known only by its content,
+# so the label is read off that, by the same line.
+subtest 'the label is read off a copy\'s content, where there is no file' => sub {
+	my $label = sub {Genesis::Top::embedded_label(Genesis::slurp(packed(@_)))};
+
+	is($label->('c-clean', '3.2.0-rc20261205230359 (687d39ecb2) build 20261206.030828'),
+		'3.2.0-rc20261205230359', 'the label of a copy as pack writes it');
+	is($label->('c-dirty', '3.2.0 (687d39ecb2+) build 20261118.192124'), '3.2.0',
+		'the label of a dirty build, which is the same line with a +');
+	is($label->('c-bare', undef), undef, 'none where the copy has no such line');
+	is(Genesis::Top::embedded_label(undef), undef, 'none where there is no copy');
+	is(Genesis::Top::embedded_label(''), undef, 'none for an empty one');
+	is(Genesis::Top::embedded_label(Genesis::slurp("$dir/late")), undef,
+		'and a line further down the content is not the label');
+	is(Genesis::Top::embedded_label("#!/bin/sh\n\n# Genesis 3.2.1 (0123456789) build 20261206.000000"),
+		'3.2.1', 'the line need not end the content, nor be followed by a newline');
+
+	my $file = packed('c-same', '3.2.0-rc.29 (687d39ecb2) build 20261118.192124');
+	is(Genesis::Top::embedded_label(Genesis::slurp($file)),
+		Genesis::Top::genesis_file_identity($file)->{label},
+		'it is the label the file itself is known by');
+};
+
 subtest 'the same Genesis, and a different one' => sub {
 	my %a = (label => '3.2.0', commit => 'aaaaaaaaaa', stamp => '20261118.192124', sha1 => 'one');
 

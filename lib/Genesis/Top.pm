@@ -1130,8 +1130,7 @@ sub genesis_file_identity {
 		$head .= $line;
 	}
 	close $fh;
-	my ($label, $commit, $dirty, $stamp) =
-		$head =~ /^# Genesis (\S+) \(([0-9a-f]+)(\+)?\) build (\S+)$/m;
+	my ($label, $commit, $dirty, $stamp) = _identity_line($head);
 
 	require Digest::SHA;
 	my $sha1 = eval {Digest::SHA->new(1)->addfile($path, 'b')->hexdigest};
@@ -1140,6 +1139,23 @@ sub genesis_file_identity {
 		label => $label, commit => $commit, stamp => $stamp,
 		dirty => $dirty ? 1 : 0, sha1 => $sha1,
 	};
+}
+
+# }}}
+# _identity_line - the label, commit, dirty mark and stamp pack wrote {{{
+sub _identity_line {
+	my ($head) = @_;
+	return ($head // '') =~ /^# Genesis (\S+) \(([0-9a-f]+)(\+)?\) build (\S+)$/m;
+}
+
+# }}}
+# embedded_label - the version a packed Genesis says it is, from its content {{{
+sub embedded_label {
+	my ($content) = @_;
+	return undef unless defined $content;
+	# pack writes the line ahead of the stub's code.
+	my @head = split /\n/, substr($content, 0, 2048), 6;
+	return (_identity_line(join("\n", @head[0 .. ($#head < 4 ? $#head : 4)], '')))[0];
 }
 
 # }}}
