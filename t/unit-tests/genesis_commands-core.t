@@ -30,6 +30,8 @@ sub reset_commands_state {
 	%Genesis::Commands::RUN = ();
 	%Genesis::Commands::PROPS = ();
 	%Genesis::Commands::GENESIS_COMMANDS = ();
+	%Genesis::Commands::SUBCOMMANDS = ();
+	%Genesis::Commands::MEMBER_OF = ();
 	@Genesis::Commands::COMMANDS = ();
 	$Genesis::Commands::COMMAND_OPTIONS = {};
 	@Genesis::Commands::COMMAND_ARGS = ();
@@ -1145,6 +1147,234 @@ subtest 'define_command - retired + deprecated together is rejected' => sub {
 		} qr/retired.*deprecated|deprecated.*retired/i,
 			'define_command dies when both retired and deprecated are set';
 	};
+};
+
+# ============================================================================
+# Subcommand collections
+# ============================================================================
+#
+# A command that declares `subcommands` is a collection: `genesis fleet
+# launch` runs the command `fleet-launch`.  The command line is rewritten to
+# the command's own name before anything reads it, so every reader after
+# that, an embedded copy that predates the form among them, sees the name
+# it has always known.
+
+# A small family shaped as a real one is: two members named for the
+# collection, a command in its own right that the collection also lists, an
+# alias word, and a command of its own whose name and alias are words the
+# collection uses for something else.
+sub define_fleet {
+	my (%extra) = @_;
+	reset_commands_state();
+	define_command('help', {summary => 'Help.'}, sub { });
+	define_command('fleet', {
+		summary     => 'Run the fleet.',
+		usage       => 'fleet <subcommand> [<options and args...>]',
+		subcommands => [
+			'Setup' => ['launch|go' => 'fleet-launch', dock => 'dock'],
+			'Watch' => [status => 'fleet-status'],
+		],
+		%extra,
+	});
+	define_command('fleet-launch', {
+		summary      => 'Launch the fleet.',
+		branch_class => Genesis::Commands::PRE_DEPLOY(),
+	}, sub { });
+	define_command('fleet-status', {summary => 'Say where the fleet is.'}, sub { });
+	define_command('dock', {summary => 'Dock one ship.', scope => 'env'}, sub { });
+	define_command('go', {summary => 'Go somewhere else.', alias => 'status'}, sub { });
+}
+
+subtest 'a collection - the command line is rewritten to the command it names' => sub {
+	define_fleet();
+	my $canon = sub {[Genesis::Commands::canonical_command_line(@_)]};
+
+	is_deeply $canon->(qw(fleet launch --now x)), [qw(fleet-launch --now x)],
+		'a member is called by its own name, and what follows it is untouched';
+	is_deeply $canon->(qw(fleet go)), [qw(fleet-launch)],
+		'an alias word names the same command';
+	is_deeply $canon->(qw(fleet dock a)), [qw(dock a)],
+		'a command listed under its own name is called by that name';
+	is_deeply $canon->(qw(fleet status)), [qw(fleet-status)],
+		'the word is the collection\'s own, though a command elsewhere has it as an alias';
+	is_deeply $canon->(qw(go)), [qw(go)],
+		'and that command is still itself where it is called on its own';
+
+	is_deeply $canon->(qw(us-east fleet status)), [qw(us-east fleet-status)],
+		'an environment before the collection is left where it is';
+	is_deeply $canon->(qw(-C some/path fleet status)), [qw(-C some/path fleet-status)],
+		'so is -C and its path';
+	is_deeply $canon->(qw(@east fleet status)), [qw(@east fleet-status)],
+		'and an @ pattern';
+	for my $override (map {"--$_"} Genesis::Commands::BRANCH_OVERRIDES) {
+		is_deeply $canon->($override, qw(main fleet status)), [$override, qw(main fleet-status)],
+			"and $override with its branch";
+	}
+	is_deeply $canon->(qw(-q fleet launch)), [qw(-q fleet-launch)],
+		'and an option that takes no value';
+
+	is_deeply $canon->(qw(-C fleet launch)), [qw(-C fleet launch)],
+		'a directory named for the collection is -C\'s value, not the collection';
+	is_deeply $canon->(qw(--use-embed-branch fleet status)), [qw(--use-embed-branch fleet status)],
+		'nor is a branch named for it';
+	is_deeply $canon->(qw(dock fleet launch)), [qw(dock fleet launch)],
+		'nor is an argument to another command';
+
+	is_deeply $canon->(qw(fleet sink)), [qw(fleet sink)],
+		'a word the collection does not list is left for it to refuse';
+	is_deeply $canon->(qw(fleet -n launch)), [qw(fleet -n launch)],
+		'and so is a subcommand that does not come straight after it';
+	is_deeply $canon->(qw(fleet)), [qw(fleet)], 'and the collection alone';
+	is_deeply $canon->(), [], 'and nothing at all';
+
+	is_deeply $canon->(qw(help fleet launch)), [qw(help fleet-launch)],
+		'help for a subcommand is help for the command it names';
+	is_deeply $canon->(qw(help fleet)), [qw(help fleet)], 'help for the collection is its own';
+	is_deeply $canon->(qw(help -A fleet launch)), [qw(help -A fleet launch)],
+		'and help reads only the word straight after it';
+
+	reset_commands_state();
+	is_deeply $canon->(qw(fleet launch)), [qw(fleet launch)],
+		'with no commands registered, nothing is rewritten and nothing fails';
+};
+
+subtest 'a collection - which commands it hides, and what it calls them' => sub {
+	define_fleet();
+
+	is Genesis::Commands::collection_of('fleet-launch'), 'fleet',
+		'a command named for the collection is its member';
+	is Genesis::Commands::collection_of('fleet-status'), 'fleet', 'each of them';
+	is Genesis::Commands::collection_of('dock'), undef,
+		'a command it lists under another name is a command in its own right';
+	is Genesis::Commands::collection_of('fleet'), undef, 'and so is the collection';
+
+	is_deeply Genesis::Commands::subcommand_words('fleet'),
+		{launch => 'fleet-launch', go => 'fleet-launch', dock => 'dock', status => 'fleet-status'},
+		'every word, alias words among them, maps to its command';
+	is Genesis::Commands::subcommand_words('dock'), undef,
+		'a command that is no collection has none';
+};
+
+subtest 'a collection - the rules a declaration is held to' => sub {
+	my $rejected = sub {
+		my ($why, $match, $code) = @_;
+		quietly {throws_ok {$code->()} $match, $why};
+	};
+
+	$rejected->('a word listed twice is rejected as the collection is declared',
+		qr/fleet.*lists the word.*launch.*more than once/s, sub {
+			reset_commands_state();
+			define_command('fleet', {subcommands => [
+				'One' => [launch => 'fleet-launch'],
+				'Two' => ['go|launch' => 'fleet-status'],
+			]});
+		});
+
+	$rejected->('so is a list that is not headings and their commands',
+		qr/fleet.*subcommands/s, sub {
+			reset_commands_state();
+			define_command('fleet', {subcommands => {launch => 'fleet-launch'}});
+		});
+
+	for my $property (
+		[branch_class  => Genesis::Commands::PRE_DEPLOY()],
+		[refresh       => (Genesis::Commands::REFRESH_MODES())[0], branch_class => Genesis::Commands::PRE_DEPLOY()],
+		[branch_target => (Genesis::Commands::BRANCH_TARGETS())[0], branch_class => Genesis::Commands::PRE_DEPLOY()],
+	) {
+		my ($name, @props) = ($property->[0], @$property);
+		$rejected->("so is a collection that declares $name, which belongs to the command that runs",
+			qr/fleet.*collection.*\Q$name\E/s, sub {define_fleet(@props)});
+	}
+
+	$rejected->('a subcommand that names no registered command is rejected on first use',
+		qr/fleet.*sink.*fleet-sink.*not a command/s, sub {
+			reset_commands_state();
+			define_command('fleet', {subcommands => ['Setup' => [sink => 'fleet-sink']]});
+			Genesis::Commands::subcommand_words('fleet');
+		});
+
+	$rejected->('so is a command named for the collection that it does not list',
+		qr/fleet-extra.*not listed.*fleet/s, sub {
+			define_fleet();
+			define_command('fleet-extra', {summary => 'Forgotten.'}, sub { });
+			Genesis::Commands::subcommand_words('fleet');
+		});
+
+	$rejected->('and a command that would be a member of two collections',
+		qr/fleet-wing-launch.*fleet.*fleet-wing|fleet-wing-launch.*fleet-wing.*fleet/s, sub {
+			reset_commands_state();
+			define_command('fleet', {subcommands => ['All' => [wing => 'fleet-wing-launch']]});
+			define_command('fleet-wing', {subcommands => ['All' => [launch => 'fleet-wing-launch']]});
+		});
+
+	define_fleet();
+	lives_ok {Genesis::Commands::check_collections()} 'a family declared as it should be passes';
+};
+
+subtest 'a collection - genesis help lists it, not its members' => sub {
+	define_fleet();
+
+	my (undef, $listing) = output_from {
+		exits_zero {command_help()} 'command_help exits 0';
+	};
+	like   $listing, qr/^\s*\S*\s+fleet\s+Run the fleet\./m, 'the collection has a line';
+	unlike $listing, qr/fleet-launch|fleet-status/,           'its members have none';
+	like   $listing, qr/^\s*\S*\s+dock\s+Dock one ship\./m,
+		'a command it lists under another name keeps its own';
+
+	$Genesis::Commands::COMMAND_OPTIONS = {all => 1};
+	(undef, $listing) = output_from {
+		exits_zero {command_help()} 'command_help --all exits 0';
+	};
+	like $listing, qr/fleet-launch\s+Launch the fleet\./, '--all shows the members';
+	like $listing, qr/fleet-status\s+Say where the fleet is\./, 'each of them';
+};
+
+subtest 'a collection - its own help lists its subcommands under their headings' => sub {
+	define_fleet();
+	prepare_command('fleet');
+
+	my (undef, $usage) = output_from {
+		exits_zero {command_usage(0)} 'command_usage exits 0';
+	};
+	like $usage, qr/Run the fleet\./, 'the collection\'s summary';
+	like $usage, qr/^Setup\s*\n.*^Watch\s*$/ms, 'the headings, in the order declared';
+
+	my ($setup, $watch) = $usage =~ /^Setup\s*\n(.*?)^Watch\s*\n(.*?)^\s*$/ms;
+	like $setup, qr/^\s*\S*\s+launch\s+Launch the fleet\. \(alias: go\) \[control\]\s*\n\s*\S*\s+dock\s+Dock one ship\./m,
+		'each command under its heading, by its word, with its alias and its marker, in order';
+	unlike $setup, qr/fleet-launch/, 'and not by the name it is hidden under';
+	like $watch, qr/^\s*\S*\s+status\s+Say where the fleet is\./m, 'the second heading has its own';
+
+	like $usage, qr/Run .*genesis fleet <subcommand> -h.* for a subcommand's options\./s,
+		'it says how to see one subcommand\'s options';
+	like $usage, qr/Each also runs on its own: as .*genesis fleet-<subcommand>.*, or, for dock, under that\s+name\./s,
+		'and that each runs on its own, naming the ones that keep their name';
+	unlike $usage, qr/Extended Usage Information/, 'under no heading but its own';
+};
+
+subtest 'a collection - what is left for it to answer' => sub {
+	define_fleet();
+
+	prepare_command('fleet', 'sink', 'now');
+	quietly {
+		throws_ok {run_command()} qr/sink.*is not a subcommand of.*fleet.*launch, dock and status/s,
+			'a word it does not list is refused, naming the ones it does';
+	};
+
+	define_fleet();
+	prepare_command('fleet', '-n', 'launch', 'x');
+	quietly {
+		throws_ok {run_command()} qr/subcommand goes directly after.*fleet.*genesis fleet launch -n x/s,
+			'a subcommand that is not straight after it is refused, showing where it goes';
+	};
+
+	define_fleet();
+	prepare_command('fleet');
+	my (undef, $usage) = output_from {
+		exits_zero {run_command()} 'alone, it shows its help and exits 0';
+	};
+	like $usage, qr/^Setup\s*$/m, 'which lists its subcommands';
 };
 
 done_testing;

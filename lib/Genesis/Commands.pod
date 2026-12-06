@@ -576,6 +576,32 @@ C<define_command> to bail with a bug diagnostic.
 =item C<extended_usage> - A coderef returning extended usage text appended
 to command-specific help.
 
+=item C<subcommands> - Makes the command a collection: C<genesis
+E<lt>nameE<gt> E<lt>wordE<gt>> runs the command the word names.  An arrayref
+of pairs, a heading and an arrayref of pairs under it, a word and the name of
+the command it runs, in the order the collection's help lists them:
+
+  subcommands => [
+    "Setup" => [
+      embed        => 'embed',
+      'apply|push' => 'pipeline-apply',
+    ],
+    "Workflow" => [
+      status => 'pipeline-status',
+    ],
+  ],
+
+A word written C<'apply|push'> has an alias word, in the form an option has
+a short one.  Nothing is declared on the commands listed, each of which still
+runs under its own name.  Where a listed command is shown follows from that
+name: one that starts with the collection's and a hyphen is its member, left
+out of C<genesis help> (shown by C<--all>) and listed by the collection; any
+other is a command in its own right, which stays in C<genesis help> and is
+listed by the collection as well.  A collection takes C<option_passthrough>,
+since what follows it is a subcommand's, and, given no C<$fn>, is answered by
+L</_answer_for_collection>.  See L</canonical_command_line> for how a
+subcommand is run.
+
 =back
 
 =item C<$fn>
@@ -590,6 +616,37 @@ and the command name with hyphens replaced by underscores.
 B<Returns:> Nothing.
 
 B<Errors:>
+
+=over 4
+
+=item C<"Command %s is a collection and declares %s, which belongs to the commands it lists: they are the ones that run.">
+
+Raised via C<bug> when a command with C<subcommands> also declares
+C<branch_class>, C<refresh> or C<branch_target>.  The gate would read them
+for the collection, which runs nothing, and not for the command a
+subcommand names.
+
+=item C<"Command %s declares subcommands that are not a list of headings, each with a list of words and the commands they run.">
+
+Raised via C<bug> when C<subcommands> is not an arrayref of pairs whose
+second is an arrayref of pairs of names.  A hashref is refused with the
+rest: it would lose the order the help lists them in.
+
+=item C<"Command %s lists the word %s more than once.">
+
+Raised via C<bug> when one word, alias words included, is given twice in
+one collection, where the second would silently replace the first.
+
+=item C<"Command %s would be a member of two collections, %s and %s.">
+
+Raised via C<bug> when a command named for one collection is already the
+member of another, which can only be where one collection's name begins
+another's.  Its entry in C<genesis help> is hidden once, by one of them.
+
+=back
+
+Two more rules can be held to only once every command is registered, and
+L</check_collections> raises them.
 
 =over 4
 
@@ -689,6 +746,134 @@ B<Examples:>
     ],
   });
   # Returns: (nothing)
+
+=head2 check_collections
+
+  check_collections();
+
+Holds every collection to the two rules that need the whole registry: each
+word names a registered command, and each command named for a collection
+(C<pipeline-jobs> for C<pipeline>) is listed in it, so one added later
+cannot be left out and silently keep its own line in C<genesis help> while
+its siblings have none.  A collection may be registered before or after the
+commands it lists, which is why these are not checked as it is declared.
+L</subcommand_words> runs it on every use, and a test runs it over the
+registry as shipped.
+
+B<Returns:> 1.
+
+B<Errors:>
+
+=over 4
+
+=item C<"Command %s lists the subcommand %s as %s, which is not a command.">
+
+Raised via C<bug> for a word whose command is not registered.
+
+=item C<"Command %s is not listed among the subcommands of %s, the collection it is named for.">
+
+Raised via C<bug> for a registered command whose name starts with a
+collection's and a hyphen and which that collection does not list.
+
+=back
+
+B<Examples:>
+
+  check_collections();
+  # Returns: 1, where every collection is declared as it should be
+
+=head2 subcommand_words
+
+  my $words = subcommand_words($collection);
+
+A collection's words and the command each runs, alias words included.  This
+is the collection's own list and not the registry of all commands: a word
+may also be a command or an alias elsewhere (C<apply> is an alias of C<do>),
+and under a collection it means what the collection says.
+
+B<Parameters:> The collection's name.
+
+B<Returns:> A hashref of word to command name, or C<undef> for a command
+that is no collection, or is not registered.
+
+B<Errors:> Those of L</check_collections>, which it runs first.
+
+B<Examples:>
+
+  subcommand_words('pipeline')->{push};
+  # Returns: 'pipeline-apply'
+
+  subcommand_words('deploy');
+  # Returns: undef
+
+=head2 collection_of
+
+  my $collection = collection_of($command);
+
+The collection a command is a member of: the one it is named for and listed
+in.  A member has no line of its own in C<genesis help>.
+
+B<Parameters:> A command's canonical name.
+
+B<Returns:> The collection's name, or C<undef> for a command that is no
+member, which includes one a collection lists under a name of its own.
+
+B<Errors:> None.
+
+B<Examples:>
+
+  collection_of('pipeline-apply');
+  # Returns: 'pipeline'
+
+  collection_of('propagate');
+  # Returns: undef, though `genesis pipeline propagate` runs it
+
+=head2 canonical_command_line
+
+  @ARGV = canonical_command_line(@ARGV);
+
+Rewrites a command line that calls a subcommand into one that calls the
+command by its own name: C<pipeline apply --dry-run> becomes
+C<pipeline-apply --dry-run>.  Everything that reads the arguments afterwards
+sees the name the command has always had.  F<bin/genesis> assigns the result
+to C<@ARGV> itself, before C<main>, because two places hand C<@ARGV> to an
+embedded copy of Genesis that may predate the form (L</_run_embedded_copy>,
+and propagate's hand-off to control's copy).
+
+The command is found as C<main> finds it (L</_command_word_at>).  Where it
+is a collection, and the word straight after it is one of the collection's,
+the two are replaced by the command the word names.  C<help> followed by a
+collection and one of its words is rewritten the same way.  Only the
+adjacent word is read: C<pipeline -m release commit> must not become
+C<pipeline-release>, so a subcommand given after an option is left for the
+collection to refuse (L</_answer_for_collection>).
+
+B<Parameters:> The words of a command line, as C<@ARGV> has them.
+
+B<Returns:> The words, with a collection and its subcommand replaced by one
+command name, or unchanged.
+
+B<Errors:> Those of L</check_collections>, where the command is a
+collection.
+
+B<Examples:>
+
+  canonical_command_line(qw(qa pipeline hold maintenance));
+  # Returns: ('qa', 'pipeline-hold', 'maintenance')
+
+  canonical_command_line(qw(help pipeline status));
+  # Returns: ('help', 'pipeline-status')
+
+  canonical_command_line(qw(-C pipeline apply));
+  # Returns: unchanged; "pipeline" is the directory -C names
+
+  canonical_command_line(qw(pipeline -n apply));
+  # Returns: unchanged; the collection refuses it, saying where apply goes
+
+B<Limitations:> The rewrite reads the registry, so it can only run after
+F<bin/genesis> has made its C<define_command> calls.  The command line a log
+records (C<GENESIS_FULL_CALL>) is the one L</prepare_command> is given, so a
+run typed as C<pipeline apply> is logged as C<pipeline-apply>.
 
 =head2 commands
 
@@ -1447,7 +1632,10 @@ usage and option errors, whatever number the caller passed.  When C<$msg> is
 omitted, the help screen is shown and the process exits with code C<0>.
 
 Commands with a function group of negative order (C<DEPRECATED>, C<DEV>,
-C<WIP>, C<UTILITY>) are hidden unless C<--all> was passed as an option.
+C<WIP>, C<UTILITY>) are hidden unless C<--all> was passed as an option.  So
+is a collection's member (L</collection_of>): the collection has the one
+line, and its own help lists the members.  Each line is drawn by
+L</_command_list_line>.
 
 B<Parameters:>
 
@@ -1493,7 +1681,8 @@ where the command's registration carries C<retired>, or else a deprecation
 note where it carries C<deprecated> (naming the replacement when the flag
 gives one; the same flags C<run_command> refuses or warns from), the full
 description, and sections for arguments, environment variables, options, and
-optionally global options.
+optionally global options.  For a collection, its subcommands follow the
+description under their headings (L</_collection_listing>).
 
 When C<$rc> is non-zero and the process is not under test, prints a brief
 usage hint and a fatal error message before exiting.  A non-zero C<$rc>
@@ -2260,6 +2449,197 @@ B<Examples:>
 
   _safe_drives_openbao();
   # Returns: 1  (safe vdev/perf-improvements/d6a138d, read as 1.20.1)
+
+=head2 _subcommand_entries
+
+  my @entries = _subcommand_entries($props->{subcommands});
+
+Flattens a collection's C<subcommands> declaration into one entry for each
+word given, in the order declared, so its readers need not walk the two
+levels of pairs themselves.
+
+B<Parameters:> The C<subcommands> arrayref, already known to be well shaped.
+
+B<Returns:> A list of arrayrefs, each C<[$heading, $words, $command]>, where
+C<$words> is as written, alias words and all (C<'apply|push'>).
+
+B<Errors:> None.
+
+B<Examples:>
+
+  _subcommand_entries(["Setup" => ['apply|push' => 'pipeline-apply'], "Watch" => [status => 'pipeline-status']]);
+  # Returns: (['Setup', 'apply|push', 'pipeline-apply'], ['Watch', 'status', 'pipeline-status'])
+
+=head2 _declare_collection
+
+  _declare_collection($name);
+
+Records what L</define_command> was told of a collection: every word and
+the command it runs, for L</subcommand_words>, and each listed command that
+is named for the collection, for L</collection_of>.  Only names are
+recorded, so it does not matter whether the collection is registered before
+or after the commands it lists.
+
+B<Parameters:> The collection's name, its properties already in the
+registry.
+
+B<Returns:> Nothing.
+
+B<Errors:> The four C<bug> messages L</define_command> lists for
+C<subcommands>.
+
+B<Examples:>
+
+  define_command('pipeline', {subcommands => ["Setup" => ['apply|push' => 'pipeline-apply', embed => 'embed']]});
+  # subcommand_words('pipeline') is {apply => 'pipeline-apply', push => 'pipeline-apply', embed => 'embed'}
+  # collection_of('pipeline-apply') is 'pipeline'; collection_of('embed') is undef
+
+=head2 _command_word_at
+
+  my $index = _command_word_at(@words);
+
+Where the command is on a command line, found as C<main> in F<bin/genesis>
+finds it: an C<@> pattern in first place is skipped; so is each option, with
+the word after an exact C<-C>, and after an exact C<--use-embed-branch> or
+C<--use-config-branch> that has one, since each of those is a value that
+would otherwise read as a command; a word that is no command is an
+environment, or something C<main> will refuse; the first word that is a
+command, or C<help>, is the command.
+
+B<Parameters:> The words of a command line.
+
+B<Returns:> The command's index, or C<undef> where there is none.
+
+B<Errors:> None.
+
+B<Examples:>
+
+  _command_word_at(qw(-C some/path qa pipeline hold));
+  # Returns: 3
+
+  _command_word_at(qw(-C pipeline));
+  # Returns: undef
+
+B<Limitations:> It is a second reading of what C<main> reads, kept in step
+by the rows of F<t/unit-tests/genesis_commands-core.t>, not by sharing code
+with it.
+
+=head2 _answer_for_collection
+
+  _answer_for_collection(@args);
+
+What a collection does when it is itself the command, which is whenever
+L</canonical_command_line> found no subcommand straight after it.  With no
+arguments, or C<help>, it shows the collection's help.  Otherwise it refuses,
+at exit code 2 as a usage error is.
+
+B<Parameters:> The collection's arguments, unknown options among them.
+
+B<Returns:> Never.
+
+B<Errors:>
+
+=over 4
+
+=item C<"%s needs a subcommand: one of ...">
+
+Options were given and no word.
+
+=item C<"The subcommand goes directly after %s, with its options after it: ...">
+
+The first word is a subcommand, so something stands between it and the
+collection.  The message shows the command line with the word moved.
+
+=item C<"%s is not a subcommand of %s, whose subcommands are ...">
+
+The first word is none of the collection's.  This is also what an
+environment whose file is named for the collection meets, where it is given
+without its C<.yml>: a command's name is read before an environment's.
+
+=back
+
+B<Examples:>
+
+  genesis pipeline
+  # the collection's help, exit 0
+
+  genesis pipeline -n apply
+  # The subcommand goes directly after pipeline, with its options after it:
+  #   genesis pipeline apply -n
+
+=head2 _command_list_line
+
+  my $line = _command_list_line($cmd, width => $width);
+  my $line = _command_list_line($cmd, word => $word, aliases => \@words, width => $width);
+
+One command's line in a list of commands: the marks for the contexts it
+runs against, its name, its summary and aliases, wrapped to the terminal,
+with its branch-class marker (L</_branch_class_marker>) put on after the
+wrap so that it lands on the line the name is on.  L</command_help> and
+L</_collection_listing> both draw their lines with it.
+
+B<Parameters:>
+
+=over 4
+
+=item C<$cmd>
+
+The command's canonical name.
+
+=item C<width>
+
+The width of the name column: the longest name in the list.
+
+=item C<word>
+
+The name to show, where it is not the command's own: a subcommand's word.
+
+=item C<aliases>
+
+The aliases to show, where they are not the command's own: a subcommand's
+alias words.
+
+=back
+
+B<Returns:> The line, or lines where the summary wraps, with no trailing
+newline.
+
+B<Errors:> None.
+
+B<Examples:>
+
+  _command_list_line('pipeline-apply', word => 'apply', aliases => ['push'], width => 15);
+  # Returns: " R    apply            Apply the pipeline on the configured provider. (alias: push) [control]"
+
+=head2 _collection_listing
+
+  my $text = _collection_listing($collection);
+
+A collection's subcommands as its help lists them: each heading, then its
+commands in the order declared, each by its word, and two closing lines.
+The second closing line is made from the list, naming the commands that are
+listed under a name of their own.
+
+B<Parameters:> The collection's name.
+
+B<Returns:> The text, with colour markup.
+
+B<Errors:> None.
+
+B<Examples:>
+
+  _collection_listing('pipeline');
+  # Setup
+  #  R    embed   Embed this version of Genesis into the current Genesis deployment repository.
+  #  R    apply   Apply the pipeline on the configured provider. (alias: push) [control]
+  # ...
+  # Run genesis pipeline <subcommand> -h for a subcommand's options.
+  # Each also runs on its own: as genesis pipeline-<subcommand>, or, for embed,
+  # propagate and pending-changes, under that name.
+
+B<Limitations:> The closing line names a command listed under its own name
+by that name, and so assumes its word is the same, as it is for every one
+listed today.
 
 =head2 _branch_class_marker
 

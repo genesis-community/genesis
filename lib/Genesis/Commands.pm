@@ -57,6 +57,9 @@ use Genesis::Log;
 use Genesis::Exit qw/CONFIG UNAVAILABLE/;
 
 our ($COMMAND, $CALLED, %RUN, %PROPS, %GENESIS_COMMANDS, @COMMANDS, @COMMAND_ARGS);
+# A collection's words and the commands they run, and each command named
+# for a collection, which is the one that lists it.
+our (%SUBCOMMANDS, %MEMBER_OF);
 our $COMMAND_OPTIONS = {};
 our $END_HOOKS = [];
 
@@ -331,6 +334,13 @@ sub define_command { # {{{
 		"use #y{retired} alone once the command no longer runs."
 	) if $PROPS{$name}{retired} && defined($PROPS{$name}{deprecated});
 
+	if (exists $PROPS{$name}{subcommands}) {
+		_declare_collection($name);
+		# What follows it is a subcommand's, so nothing there is refused here.
+		$PROPS{$name}{option_passthrough} = 1;
+		$fn //= \&_answer_for_collection;
+	}
+
 	my $fn_require = '';
 	if (ref($fn) ne "CODE") {
 		if (defined($fn)) {
@@ -362,6 +372,165 @@ sub define_command { # {{{
 	$GENESIS_COMMANDS{$_} = $name for @{$PROPS{$name}{aliases} || (defined($PROPS{$name}{alias}) ? [$PROPS{$name}{alias}] : [])};
 	return;
 } # }}}
+
+# _subcommand_entries - a collection's list, one [heading, words, command] each {{{
+sub _subcommand_entries {
+	my ($list) = @_;
+	my @entries;
+	for (my $h = 0; $h < @$list; $h += 2) {
+		my ($heading, $commands) = @{$list}[$h, $h + 1];
+		for (my $c = 0; $c < @$commands; $c += 2) {
+			push @entries, [$heading, @{$commands}[$c, $c + 1]];
+		}
+	}
+	return @entries;
+}
+
+# }}}
+# _declare_collection - record a collection's words, and its members by name {{{
+sub _declare_collection {
+	my ($name) = @_;
+	my $list = $PROPS{$name}{subcommands};
+
+	my @declared = grep {defined $PROPS{$name}{$_}} qw/branch_class refresh branch_target/;
+	bug(
+		"Command #C{$name} is a collection and declares #y{%s}, which ".
+		"belongs to the commands it lists: they are the ones that run.",
+		join(', ', @declared)
+	) if @declared;
+
+	my $shaped = ref($list) eq 'ARRAY' && @$list % 2 == 0;
+	for (my $h = 0; $shaped && $h < @$list; $h += 2) {
+		$shaped = !ref($list->[$h]) && ref($list->[$h + 1]) eq 'ARRAY'
+			&& @{$list->[$h + 1]} % 2 == 0
+			&& !grep {ref($_) || !length($_ // '')} @{$list->[$h + 1]};
+	}
+	bug(
+		"Command #C{$name} declares #y{subcommands} that are not a list of ".
+		"headings, each with a list of words and the commands they run."
+	) unless $shaped;
+
+	my %words;
+	for my $entry (_subcommand_entries($list)) {
+		my (undef, $spec, $target) = @$entry;
+		for my $word (split /\|/, $spec) {
+			bug("Command #C{$name} lists the word #y{$word} more than once.")
+				if exists $words{$word};
+			$words{$word} = $target;
+		}
+		next unless index($target, "$name-") == 0;
+		bug(
+			"Command #C{$target} would be a member of two collections, ".
+			"#C{%s} and #C{$name}.", $MEMBER_OF{$target}
+		) if defined($MEMBER_OF{$target}) && $MEMBER_OF{$target} ne $name;
+		$MEMBER_OF{$target} = $name;
+	}
+	$SUBCOMMANDS{$name} = \%words;
+	return;
+}
+
+# }}}
+# check_collections - what a collection can only be held to once all is registered {{{
+sub check_collections {
+	for my $name (sort keys %SUBCOMMANDS) {
+		my $words = $SUBCOMMANDS{$name};
+		for my $word (sort keys %$words) {
+			bug(
+				"Command #C{$name} lists the subcommand #y{$word} as ".
+				"#C{$words->{$word}}, which is not a command."
+			) unless defined $PROPS{$words->{$word}};
+		}
+		my %listed = map {($_ => 1)} values %$words;
+		for my $command (grep {index($_, "$name-") == 0} @COMMANDS) {
+			bug(
+				"Command #C{$command} is not listed among the subcommands of ".
+				"#C{$name}, the collection it is named for."
+			) unless $listed{$command};
+		}
+	}
+	return 1;
+}
+
+# }}}
+# subcommand_words - a collection's words and the commands they run {{{
+sub subcommand_words {
+	my ($name) = @_;
+	return undef unless defined($name) && $SUBCOMMANDS{$name};
+	check_collections();
+	return $SUBCOMMANDS{$name};
+}
+
+# }}}
+# collection_of - the collection a command is named for and listed in {{{
+sub collection_of {
+	my ($command) = @_;
+	return defined($command) ? $MEMBER_OF{$command} : undef;
+}
+
+# }}}
+# _command_word_at - where the command is on a command line, as main finds it {{{
+sub _command_word_at {
+	my @words = @_;
+	my $i = (@words && $words[0] =~ /^@/) ? 1 : 0;
+	for (; $i < @words; $i++) {
+		my $word = $words[$i];
+		if ($word =~ /^-+/) {
+			# The value of each of these would read as a command or a file.
+			$i++ if $word eq '-C'
+				|| ($i < $#words && grep {$word eq "--$_"} BRANCH_OVERRIDES);
+			next;
+		}
+		return $i if has_command($word) || $word eq 'help';
+	}
+	return undef;
+}
+
+# }}}
+# canonical_command_line - a command line with a subcommand called by its own name {{{
+sub canonical_command_line {
+	my @words = @_;
+	my $at = _command_word_at(@words) // return @words;
+	$at++ if $words[$at] eq 'help';
+	return @words unless $at < $#words;
+
+	my $subcommands = subcommand_words($GENESIS_COMMANDS{$words[$at]}) or return @words;
+	my $target = $subcommands->{$words[$at + 1]} // return @words;
+	splice @words, $at, 2, $target;
+	return @words;
+}
+
+# }}}
+# _answer_for_collection - a collection called with no subcommand it can run {{{
+sub _answer_for_collection {
+	my @args = @_;
+	my ($first) = grep {$_ !~ /^-/} @args;
+	command_usage(0) if !@args || ($first // '') eq 'help';
+
+	my $words = subcommand_words($COMMAND);
+	my %seen;
+	my @listed = grep {!$seen{$_}++}
+		map {(split /\|/, $_->[1])[0]} _subcommand_entries($PROPS{$COMMAND}{subcommands});
+	my $bin = humanize_bin();
+
+	bail({exitcode => 2},
+		"#G{%s} needs a subcommand: one of %s.\nRun #G{%s %s -h} for what each does.",
+		$COMMAND, sentence_join(@listed), $bin, $COMMAND
+	) unless defined $first;
+
+	bail({exitcode => 2},
+		"The subcommand goes directly after #G{%s}, with its options after ".
+		"it:\n  #G{%s %s %s}",
+		$COMMAND, $bin, $COMMAND, join(' ', $first, grep {$_ ne $first} @args)
+	) if $words->{$first};
+
+	bail({exitcode => 2},
+		"#C{%s} is not a subcommand of #G{%s}, whose subcommands are %s.\n".
+		"Run #G{%s %s -h} for what each does.",
+		$first, $COMMAND, sentence_join(@listed), $bin, $COMMAND
+	);
+}
+
+# }}}
 
 sub commands { # {{{
 	return (@COMMANDS);
@@ -1608,6 +1777,91 @@ sub _branch_class_marker {
 
 # }}}
 
+# The contexts a command runs against, as the lists of commands mark them.
+my %SCOPE_MARKS = (
+	env => { o => 1, c => "M", i => "E",
+		d => "Targets a Genesis environment file (with or without .yml suffix)"},
+	repo => { o => 2, c => "g", i => "R",
+		d => "Must be run in a Genesis Environment repository, or use -C to target one.", },
+	kit => { o => 3, c => "C", i => "K",
+		d => "Must be run in a Genesis Kit repository.", },
+	empty => { o => 4,c => "y", i => "N",
+		d => "Cannot be run in an existing Genesis Environment or Kit repository.", },
+	pipeline => { o => 5, c => "R", i => "P",
+		d => "Can only be run in a Genesis pipeline by task running on a Concourse worker.", }
+);
+my @SCOPE_ORDER = sort {$SCOPE_MARKS{$a}{o} <=> $SCOPE_MARKS{$b}{o}} keys %SCOPE_MARKS;
+
+# _command_list_line - one command's line in a list of commands {{{
+sub _command_list_line {
+	my ($cmd, %as) = @_;
+	my $word    = $as{word} // $cmd;
+	my @aliases = $as{aliases}
+		? @{$as{aliases}}
+		: grep {defined($_)} ($PROPS{$cmd}{alias}, @{$PROPS{$cmd}{aliases}||[]});
+	my $scope_width = scalar(@SCOPE_ORDER);
+
+	my $scope_filter = $PROPS{$cmd}{scope};
+	$scope_filter = [$scope_filter] unless ref($scope_filter) eq 'ARRAY';
+	my @cmd_scopes = sort map {ref($_) eq 'ARRAY' ? (ref($_->[1]) eq 'ARRAY' ? @{$_->[1]} : ($_->[1])) :($_)} @${scope_filter};
+	my $label = '';
+	for my $scope (@SCOPE_ORDER) {
+		my $icon = "#$SCOPE_MARKS{$scope}{c}k{ }";
+		$icon = "#$SCOPE_MARKS{$scope}{c}k{$SCOPE_MARKS{$scope}{i}}"
+			if (scalar(grep {$_ eq 'any'} @cmd_scopes ) && $scope ne 'pipeline')
+			|| (scalar(grep {$scope eq $_} @cmd_scopes) && $SCOPE_MARKS{$scope}{i});
+		$label .= $icon;
+	}
+	$label .= " #G{$word}  ";
+	my $summary = ($PROPS{$cmd}{summary} || '-- no summary provided -- ');
+	$summary .= " #G{(alias".(@aliases > 1 ? 'es' : '').": ".join(', ',@aliases).")}"
+		if @aliases;
+
+	# The marker goes on after the wrap, so that it lands on the line the
+	# command's own name is on, and the wrap is given the room it will take.
+	my $marker = _branch_class_marker($cmd);
+	my $entry = wrap(
+		$summary, terminal_width - csize($marker), $label,
+		$as{width}+3+$scope_width, "#-k{".(' ' x $scope_width)."}"
+	);
+	if (length($marker)) {
+		$entry =~ s/\n/$marker\n/ or $entry .= $marker;
+	}
+	return $entry;
+}
+
+# }}}
+# _collection_listing - a collection's subcommands, under their headings {{{
+sub _collection_listing {
+	my ($name) = @_;
+	my @entries = _subcommand_entries($PROPS{$name}{subcommands});
+	my $width = (sort {$b <=> $a} map {length((split /\|/, $_->[1])[0])} @entries)[0] // 0;
+
+	my ($out, $under, @own_name) = ('', '');
+	for my $entry (@entries) {
+		my ($heading, $spec, $target) = @$entry;
+		my ($word, @aliases) = split /\|/, $spec;
+		if ($heading ne $under) {
+			$under = $heading;
+			$out .= "\n#Wku{".$heading.(' ' x (terminal_width() - length($heading)))."}\n";
+		}
+		$out .= _command_list_line($target, word => $word, aliases => \@aliases, width => $width)."\n";
+		push @own_name, $target unless $MEMBER_OF{$target};
+	}
+
+	my $bin = humanize_bin();
+	$out .= "\n".wrap(
+		"Run #G{$bin $name <subcommand> -h} for a subcommand's options.", terminal_width
+	)."\n".wrap(
+		"Each also runs on its own: as #G{$bin $name-<subcommand>}".
+		(@own_name ? ", or, for ".sentence_join(@own_name).", under that name." : "."),
+		terminal_width
+	)."\n";
+	return $out;
+}
+
+# }}}
+
 sub command_help { # {{{
 	my ($msg, $rc, $show_global) = @_;
 	$rc = $msg ? 1 : 0 unless defined($rc);
@@ -1650,14 +1904,17 @@ sub command_help { # {{{
 	# message, but they don't belong in the default operator-facing help
 	# catalog.  Parallel to the DEPRECATED function group: hidden by default,
 	# surfaced by --all.
+	# A collection's members are listed by the collection, and here only
+	# under --all, as a retired command is.
 	my @commands = grep {
 		defined($PROPS{$_})
 		&& $PROPS{$_}{function_group}{order} >= 0
 		&& !$PROPS{$_}{retired}
+		&& !$MEMBER_OF{$_}
 	} (commands);
 	push @commands, (grep {
 		defined($PROPS{$_})
-		&& ($PROPS{$_}{function_group}{order} < 0 || $PROPS{$_}{retired})
+		&& ($PROPS{$_}{function_group}{order} < 0 || $PROPS{$_}{retired} || $MEMBER_OF{$_})
 	} (commands)) if get_options->{all};
 
 	my %function_groups;
@@ -1668,19 +1925,8 @@ sub command_help { # {{{
 
 	my $cmd_width = (sort {$b <=> $a} map {length($_)} @commands)[0];
 
-	my %applicable_scopes = (
-		env => { o => 1, c => "M", i => "E",
-			d => "Targets a Genesis environment file (with or without .yml suffix)"},
-		repo => { o => 2, c => "g", i => "R",
-			d => "Must be run in a Genesis Environment repository, or use -C to target one.", },
-		kit => { o => 3, c => "C", i => "K",
-			d => "Must be run in a Genesis Kit repository.", },
-		empty => { o => 4,c => "y", i => "N",
-			d => "Cannot be run in an existing Genesis Environment or Kit repository.", },
-		pipeline => { o => 5, c => "R", i => "P",
-			d => "Can only be run in a Genesis pipeline by task running on a Concourse worker.", }
-	);
-	my @scopes = (sort {$applicable_scopes{$a}{o} <=> $applicable_scopes{$b}{o}} keys %applicable_scopes);
+	my %applicable_scopes = %SCOPE_MARKS;
+	my @scopes = @SCOPE_ORDER;
 	my $scope_width = scalar(@scopes);
 	my $cont_prefix = "#-k{".(' ' x $scope_width)."}";
 	$out .= "#ui{Context:}\n";
@@ -1700,40 +1946,7 @@ sub command_help { # {{{
 		$out .= "\n#Wku{$section}\n";
 		my $fixed_order = $order > 100 ? -($order - 100) : $order;
 		for my $cmd (grep {$PROPS{$_}{function_group}{order} == $fixed_order} @commands) {
-			my $scope_filter = $PROPS{$cmd}{scope};
-			$scope_filter = [$scope_filter] unless ref($scope_filter) eq 'ARRAY';
-			my @cmd_scopes = sort map {ref($_) eq 'ARRAY' ? (ref($_->[1]) eq 'ARRAY' ? @{$_->[1]} : ($_->[1])) :($_)} @${scope_filter};
-			my $label = '';
-			for my $scope (@scopes) {
-				my $icon = "#$applicable_scopes{$scope}{c}k{ }";
-				$icon = "#$applicable_scopes{$scope}{c}k{$applicable_scopes{$scope}{i}}"
-					if (scalar(grep {$_ eq 'any'} @cmd_scopes ) && $scope ne 'pipeline')
-					|| (scalar(grep {$scope eq $_} @cmd_scopes) && $applicable_scopes{$scope}{i});
-				$label .= $icon;
-			}
-			$label .= " #G{$cmd}  ";
-			my $summary = ($PROPS{$cmd}{summary} || '-- no summary provided -- ');
-			if ($PROPS{$cmd}{alias} || $PROPS{$cmd}{aliases}) {
-				my @aliases = grep {defined($_)} ($PROPS{$cmd}{alias}, @{$PROPS{$cmd}{aliases}||[]});
-				$summary .= " #G{(alias".(@aliases > 1 ? 'es' : '').": ".join(', ',@aliases).")}";
-			}
-			# The marker goes on after the wrap, so that it lands on the
-			# line the command's own name is on.  Appended to the summary
-			# beforehand it travelled with the last words of the summary,
-			# and at an ordinary width four of the ten marked commands
-			# carried it onto a continuation line, where it names no command
-			# and a reader scanning the left column cannot tell whose it is.
-			# The wrap is given the room the marker will take, so the line it
-			# lands on still fits the terminal.
-			my $marker = _branch_class_marker($cmd);
-			my $entry = wrap(
-				$summary, terminal_width - csize($marker), $label,
-				$cmd_width+3+$scope_width, $cont_prefix
-			);
-			if (length($marker)) {
-				$entry =~ s/\n/$marker\n/ or $entry .= $marker;
-			}
-			$out .= $entry."\n";
+			$out .= _command_list_line($cmd, width => $cmd_width)."\n";
 		}
 	}
 
@@ -1815,6 +2028,8 @@ sub command_usage { # {{{
 
 	$out .= wrap("\n$PROPS{$command}{description}",terminal_width)."\n"
 		if ($PROPS{$command}{description});
+
+	$out .= _collection_listing($command) if $SUBCOMMANDS{$command};
 
 	my @sources = (
 		[args    => $PROPS{$COMMAND}{arguments} || [], 'Argument'],
