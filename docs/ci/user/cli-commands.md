@@ -193,14 +193,14 @@ Run it where you made the change, on control or on a feature branch cut from it.
 
 **The pull request's description** lists the changed files under the environment each belongs to, by the name of the file: `us.yml` belongs to `us-east` and `us-west`. It says where the change needs a `genesis pipeline-apply` once it is merged, which is when `.genesis/config` changes or an environment file's `genesis.pipeline` block does. It names files and never shows what is in them.
 
-**Whose pull request it is.** It is opened with `GITHUB_AUTH_TOKEN` where that is set, so you are its author. GitHub does not let an author approve their own pull request, so a second person still has to. Where you have no token of your own, the token `pipeline.source_control.api_token` names is used, and the pipeline's account is the author. The push itself is always by your own git credentials.
+**Whose pull request it is.** Yours, always. It is opened with `GITHUB_AUTH_TOKEN` where that is set, and otherwise with the token the `gh` command line holds for the repository's host, which `gh auth login` gives it. Either way you are its author, and GitHub does not let an author approve their own pull request, so a second person still has to. The pipeline's own token, the one `pipeline.source_control.api_token` names, is never used for this: a pull request opened by the pipeline's account could be approved by the person who wrote the change. With neither token of yours, the command refuses before it writes anything, and says how to give it one. The push itself is always by your own git credentials, and the command reads nothing from the pipeline's secrets store.
 
 **Before anything is written** the command fetches control and refuses where:
 
 - your branch does not hold the tip of control on the remote. Pull first.
 - the working tree fails the configuration checks, the ones `genesis pipeline-describe` runs. Nothing that would break the pipeline's shape is sent for review.
 - there is nothing to send.
-- no GitHub token is to hand, or the repository's host is not GitHub.
+- no GitHub token of your own is to hand, from `GITHUB_AUTH_TOKEN` or from `gh`, or the repository's host is not GitHub.
 - a pull request this command opened from your clone is still open. Your branch still carries that change, so a second branch pushed from it would hold both. Merge the first and pull, then run it again.
 
 ### After the merge

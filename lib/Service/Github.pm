@@ -43,6 +43,20 @@ sub new {
 }
 
 # }}}
+# cli_token - the token the gh command line holds for a host, where it has one {{{
+sub cli_token {
+	my ($class, $host) = @_;
+	my ($gh) = grep {-f $_ && -x _} map {"$_/gh"} grep {length} split /:/, $ENV{PATH} // '';
+	return undef unless $gh;
+
+	my ($out, $rc) = run({output => 'conceal', stderr => 0},
+		$gh, 'auth', 'token', (defined $host && length $host ? ('--hostname', $host) : ()));
+	return undef if $rc;
+	$out = ($out // '') =~ s/\A\s+|\s+\z//gr;
+	return length $out ? $out : undef;
+}
+
+# }}}
 # }}}
 
 ### Instance Methods {{{

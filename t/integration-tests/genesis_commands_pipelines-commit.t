@@ -122,7 +122,13 @@ subtest 'commits already on local control go with it' => sub {
 	like($pr->{body}, qr/notes\.yml/, 'and describes what it changes');
 };
 
-subtest 'the operator\'s token opens the pull request, and the pipeline\'s where there is none' => sub {
+# The pull request's author is whoever's token opened it, and GitHub stops
+# only the author approving.  So it is opened as the operator and as nobody
+# else: by GITHUB_AUTH_TOKEN, or by the token their own gh holds.  The
+# pipeline's token is never used, though it is in the store and the
+# configuration names it: opened by the pipeline's account, the operator who
+# wrote the change could approve it.
+subtest 'the operator\'s own token opens the pull request, and never the pipeline\'s' => sub {
 	my $stored = 'the-token-the-store-holds';
 	my $named  = sub {
 		my $h = ready(provider => 'concourse', kit => 'omega-v2.7.0',
@@ -133,23 +139,57 @@ subtest 'the operator\'s token opens the pull request, and the pipeline\'s where
 	};
 	my $by = sub { my %seen = map {(($_->{token} // '(none)') => 1)} creates($_[0]->gh); join(',', sort keys %seen) };
 
-	my $h = $named->();
+	# A gh first on the path for the run, which records what it was asked and
+	# answers with a token, or as one that is not logged in does.  Every row
+	# has one, so the gh of whoever runs this is never the one that answers.
+	my $gh_cli = sub {
+		my ($h, $token) = @_;
+		my $asked = "$h->{tmp}/gh-cli-asked";
+		helper::put_file($h->gh->{bin} . '/gh', 0755,
+			"#!/bin/sh\nprintf '%s\\n' \"\$*\" >> '$asked'\n" . (defined $token
+				? "printf '%s\\n' '$token'\n"
+				: "echo 'no oauth token found' >&2\nexit 1\n"));
+		return sub { -f $asked ? [split /\n/, slurp($asked)] : [] };
+	};
+
+	my $h     = $named->();
+	my $asked = $gh_cli->($h, 'the-token-gh-holds');
 	my ($out, $err, $exit) = commit($h, '-m', $SUMMARY, '-y');
-	is($exit, 0, 'with both, it exits 0') or diag("$out\n$err");
-	is($by->($h), $h->gh->{token}, 'and the pull request is opened by GITHUB_AUTH_TOKEN (D215)');
+	is($exit, 0, 'with GITHUB_AUTH_TOKEN, it exits 0') or diag("$out\n$err");
+	is($by->($h), $h->gh->{token}, 'and the pull request is opened by GITHUB_AUTH_TOKEN');
+	is_deeply($asked->(), [], 'gh not being asked for one');
+	like($out.$err, qr/opened with GITHUB_AUTH_TOKEN/, 'and it says whose it used');
 
-	$h = $named->();
+	$h     = $named->();
+	$asked = $gh_cli->($h, 'the-token-gh-holds');
 	($out, $err, $exit) = commit($h, {no_token => 1}, '-m', $SUMMARY, '-y');
-	is($exit, 0, 'with none in the shell, it exits 0') or diag("$out\n$err");
-	is($by->($h), $stored, 'and the pull request is opened by the token the configuration names');
+	is($exit, 0, 'with none in the shell and a gh that is logged in, it exits 0') or diag("$out\n$err");
+	is($by->($h), 'the-token-gh-holds', 'and the pull request is opened by the token gh holds');
+	is(scalar(@{$asked->()}), 1, 'gh being asked once');
+	like($asked->()[0] // '', qr/\Aauth token --hostname \S+\z/, 'for the token of the repository\'s host');
+	like($out.$err, qr/opened with the token gh holds for \S+/, 'and it says whose it used');
+	unlike($out.$err, qr/the-token-gh-holds/, 'without printing it');
 
-	($h) = edited();
+	$h     = $named->();
+	$asked = $gh_cli->($h, undef);
 	my $was = tip_of($h, $h->control);
 	($out, $err, $exit) = commit($h, {no_token => 1}, '-m', $SUMMARY, '-y');
-	isnt($exit, 0, 'with neither, it refuses');
-	like($out.$err, qr/GITHUB_AUTH_TOKEN/, 'naming the token it wants');
+	isnt($exit, 0, 'with neither, it refuses, though the pipeline has a token in the store');
+	is($by->($h), '', 'no pull request being opened, by the pipeline\'s token or any other');
+	like($out.$err, qr/GITHUB_AUTH_TOKEN/, 'it names the variable it wants');
+	like($out.$err, qr/gh auth login/, 'and the other way to give it one');
+	unlike($out.$err, qr/api_token|\Q$stored\E/, 'and says nothing of the pipeline\'s');
 	is(tip_of($h, $h->control), $was, 'having committed nothing');
 	is(remote_sha($h, $BRANCH), undef, 'and pushed nothing');
+	is_deeply([grep {m{/gh\b}} @{vault_read_log($h)}], [],
+		'and the pipeline\'s token was not read from the store');
+
+	($h)   = edited();
+	$asked = $gh_cli->($h, undef);
+	($out, $err, $exit) = commit($h, {no_token => 1}, '-n', '-m', $SUMMARY);
+	is($exit, 0, 'a dry run with neither still exits 0') or diag("$out\n$err");
+	like($out.$err, qr/a real run would refuse/, 'and says a real run would refuse');
+	like($out.$err, qr/gh auth login/, 'saying how to give it a token');
 };
 
 subtest 'it refuses, having written nothing, where the change could not be reviewed' => sub {

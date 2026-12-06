@@ -537,10 +537,8 @@ sub pipeline_commit {
 
 	# The tree in front of the command is what would be reviewed, so it is
 	# what is read: a fix for a control that fails its checks can be sent.
-	# A vault is wanted only to read the pipeline's token, so an operator
-	# with one of their own is asked for none.
-	my $top = Genesis::Top->new('.',
-		length($ENV{GITHUB_AUTH_TOKEN} // '') ? (no_vault => 1) : ());
+	# It reads nothing from the pipeline's store, so it asks for no vault.
+	my $top = Genesis::Top->new('.', no_vault => 1);
 	$top->read_shape_from_worktree;
 	my $git     = $top->git;
 	my $control = $top->control_branch;
@@ -580,14 +578,14 @@ sub pipeline_commit {
 	$top->pipeline_topology; # refuses in its own words where the files disagree
 
 	# With the operator's token they are the author, and cannot approve
-	# their own change; the pipeline's stands in where they have none (D215).
+	# their own change, so it is theirs or none: never the pipeline's (D215).
 	local $ENV{GITHUB_AUTH_TOKEN} = $ENV{GITHUB_AUTH_TOKEN};
 	my $by = _commit_token($top);
 	my ($github, $owner_repo, $heads);
 	unless ($dry_run) {
 		_refuse_commit(
-			"A pull request needs a GitHub token, and #C{GITHUB_AUTH_TOKEN} is ".
-			"not set%s.", $by->{why} // ''
+			"A pull request is opened as you, so it needs a GitHub token of ".
+			"your own: %s.", $by->{why}
 		) unless $by->{token};
 
 		$owner_repo = $top->source_control_repository;
@@ -638,8 +636,8 @@ sub pipeline_commit {
 		info("The pull request would say:\n\n%s\n", _commit_description($top, $git, $tip, $summary,
 			files => [sort {$a cmp $b} @{$change->{files}}, $git->diff_names($tip, 'HEAD')],
 			read  => sub {-f $top->path($_[0]) ? slurp($top->path($_[0])) : undef}));
-		_caution("No GitHub token is to hand%s, so a real run would refuse.", $by->{why} // '')
-			unless $by->{token};
+		_caution("No GitHub token of your own is to hand, so a real run would refuse: %s.",
+			$by->{why}) unless $by->{token};
 		info("#Yi{Dry run:} nothing was committed, pushed or opened.");
 		return 0;
 	}
@@ -721,19 +719,26 @@ sub _commit_kind {
 }
 
 # }}}
-# _commit_token - the token a pull request is opened with, the operator's first (D215) {{{
+# _commit_token - the token a pull request is opened with, which is the operator's own (D215) {{{
 #
 # Assigns GITHUB_AUTH_TOKEN, which the caller has localised.
 sub _commit_token {
 	my ($top) = @_;
 	return {token => $ENV{GITHUB_AUTH_TOKEN}, said => '#C{GITHUB_AUTH_TOKEN}'}
 		if length($ENV{GITHUB_AUTH_TOKEN} // '');
-	my $named = $top->pipeline_github_token;
-	return {why => $named->{why} // ', and the configuration names none'}
-		unless defined $named->{token};
-	$ENV{GITHUB_AUTH_TOKEN} = $named->{token};
-	return {token => $named->{token},
-		said => sprintf('the token at #C{%s}, which %s names', $named->{at}, $named->{named_by})};
+
+	require Service::Github;
+	my $host  = ($top->source_control_identity || {})->{host};
+	my $where = defined $host ? " --hostname $host" : '';
+	my $token = Service::Github->cli_token($host);
+	return {why => sprintf(
+		"#C{GITHUB_AUTH_TOKEN} is not set, and none could be had from #C{gh}%s.  ".
+		"Set the variable to a token of yours, or log in with #C{gh auth login%s}",
+		defined $host ? " for #C{$host}" : '', $where)}
+		unless defined $token;
+	$ENV{GITHUB_AUTH_TOKEN} = $token;
+	return {token => $token,
+		said => sprintf('the token #C{gh} holds%s', defined $host ? " for #C{$host}" : '')};
 }
 
 # }}}

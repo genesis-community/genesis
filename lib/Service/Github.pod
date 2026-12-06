@@ -97,6 +97,48 @@ that works on a cold cache silently stops working on a warm one.
 
 =head1 CLASS METHODS
 
+=head2 cli_token
+
+  my $token = Service::Github->cli_token($host);
+
+The token the C<gh> command line holds for a host, for a command an operator
+runs by hand and which must act as that operator and nobody else. C<gh> is
+the first executable file of that name on the path, and is asked with
+C<gh auth token --hostname E<lt>hostE<gt>>, or with no host for the one it
+takes by default. What it prints is a credential, so the call is declared
+C<conceal>: the trace records that C<gh> was asked and the size of its
+answer, never the answer.
+
+B<Parameters:>
+
+=over 4
+
+=item C<$host>
+
+The host to ask for, such as C<github.com> or an enterprise host. Optional.
+
+=back
+
+B<Returns:> the token, less surrounding whitespace, or C<undef> where no
+C<gh> is on the path, where it fails (as it does when it is not logged in to
+that host), or where it prints nothing. Where there is no C<gh>, nothing is
+run.
+
+B<Errors:> none. A C<gh> that fails is an answer of "none".
+
+B<Examples:>
+
+  Service::Github->cli_token('github.com');
+  # Returns: 'gho_...', where `gh auth login` has been run for github.com
+
+  Service::Github->cli_token('github.example.com');
+  # Returns: undef, where gh is not installed or holds no token for that host
+
+B<Limitations:> the two cases of "none" are not told apart, so a caller
+cannot say whether C<gh> is missing or not logged in. C<gh> also answers
+with C<GH_TOKEN> or C<GITHUB_TOKEN> where its own environment sets one, which
+is its business and not checked here.
+
 =head2 new
 
   my $gh = Service::Github->new(%config);

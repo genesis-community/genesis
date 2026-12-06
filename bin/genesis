@@ -2466,9 +2466,12 @@ define_command("pipeline-commit", {
 		"the changed files by the environment each belongs to, and says ".
 		"where the change needs a #C{genesis pipeline-apply} once merged.\n".
 		"\n".
-		"The pull request is opened with #C{GITHUB_AUTH_TOKEN} where it is ".
-		"set, so that you are its author, and with the token ".
-		"#C{pipeline.source_control.api_token} names where it is not.\n".
+		"The pull request is opened as you, so that you are its author and ".
+		"someone else has to approve it: with #C{GITHUB_AUTH_TOKEN} where ".
+		"it is set, and otherwise with the token #C{gh} holds for the ".
+		"repository's host (#C{gh auth login}).  The pipeline's own token ".
+		"is never used, and with neither of yours the command refuses ".
+		"before it writes anything.\n".
 		"\n".
 		"Before anything is written it fetches control, checks that your ".
 		"branch holds control's tip, and runs the configuration checks on ".
