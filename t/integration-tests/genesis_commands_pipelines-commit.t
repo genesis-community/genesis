@@ -179,6 +179,8 @@ subtest 'the operator\'s own token opens the pull request, and never the pipelin
 	is($by->($h), '', 'no pull request being opened, by the pipeline\'s token or any other');
 	like($out.$err, qr/GITHUB_AUTH_TOKEN/, 'it names the variable it wants');
 	like($out.$err, qr/gh auth login/, 'and the other way to give it one');
+	like(unfolded($out, $err), qr/gh holds no token for \S+/, 'saying the gh it found is not logged in');
+	unlike($out.$err, qr/install/, 'and not to install what is already there');
 	unlike($out.$err, qr/api_token|\Q$stored\E/, 'and says nothing of the pipeline\'s');
 	is(tip_of($h, $h->control), $was, 'having committed nothing');
 	is(remote_sha($h, $BRANCH), undef, 'and pushed nothing');

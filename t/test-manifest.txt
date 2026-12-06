@@ -43,6 +43,7 @@ unit-tests/service_github-user_keys.t    # a user's public SSH keys from <host>/
 unit-tests/ci_release_notes-summary_tag.t # a commit tagged Release-Summary: replaces the release note blocks of every commit before it
 unit-tests/service_github-host.t         # a host's answers say whether it is GitHub; the cache, the retry once, and the refusal
 unit-tests/service_github-cli_token.t    # the token the gh command line holds for a host, and none where there is no gh
+unit-tests/genesis_commands_pipelines-commit_token.t # whose token pipeline-commit uses, and what it says with none: not set, not logged in, no gh
 unit-tests/service_bosh-base.t
 unit-tests/service_bosh-create_env_proxy.t
 unit-tests/service_bosh-director.t

@@ -72,6 +72,25 @@ subtest 'where there is no gh, nothing is run' => sub {
 	is_deeply(was_asked(), [], 'and nothing was asked of anything');
 };
 
+# Whether there is a gh at all is asked apart from what it holds, so a caller
+# can tell an operator to install it from telling them to log in.
+subtest 'whether there is a gh to ask' => sub {
+	gh_that("exit 1");
+	is(Service::Github->cli_path, "$dir/bin/gh", 'the first gh on the path, whatever it would answer');
+	is_deeply(was_asked(), [], 'found without being run');
+	{
+		local $ENV{PATH} = "$dir/empty:$dir/bin";
+		is(Service::Github->cli_path, "$dir/bin/gh", 'looked for along the whole path');
+		local $ENV{PATH} = "$dir/empty";
+		is(Service::Github->cli_path, undef, 'none where no directory on the path holds one');
+		local $ENV{PATH} = '';
+		is(Service::Github->cli_path, undef, 'and none on an empty path');
+	}
+	chmod 0644, "$dir/bin/gh";
+	is(Service::Github->cli_path, undef, 'a gh that cannot be executed is no gh');
+	unlink "$dir/bin/gh";
+};
+
 subtest 'the token is kept out of the trace' => sub {
 	my $token = fake_secret('gh-token');
 	gh_that("printf '%s\\n' '$token'");

@@ -2490,8 +2490,11 @@ B<Parameters:> the repository handle.
 
 B<Returns:> a hashref with C<token> and C<said>, a phrase naming where it
 came from, or with C<why> alone where there is none: a sentence, with no
-full stop, saying that the variable is not set and C<gh> had none for the
-host, and how to give it one.
+full stop, saying that the variable is not set and why C<gh> gave none, and
+how to put that right. The two reasons are told apart, since they are put
+right differently: where no C<gh> is on the path
+(L<Service::Github/cli_path>) it says so and to install it and log in;
+where there is one that holds no token for the host, to log in.
 
 B<Errors:> None. The value is never printed.
 

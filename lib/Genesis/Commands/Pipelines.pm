@@ -732,9 +732,15 @@ sub _commit_token {
 	require Service::Github;
 	my $host  = ($top->source_control_identity || {})->{host};
 	my $where = defined $host ? " --hostname $host" : '';
+	# No gh, and a gh that is not logged in, are put right in different ways.
+	return {why => sprintf(
+		"#C{GITHUB_AUTH_TOKEN} is not set, and there is no #C{gh} on the path ".
+		"to ask for one.  Set the variable to a token of yours, or install ".
+		"#C{gh} and log in with #C{gh auth login%s}", $where)}
+		unless Service::Github->cli_path;
 	my $token = Service::Github->cli_token($host);
 	return {why => sprintf(
-		"#C{GITHUB_AUTH_TOKEN} is not set, and none could be had from #C{gh}%s.  ".
+		"#C{GITHUB_AUTH_TOKEN} is not set, and #C{gh} holds no token%s.  ".
 		"Set the variable to a token of yours, or log in with #C{gh auth login%s}",
 		defined $host ? " for #C{$host}" : '', $where)}
 		unless defined $token;

@@ -43,11 +43,17 @@ sub new {
 }
 
 # }}}
+# cli_path - the gh command line on the path, where there is one {{{
+sub cli_path {
+	my ($gh) = grep {-f $_ && -x _} map {"$_/gh"} grep {length} split /:/, $ENV{PATH} // '';
+	return $gh;
+}
+
+# }}}
 # cli_token - the token the gh command line holds for a host, where it has one {{{
 sub cli_token {
 	my ($class, $host) = @_;
-	my ($gh) = grep {-f $_ && -x _} map {"$_/gh"} grep {length} split /:/, $ENV{PATH} // '';
-	return undef unless $gh;
+	my $gh = $class->cli_path or return undef;
 
 	my ($out, $rc) = run({output => 'conceal', stderr => 0},
 		$gh, 'auth', 'token', (defined $host && length $host ? ('--hostname', $host) : ()));

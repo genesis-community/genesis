@@ -97,13 +97,37 @@ that works on a cold cache silently stops working on a warm one.
 
 =head1 CLASS METHODS
 
+=head2 cli_path
+
+  my $gh = Service::Github->cli_path;
+
+The C<gh> command line: the first plain, executable file of that name in a
+directory on the path. It is found and not run, so a caller can tell an
+operator who has no C<gh> to install it, apart from one whose C<gh> is not
+logged in (L</cli_token>).
+
+B<Parameters:> none.
+
+B<Returns:> its path, or C<undef> where the path holds none; a file that
+cannot be executed, or a directory of that name, is not one.
+
+B<Errors:> none.
+
+B<Examples:>
+
+  Service::Github->cli_path;
+  # Returns: '/opt/homebrew/bin/gh'
+
+  Service::Github->cli_path;
+  # Returns: undef, on a machine with no gh installed
+
 =head2 cli_token
 
   my $token = Service::Github->cli_token($host);
 
 The token the C<gh> command line holds for a host, for a command an operator
 runs by hand and which must act as that operator and nobody else. C<gh> is
-the first executable file of that name on the path, and is asked with
+the one L</cli_path> finds, and is asked with
 C<gh auth token --hostname E<lt>hostE<gt>>, or with no host for the one it
 takes by default. What it prints is a credential, so the call is declared
 C<conceal>: the trace records that C<gh> was asked and the size of its
@@ -134,8 +158,9 @@ B<Examples:>
   Service::Github->cli_token('github.example.com');
   # Returns: undef, where gh is not installed or holds no token for that host
 
-B<Limitations:> the two cases of "none" are not told apart, so a caller
-cannot say whether C<gh> is missing or not logged in. C<gh> also answers
+B<Limitations:> the cases of "none" are not told apart here; a caller that
+has to say whether C<gh> is missing or not logged in asks L</cli_path>
+first. C<gh> also answers
 with C<GH_TOKEN> or C<GITHUB_TOKEN> where its own environment sets one, which
 is its business and not checked here.
 
