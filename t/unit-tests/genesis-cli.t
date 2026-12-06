@@ -55,6 +55,25 @@ subtest 'every command renders its help' => sub {
 	unlike($help, qr/\[env\]/, 'and not in brackets of its own');
 };
 
+# A usage line is how to call the command, so it begins with the command's
+# own name, after the environment where it takes one.  Three did not:
+# build-kit still gave the name it was renamed from, vault-paths gave another
+# command's altogether, having been copied from it, and create-kit began with
+# a space, which stops the help picking the name out to highlight it.
+subtest 'every usage line names its own command' => sub {
+	my @wrong;
+	for my $cmd (sort(Genesis::Commands::known_commands())) {
+		my $usage = command_properties($cmd)->{usage} // next;
+		push @wrong, map {"$cmd: $_"}
+			grep {$_ !~ /\A(?:<env> |\[<env>\] )?\Q$cmd\E(?:\s|\z)/} split /\n/, $usage;
+	}
+	is_deeply(\@wrong, [], 'each begins with the command, or the environment and then the command')
+		or diag(explain(\@wrong));
+
+	unlike(command_properties('build-kit')->{description}, qr/directy/,
+		'and build-kit\'s description spells directory');
+};
+
 # An alias is one name, or a list under aliases.  pipeline-apply declared
 # its alias as a list under alias, which registered the list's address as
 # the alias, so help printed ARRAY(0x...) and pipeline-push resolved to

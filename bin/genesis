@@ -1115,7 +1115,7 @@ define_command("yamls", {
 # genesis vault-paths - Print the list of vault paths used by the environment. {{{
 define_command("vault-paths", {
 	summary => "Print the list of vault paths used by the environment, and optionally what references each one.",
-	usage => '<env> yamls [-r|--references]',
+	usage => '<env> vault-paths [-r|--references]',
 	alias => 'vp',
 	description =>
 		"List the vault paths used by the environment, including those in the kit, ".
@@ -1616,7 +1616,7 @@ define_command("kit-provider", {
 # genesis create-kit - Create the structure for a new kit {{{
 define_command("create-kit", {
 	summary => "Create a new kit with default scaffolding.",
-	usage => " create-kit [-C path] [-d|--dev] -n NAME [FEATURE ...]",
+	usage => "create-kit [-C path] [-d|--dev] -n NAME [FEATURE ...]",
 	alias => "mk",
 	function_group => Genesis::Commands::KIT,
 	scope => [['dev' => 'repo'], 'empty'],
@@ -1637,10 +1637,10 @@ define_command("create-kit", {
 # genesis build-kit - Create a distributable kit archive from dev/. {{{
 define_command("build-kit", {
 	summary => "Create a distributable kit archive from the kit repo or dev dir",
-	usage => "compile-kit [<options...>]",
+	usage => "build-kit [<options...>]",
 	aliases => [qw/bk compile-kit ck/],
 	description =>
-		"Compile the kit in the current directy (if in a kit dir) or in ./dev (if ".
+		"Compile the kit in the current directory (if in a kit dir) or in ./dev (if ".
 		"in a deployment repo dir), automatically creating the next appropriate ".
 		"version (see options for version specification if desired)\n".
 		"\n".
