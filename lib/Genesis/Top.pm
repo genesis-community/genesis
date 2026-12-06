@@ -4250,14 +4250,17 @@ sub _validate_manifest_store {
 		}
 		next if new_enough($floor, '3.1.0');
 
-		$self->_refuse_config_text(
-			"The environment #C{%s} declares no minimum Genesis version, and ".
-			"neither does the repository, so its floor is #C{0.0.0}, which ".
-			"forces the repository store whatever #C{manifest_store} says.\n".
-			"Set #C{genesis.min_version} to #C{3.1.0} or later on the ".
-			"environment, or #C{minimum_version} on the repository.",
-			$env_name
-		) unless length $env_min || length $repo_min;
+		unless (length $env_min || length $repo_min) {
+			$self->_refuse_config_text(
+				"The environment #C{%s} declares no minimum Genesis version, and ".
+				"neither does the repository, so its floor is #C{0.0.0}, which ".
+				"forces the repository store whatever #C{manifest_store} says.\n".
+				"Set #C{genesis.min_version} to #C{3.1.0} or later on the ".
+				"environment, or #C{minimum_version} on the repository.",
+				$env_name
+			);
+			next;
+		}
 
 		$self->_refuse_config_text(
 			"The environment #C{%s} has a Genesis floor below #C{3.1.0}, ".

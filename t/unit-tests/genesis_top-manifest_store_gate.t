@@ -119,7 +119,7 @@ subtest 'the schema supplies the store where nobody named one' => sub {
 };
 
 subtest 'an environment that declares no floor is refused' => sub {
-	plan tests => 3;
+	plan tests => 4;
 
 	# An environment declaring no minimum version resolves to 0.0.0, which
 	# is below 3.1.0, so the run time serves it out of the repository store
@@ -137,6 +137,15 @@ subtest 'an environment that declares no floor is refused' => sub {
 	throws_ok {load_store('exodus', minimum_version => undef)}
 		qr/declares\s+no\s+minimum\s+Genesis\s+version/i,
 		'and the refusal says it declared none';
+
+	# One load's refusals are gathered into one report.  0.0.0 is also below
+	# 3.1.0, and the remedy for a floor that is too low is to raise it, which
+	# is no use to an environment that has none to raise.
+	eval {load_store('exodus', minimum_version => undef)};
+	my @said = "$@" =~ /environment\s+floorless\s+(\w+)/g;
+	is_deeply \@said, ['declares'],
+		'and it is in the report once, not again as a floor that is too low';
+
 	lives_ok {load_store('exodus', minimum_version => '3.1.0')}
 		'while a repository floor of 3.1.0 lifts it as it lifts any other';
 

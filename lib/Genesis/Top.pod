@@ -4860,9 +4860,12 @@ is refused once at the end (T411).
 
 B<Parameters:> The problems, each a sentence.
 
-B<Returns:> Never.
+B<Returns:> During a judgement, the length of the judgement's list, and the
+caller carries on; a check that must say no more of what it has just
+refused has to move on itself. Otherwise never.
 
-B<Errors:> Always bails at C<Genesis::Exit::CONFIG>.
+B<Errors:> Bails at C<Genesis::Exit::CONFIG>, except during a judgement,
+where the judgement does once it has every check's problems.
 
 B<Examples:>
 
@@ -4879,15 +4882,26 @@ Refuses with a load check's own sentence, formatted as C<bail> formats it, and
 during L</_validate_config_to_save> adds "Nothing was written:
 F<.genesis/config> is left as it was." (T403).
 
+During a judgement by L</_validate_config> the sentence is added to the
+judgement's list instead, as L</_refuse_config> does, and the call returns.
+
 B<Parameters:> A format and its arguments.
 
-B<Returns:> Never.
+B<Returns:> During a judgement, the length of the judgement's list, and the
+caller carries on. Otherwise never.
 
-B<Errors:> Always bails at C<Genesis::Exit::CONFIG>.
+B<Errors:> Bails at C<Genesis::Exit::CONFIG>, except during a judgement,
+where the judgement does once it has every check's problems.
 
 B<Examples:>
 
     $self->_refuse_config_text("#R{manifest_store: %s} cannot be used under a pipeline.", $store);
+
+    # In a loop, where the next check would be wrong of what was just refused:
+    unless (length $floor) {
+        $self->_refuse_config_text("The environment #C{%s} declares no minimum ...", $env);
+        next;
+    }
 
 =head2 _upgrade_config_to_v2
 
@@ -6272,10 +6286,12 @@ store's value.
 An environment where neither line is written declares nothing, and that
 resolves to C<0.0.0> rather than to no opinion, so the run time serves it
 out of the repository store exactly as it serves a declared 3.0.0. It is
-therefore refused too, in its own words, because the remedy there is to
-write a floor down rather than to raise one. A newly written environment
-file omits the minimum version whenever Genesis is a development build,
-so this is a case an operator meets rather than a theoretical one.
+therefore refused too, in its own words and in those alone, because the
+remedy there is to write a floor down rather than to raise one: the
+refusal of a floor that is too low is not made of it as well. A newly
+written environment file omits the minimum version whenever Genesis is a
+development build, so this is a case an operator meets rather than a
+theoretical one.
 
 B<Returns:> 1.
 
