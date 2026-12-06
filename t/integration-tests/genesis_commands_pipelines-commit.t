@@ -38,6 +38,20 @@ sub pulls   { @{$_[0]->_gh_read->{prs} || []} }
 sub creates { grep {($_->{method} // '') eq 'POST' && ($_->{url} // '') =~ m{/pulls$}} gh_calls($_[0]) }
 sub commit  { my ($h, @args) = @_; run_genesis($h, {restore => 0, ref($args[0]) eq 'HASH' ? %{shift @args} : ()}, 'pipeline-commit', @args) }
 
+# A gh first on the path for the run, which records what it was asked and
+# answers with a token, or as one that is not logged in does.  Every row that
+# runs with no token in the shell has one, so the gh of whoever runs this is
+# never the one that answers.  Returns a reader of what it was asked.
+sub gh_cli {
+	my ($h, $token) = @_;
+	my $asked = "$h->{tmp}/gh-cli-asked";
+	helper::put_file($h->gh->{bin} . '/gh', 0755,
+		"#!/bin/sh\nprintf '%s\\n' \"\$*\" >> '$asked'\n" . (defined $token
+			? "printf '%s\\n' '$token'\n"
+			: "echo 'no oauth token found' >&2\nexit 1\n"));
+	return sub { -f $asked ? [split /\n/, slurp($asked)] : [] };
+}
+
 subtest 'one command sends a change to control for review' => sub {
 	my ($h, $gh) = edited();
 	my $was      = tip_of($h, $h->control);
@@ -139,21 +153,8 @@ subtest 'the operator\'s own token opens the pull request, and never the pipelin
 	};
 	my $by = sub { my %seen = map {(($_->{token} // '(none)') => 1)} creates($_[0]->gh); join(',', sort keys %seen) };
 
-	# A gh first on the path for the run, which records what it was asked and
-	# answers with a token, or as one that is not logged in does.  Every row
-	# has one, so the gh of whoever runs this is never the one that answers.
-	my $gh_cli = sub {
-		my ($h, $token) = @_;
-		my $asked = "$h->{tmp}/gh-cli-asked";
-		helper::put_file($h->gh->{bin} . '/gh', 0755,
-			"#!/bin/sh\nprintf '%s\\n' \"\$*\" >> '$asked'\n" . (defined $token
-				? "printf '%s\\n' '$token'\n"
-				: "echo 'no oauth token found' >&2\nexit 1\n"));
-		return sub { -f $asked ? [split /\n/, slurp($asked)] : [] };
-	};
-
 	my $h     = $named->();
-	my $asked = $gh_cli->($h, 'the-token-gh-holds');
+	my $asked = gh_cli($h, 'the-token-gh-holds');
 	my ($out, $err, $exit) = commit($h, '-m', $SUMMARY, '-y');
 	is($exit, 0, 'with GITHUB_AUTH_TOKEN, it exits 0') or diag("$out\n$err");
 	is($by->($h), $h->gh->{token}, 'and the pull request is opened by GITHUB_AUTH_TOKEN');
@@ -161,7 +162,7 @@ subtest 'the operator\'s own token opens the pull request, and never the pipelin
 	like($out.$err, qr/opened with GITHUB_AUTH_TOKEN/, 'and it says whose it used');
 
 	$h     = $named->();
-	$asked = $gh_cli->($h, 'the-token-gh-holds');
+	$asked = gh_cli($h, 'the-token-gh-holds');
 	($out, $err, $exit) = commit($h, {no_token => 1}, '-m', $SUMMARY, '-y');
 	is($exit, 0, 'with none in the shell and a gh that is logged in, it exits 0') or diag("$out\n$err");
 	is($by->($h), 'the-token-gh-holds', 'and the pull request is opened by the token gh holds');
@@ -171,7 +172,7 @@ subtest 'the operator\'s own token opens the pull request, and never the pipelin
 	unlike($out.$err, qr/the-token-gh-holds/, 'without printing it');
 
 	$h     = $named->();
-	$asked = $gh_cli->($h, undef);
+	$asked = gh_cli($h, undef);
 	my $was = tip_of($h, $h->control);
 	($out, $err, $exit) = commit($h, {no_token => 1}, '-m', $SUMMARY, '-y');
 	isnt($exit, 0, 'with neither, it refuses, though the pipeline has a token in the store');
@@ -185,11 +186,56 @@ subtest 'the operator\'s own token opens the pull request, and never the pipelin
 		'and the pipeline\'s token was not read from the store');
 
 	($h)   = edited();
-	$asked = $gh_cli->($h, undef);
+	$asked = gh_cli($h, undef);
 	($out, $err, $exit) = commit($h, {no_token => 1}, '-n', '-m', $SUMMARY);
 	is($exit, 0, 'a dry run with neither still exits 0') or diag("$out\n$err");
 	like($out.$err, qr/a real run would refuse/, 'and says a real run would refuse');
 	like($out.$err, qr/gh auth login/, 'saying how to give it a token');
+};
+
+# A token gh hands over is used as it is given, and GitHub may not take it.
+# The repository is asked about before anything is written, and what is
+# refused there is said of the token that was used, not of a variable the
+# operator never set.
+subtest 'a token GitHub will not take is refused, naming whose it was' => sub {
+	for my $case (
+		{name    => 'a token GitHub does not accept',
+		 answers => {unauthorized => 1},
+		 says    => qr/answered 401 when asked about the repository/,
+		 advice  => qr/Check that the token gh holds for \S+ is valid for that host/},
+		{name    => 'a token that cannot see the repository',
+		 answers => {missing => 1},
+		 says    => qr/does not exist, or this token cannot see it/,
+		 advice  => qr/that the token gh holds for \S+ can read the repository/},
+		{name    => 'a token that cannot push',
+		 answers => {push => 0},
+		 says    => qr/can read \S+ but cannot push to it/,
+		 advice  => qr/Give the token gh holds for \S+ write access to the repository/},
+	) {
+		my ($h) = edited();
+		gh_cli($h, 'the-token-gh-holds');
+		gh_repository($h->gh, %{$case->{answers}});
+		my $was = tip_of($h, $h->control);
+
+		my ($out, $err, $exit) = commit($h, {no_token => 1}, '-m', $SUMMARY, '-y');
+		my $said = unfolded($out, $err);
+		is($exit, 78, "$case->{name}: it refuses, at the configuration's exit code") or diag($said);
+		like($said, $case->{says}, "$case->{name}: saying what GitHub answered");
+		like($said, $case->{advice}, "$case->{name}: of the token gh gave");
+		unlike($said, qr/GITHUB_AUTH_TOKEN/, "$case->{name}: and not of a variable that was never set");
+		unlike($said, qr/the-token-gh-holds/, "$case->{name}: without printing the token");
+		is(tip_of($h, $h->control), $was, "$case->{name}: having committed nothing");
+		is(remote_sha($h, $BRANCH), undef, "$case->{name}: and pushed nothing");
+	}
+
+	my ($h) = edited();
+	gh_cli($h, 'the-token-gh-holds');
+	gh_repository($h->gh, unauthorized => 1);
+	my ($out, $err, $exit) = commit($h, '-m', $SUMMARY, '-y');
+	my $said = unfolded($out, $err);
+	is($exit, 78, 'with the shell\'s token refused, it refuses the same way') or diag($said);
+	like($said, qr/Check that GITHUB_AUTH_TOKEN is valid for that host/, 'and names the variable, which is what was used');
+	unlike($said, qr/gh holds/, 'saying nothing of gh, which was not asked');
 };
 
 subtest 'it refuses, having written nothing, where the change could not be reviewed' => sub {

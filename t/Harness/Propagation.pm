@@ -4651,7 +4651,8 @@ sub gh_hooks {
 #
 # The repository exists and takes the token's pushes unless a row says it is
 # missing, which answers 404 with GitHub's headers, or that push is refused,
-# which answers it with permissions.push false (T366).
+# which answers it with permissions.push false (T366), or that the token is
+# unauthorized, which answers 401 as GitHub does a token it does not accept.
 sub gh_repository {
 	my ($gh, %opts) = @_;
 	my $self = $gh->{harness};

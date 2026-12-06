@@ -177,4 +177,28 @@ subtest 'with no token anywhere, each skip says why' => sub {
 	unlike($said, qr/\Q$STORED\E/, 'and no value is printed on any of the three');
 };
 
+# The repository is asked about before anything is cut, with whichever token
+# the apply is acting with.  What is refused there is said of that token: a
+# refusal that names GITHUB_AUTH_TOKEN, where the store's token was the one
+# used, sends the operator to a variable they never set.
+subtest 'a token the repository refuses is named for what it is' => sub {
+	my $h = harness(held_at => 'concourse/main/gh');
+	gh_repository($h->{gh}, push => 0);
+	my ($exit, $said) = apply($h, {}, '-y');
+	$said = unfolded($said);
+	is($exit, 78, 'with the store\'s token refused, the apply is refused') or diag($said);
+	like($said, qr{Give the token at /concourse/main/gh:pipeline_admin write access to the repository},
+		'and the remedy is said of the token the store holds, by where it is');
+	unlike($said, qr/Give GITHUB_AUTH_TOKEN/, 'not of the shell\'s, which was not used');
+	unlike($said, qr/\Q$STORED\E/, 'and its value is not printed');
+
+	$h = harness();
+	gh_repository($h->{gh}, push => 0);
+	($exit, $said) = apply($h, {no_token => 0}, '-y');
+	$said = unfolded($said);
+	is($exit, 78, 'with the shell\'s token refused, where the store gave none, it is refused') or diag($said);
+	like($said, qr/Give GITHUB_AUTH_TOKEN write access to the repository/,
+		'and the remedy is said of the variable, which is what was used');
+};
+
 done_testing;

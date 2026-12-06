@@ -192,7 +192,7 @@ an operator can apply later.
 
 A run that carries a token, and is not a dry run, asks the host about the
 repository first, before the branch stage cuts anything, through
-L<Genesis::CI::Preflight/host_repository_problems($top, $github)> (D118,
+L<Genesis::CI::Preflight/host_repository_problems($top, $github, %opts)> (D118,
 noted 2026-10-15): a repository that does not exist, or that the token cannot
 see or cannot push to, is refused at C<CONFIG> with nothing written, rather
 than met as a C<404> or a refused push partway through. A dry run, and a run
@@ -699,7 +699,10 @@ L</_commit_token> finds the token, which is the operator's own:
 C<GITHUB_AUTH_TOKEN>, else the one C<gh> holds (D215).  Outside a dry run it
 refuses with none, saying how to give it one, asks the host about the
 repository
-(L<Genesis::CI::Preflight/host_repository_problems>), and refuses where
+(L<Genesis::CI::Preflight/host_repository_problems($top, $github, %opts)>,
+which is told what the token is called, so that a token C<gh> gave and
+GitHub will not take is not spoken of as C<GITHUB_AUTH_TOKEN>), and refuses
+where
 L</_commit_open_request> finds a pull request of this clone's still open
 (D216).
 
@@ -2636,6 +2639,32 @@ B<Examples:>
   _take_named_github_token($top);
   $top->github_client;   # built with the token the store holds
 
+=head2 _token_called
+
+  my $phrase = _token_called($named);
+
+What to call the token a command is acting on GitHub with, for a refusal
+that has to speak of it: the token at its path in the store, where
+L<Genesis::Top/pipeline_github_token> gave one, and C<GITHUB_AUTH_TOKEN>
+otherwise. C<pipeline-apply> and a C<propagate> run by hand hand it to
+L<Genesis::CI::Preflight/host_repository_problems($top, $github, %opts)>, so
+that a stored token the repository refuses is not spoken of as the shell's.
+
+B<Parameters:> what L<Genesis::Top/pipeline_github_token> answered, or
+nothing.
+
+B<Returns:> the phrase, with colour markup.
+
+B<Errors:> None.
+
+B<Examples:>
+
+  _token_called({token => '...', at => '/concourse/main/gh:pipeline_admin'});
+  # Returns: 'the token at #C{/concourse/main/gh:pipeline_admin}'
+
+  _token_called({why => ' and the store is unreachable'});
+  # Returns: '#C{GITHUB_AUTH_TOKEN}'
+
 =head2 _say_github_token
 
   _say_github_token($named, $shell_token);
@@ -2983,7 +3012,7 @@ whether any environment carries pipeline metadata; every pull request prefix
 collision; the initial state of every deployment branch, against the
 snapshot; with a token and a pull request environment, the repository as its
 host answers for it
-(L<Genesis::CI::Preflight/host_repository_problems($top, $github)>, D118
+(L<Genesis::CI::Preflight/host_repository_problems($top, $github, %opts)>, D118
 noted 2026-10-15); and the GitHub client and review states the pull request
 environments need. A snapshot that failed ends the asking, since every later
 question reads R; so does a control that does not stand where R has it, since

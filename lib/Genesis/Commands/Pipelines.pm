@@ -116,7 +116,8 @@ sub apply {
 
 	# The host is asked about the repository before anything is cut (D118).
 	Genesis::CI::Preflight::refuse_once(
-		problems => [Genesis::CI::Preflight::host_repository_problems($top, $top->github_client)],
+		problems => [Genesis::CI::Preflight::host_repository_problems($top, $top->github_client,
+			token => _token_called($named))],
 		action   => 'apply',
 		outcome  => 'No branch was created and no pipeline was set.',
 	) if $ENV{GITHUB_AUTH_TOKEN} && !$dry_run;
@@ -591,7 +592,8 @@ sub pipeline_commit {
 		$owner_repo = $top->source_control_repository;
 		$github     = $top->github_client;
 		Genesis::CI::Preflight::refuse_once(
-			problems => [Genesis::CI::Preflight::host_repository_problems($top, $github)],
+			problems => [Genesis::CI::Preflight::host_repository_problems($top, $github,
+				token => $by->{said})],
 			action   => 'send this for review',
 			outcome  => 'Nothing was written.');
 
@@ -1745,8 +1747,8 @@ sub _propagate_check_first {
 
 			# By hand, the token the configuration names stands in for the
 			# shell's wherever a pull request is read or written (D178).
-			_take_named_github_token($top)
-				if grep {$topology->{nodes}{$_}{require_pr}} @{$topology->{order}};
+			my $named = (grep {$topology->{nodes}{$_}{require_pr}} @{$topology->{order}})
+				? _take_named_github_token($top) : {};
 
 			# The reviews are read by pull request branch, so a branch that
 			# collides would be asked about under a name that is not its own.
@@ -1756,7 +1758,8 @@ sub _propagate_check_first {
 					checks  => ['the pull request reviews']};
 			} elsif ($ENV{GITHUB_AUTH_TOKEN}
 					and grep {$topology->{nodes}{$_}{require_pr}} @{$topology->{order}}
-					and my @host = Genesis::CI::Preflight::host_repository_problems($top, $top->github_client)) {
+					and my @host = Genesis::CI::Preflight::host_repository_problems($top, $top->github_client,
+						token => _token_called($named))) {
 				# The reviews are read from the repository the host just refused.
 				push @problems, @host;
 				$not_checked = {
@@ -2013,6 +2016,15 @@ sub _take_named_github_token {
 	$ENV{GITHUB_AUTH_TOKEN} = $named->{token} if defined $named->{token};
 	_say_github_token($named, $shell_token);
 	return $named;
+}
+
+# }}}
+# _token_called - what to call the token a command is acting on GitHub with {{{
+sub _token_called {
+	my ($named) = @_;
+	return defined(($named || {})->{at})
+		? sprintf('the token at #C{%s}', $named->{at})
+		: '#C{GITHUB_AUTH_TOKEN}';
 }
 
 # }}}

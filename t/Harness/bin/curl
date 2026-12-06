@@ -11,6 +11,7 @@ my %REASON = (
 	200 => 'OK',
 	201 => 'Created',
 	204 => 'No Content',
+	401 => 'Unauthorized',
 	403 => 'Forbidden',
 	404 => 'Not Found',
 	422 => 'Unprocessable Entity',
@@ -369,7 +370,11 @@ if ($kind eq 'other') {
 	# The repository itself, which exists and takes our pushes unless a row
 	# says otherwise through gh_repository (T366).
 	my $repo = $state->{repository} || {};
-	if ($repo->{missing}) {
+	if ($repo->{unauthorized}) {
+		# What GitHub answers a token it does not accept: expired, or revoked.
+		$status = 401;
+		$answer = {message => 'Bad credentials'};
+	} elsif ($repo->{missing}) {
 		$status = 404;
 		$answer = {message => 'Not Found'};
 	} else {

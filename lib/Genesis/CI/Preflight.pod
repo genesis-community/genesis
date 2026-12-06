@@ -292,10 +292,12 @@ B<Examples:>
     # returns ({client => undef, ...}, problem(UNAVAILABLE, "Could not read the review state ..."))
     # where the API would not answer
 
-=head2 host_repository_problems($top, $github)
+=head2 host_repository_problems($top, $github, %opts)
 
     my @problems = Genesis::CI::Preflight::host_repository_problems($top,
         $top->github_client);
+    my @problems = Genesis::CI::Preflight::host_repository_problems($top,
+        $github, token => 'the token at #C{/concourse/main/gh:pipeline_admin}');
 
 The repository as its host answers for it, asked before anything is written
 by the runs that already call the host (D118, noted 2026-10-15): a
@@ -318,6 +320,15 @@ about.
 =item C<$github>
 
 The client, from L<Genesis::Top/github_client>.
+
+=item C<token>
+
+What to call the token the client is acting with, as a phrase that reads
+after "that", "check that" and "give": C<the token at ...> for one read from
+the pipeline's store, C<the token gh holds for ...> for one C<gh> gave. The
+remedy in each problem is said of it, so an operator is not sent to a
+variable they never set. Defaults to C<#C{GITHUB_AUTH_TOKEN}>, which is right
+where the shell's own token is the one in use.
 
 =back
 
@@ -355,6 +366,11 @@ B<Examples:>
 
     my @problems = host_repository_problems($top, $top->github_client);
     # () for a repository the token can push to
+
+    my @problems = host_repository_problems($top, $github,
+        token => 'the token #C{gh} holds for #C{github.com}');
+    # where the token can read and not push, one problem at CONFIG ending
+    # "Give the token gh holds for github.com write access to the repository."
 
 =head2 prefix_problems($top, %opts)
 

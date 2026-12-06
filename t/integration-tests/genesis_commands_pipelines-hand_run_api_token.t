@@ -141,4 +141,20 @@ subtest 'pipeline-status with no token anywhere still reports, and says why' => 
 	is(scalar(gh_calls($gh)), 0, 'no call was made to the API');
 };
 
+# A propagate asks the host about the repository with the token it took, and
+# what the host refuses is said of that token.
+subtest 'propagate names the store\'s token where the repository refuses it' => sub {
+	my $h = due_to_prod('concourse/main/gh');
+	gh_repository($h->{gh}, missing => 1);
+	my ($out, $err, $exit) = run_genesis($h, {no_token => 1}, 'propagate', '--dry-run');
+	my $said = unfolded($out, $err);
+
+	isnt($exit, 0, 'the run is refused') or diag($said);
+	like($said, qr/does not exist, or this token cannot see it/, 'saying the repository is not there for the token');
+	like($said, qr{that the token at /concourse/main/gh:pipeline_admin can read the repository},
+		'which is the token the store holds, named by where it is');
+	unlike($said, qr/that GITHUB_AUTH_TOKEN can read/, 'and not the shell\'s, which was not set');
+	unlike($said, qr/\Q$STORED\E/, 'and its value is not printed');
+};
+
 done_testing;
