@@ -7,6 +7,7 @@ use lib 't';
 use helper;
 
 use Test::More;
+use Cwd ();
 
 use_ok 'Genesis';
 
@@ -75,6 +76,66 @@ subtest 'build metadata' => sub {
 		'build metadata does not change ordering';
 	ok  by_semver('1.0.0+x', '1.0.0-rc.1') > 0,
 		'release with build metadata still outranks an RC';
+};
+
+# A candidate's number can be large.  Dates were used as candidate numbers
+# (rc20261205) so that builds made by different people kept a sequence, and
+# pack can mint one from the commit's time, to the second (fourteen digits).
+# Whatever its number, a candidate comes before the release it is a
+# candidate for.  The test helper keeps a copy of the ordering, and the two
+# must agree.
+subtest 'a candidate ranks below its release, whatever its number' => sub {
+	for my $package (qw(Genesis helper)) {
+		my $by_semver  = $package->can('by_semver')  or return fail("$package has no by_semver");
+		my $new_enough = $package->can('new_enough') or return fail("$package has no new_enough");
+
+		for my $candidate (qw(3.2.0-rc20261205 3.2.0-rc20261205230359 3.2.0-rc.100000 3.2.0-rc99991231235959)) {
+			cmp_ok $by_semver->($candidate, '3.2.0'), '<', 0,
+				"$package: $candidate comes before 3.2.0";
+			ok !$new_enough->($candidate, '3.2.0'),
+				"$package: $candidate is not new enough to satisfy 3.2.0+";
+			ok $new_enough->('3.2.0', $candidate),
+				"$package: 3.2.0 is new enough to satisfy $candidate+";
+			cmp_ok $by_semver->($candidate, '3.2.0-rc.24'), '>', 0,
+				"$package: $candidate comes after 3.2.0-rc.24, the last counted candidate";
+			cmp_ok $by_semver->($candidate, '3.1.9'), '>', 0,
+				"$package: $candidate comes after the release before";
+		}
+
+		cmp_ok $by_semver->('3.2.0-rc20261205230359', '3.2.0-rc20261205230400'), '<', 0,
+			"$package: two candidates a second apart are in order";
+		cmp_ok $by_semver->('3.2.0-rc20261205', '3.2.0-rc20261205230359'), '<', 0,
+			"$package: a date comes before a time to the second, so no dated build outranks a minted one";
+		cmp_ok $by_semver->('3.2.0-rc20261205230359', '3.2.1-rc.1'), '<', 0,
+			"$package: the patch still decides before the candidate number does";
+		is_deeply [sort $by_semver qw(3.2.0 3.2.0-rc20261205230359 3.2.0-rc.24 3.2.0-rc20261205 3.1.0)],
+			[qw(3.1.0 3.2.0-rc.24 3.2.0-rc20261205 3.2.0-rc20261205230359 3.2.0)],
+			"$package: they sort with the release last";
+	}
+};
+
+# semver gives a candidate's number less an offset, which only the module
+# that owns the offset can undo.  build-kit numbers a kit's next candidate
+# from it, and once undid a fixed 100000 by hand.
+subtest 'the next candidate number is asked for, not worked out by hand' => sub {
+	my $next = Genesis->can('next_rc') or return fail('Genesis has no next_rc');
+	is $next->((semver('1.2.4'))[3]),      1,  'after a release comes candidate 1';
+	is $next->((semver('1.2.4-rc1'))[3]),  2,  'after candidate 1 comes 2';
+	is $next->((semver('1.2.4-rc.24'))[3]), 25, 'after candidate 24 comes 25';
+	is $next->((semver('1.2.4-rc.0'))[3]), 1,  'after candidate 0 comes 1';
+	is $next->((semver('3.2.0-rc20261205230359'))[3]), 20261205230360,
+		'and a minted one is followed exactly, large as it is';
+
+	my @by_hand;
+	require File::Find;
+	File::Find::find({no_chdir => 1, wanted => sub {
+		return unless -f && (/\.pm\z/ || m{/bin/genesis\z});
+		return if m{/lib/Genesis\.pm\z};
+		my $source = slurp($_);
+		push @by_hand, $_ =~ s{^.*?/(lib|bin)/}{$1/}r
+			if $source =~ /-\s*100000\b|\bRC_OFFSET\b/;
+	}}, Cwd::abs_path('lib'), Cwd::abs_path('bin'));
+	is_deeply [sort @by_hand], [], 'no other module handles the offset itself';
 };
 
 subtest 'by_semver sorting' => sub {

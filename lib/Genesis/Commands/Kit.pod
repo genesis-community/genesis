@@ -114,7 +114,9 @@ Bump the minor version component.  Cannot be combined with C<--major>.
 =item C<final>
 
 Build a final (non-RC) release.  When omitted, the build version receives an
-C<-rcNNNNN> pre-release suffix.
+C<-rcN> pre-release suffix, where C<N> is C<1> after a release and one more
+than the latest candidate's number otherwise (C<Genesis::next_rc>).  The
+number is not padded.
 
 =item C<target>
 
@@ -184,7 +186,7 @@ B<Examples:>
   # Auto-detect name and bump patch version (from kit source dir)
   cd my-app-genesis-kit
   genesis build-kit
-  # prints: Compiled my-app v0.1.1-rc00001 to ./my-app-0.1.1-rc00001.tar.gz
+  # prints: Compiled my-app v0.1.1-rc1 to ./my-app-0.1.1-rc1.tar.gz
 
   # Build a final minor-bumped release to a specific deployment repo
   genesis build-kit --minor --final --target /path/to/my-deployments

@@ -1266,8 +1266,25 @@ C<1.2>, C<1.2.3>, and C<1.2.3-rc2> / C<1.2.3-rc.2> / C<1.2.3-rc-2>.
 In scalar context returns an array reference C<[$major, $minor, $patch, $rc]>.
 In list context returns the four components directly.
 
-Missing components default to C<0>. Release-candidate numbers are stored as
-C<$rc_number - 100000>, making them sort below their corresponding release.
+Missing components default to C<0>. A release candidate's number is given
+less an offset, C<Genesis::RC_OFFSET>, which is C<1e15>, so the fourth part
+is negative for any candidate and C<0> for a release, and a candidate sorts
+below the release it is a candidate for.
+
+The offset is that large because a candidate's number can be: a date
+(C<3.2.0-rc20261205>) and the time of the commit a build was made from,
+which C<pack --rc> mints to the second (C<3.2.0-rc20261205230359>, fourteen
+digits). It was C<100000> until 3.2.0, and under that a number of 100000 or
+more ranked its candidate I<above> the release. C<1e15> is above any
+fourteen-digit number and ninety times below C<2**53>, so the subtraction
+is exact, in a Perl whose integers are 32 bits as well.
+
+Do not undo the offset by hand to recover the number; ask L</next_rc>.
+
+B<Limitations:> every Genesis released before 3.2.0, and every 3.2.0
+candidate built before this change, still subtracts C<100000>. Such a copy
+ranks its own date-numbered label above 3.2.0. The one place that shows is
+C<genesis update>, which will not offer 3.2.0 to it.
 
 Returns nothing (empty list or undef) if C<$v> does not match the expected
 format.
@@ -1360,6 +1377,42 @@ B<Examples:>
     new_enough('2.8.1', '2.0.0');  # Returns: 1
     new_enough('1.9.0', '2.0.0');  # Returns: ''
     new_enough('bad',   '2.0.0');  # Returns: 0
+
+    # A candidate is never new enough for its release, whatever its number
+    new_enough('3.2.0-rc20261205230359', '3.2.0');  # Returns: ''
+
+=head2 next_rc
+
+    my $number = Genesis::next_rc((semver($version))[3]);
+
+Returns the release candidate number that follows a version, given the
+fourth part L</semver> returned for it: C<1> after a release, and one more
+than its own number after a candidate. C<build-kit> uses it to number a
+kit's next candidate.
+
+It exists because that fourth part is the number less an offset (see
+L</semver>), and only this module knows the offset.
+C<t/unit-tests/genesis-semver.t> fails where another module handles it.
+
+B<Parameters:>
+
+=over 4
+
+=item C<$rc>
+
+The fourth part from C<semver>: C<0> for a release, negative for a
+candidate.
+
+=back
+
+B<Returns:> A whole number, C<1> or more.
+
+B<Errors:> None.
+
+B<Examples:>
+
+    Genesis::next_rc((semver('1.2.4'))[3]);        # Returns: 1
+    Genesis::next_rc((semver('1.2.4-rc.24'))[3]);  # Returns: 25
 
 =head2 strfuzzytime
 

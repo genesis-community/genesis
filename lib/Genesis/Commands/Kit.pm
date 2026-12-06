@@ -119,7 +119,7 @@ sub build_kit {
 			$semver[$_] = 0 for ($bump+1 .. 3);
 		}
 		$options{version} = join('.',@semver[0 .. 2]);
-		$options{version} .= "-rc" . (++$semver[3] % -100000 + 100000) unless $options{final};
+		$options{version} .= "-rc" . Genesis::next_rc($semver[3]) unless $options{final};
 
 		prompt_for_boolean(sprintf(
 			"Selected next version of #C{%s} to be #M{v%s}.  Proceed [y|n]?",

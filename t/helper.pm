@@ -363,8 +363,10 @@ sub get_file($) {
 sub semver {
 	my ($v) = @_;
 	if ($v && $v =~ m/^v?(\d+)(?:\.(\d+)(?:\.(\d+)(?:[\.-]rc[\.-]?(\d+))?)?)?$/i) {
-		return wantarray ? ($1, $2 || 0, $3 || 0, (defined $4 ? $4 - 100000 : 0))
-										 : [$1, $2 || 0, $3 || 0, (defined $4 ? $4 - 100000 : 0)];
+		# The offset Genesis::semver uses, so the two order alike.
+		my $rc = defined $4 ? $4 - 1e15 : 0;
+		return wantarray ? ($1, $2 || 0, $3 || 0, $rc)
+										 : [$1, $2 || 0, $3 || 0, $rc];
 	}
 	return;
 }

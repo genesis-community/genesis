@@ -604,11 +604,18 @@ sub tmpfile {
 	return $filename;
 }
 
+# Above any candidate number, a time to the second included (14 digits),
+# and far enough below 2**53 that the subtraction is exact in a double.
+use constant RC_OFFSET => 1e15;
+
 sub semver {
 	my ($v) = @_;
 	if ($v && $v =~ m/^v?(\d+)(?:\.(\d+)(?:\.(\d+)(?:[\.-]rc[\.-]?(\d+))?)?)?(?:\+[0-9A-Za-z.-]+)?$/i) {
-		return wantarray ? ($1, $2 || 0, $3 || 0, (defined $4 ? $4 - 100000 : 0))
-		                 : [$1, $2 || 0, $3 || 0, (defined $4 ? $4 - 100000 : 0)];
+		# A candidate's number less an offset no number reaches, so it is
+		# below its release's 0; see the POD for the offset.
+		my $rc = defined $4 ? $4 - RC_OFFSET : 0;
+		return wantarray ? ($1, $2 || 0, $3 || 0, $rc)
+		                 : [$1, $2 || 0, $3 || 0, $rc];
 	}
 	return;
 }
@@ -634,6 +641,14 @@ sub new_enough {
 	return 0 unless semver($v) && semver($min);
 	return by_semver($v, $min) >= 0;
 }
+
+# next_rc - the candidate number after the one semver() gave {{{
+sub next_rc {
+	my ($rc) = @_;
+	return ($rc ? $rc + RC_OFFSET : 0) + 1;
+}
+
+# }}}
 
 sub strfuzzytime {
 	my ($datestring,$output_format, $input_format) = @_;
