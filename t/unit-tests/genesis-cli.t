@@ -250,7 +250,9 @@ subtest 'the flag-carrying pipeline surface' => sub {
 			for @{$surface{$cmd}{absent}};
 		# pipeline-graph declares no branch class, so its entry names none.
 		is(command_properties($cmd)->{branch_class}, $surface{$cmd}{class},
-			"$cmd carries the $surface{$cmd}{class} marker")
+			defined $surface{$cmd}{class}
+				? "$cmd carries the $surface{$cmd}{class} marker"
+				: "$cmd carries no marker")
 			if exists $surface{$cmd}{class};
 		# Read for every command in the sweep rather than where it is
 		# declared, because the fact worth pinning is which one command
