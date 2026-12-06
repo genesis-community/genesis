@@ -60,4 +60,28 @@ subtest '--output writes the drawing to the file it names' => sub {
 	assert_w_restored($w, 'and the file is all the run leaves behind');
 };
 
+# `genesis pipeline graph` is this command under the pipeline's own name.
+# The help rows for the form are in genesis_commands-help_flags.t; this one
+# is a command doing its work, so that the form is seen to run what the
+# hyphenated name runs and not only to describe it.
+subtest 'given as a subcommand, it is the same command' => sub {
+	my $h = make_harness(envs => ['lab', 'qa', 'prod'], chained => 1,
+		vault => 0);
+	my ($named, undef, $named_exit) = run_genesis($h, 'pipeline-graph');
+	my ($out, $err, $exit) = run_genesis($h, 'pipeline', 'graph');
+
+	is($exit, 0, 'genesis pipeline graph succeeds')
+		or diag($err);
+	is($named_exit, 0, 'as genesis pipeline-graph does');
+	like($out, qr{^\s*lab --> qa$}m, 'it draws the chain');
+	is($out, $named, 'and its output is the hyphenated command\'s, to the letter');
+
+	($out, $err, $exit) = run_genesis($h, {restore => 0},
+		'pipeline', 'graph', '--output', 'graph.md');
+	is($exit, 0, 'its options follow it, as they follow the hyphenated name')
+		or diag($err);
+	like($err, qr{Wrote graph\.md}, 'and are the command\'s own');
+	unlink $h->a . '/graph.md';
+};
+
 done_testing;

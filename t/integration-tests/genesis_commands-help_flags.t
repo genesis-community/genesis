@@ -110,4 +110,79 @@ subtest 'with no command' => sub {
 	like($text, $GLOBAL, 'and shows the same');
 };
 
+# `genesis pipeline <subcommand>`: the pipeline's commands under one name.
+# The list of all commands has one line for them, the collection's own help
+# lists them under their headings, and each still answers to the name it
+# always had.  Run as a command line, since the subcommand is put in the
+# command's own name before anything else reads the arguments.
+subtest 'the pipeline subcommands' => sub {
+	# Help is headed by the name the command was called by, which for the
+	# hyphenated alias is the alias.
+	my $APPLY = qr/pipeline-(?:apply|push) - Apply the pipeline on the configured provider\./;
+	my $entry = sub {my ($name) = @_; qr/^[A-Z ]*\Q$name\E\s{2,}\S/m};
+
+	my ($text, $exit) = said('help');
+	is($exit, 0, 'genesis help exits 0');
+	like($text, qr/^[A-Z ]*pipeline\s{2,}Apply, inspect and operate the repository's pipeline\./m,
+		'and has one line for the pipeline');
+	unlike($text, qr/^[A-Z ]*pipeline-[a-z]+\s{2,}/m, 'and none for the commands named for it');
+	like($text, $entry->($_), "$_ keeps its own line")
+		for qw/embed propagate pending-changes/;
+
+	($text, $exit) = said('help', '--all');
+	like($text, $entry->("pipeline-$_"), "--all shows pipeline-$_")
+		for qw/apply commit describe diff graph hold jobs pause release resume status/;
+
+	($text, $exit) = said('pipeline', '-h');
+	is($exit, 0, 'genesis pipeline -h exits 0');
+	my @headed = $text =~ /^(Setup|Job control|Workflow)\s*$/mg;
+	is_deeply(\@headed, ['Setup', 'Job control', 'Workflow'], 'its three headings, in order');
+
+	my %under = $text =~ /^(Setup|Job control|Workflow)\s*\n((?:.+\n)+)/mg;
+	my %listed = (
+		'Setup'       => [qw/embed apply diff describe graph/],
+		'Job control' => [qw/jobs pause resume/],
+		'Workflow'    => [qw/commit propagate status pending-changes hold release/],
+	);
+	for my $heading (sort keys %listed) {
+		my @words = ($under{$heading} // '') =~ /^[A-Z ]* ([a-z-]+)\s{2,}\S/mg;
+		is_deeply(\@words, $listed{$heading}, "$heading lists its subcommands, in order");
+	}
+	like($text, qr/^[A-Z ]*apply\s{2,}Apply the pipeline on the configured provider\. \(alias: push\) \[control\]$/m,
+		'a subcommand is listed by its word, with its alias word and its marker');
+	like($text, qr/^[A-Z ]*pending-changes\s{2,}[^\n]*\[env branch\]$/m,
+		'whichever marker its command carries');
+	unlike($text, qr/^[A-Z ]*pipeline-[a-z]+\s{2,}/m, 'and not by the name it is hidden under');
+	my $flat = $text =~ s/\s+/ /gr; # wherever the lines happened to break
+	like($flat, qr/Run \S*genesis pipeline <subcommand> -h for a subcommand's options\./,
+		'it says how to see one subcommand\'s options');
+	like($flat, qr/Each also runs on its own: as \S*genesis pipeline-<subcommand>, or, for embed, propagate and pending-changes, under that name\./,
+		'and that each also runs on its own');
+
+	for my $form (['pipeline', 'apply', '-h'], ['pipeline', 'push', '-h'],
+	              ['help', 'pipeline', 'apply'], ['pipeline-apply', '-h'], ['pipeline-push', '-h']) {
+		($text, $exit) = said(@$form);
+		is($exit, 0, "genesis @$form exits 0");
+		like($text, $APPLY, "and shows pipeline-apply's help");
+	}
+
+	($text, $exit) = said('qa', 'pipeline', 'hold', '-h');
+	is($exit, 0, 'an environment goes before the collection, as before any command');
+	like($text, qr/pipeline-hold - Hold propagation to an environment/, 'and the subcommand\'s help is shown');
+
+	($text, $exit) = said('pipeline');
+	is($exit, 0, 'alone, the collection exits 0');
+	like($text, qr/^Workflow\s*$/m, 'and lists its subcommands');
+
+	($text, $exit) = said('pipeline', 'frobnicate');
+	is($exit, 2, 'a word that is no subcommand exits 2');
+	like($text, qr/frobnicate is not a subcommand of pipeline, whose subcommands are embed, apply,.*hold and\s+release\./s,
+		'naming the ones there are');
+
+	($text, $exit) = said('pipeline', '-n', 'apply');
+	is($exit, 2, 'a subcommand that is not straight after the collection exits 2');
+	like($text, qr/The subcommand goes directly after pipeline, with its options after it:\s+\S*genesis pipeline apply -n/,
+		'showing where it goes');
+};
+
 done_testing;

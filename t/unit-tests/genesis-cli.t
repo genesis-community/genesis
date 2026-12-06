@@ -210,6 +210,16 @@ subtest 'the flag-carrying pipeline surface' => sub {
 			class   => Genesis::Commands::PRE_DEPLOY,
 			options => [qw/as-deployed/],
 		},
+		# The collection runs nothing itself, so it declares no option and no
+		# class of its own: both belong to the command a subcommand names.
+		# It answers anywhere, since its help is how its subcommands are found.
+		'pipeline' => {
+			class   => undef,
+			options => [],
+			exactly => 0,
+			scope   => 'any',
+			group   => Genesis::Commands::PIPELINE,
+		},
 	);
 
 	for my $cmd (sort keys %surface) {
@@ -276,6 +286,64 @@ subtest 'the flag-carrying pipeline surface' => sub {
 	ok(!has_command('pipeline-prepare')
 		|| command_properties('pipeline-prepare')->{retired},
 		'the retired seeding command is absent from the flag-carrying set');
+};
+
+# `genesis pipeline <subcommand>` is the pipeline family under one name.  The
+# mechanism is proved against a family of its own in genesis_commands-core.t;
+# these rows are the family as it is declared: which words there are, what
+# each runs, and that each command still answers to the name it always had.
+subtest 'the pipeline collection' => sub {
+	my %runs = (
+		embed             => 'embed',
+		apply             => 'pipeline-apply',
+		push              => 'pipeline-apply',
+		diff              => 'pipeline-diff',
+		describe          => 'pipeline-describe',
+		graph             => 'pipeline-graph',
+		jobs              => 'pipeline-jobs',
+		pause             => 'pipeline-pause',
+		resume            => 'pipeline-resume',
+		commit            => 'pipeline-commit',
+		propagate         => 'propagate',
+		status            => 'pipeline-status',
+		'pending-changes' => 'pending-changes',
+		hold              => 'pipeline-hold',
+		release           => 'pipeline-release',
+	);
+	lives_ok {Genesis::Commands::check_collections()}
+		'every collection lists registered commands, and every command named for one';
+	is_deeply(Genesis::Commands::subcommand_words('pipeline'), \%runs,
+		'the fifteen words, and the command each runs');
+
+	for my $word (sort keys %runs) {
+		is_deeply([Genesis::Commands::canonical_command_line('qa', 'pipeline', $word, '--opt', 'arg')],
+			['qa', $runs{$word}, '--opt', 'arg'],
+			"genesis <env> pipeline $word is genesis <env> $runs{$word}, the rest untouched");
+		ok(has_command($runs{$word}) && !command_properties($runs{$word})->{retired},
+			"and $runs{$word} still runs under its own name");
+	}
+
+	# Several of the words are also commands or aliases elsewhere, two of
+	# them retired, so the collection reads its own list and never the
+	# registry of all commands.
+	ok(Genesis::Commands::is_equivalent_command('apply', 'do'), 'bare apply is still do');
+	for my $retired (qw/graph describe push/) {
+		ok(command_properties($Genesis::Commands::GENESIS_COMMANDS{$retired})->{retired},
+			"bare $retired is still the retired command");
+	}
+
+	my @members = sort grep {Genesis::Commands::collection_of($_)} Genesis::Commands::commands();
+	is_deeply(\@members, [sort map {"pipeline-$_"}
+			qw/apply commit describe diff graph hold jobs pause release resume status/],
+		'the eleven commands named for it are its members, listed by it alone');
+	my @declared = @{command_properties('pipeline')->{subcommands}};
+	is_deeply([@declared[grep {$_ % 2 == 0} 0 .. $#declared]],
+		['Setup', 'Job control', 'Workflow'], 'under three headings, in this order');
+
+	is_deeply([Genesis::Commands::canonical_command_line(qw(help pipeline status))],
+		[qw(help pipeline-status)], 'help for a subcommand is help for its command');
+	is_deeply([Genesis::Commands::canonical_command_line(qw(-C pipeline apply))],
+		[qw(-C pipeline apply)], 'a directory named pipeline is a directory');
 };
 
 # The deployed-commit flag on the bosh command is the one flag whose place on

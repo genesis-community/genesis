@@ -2173,6 +2173,46 @@ define_command("ci-pipeline-run-errand", {
 # }}}
 
 ### Pipeline command suite (Phase B) {{{
+# genesis pipeline - the pipeline's commands, as subcommands {{{
+define_command("pipeline", {
+	summary => "Apply, inspect and operate the repository's pipeline.",
+	usage   => "pipeline <subcommand> [<options and args...>]",
+	description =>
+		"The pipeline's commands, gathered under one name.  Give the ".
+		"subcommand directly after #G{pipeline}, and its own options and ".
+		"arguments after that.  An environment, where a subcommand takes ".
+		"one, goes where it always does, before the command:\n".
+		"\n".
+		"  #g{genesis} #G{pipeline apply} #y{--dry-run}\n".
+		"  #g{genesis} #M{<env>} #G{pipeline hold} #B{<reason>}",
+	function_group     => Genesis::Commands::PIPELINE,
+	scope              => 'any',
+	no_vault           => 1,
+	skip_check_prereqs => 1,
+	subcommands        => [
+		"Setup" => [
+			embed        => 'embed',
+			'apply|push' => 'pipeline-apply',
+			diff         => 'pipeline-diff',
+			describe     => 'pipeline-describe',
+			graph        => 'pipeline-graph',
+		],
+		"Job control" => [
+			jobs   => 'pipeline-jobs',
+			pause  => 'pipeline-pause',
+			resume => 'pipeline-resume',
+		],
+		"Workflow" => [
+			commit            => 'pipeline-commit',
+			propagate         => 'propagate',
+			status            => 'pipeline-status',
+			'pending-changes' => 'pending-changes',
+			hold              => 'pipeline-hold',
+			release           => 'pipeline-release',
+		],
+	],
+});
+# }}}
 # genesis pipeline-apply - give the pipeline its shape on every provider {{{
 define_command("pipeline-apply", {
 	summary => "Apply the pipeline on the configured provider.",
@@ -2976,5 +3016,10 @@ END {
 	$? = $rc; # Have to set the exit code again before leaving...
 }
 
-main(@ARGV) unless caller; # Don't run main if we're being required
+# Don't run main if we're being required.  @ARGV itself is rewritten, since an
+# embedded copy that is handed it may predate the subcommand form.
+unless (caller) {
+	@ARGV = Genesis::Commands::canonical_command_line(@ARGV);
+	main(@ARGV);
+}
 # vim: fdm=marker:foldlevel=1:noet

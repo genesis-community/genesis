@@ -30,6 +30,8 @@ A **deployed-state** command reports on or acts on what was deployed, so it runs
 
 The class is declared once, at the command's registration, and the same declaration drives both the refusal and the help marker, so the listing and the refusal cannot disagree about what a command expects.
 
+A command given as a subcommand of `genesis pipeline` is the same command, so it has the same class: `genesis pipeline apply` stands where `genesis pipeline-apply` does. `genesis help` lists the `pipeline-*` commands under the one name, and `genesis pipeline -h` prints each with its marker. See [genesis pipeline, and its subcommands](cli-commands.md#genesis-pipeline-and-its-subcommands).
+
 ## What a pre-deploy command refuses
 
 Run a pre-deploy command from a deployment branch, a pull request branch, or an artifacts branch and it refuses at `DATAERR` without switching anything. Running `genesis <env> add-secrets` from a deployment branch is the refusal you are most likely to meet first. Derived branches never carry a commit made by hand, so the way out is to move to control or to a feature branch cut from it, and the refusal prints the checkout that does it.

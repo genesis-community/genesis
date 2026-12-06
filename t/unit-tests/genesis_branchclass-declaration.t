@@ -161,13 +161,36 @@ subtest 'only the command that commits on control declares it' => sub {
 	}
 };
 
-subtest 'every declared class is marked in the help listing' => sub {
-	# command_help writes through Genesis::info, which the logger sends to
-	# STDERR, and it ends in exit, so the listing is read off STDERR with
-	# the exit caught.  A plain eval catches no exit and stdout_from reads
-	# the stream the listing never reaches.
-	my $help = stderr_from { exits_zero { Genesis::Commands::command_help() } };
+# Where a command's entry is listed, and the name it has there.  A command
+# named for a collection is listed by the collection, in its own help and
+# under the word that runs it; every other command is in the list of all
+# commands under its own name.  Read afresh for each width a row sets.
+#
+# Both write through Genesis::info, which the logger sends to STDERR, and end
+# in exit, so a listing is read off STDERR with the exit caught.  A plain
+# eval catches no exit and stdout_from reads the stream it never reaches.
+my %listings;
+sub entry_for {
+	my ($cmd) = @_;
+	my $collection = Genesis::Commands::collection_of($cmd) // '';
+	my $listing = $listings{$ENV{GENESIS_OUTPUT_COLUMNS}}{$collection} //= stderr_from {
+		exits_zero {
+			if ($collection) {
+				Genesis::Commands::prepare_command($collection);
+				Genesis::Commands::command_usage(0);
+			} else {
+				Genesis::Commands::command_help();
+			}
+		}
+	};
+	return ($listing, quotemeta($cmd)) unless $collection;
 
+	my $words = Genesis::Commands::subcommand_words($collection);
+	my @names = grep {$words->{$_} eq $cmd} sort keys %$words;
+	return ($listing, '(?:'.join('|', map {quotemeta} @names).')');
+}
+
+subtest 'every declared class is marked in the help listing' => sub {
 	# Each row is anchored to the command column of its own entry, which is
 	# the scope icons, the command name, and the gap before its summary.  A
 	# word boundary is not enough: a hyphen is a non-word character, so
@@ -179,12 +202,18 @@ subtest 'every declared class is marked in the help listing' => sub {
 		my $marker = $expected{$cmd} eq Genesis::Commands::PRE_DEPLOY
 			? '[control]'
 			: '[env branch]';
-		like($help, qr/^[A-Z ]*\Q$cmd\E\s{2,}[^\n]*\Q$marker\E/m,
+		my ($help, $name) = entry_for($cmd);
+		like($help, qr/^[A-Z ]*$name\s{2,}[^\n]*\Q$marker\E/m,
 			"the help entry for $cmd carries the $marker marker");
 	}
 
+	my ($help) = entry_for('version');
 	unlike($help, qr/^[A-Z ]*version\s{2,}[^\n]*\[(?:control|env branch)\]/m,
 		'a command with no class carries no marker');
+
+	# A collection's member is listed once, by the collection.
+	unlike($help, qr/^[A-Z ]*pipeline-apply\s{2,}/m,
+		'a command a collection lists has no entry of its own among all commands');
 };
 
 subtest 'the marker and the refusal read one attribute' => sub {
@@ -206,13 +235,13 @@ subtest 'the marker stays on the command line at an ordinary width' => sub {
 	# command and the left column cannot say whose it is.  The row is green
 	# on arrival, because the marker is already put on after the wrap.
 	local $ENV{GENESIS_OUTPUT_COLUMNS} = 100;
-	my $help = stderr_from { exits_zero { Genesis::Commands::command_help() } };
 
 	for my $cmd (sort keys %expected) {
 		my $marker = $expected{$cmd} eq Genesis::Commands::PRE_DEPLOY
 			? '[control]'
 			: '[env branch]';
-		like($help, qr/^[A-Z ]*\Q$cmd\E\s{2,}[^\n]*\Q$marker\E/m,
+		my ($help, $name) = entry_for($cmd);
+		like($help, qr/^[A-Z ]*$name\s{2,}[^\n]*\Q$marker\E/m,
 			"${cmd}'s marker is on its own first line at 100 columns");
 	}
 };

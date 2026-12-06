@@ -4,6 +4,42 @@ Genesis provides `genesis propagate` and a family of `pipeline-*` commands for w
 
 Where a command refuses, it exits with a code from `Genesis::Exit` rather than with a bare number, so a pipeline job can tell a refusal from a partial result from a crash. The refusals on this page exit `CONFIG`. A fatal system error exits a bare 1, a usage or option error exits 2, and the prerequisites check exits 86, all three being Genesis precedent that predates the table.
 
+## genesis pipeline, and its subcommands
+
+Every command on this page that is still current can also be given as a subcommand of `genesis pipeline`:
+
+```
+genesis pipeline <subcommand> [options and arguments]
+genesis <env> pipeline <subcommand> [options and arguments]
+```
+
+`genesis pipeline apply --dry-run` is `genesis pipeline-apply --dry-run`: one command under two names, with the same options, the same checks and the same exit codes. The rest of this page uses the hyphenated names, and both forms work wherever one is shown.
+
+| Under | Subcommand | Runs |
+| --- | --- | --- |
+| Setup | `embed` | `genesis embed` |
+| | `apply` (also `push`) | `genesis pipeline-apply` |
+| | `diff` | `genesis pipeline-diff` |
+| | `describe` | `genesis pipeline-describe` |
+| | `graph` | `genesis pipeline-graph` |
+| Job control | `jobs` | `genesis pipeline-jobs` |
+| | `pause` | `genesis pipeline-pause` |
+| | `resume` | `genesis pipeline-resume` |
+| Workflow | `commit` | `genesis pipeline-commit` |
+| | `propagate` | `genesis propagate` |
+| | `status` | `genesis pipeline-status` |
+| | `pending-changes` | `genesis <env> pending-changes` |
+| | `hold` | `genesis pipeline-hold` |
+| | `release` | `genesis pipeline-release` |
+
+`genesis pipeline -h` lists them with a line on each, and `genesis pipeline <subcommand> -h`, or `genesis help pipeline <subcommand>`, shows a subcommand's own help. `genesis help` has one line for `pipeline` and none for the hyphenated `pipeline-*` names, which `genesis help --all` still lists; `embed`, `propagate` and `pending-changes` keep their own lines there as well.
+
+Three things to know about the form:
+
+- **The subcommand comes directly after `pipeline`,** and its options after the subcommand. `genesis pipeline -n apply` is refused, with the line it should have been.
+- **An environment, where a command takes one, goes before `pipeline`,** as it does before any command: `genesis prod pipeline hold "waiting on the capacity report"`.
+- **An environment whose file is `pipeline.yml`** has to be given with its extension, as `genesis pipeline.yml deploy`. A command's name is read before an environment's, which was already true of an environment named for any other command.
+
 ## genesis pipeline-apply
 
 The `pipeline-apply` command gives the pipeline its shape. It compiles a CI pipeline definition and, where the provider has one to set, deploys it to the CI platform.
