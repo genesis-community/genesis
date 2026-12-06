@@ -6052,6 +6052,8 @@ C<undef> when no file sets it. A refusal of an inherited key names the
 environment that inherits it, and the operator edits the file this answers,
 so L</_validate_shape_values>, L</_validate_capability_gates> and
 L</_validate_env_pipeline_block> name both (T405).
+L</_validate_manifest_store> gathers environments by the file this answers,
+to refuse a floor that is too low once for the file that sets it.
 
 B<Parameters:> The environment name and the dotted key.
 
@@ -6279,9 +6281,26 @@ C<genesis.min_version>, or C<genesis.minimum_version>, the same pair
 C<< Genesis::Env::effective_minimum_version >> takes the maximum of.
 Reading the environment's line alone would refuse a repository whose own
 floor already lifts it, over a number no deploy would ever honour. Each
-environment is read merged through L</_merged_env_params> and refused by
-name, with the remedy of raising the kit's floor rather than changing the
-store's value.
+environment is read merged through L</_merged_env_params>.
+
+A floor that is too low is one line in one file, whichever environments
+read it, so it is refused once for that file and not once for each
+environment. The file is the nearest in the environment's hierarchy that
+sets the key, found by L</_file_setting>, which is asked for
+C<genesis.min_version> where the merged environment has it and for
+C<genesis.minimum_version> otherwise, the order the read above prefers
+them; an environment that sets neither has the repository's, and its file
+is F<.genesis/config>. Environments are gathered by that file in the loop
+and the refusals are made after it, each naming the file, the key and the
+value written, the environments the line reaches, and the remedy, which
+is to raise that line. A refusal of an environment file also says what the
+repository's C<minimum_version> is, or that it is not set, because raising
+that one line lifts every environment at once. L</_file_setting> reads
+each file of a hierarchy, so it is asked only of an environment being
+refused.
+
+The floor compared has never included the kit's own, so the remedy does
+not send the operator to the kit.
 
 An environment where neither line is written declares nothing, and that
 resolves to C<0.0.0> rather than to no opinion, so the run time serves it
@@ -6314,18 +6333,31 @@ written, naming the environment and both keys that would settle it.
 
 =item *
 
-C<"The environment ... has a Genesis floor below 3.1.0"> - raised when an
-environment's effective floor, the higher of its own merged
-C<genesis.min_version>, or C<genesis.minimum_version>, and the
-repository's C<minimum_version>, is older than 3.1.0, naming the
-environment and carrying the remedy. The remedy names the key as well as
-the kit, because the loop reads the floor out of the merged environment
-parameters and the repository's own setting, and those are usually
-written from the kit but need not be.
+C<"... sets ... to ..., a Genesis floor below 3.1.0"> - raised once for
+each file that sets the floor of an environment whose effective floor,
+the higher of its own merged C<genesis.min_version>, or
+C<genesis.minimum_version>, and the repository's C<minimum_version>, is
+older than 3.1.0. It names the file, the key and the value, and the
+environments the line reaches, and carries the remedy. For
+F<.genesis/config> the environments are those that set no floor of their
+own.
 
 =back
 
 B<Examples:>
+
+    $top->_validate_manifest_store;
+    # us.yml sets genesis.min_version to 3.0.0, a Genesis floor below 3.1.0,
+    # which forces the repository store whatever manifest_store says. It
+    # reaches the environments us-east and us-west.
+    # Raise it there to 3.1.0 or later. Setting minimum_version in
+    # .genesis/config to 3.1.0 or later lifts every environment at once; it
+    # is not set now.
+
+    # .genesis/config sets minimum_version to 3.0.0, a Genesis floor below
+    # 3.1.0, which forces the repository store whatever manifest_store says.
+    # It reaches the environment qa, which sets none of its own.
+    # Raise it to 3.1.0 or later, which lifts every environment at once.
 
     $top->_validate_manifest_store;
     # returns 1 where the store is exodus and every kit floor is 3.1.0 or later

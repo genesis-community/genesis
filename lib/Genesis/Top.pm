@@ -4232,6 +4232,7 @@ sub _validate_manifest_store {
 
 	# The effective floor: the higher of the repository's and the environment's.
 	my $repo_min = $self->config->get('minimum_version', '') =~ s/^v//r;
+	my (%low, @low_files);
 	for my $env_name ($self->_env_file_names) {
 		my $params = $self->_merged_env_params($env_name);
 		my $genesis = $params->{genesis};
@@ -4262,13 +4263,39 @@ sub _validate_manifest_store {
 			next;
 		}
 
-		$self->_refuse_config_text(
-			"The environment #C{%s} has a Genesis floor below #C{3.1.0}, ".
-			"which forces the repository store whatever #C{manifest_store} ".
-			"says.\nRaise the kit's floor to #C{3.1.0} or later, or raise ".
-			"#C{genesis.min_version} where it is set by hand.",
-			$env_name
+		# A low floor is one line in one file, whichever environments read it.
+		my ($file, $key, $set) = ('.genesis/config', 'minimum_version', $repo_min);
+		if (length $env_min) {
+			$key  = 'genesis.'.(defined $genesis->{min_version} ? 'min_version' : 'minimum_version');
+			$file = $self->_file_setting($env_name, $key) // "$env_name.yml";
+			$set  = $env_min;
+		}
+		push @low_files, $file unless $low{$file};
+		$low{$file} //= {key => $key, set => $set};
+		push @{$low{$file}{envs}}, $env_name;
+	}
+
+	for my $file (@low_files) {
+		my @envs  = @{$low{$file}{envs}};
+		my @said  = (
+			"#C{%s} sets #C{%s} to #C{%s}, a Genesis floor below #C{3.1.0}, which ".
+			"forces the repository store whatever #C{manifest_store} says. It ".
+			"reaches the %s %s",
+			$file, @{$low{$file}}{qw/key set/},
+			(@envs == 1 ? 'environment' : 'environments'),
+			sentence_join(map {"#C{$_}"} @envs)
 		);
+		if ($file eq '.genesis/config') {
+			$said[0] .= ", which %s none of %s own.\nRaise it to #C{3.1.0} or ".
+				"later, which lifts every environment at once.";
+			push @said, (@envs == 1 ? ('sets', 'its') : ('set', 'their'));
+		} else {
+			$said[0] .= ".\nRaise it there to #C{3.1.0} or later. Setting ".
+				"#C{minimum_version} in #C{.genesis/config} to #C{3.1.0} or later ".
+				"lifts every environment at once; it is %s now.";
+			push @said, length $repo_min ? "#C{$repo_min}" : 'not set';
+		}
+		$self->_refuse_config_text(@said);
 	}
 
 	return 1;
