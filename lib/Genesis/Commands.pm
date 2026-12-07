@@ -1931,7 +1931,7 @@ sub command_help { # {{{
 		wrap(
 			"The following Genesis commands are grouped by function areas, and marked ".
 			"by the context they run against.  Some commands can run against multiple ".
-			"contexts; see the help (-h) for the command for how to use it in the".
+			"contexts; see the help (-h) for the command for how to use it in the ".
 			"different contexts.", terminal_width
 		)."\n".
 		"\n";

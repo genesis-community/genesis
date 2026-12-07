@@ -1442,6 +1442,19 @@ subtest 'command_help - a line that wraps leaves no markup behind' => sub {
 	is_deeply [grep {length($_) > 70} split /\n/, $listing], [], 'and no line is wider than the terminal';
 };
 
+# The introduction ran two words together: its sentences are joined from
+# pieces, and one piece ended without the space the next needed.
+subtest 'command_help - its introduction reads as sentences' => sub {
+	reset_commands_state();
+	define_command('moor', {summary => 'Moor one ship.'}, sub { });
+
+	my (undef, $listing) = output_from {
+		exits_zero {command_help()} 'command_help exits 0';
+	};
+	like $listing =~ s/\s+/ /gr, qr/for how to use it in the different contexts\./,
+		'"in the different contexts", as two words';
+};
+
 subtest 'a collection - its own help lists its subcommands under their headings' => sub {
 	define_fleet();
 	prepare_command('fleet');
