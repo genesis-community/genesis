@@ -288,9 +288,19 @@ Three commands reach past the compiled pipeline to the jobs the provider is runn
 
 `genesis pipeline-jobs [<env>]` queries `fly jobs` and displays the status of each environment's deployment job. Pass an environment name to filter to a single job.
 
-`genesis pipeline-pause [<env>]` pauses the named environment's job through `fly pause-job`. With no environment named it pauses the entire pipeline instead.
+`genesis pipeline-pause [<env>] [--deploy] [--redeploy]` pauses jobs through `fly pause-job`, or the entire pipeline. An environment has a deploy job and a redeploy job, and a notify job where the pipeline notifies, and what is paused follows from what you name:
 
-`genesis pipeline-resume [<env>]` resumes the named environment's job through `fly unpause-job`. With no environment named it resumes the entire pipeline instead.
+| Typed | Pauses |
+|---|---|
+| `genesis pipeline-pause` | the entire pipeline |
+| `genesis pipeline-pause qa` | every job of `qa` |
+| `genesis pipeline-pause --deploy` | the deploy job of every environment |
+| `genesis pipeline-pause --redeploy` | the redeploy job of every environment |
+| `genesis pipeline-pause qa --redeploy` | the redeploy job of `qa` alone |
+
+Given together, `--deploy` and `--redeploy` pause both kinds. An environment the pipeline does not have, or a kind it has no job of, is refused, naming what the pipeline does have, and nothing is paused.
+
+`genesis pipeline-resume [<env>] [--deploy] [--redeploy]` takes the same forms and resumes through `fly unpause-job`.
 
 These three are about the provider's jobs and not about propagation. To stop delivering to an environment, use `genesis pipeline-hold`, which is the one that `genesis propagate` and `genesis pipeline-status` both read.
 

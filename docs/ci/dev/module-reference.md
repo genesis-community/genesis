@@ -676,7 +676,7 @@ Four of the five methods above guard on the `config` key, and `generate_descript
   shows per-environment job health, and is `genesis pipeline-jobs`.
 
 - `pause()` and `resume()`
-  pause or resume one environment's job or the whole pipeline, and are `genesis pipeline-pause` and `genesis pipeline-resume`.
+  pause or resume one environment's jobs, one kind of job, or the whole pipeline, and are `genesis pipeline-pause` and `genesis pipeline-resume`.
 
 - `embed()`
   embeds the Genesis binary into the deployment repository, and is `genesis embed`.

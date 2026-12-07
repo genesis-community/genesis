@@ -2614,18 +2614,32 @@ define_command("pipeline-jobs", {
 # }}}
 # genesis pipeline-pause - pause an environment job or entire pipeline {{{
 define_command("pipeline-pause", {
-	summary => "Pause an environment job or the entire pipeline.",
-	usage   => "pipeline-pause [<env>]",
+	summary => "Pause an environment's jobs, one kind of job, or the entire pipeline.",
+	usage   => "pipeline-pause [<env>] [--deploy] [--redeploy]",
 	description =>
-		"Pauses the named environment's Concourse job via `fly pause-job`. ".
-		"When no environment is given, pauses the entire pipeline instead.",
+		"With nothing named, pauses the entire pipeline.\n".
+		"\n".
+		"With an environment named, pauses every job the pipeline has for it: ".
+		"its deploy job, its redeploy job and its notify job, where it has ".
+		"them.  #y{--deploy} and #y{--redeploy} narrow that to one kind of ".
+		"job, and with no environment named they pause that kind for every ".
+		"environment.  Each job is paused through `fly pause-job`.",
 	function_group => Genesis::Commands::PIPELINE,
 	scope          => 'repo',
 	option_group   => Genesis::Commands::REPO_OPTIONS,
 	arguments => [
-		'env?' => "Environment name whose job should be paused.",
+		'env?' => "The environment whose jobs should be paused.",
 	],
 	options => [
+		'deploy' =>
+			"Pause deploy jobs only: the named environment's, or every ".
+			"environment's where none is named.",
+
+		'redeploy' =>
+			"Pause redeploy jobs only: the named environment's, or every ".
+			"environment's where none is named.  Given with #y{--deploy}, ".
+			"both kinds are paused.",
+
 		'target|t=s' =>
 			"The fly target for this run.  Without it, this clone's ".
 			"genesis.fly-target pin, else the one ~/.flyrc target whose URL ".
@@ -2638,18 +2652,32 @@ define_command("pipeline-pause", {
 # }}}
 # genesis pipeline-resume - resume an environment job or entire pipeline {{{
 define_command("pipeline-resume", {
-	summary => "Resume an environment job or the entire pipeline.",
-	usage   => "pipeline-resume [<env>]",
+	summary => "Resume an environment's jobs, one kind of job, or the entire pipeline.",
+	usage   => "pipeline-resume [<env>] [--deploy] [--redeploy]",
 	description =>
-		"Resumes the named environment's Concourse job via `fly unpause-job`. ".
-		"When no environment is given, resumes the entire pipeline instead.",
+		"With nothing named, resumes the entire pipeline.\n".
+		"\n".
+		"With an environment named, resumes every job the pipeline has for ".
+		"it: its deploy job, its redeploy job and its notify job, where it ".
+		"has them.  #y{--deploy} and #y{--redeploy} narrow that to one kind ".
+		"of job, and with no environment named they resume that kind for ".
+		"every environment.  Each job is resumed through `fly unpause-job`.",
 	function_group => Genesis::Commands::PIPELINE,
 	scope          => 'repo',
 	option_group   => Genesis::Commands::REPO_OPTIONS,
 	arguments => [
-		'env?' => "Environment name whose job should be resumed.",
+		'env?' => "The environment whose jobs should be resumed.",
 	],
 	options => [
+		'deploy' =>
+			"Resume deploy jobs only: the named environment's, or every ".
+			"environment's where none is named.",
+
+		'redeploy' =>
+			"Resume redeploy jobs only: the named environment's, or every ".
+			"environment's where none is named.  Given with #y{--deploy}, ".
+			"both kinds are resumed.",
+
 		'target|t=s' =>
 			"The fly target for this run.  Without it, this clone's ".
 			"genesis.fly-target pin, else the one ~/.flyrc target whose URL ".

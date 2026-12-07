@@ -1582,53 +1582,96 @@ sub status {
 }
 
 # }}}
-# pause - pause env job or entire pipeline {{{
+# pause - pause an environment's jobs, one kind of job, or the entire pipeline {{{
 sub pause {
-	my ($env) = @_;
+	return _set_paused(1, @_);
+}
+
+# }}}
+# resume - resume an environment's jobs, one kind of job, or the entire pipeline {{{
+sub resume {
+	return _set_paused(0, @_);
+}
+
+# }}}
+# _set_paused - what pause and resume share: which jobs, and telling fly {{{
+#
+# An environment's jobs are named for it and for what they do, deploy-<env>
+# and so on, so an environment is not a job's name.  The names are read off
+# the pipeline as it compiles, where an alias or a kind the repository has
+# turned off is already settled.
+sub _set_paused {
+	my ($paused, $env) = @_;
+	my ($verb, $done) = $paused ? ('pause', 'Paused') : ('resume', 'Resumed');
 
 	my $opts   = get_options;
 	my $top    = _get_top($opts, skip_vault => 1);
-	my $result = _concourse_compile($top, 'pipeline-pause');
+	my $result = _concourse_compile($top, "pipeline-$verb");
 	my $ast    = $result->{ast};
 	my $name   = $ast->metadata->{name}
 		or bail("Pipeline AST has no name defined");
-	my $target = _concourse_target($result, $opts);
+	my @kinds  = grep {$opts->{$_}} qw/deploy redeploy/;
 
-	if ($env) {
-		$result->{provider}->set_job_paused({target => $target}, $name, $env, 1,
-			onfailure => "Could not pause job '$env' in pipeline '$name'");
-		info("Paused job #C{%s} in pipeline #C{%s}", $env, $name);
-	} else {
-		$result->{provider}->set_pipeline_paused({target => $target}, $name, 1,
-			onfailure => "Could not pause pipeline '$name'");
-		info("Paused pipeline #C{%s}", $name);
+	# Asked before the target is, so a run fly would do nothing for needs none.
+	my @jobs;
+	if (defined $env || @kinds) {
+		my ($envs, $jobs_of) = _env_jobs($result);
+		my ($named) = defined $env
+			? grep {$_ eq $env || ($jobs_of->{$_}{alias} // '') eq $env} @$envs
+			: ();
+		bail({exitcode => CONFIG},
+			"Refusing to %s.  The pipeline #C{%s} has no environment #C{%s}.  ".
+			"Its environments are %s.  Nothing was %sd.",
+			$verb, $name, $env, Genesis::sentence_join(map {"#C{$_}"} @$envs), $verb
+		) if defined $env && !defined $named;
+
+		# With no kind named, every job the environment has.
+		my @of     = defined $named ? ($named) : @$envs;
+		my @wanted = @kinds ? @kinds : qw/notify deploy redeploy/;
+		@jobs = map {my $e = $_; map {$jobs_of->{$e}{$_} // ()} @wanted} @of;
+		bail({exitcode => CONFIG},
+			"Refusing to %s.  The pipeline #C{%s} has no %s job%s.  Nothing was %sd.",
+			$verb, $name, join(' or ', @wanted),
+			defined $named ? " for #C{$named}" : '', $verb
+		) unless @jobs;
+	}
+
+	my $target = _concourse_target($result, $opts);
+	unless (@jobs) {
+		$result->{provider}->set_pipeline_paused({target => $target}, $name, $paused,
+			onfailure => "Could not $verb pipeline '$name'");
+		info("%s pipeline #C{%s}", $done, $name);
+		exit 0;
+	}
+
+	for my $job (@jobs) {
+		$result->{provider}->set_job_paused({target => $target}, $name, $job, $paused,
+			onfailure => "Could not $verb job '$job' in pipeline '$name'");
+		info("%s job #C{%s} in pipeline #C{%s}", $done, $job, $name);
 	}
 	exit 0;
 }
 
 # }}}
-# resume - resume env job or entire pipeline {{{
-sub resume {
-	my ($env) = @_;
+# _env_jobs - each environment's jobs in the compiled pipeline, by kind {{{
+sub _env_jobs {
+	my ($result) = @_;
+	my $ast      = $result->{ast};
+	my $pipeline = eval {load_yaml($result->{output}{'pipeline.yml'} // '')} || {};
+	my %compiled = map {($_->{name} => 1)} @{$pipeline->{jobs} || []};
 
-	my $opts   = get_options;
-	my $top    = _get_top($opts, skip_vault => 1);
-	my $result = _concourse_compile($top, 'pipeline-resume');
-	my $ast    = $result->{ast};
-	my $name   = $ast->metadata->{name}
-		or bail("Pipeline AST has no name defined");
-	my $target = _concourse_target($result, $opts);
-
-	if ($env) {
-		$result->{provider}->set_job_paused({target => $target}, $name, $env, 0,
-			onfailure => "Could not resume job '$env' in pipeline '$name'");
-		info("Resumed job #C{%s} in pipeline #C{%s}", $env, $name);
-	} else {
-		$result->{provider}->set_pipeline_paused({target => $target}, $name, 0,
-			onfailure => "Could not resume pipeline '$name'");
-		info("Resumed pipeline #C{%s}", $name);
+	my (@envs, %jobs_of);
+	for my $workflow ($ast->workflow_names) {
+		my $nodes = ($ast->workflows->{$workflow} || {})->{graph}{nodes} || {};
+		for my $env (eval {$ast->workflow_stage_order($workflow)}) {
+			next if $jobs_of{$env};
+			my $alias = $nodes->{$env}{alias} || $env;
+			push @envs, $env;
+			$jobs_of{$env} = {alias => $alias,
+				map {$compiled{"$_-$alias"} ? ($_ => "$_-$alias") : ()} qw/notify deploy redeploy/};
+		}
 	}
-	exit 0;
+	return (\@envs, \%jobs_of);
 }
 
 # }}}

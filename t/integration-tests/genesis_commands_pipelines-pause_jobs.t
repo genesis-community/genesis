@@ -1,0 +1,130 @@
+#!/usr/bin/env perl
+# pipeline-pause and pipeline-resume, for the whole pipeline, for one
+# environment, and for one kind of job.
+#
+# An environment has a deploy job and a redeploy job, and a notify job where
+# the pipeline notifies, named deploy-<env>, redeploy-<env> and notify-<env>.
+# pipeline-pause <env> handed fly the environment's name as the job's, and
+# there is no job of that name, so the one-environment form paused nothing.
+# It now pauses every job of the environment, and --deploy and --redeploy
+# narrow it to one kind, for one environment or, with none named, for all.
+#
+# A stub fly logs every call; the harness names its Concourse
+# https://ci.harness.example, team main, and ~/.flyrc holds the one target
+# that matches.  Its pipeline has deploy and redeploy jobs for qa and prod,
+# and no notify jobs, having nowhere to notify.
+use strict;
+use warnings;
+use utf8;
+
+use lib 'lib';
+use lib 't';
+use helper;
+use Harness::Propagation;
+
+use Test::More;
+
+use Genesis qw/mkfile_or_fail mkdir_or_fail slurp/;
+use Genesis::Exit;
+
+$ENV{GENESIS_OUTPUT_COLUMNS} = 999;
+$ENV{NOCOLOR} = 1;
+
+my $log = "$ENV{HOME}/fly.log";
+mkdir_or_fail("$ENV{HOME}/bin");
+$ENV{GENESIS_FLY_BIN} = "$ENV{HOME}/bin/fly";
+mkfile_or_fail("$ENV{HOME}/.flyrc",
+	"targets:\n  harness-main:\n    api: https://ci.harness.example\n    team: main\n");
+mkfile_or_fail("$ENV{HOME}/bin/fly", 0755, join("\n",
+	'#!/bin/sh',
+	"echo \"\$*\" >> '$log'",
+	'case "$*" in *--version*) echo 7.11.0; exit 0;; esac',
+	'exit 0', ''));
+
+my $h = make_harness(envs => ['qa', 'prod'], provider => 'concourse');
+
+# What fly was told to pause or unpause by one run: "<verb> <job>" for a job,
+# and the verb alone for the pipeline.
+sub told {
+	my (@args) = @_;
+	unlink $log;
+	my ($out, $err, $exit) = run_genesis($h, @args);
+	my @calls = -f $log ? split /\n/, slurp($log) : ();
+	my @told = map {
+		  /\b(pause|unpause)-job\b.*?-j (\S+)/      ? "$1 $2"
+		: /\b(pause|unpause)-pipeline\b/            ? "$1 the pipeline"
+		: ()
+	} @calls;
+	return (\@told, unfolded($out, $err), $exit, \@calls);
+}
+
+subtest 'with nothing named, the whole pipeline' => sub {
+	my ($told, $said, $exit) = told('pipeline-pause');
+	is($exit, 0, 'the pause succeeds') or diag($said);
+	is_deeply($told, ['pause the pipeline'], 'the pipeline is paused, and no job by itself');
+
+	($told, $said, $exit) = told('pipeline-resume');
+	is($exit, 0, 'the resume succeeds') or diag($said);
+	is_deeply($told, ['unpause the pipeline'], 'and the pipeline is unpaused');
+};
+
+subtest 'an environment named: every job of that environment' => sub {
+	my ($told, $said, $exit, $calls) = told('pipeline-pause', 'qa');
+	is($exit, 0, 'the pause succeeds') or diag($said);
+	is_deeply([sort @$told], ['pause deploy-qa', 'pause redeploy-qa'],
+		'its deploy and its redeploy job, by the names the pipeline gives them')
+		or diag(join("\n", @$calls));
+	ok(!grep({/ -j qa$/} @$calls), 'and no job named for the environment alone, there being none');
+	ok(@$calls && !grep({/pause-job/ && !/-t harness-main\b.*-p bosh\b/} @$calls),
+		'each at the matched target, in the pipeline') or diag(join("\n", @$calls));
+	like($said, qr/Paused job deploy-qa/, 'it says each job it paused');
+
+	($told, $said, $exit) = told('pipeline-resume', 'qa');
+	is($exit, 0, 'the resume succeeds') or diag($said);
+	is_deeply([sort @$told], ['unpause deploy-qa', 'unpause redeploy-qa'], 'and resume unpauses the same two');
+};
+
+subtest 'a kind named: that job of every environment' => sub {
+	my ($told, $said, $exit) = told('pipeline-pause', '--redeploy');
+	is($exit, 0, 'the pause succeeds') or diag($said);
+	is_deeply([sort @$told], ['pause redeploy-prod', 'pause redeploy-qa'],
+		'--redeploy: every environment\'s redeploy job, and no deploy job');
+
+	($told, $said, $exit) = told('pipeline-pause', '--deploy');
+	is_deeply([sort @$told], ['pause deploy-prod', 'pause deploy-qa'],
+		'--deploy: every environment\'s deploy job, and no redeploy job');
+
+	($told, $said, $exit) = told('pipeline-resume', '--deploy', '--redeploy');
+	is_deeply([sort @$told],
+		['unpause deploy-prod', 'unpause deploy-qa', 'unpause redeploy-prod', 'unpause redeploy-qa'],
+		'both: both kinds, of every environment, and still not the pipeline');
+};
+
+subtest 'an environment and a kind: that one job' => sub {
+	my ($told, $said, $exit) = told('pipeline-pause', 'qa', '--redeploy');
+	is($exit, 0, 'the pause succeeds') or diag($said);
+	is_deeply($told, ['pause redeploy-qa'], 'the environment\'s redeploy job alone');
+
+	($told, $said, $exit) = told('pipeline-resume', 'prod', '--deploy');
+	is_deeply($told, ['unpause deploy-prod'], 'and resume, the other environment\'s deploy job alone');
+};
+
+subtest 'what cannot be paused is refused, and fly told nothing' => sub {
+	my ($told, $said, $exit) = told('pipeline-pause', 'staging');
+	is($exit, Genesis::Exit::CONFIG, 'an environment the pipeline has not is refused at CONFIG') or diag($said);
+	like($said, qr/staging/, 'naming it');
+	like($said, qr/\bprod\b.*\bqa\b|\bqa\b.*\bprod\b/s, 'and the environments the pipeline has');
+	is_deeply($told, [], 'and nothing is paused');
+
+	# Redeploy jobs are the repository's to turn off, and then there are none.
+	$h->set_repo_config('pipeline.redeploy.enabled', 'false');
+	($told, $said, $exit) = told('pipeline-pause', '--redeploy');
+	is($exit, Genesis::Exit::CONFIG, 'a kind the pipeline has no job of is refused too') or diag($said);
+	like($said, qr/no redeploy job/, 'saying there is no such job');
+	is_deeply($told, [], 'and nothing is paused');
+
+	($told, $said, $exit) = told('pipeline-pause', 'qa');
+	is_deeply($told, ['pause deploy-qa'], 'while the environment alone pauses the jobs it does have');
+};
+
+done_testing;

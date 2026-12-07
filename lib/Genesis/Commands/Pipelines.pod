@@ -1468,9 +1468,16 @@ B<Examples:>
 
     genesis pipeline-pause
     genesis pipeline-pause sandbox
+    genesis pipeline-pause --redeploy
+    genesis pipeline-pause sandbox --redeploy
 
-Pauses one environment's job, or the whole pipeline where no environment is
-named, through C<fly>.
+Pauses an environment's jobs, one kind of job, or the whole pipeline, through
+C<fly>.  With nothing named it pauses the pipeline.  With an environment
+named it pauses every job the pipeline has for that environment: its deploy
+job, its redeploy job and its notify job, where it has them.  C<--deploy> and
+C<--redeploy> narrow that to one kind, and with no environment named they
+pause that kind for every environment.  L</_set_paused($paused, [$env])>
+does the work for this and for L</resume([$env])>.
 
 B<Parameters:>
 
@@ -1478,32 +1485,41 @@ B<Parameters:>
 
 =item C<$env> (optional)
 
-The job to pause.  Pauses the pipeline itself where it is omitted.
+The environment whose jobs to pause, by its name or by its alias in the
+pipeline.
 
 =back
 
-B<Options (via C<get_options>):> C<--target> and C<--skip-vault>, as
+B<Options (via C<get_options>):> C<--deploy> and C<--redeploy>, which name
+the kinds of job; given together, both.  C<--target> and C<--skip-vault>, as
 L</diff()> takes them.
 
-B<Returns:> Nothing. It says what it paused and exits 0.
+B<Returns:> Nothing. It says each thing it paused and exits 0.
 
 B<Errors:> Refuses at C<CONFIG> before it compiles as L</status([$env])>
-does.  Bails where the compiled AST carries no name and where C<fly> refuses
-the pause.
+does.  Refuses at C<CONFIG>, with C<fly> told nothing, where the pipeline has
+no environment of that name, naming the ones it has, and where it has no job
+of the kind asked for.  Bails where the compiled AST carries no name and
+where C<fly> refuses a pause, naming the job; the jobs before it stay paused.
 
 B<Examples:>
 
   genesis pipeline-pause sandbox
-  # Paused job sandbox in pipeline my-bosh
+  # Paused job deploy-sandbox in pipeline my-bosh
+  # Paused job redeploy-sandbox in pipeline my-bosh
+
+  genesis pipeline-pause --redeploy
+  # Paused job redeploy-sandbox in pipeline my-bosh
+  # Paused job redeploy-prod in pipeline my-bosh
 
 =head2 resume([$env])
 
     genesis pipeline-resume
     genesis pipeline-resume sandbox
 
-Resumes one environment's job, or the whole pipeline where no environment is
-named, through C<fly>.  It is L</pause([$env])> the other way round, and the
-two take the same arguments and the same options.
+Resumes an environment's jobs, one kind of job, or the whole pipeline, through
+C<fly>.  It is L</pause([$env])> the other way round, and the two take the
+same arguments and the same options.
 
 B<Parameters:>
 
@@ -1511,25 +1527,110 @@ B<Parameters:>
 
 =item C<$env> (optional)
 
-The job to resume.  Resumes the pipeline itself where it is omitted.
+The environment whose jobs to resume.  Resumes the pipeline itself where
+neither it nor a kind is given.
 
 =back
 
-B<Options (via C<get_options>):> C<--target> and C<--skip-vault>, as
-L</diff()> takes them.
+B<Options (via C<get_options>):> C<--deploy>, C<--redeploy>, C<--target> and
+C<--skip-vault>, as L</pause([$env])> takes them.
 
-B<Returns:> Nothing. It says what it resumed and exits 0.
+B<Returns:> Nothing. It says each thing it resumed and exits 0.
 
-B<Errors:> Refuses at C<CONFIG> before it compiles as L</status([$env])>
-does.  Bails where the compiled AST carries no name and where C<fly> refuses
-the resume.
+B<Errors:> As L</pause([$env])>.
 
 B<Examples:>
 
   genesis pipeline-resume
   # Resumed pipeline my-bosh
 
+  genesis pipeline-resume sandbox --deploy
+  # Resumed job deploy-sandbox in pipeline my-bosh
+
 =head1 INTERNAL FUNCTIONS
+
+=head2 _set_paused($paused, [$env])
+
+    _set_paused(1, 'sandbox');   # what pause does
+    _set_paused(0);              # what resume does
+
+What L</pause([$env])> and L</resume([$env])> share: working out which jobs
+are meant, and telling C<fly>.
+
+An environment's jobs are named for the environment and for what they do,
+C<deploy-E<lt>envE<gt>>, C<redeploy-E<lt>envE<gt>> and
+C<notify-E<lt>envE<gt>>, so an environment's name is not a job's.  Handed to
+C<fly> as one, it named a job the pipeline does not have, and the
+one-environment form paused nothing.  The names are taken from
+L</_env_jobs($result)>, which reads them off the pipeline as it compiles.
+
+With neither an environment nor a kind given, the pipeline itself is paused or
+resumed.  Otherwise the jobs are those of the environment named, or of every
+environment where none is, and of the kinds C<--deploy> and C<--redeploy>
+name, or of every kind where neither is given.  Which jobs are meant is
+settled, and refused where there are none, before the C<fly> target is asked
+for.
+
+B<Parameters:>
+
+=over 4
+
+=item C<$paused>
+
+True to pause, false to resume.
+
+=item C<$env> (optional)
+
+The environment, by its name or its alias in the pipeline.
+
+=back
+
+B<Returns:> Nothing.  It says each job, or the pipeline, as it is done, and
+exits 0.
+
+B<Errors:> Those L</pause([$env])> lists.
+
+B<Examples:>
+
+  _set_paused(1, 'sandbox');
+  # fly pause-job -p my-bosh -j deploy-sandbox
+  # fly pause-job -p my-bosh -j redeploy-sandbox
+
+=head2 _env_jobs($result)
+
+    my ($envs, $jobs_of) = _env_jobs($result);
+
+Each environment's jobs in the compiled pipeline, by kind.  The names are
+read off the pipeline the compile produced, where an environment's alias, a
+kind the repository has turned off (C<pipeline.redeploy.enabled>) and an
+environment that has no notify job are already settled, so nothing here
+decides what a job is called.
+
+B<Parameters:>
+
+=over 4
+
+=item C<$result>
+
+What the compile returned: its C<ast>, and its C<output>, whose
+C<pipeline.yml> is the pipeline as text.
+
+=back
+
+B<Returns:> two references.  The first is the environments in workflow order.
+The second maps each to a hash with its C<alias> and, for each kind of job the
+pipeline has for it, C<notify>, C<deploy> and C<redeploy>, the job's name.  A
+kind the pipeline has no job of is absent.
+
+B<Errors:> None.  A pipeline that does not parse gives every environment no
+jobs.
+
+B<Examples:>
+
+  my ($envs, $jobs_of) = _env_jobs($result);
+  # $envs    = ['sandbox', 'prod']
+  # $jobs_of = {sandbox => {alias => 'sandbox', deploy => 'deploy-sandbox',
+  #                         redeploy => 'redeploy-sandbox'}, ...}
 
 =head2 INIT_FILE_BODY
 
