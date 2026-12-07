@@ -602,6 +602,15 @@ since what follows it is a subcommand's, and, given no C<$fn>, is answered by
 L</_answer_for_collection>.  See L</canonical_command_line> for how a
 subcommand is run.
 
+=item C<default_subcommand> - For a collection, the word of the subcommand
+that runs where none is given: C<genesis pipeline> runs what C<genesis
+pipeline status> does.  It must be one of the collection's own words.  A
+collection that names none runs nothing itself and shows its help.  What
+follows the collection goes to the default with it, on the terms
+L</canonical_command_line> sets out; whether a stray word does depends on
+the default command's own C<arguments>, so one that takes none declares
+C<< arguments => [] >>.
+
 =back
 
 =item C<$fn>
@@ -642,6 +651,12 @@ one collection, where the second would silently replace the first.
 Raised via C<bug> when a command named for one collection is already the
 member of another, which can only be where one collection's name begins
 another's.  Its entry in C<genesis help> is hidden once, by one of them.
+
+=item C<"Command %s declares the default subcommand %s, which is not one of its subcommands.">
+
+Raised via C<bug> when C<default_subcommand> names a word the collection
+does not list, which would leave the collection alone running nothing and
+saying nothing of why.
 
 =back
 
@@ -848,10 +863,42 @@ adjacent word is read: C<pipeline -m release commit> must not become
 C<pipeline-release>, so a subcommand given after an option is left for the
 collection to refuse (L</_answer_for_collection>).
 
+B<Where no subcommand is named,> and the collection declares a
+C<default_subcommand>, the collection's own word is replaced by the default's
+command and what follows is left as it is: C<pipeline --json> becomes
+C<pipeline-status --json>.  The adjacent word still decides, so this is only
+ever reached where that word is no subcommand.  Three cases are left as they
+are, for the collection itself to answer:
+
+=over 4
+
+=item *
+
+A help flag straight after the collection (C<-h>, C<-hh>, C<--help>,
+C<--help-full>, C<--helpful>, C<--help-globals>), which asks for the
+collection's own help.  One further on is the default's.
+
+=item *
+
+C<help E<lt>collectionE<gt>>, which is the same question.
+
+=item *
+
+A word that is not an option, where the default command takes no arguments
+(it declares C<< arguments => [] >>).  The default would only refuse it, in
+words that say nothing of subcommands, so the collection does: C<pipeline
+stauts> is told it is no subcommand, and C<pipeline -n apply> where C<apply>
+goes.  C<-C> and the path after it are not such a word.
+
+=back
+
+Where the default does take arguments, a word that is no subcommand is one
+of them, and so is a subcommand's word given after an option.
+
 B<Parameters:> The words of a command line, as C<@ARGV> has them.
 
 B<Returns:> The words, with a collection and its subcommand replaced by one
-command name, or unchanged.
+command name, or a collection replaced by its default's, or unchanged.
 
 B<Errors:> Those of L</check_collections>, where the command is a
 collection.
@@ -870,10 +917,21 @@ B<Examples:>
   canonical_command_line(qw(pipeline -n apply));
   # Returns: unchanged; the collection refuses it, saying where apply goes
 
+  canonical_command_line(qw(pipeline --json));
+  # Returns: ('pipeline-status', '--json'), status being pipeline's default
+
+  canonical_command_line(qw(pipeline -h));
+  # Returns: unchanged; the collection shows its own help
+
 B<Limitations:> The rewrite reads the registry, so it can only run after
 F<bin/genesis> has made its C<define_command> calls.  The command line a log
 records (C<GENESIS_FULL_CALL>) is the one L</prepare_command> is given, so a
 run typed as C<pipeline apply> is logged as C<pipeline-apply>.
+
+Options are not parsed here, so for a default that takes no arguments, the
+value of an option given as a word of its own (C<--name value>) reads as a
+stray word and is refused; C<--name=value> does not.  C<-C> is the one such
+option allowed for.  C<pipeline-status>, the only such default, has none.
 
 =head2 commands
 
@@ -2529,9 +2587,11 @@ with it.
   _answer_for_collection(@args);
 
 What a collection does when it is itself the command, which is whenever
-L</canonical_command_line> found no subcommand straight after it.  With no
-arguments, or C<help>, it shows the collection's help.  Otherwise it refuses,
-at exit code 2 as a usage error is.
+L</canonical_command_line> found no subcommand straight after it and did not
+hand the line to a default subcommand.  With no arguments, or C<help>, it
+shows the collection's help; a collection with a default is only here with
+no arguments where a help flag was given, which is answered before this is
+reached.  Otherwise it refuses, at exit code 2 as a usage error is.
 
 B<Parameters:> The collection's arguments, unknown options among them.
 
@@ -2616,9 +2676,10 @@ B<Examples:>
   my $text = _collection_listing($collection);
 
 A collection's subcommands as its help lists them: each heading, then its
-commands in the order declared, each by its word, and two closing lines.
-The second closing line is made from the list, naming the commands that are
-listed under a name of their own.
+commands in the order declared, each by its word, and the closing lines.
+Where the collection declares a C<default_subcommand>, the first of them
+says which subcommand runs where none is given.  The last is made from the
+list, naming the commands that are listed under a name of their own.
 
 B<Parameters:> The collection's name.
 

@@ -1180,7 +1180,9 @@ sub define_fleet {
 		summary      => 'Launch the fleet.',
 		branch_class => Genesis::Commands::PRE_DEPLOY(),
 	}, sub { });
-	define_command('fleet-status', {summary => 'Say where the fleet is.'}, sub { });
+	# It takes no arguments and says so, which is what a collection goes by
+	# where it is the default and a stray word follows.
+	define_command('fleet-status', {summary => 'Say where the fleet is.', arguments => []}, sub { });
 	define_command('dock', {summary => 'Dock one ship.', scope => 'env'}, sub { });
 	define_command('go', {summary => 'Go somewhere else.', alias => 'status'}, sub { });
 }
@@ -1236,6 +1238,70 @@ subtest 'a collection - the command line is rewritten to the command it names' =
 	reset_commands_state();
 	is_deeply $canon->(qw(fleet launch)), [qw(fleet launch)],
 		'with no commands registered, nothing is rewritten and nothing fails';
+};
+
+# A collection may name one of its subcommands as the default.  The word
+# straight after the collection still decides: where it is a subcommand, that
+# is what runs.  Otherwise the default runs, with whatever follows.
+subtest 'a collection - a default subcommand runs where none is given' => sub {
+	my $canon = sub {[Genesis::Commands::canonical_command_line(@_)]};
+
+	# A default that takes no arguments.
+	define_fleet(default_subcommand => 'status');
+	is_deeply $canon->(qw(fleet)), [qw(fleet-status)], 'alone, the collection is its default';
+	is_deeply $canon->(qw(fleet --json)), [qw(fleet-status --json)], 'options alone are the default\'s';
+	is_deeply $canon->(qw(us-east fleet)), [qw(us-east fleet-status)], 'with an environment before it';
+	is_deeply $canon->(qw(fleet -C some/path)), [qw(fleet-status -C some/path)],
+		'-C and its path are not a word of their own';
+	is_deeply $canon->(qw(fleet launch x)), [qw(fleet-launch x)], 'a subcommand straight after it still decides';
+	is_deeply $canon->(qw(fleet status --json)), [qw(fleet-status --json)], 'the default can be named outright';
+
+	for my $flag (qw(-h -hh --help --help-full --helpful --help-globals)) {
+		is_deeply $canon->('fleet', $flag), ['fleet', $flag],
+			"$flag straight after it is for the collection's own help";
+	}
+	is_deeply $canon->(qw(fleet --json -h)), [qw(fleet-status --json -h)],
+		'a help flag further on is the default\'s';
+	is_deeply $canon->(qw(help fleet)), [qw(help fleet)], 'and help for the collection is the collection\'s';
+
+	is_deeply $canon->(qw(fleet sink)), [qw(fleet sink)],
+		'a stray word, where the default takes none, is left for the collection to refuse';
+	is_deeply $canon->(qw(fleet -n launch)), [qw(fleet -n launch)],
+		'and so is a subcommand that is not straight after it';
+
+	# A default that takes arguments: a word that is no subcommand is its own.
+	define_fleet(default_subcommand => 'dock');
+	is_deeply $canon->(qw(fleet)), [qw(dock)], 'alone, the collection is that default';
+	is_deeply $canon->(qw(fleet berth-9)), [qw(dock berth-9)], 'a word that is no subcommand is its argument';
+	is_deeply $canon->(qw(fleet -v berth-9)), [qw(dock -v berth-9)], 'with its options';
+	is_deeply $canon->(qw(fleet -v launch)), [qw(dock -v launch)],
+		'a subcommand\'s word after an option is an argument too, the adjacent word being what decides';
+	is_deeply $canon->(qw(fleet launch)), [qw(fleet-launch)], 'straight after the collection it is the subcommand';
+	is_deeply $canon->(qw(fleet dock launch)), [qw(dock launch)],
+		'and is given to the default by naming the default first';
+	is_deeply $canon->(qw(fleet -h)), [qw(fleet -h)], 'a help flag straight after it is still the collection\'s';
+
+	# With none declared, nothing here applies.
+	define_fleet();
+	is_deeply $canon->(qw(fleet)), [qw(fleet)], 'a collection with no default is left as it is';
+	is_deeply $canon->(qw(fleet --json)), [qw(fleet --json)], 'whatever follows it';
+
+	quietly {
+		throws_ok {define_fleet(default_subcommand => 'sink')}
+			qr/fleet.*default subcommand.*sink.*not one of its subcommands/s,
+			'a default that is none of the collection\'s words is rejected as it is declared';
+	};
+
+	define_fleet(default_subcommand => 'status');
+	prepare_command('fleet');
+	my (undef, $usage) = output_from {exits_zero {command_usage(0)} 'the collection\'s help still renders'};
+	like $usage, qr/With no subcommand, .*fleet.* runs status\./s, 'and says which subcommand runs where none is given';
+
+	prepare_command('fleet', 'sink');
+	quietly {
+		throws_ok {run_command()} qr/sink.*is not a subcommand of.*fleet/s,
+			'a stray word it was left to refuse is refused as before';
+	};
 };
 
 subtest 'a collection - which commands it hides, and what it calls them' => sub {

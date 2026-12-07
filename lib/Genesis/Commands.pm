@@ -425,6 +425,11 @@ sub _declare_collection {
 		) if defined($MEMBER_OF{$target}) && $MEMBER_OF{$target} ne $name;
 		$MEMBER_OF{$target} = $name;
 	}
+	my $default = $PROPS{$name}{default_subcommand};
+	bug(
+		"Command #C{$name} declares the default subcommand #y{%s}, which is ".
+		"not one of its subcommands.", $default
+	) if defined($default) && !exists $words{$default};
 	$SUBCOMMANDS{$name} = \%words;
 	return;
 }
@@ -490,12 +495,35 @@ sub _command_word_at {
 sub canonical_command_line {
 	my @words = @_;
 	my $at = _command_word_at(@words) // return @words;
-	$at++ if $words[$at] eq 'help';
-	return @words unless $at < $#words;
+	my $helping = $words[$at] eq 'help';
+	$at++ if $helping;
+	return @words if $at > $#words;
 
-	my $subcommands = subcommand_words($GENESIS_COMMANDS{$words[$at]}) or return @words;
-	my $target = $subcommands->{$words[$at + 1]} // return @words;
-	splice @words, $at, 2, $target;
+	my $name        = $GENESIS_COMMANDS{$words[$at]};
+	my $subcommands = subcommand_words($name) or return @words;
+	my @rest        = @words[$at + 1 .. $#words];
+
+	# The word straight after the collection decides.
+	if (@rest && defined(my $named = $subcommands->{$rest[0]})) {
+		splice @words, $at, 2, $named;
+		return @words;
+	}
+
+	# None named: the default runs with what follows, where there is one.
+	my $default = $PROPS{$name}{default_subcommand};
+	return @words if $helping || !defined $default
+		|| (@rest && $rest[0] =~ /^(?:-h+|--help(?:-full|-globals)?|--helpful)$/);
+
+	# A word, where the default takes none, is the collection's to refuse.
+	my $target = $subcommands->{$default};
+	my $takes  = $PROPS{$target}{arguments};
+	if (ref($takes) eq 'ARRAY' && !@$takes) {
+		for (my $i = 0; $i < @rest; $i++) {
+			return @words if $rest[$i] !~ /^-/;
+			$i++ if $rest[$i] eq '-C'; # and its path
+		}
+	}
+	splice @words, $at, 1, $target;
 	return @words;
 }
 
@@ -1849,8 +1877,11 @@ sub _collection_listing {
 		push @own_name, $target unless $MEMBER_OF{$target};
 	}
 
-	my $bin = humanize_bin();
-	$out .= "\n".wrap(
+	my $bin     = humanize_bin();
+	my $default = $PROPS{$name}{default_subcommand};
+	$out .= "\n".(defined $default ? wrap(
+		"With no subcommand, #G{$bin $name} runs #G{$default}.", terminal_width
+	)."\n" : '').wrap(
 		"Run #G{$bin $name <subcommand> -h} for a subcommand's options.", terminal_width
 	)."\n".wrap(
 		"Each also runs on its own: as #G{$bin $name-<subcommand>}".
