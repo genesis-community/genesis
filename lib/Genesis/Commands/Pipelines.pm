@@ -1533,6 +1533,19 @@ sub status {
 	my $ast    = $result->{ast};
 	my $name   = $ast->metadata->{name}
 		or bail("Pipeline AST has no name defined");
+
+	# An environment's jobs are named for it and for what they do, so its
+	# name is not a job's: they are found through the compile, as for pause.
+	my ($envs, $jobs_of) = _env_jobs($result);
+	my ($named) = $filter_env
+		? grep {$_ eq $filter_env || ($jobs_of->{$_}{alias} // '') eq $filter_env} @$envs
+		: ();
+	bail({exitcode => CONFIG},
+		"Refusing to list the jobs.  The pipeline #C{%s} has no environment ".
+		"#C{%s}.  Its environments are %s.",
+		$name, $filter_env, Genesis::sentence_join(map {"#C{$_}"} @$envs)
+	) if $filter_env && !defined $named;
+
 	my $target = _concourse_target($result, $opts);
 
 	my ($json_out, $rc) = $result->{provider}->jobs({target => $target}, $name);
@@ -1548,23 +1561,20 @@ sub status {
 
 	my %job_by_name = map { $_->{name} => $_ } @$jobs;
 
-	my @ordered_names;
-	for my $wf_name ($ast->workflow_names) {
-		my @stage_order = eval { $ast->workflow_stage_order($wf_name) };
-		if (@stage_order) {
-			my $nodes = ($ast->workflows->{$wf_name} || {})->{graph}{nodes} || {};
-			push @ordered_names, map { $nodes->{$_}{alias} || $_ } @stage_order;
-		}
-	}
+	# Each environment's jobs together, in the pipeline's order, and then the
+	# jobs that are no environment's.
+	my $jobs_for = sub {map {$jobs_of->{$_[0]}{$_} // ()} qw/notify deploy redeploy/};
+	my @ordered_names = map {$jobs_for->($_)} @$envs;
 	my %seen = map { $_ => 1 } @ordered_names;
 	push @ordered_names, sort grep { !$seen{$_} } keys %job_by_name;
+	my %wanted = map {($_ => 1)} defined $named ? $jobs_for->($named) : @ordered_names;
 
 	my $col_w = 40;
 	output "  %-${col_w}s  %-10s  %s", "Environment", "Status", "Notes";
 	output "  %s  %s  %s", '-' x $col_w, '-' x 10, '-' x 20;
 
 	for my $job_name (@ordered_names) {
-		next if $filter_env && $job_name ne $filter_env;
+		next unless $wanted{$job_name};
 		my $job = $job_by_name{$job_name} or next;
 
 		my $status = _job_status_label($job);

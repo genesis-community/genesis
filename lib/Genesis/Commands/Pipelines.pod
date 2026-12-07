@@ -1432,12 +1432,20 @@ B<Examples:>
     genesis pipeline-jobs
     genesis pipeline-jobs sandbox
 
-Prints one line per job in the running pipeline, which is the environment, the
-state of its last build, and whether it is paused or errored.
+Prints one line per job in the running pipeline, which is the job, the state
+of its last build, and whether it is paused or errored.
 
-The jobs are ordered by the workflow order the compiled AST carries, so the
-table reads in the order the pipeline runs, and any job the AST does not name
-follows in alphabetical order rather than being left out.
+Each environment's jobs are listed together, notify, deploy and redeploy where
+it has them, and the environments in the workflow order the compiled AST
+carries, so the table reads in the order the pipeline runs.  A job that is no
+environment's follows in alphabetical order rather than being left out.
+
+An environment's jobs are named for it and for what they do,
+C<deploy-E<lt>envE<gt>> and so on, so an environment's name is not a job's.
+They are found through L</_env_jobs($result)>, as L</pause([$env])> finds
+them.  Matched by the environment's name alone, no job was an environment's:
+the one-environment form listed nothing, and the order fell back to the
+alphabet.
 
 B<Parameters:>
 
@@ -1445,7 +1453,8 @@ B<Parameters:>
 
 =item C<$env> (optional)
 
-Print only the job of this name.
+List this environment's jobs alone.  It is named by its name or by its alias
+in the pipeline.
 
 =back
 
@@ -1456,9 +1465,11 @@ B<Returns:> Nothing. It prints the table and exits 0.
 
 B<Errors:> Refuses at C<CONFIG> before it compiles where the pipeline is not
 enabled, its provider is not Concourse, or C<prior_env> forms a cycle,
-through L</_concourse_compile($top, $command)> (T386).  Bails where the
-compiled AST carries no name, where C<fly> could not list the jobs, and where
-its answer is not JSON this command can read.
+through L</_concourse_compile($top, $command)> (T386).  Refuses at C<CONFIG>,
+before C<fly> is asked anything, where the pipeline has no environment of the
+name given, naming the ones it has.  Bails where the compiled AST carries no
+name, where C<fly> could not list the jobs, and where its answer is not JSON
+this command can read.
 
 B<Examples:>
 

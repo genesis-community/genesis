@@ -614,6 +614,7 @@ integration-tests/genesis_commands_pipelines-invalid_control.t # control's tree 
 integration-tests/genesis_commands_pipelines-apply_root_committed.t # the apply needs its own deployment root committed, and no other
 integration-tests/genesis_commands_pipelines-apply_concourse.t # a real apply sets the pipeline at the resolved target, refusing before it writes
 integration-tests/genesis_commands_pipelines-pause_jobs.t # pause and resume: the pipeline, every job of an environment, or one kind of job for one or all
+integration-tests/genesis_commands_pipelines-jobs_filter.t # pipeline-jobs lists an environment's jobs together, and one environment's alone where it is named
 integration-tests/genesis_commands_pipelines-apply_pause_state.t # the pause state an apply leaves the pipeline in: as found, or as the key or a flag says
 integration-tests/genesis_commands_pipelines-apply_embedded_genesis.t # the apply refuses a control whose embedded Genesis is not the one running it
 integration-tests/genesis_commands_pipelines-apply_overrides.t   # an operator's pipeline fragment reaches the dry apply and the file fly set-pipeline is handed

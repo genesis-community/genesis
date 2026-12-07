@@ -2593,13 +2593,15 @@ define_command("pipeline-jobs", {
 	summary => "Show per-environment pipeline job health (Concourse).",
 	usage   => "pipeline-jobs [<env>]",
 	description =>
-		"Queries `fly jobs` and displays the status of each environment's ".
-		"deployment job.  Pass an environment name to filter to a single job.",
+		"Queries `fly jobs` and displays the status of every job in the ".
+		"pipeline, each environment's jobs together: its notify, deploy and ".
+		"redeploy jobs, where it has them.  Pass an environment name to list ".
+		"that environment's jobs alone.",
 	function_group => Genesis::Commands::PIPELINE,
 	scope          => 'repo',
 	option_group   => Genesis::Commands::REPO_OPTIONS,
 	arguments => [
-		'env?' => "Filter output to this environment name.",
+		'env?' => "List this environment's jobs alone.",
 	],
 	options => [
 		'target|t=s' =>
