@@ -1188,11 +1188,57 @@ define_command("environments", {
 # }}}
 
 ### Secrets Management commands {{{
-# genesis check-secrets - Check required credentials for an environment. {{{
-define_command("check-secrets", {
+# genesis secrets - the secrets commands, as subcommands {{{
+define_command("secrets", {
+	summary => "List, check and change the secrets of an environment.",
+	usage   => "<env> secrets [<subcommand>] [<options and args...>]\n".
+	           "secrets provider [<options...>] [<target>]",
+	alias   => 's',
+	description =>
+		"The secrets commands, gathered under one name.  Give the subcommand ".
+		"directly after #G{secrets}, and its own options and arguments after ".
+		"that:\n".
+		"\n".
+		"  #g{genesis} #M{<env>} #G{secrets check}\n".
+		"  #g{genesis} #M{<env>} #G{secrets rotate} #y{--invalid}\n".
+		"\n".
+		"With no subcommand it lists the environment's secrets, as ".
+		"#G{secrets list} does, and what follows is that subcommand's: its ".
+		"options, or a filter.\n".
+		"\n".
+		"  #g{genesis} #M{<env>} #G{secrets}\n".
+		"  #g{genesis} #M{<env>} #G{secrets} #y{-v} #B{<filter>}\n".
+		"\n".
+		"The word directly after #G{secrets} decides, so a filter that is ".
+		"also a subcommand's name is given after #G{list}:\n".
+		"\n".
+		"  #g{genesis} #M{<env>} #G{secrets list} #B{check}",
+	function_group     => Genesis::Commands::ENVIRONMENT,
+	scope              => 'any',
+	no_vault           => 1,
+	skip_check_prereqs => 1,
+	default_subcommand => 'list',
+	subcommands        => [
+		"Inspect" => [
+			list  => 'secrets-list',
+			check => 'secrets-check',
+		],
+		"Change" => [
+			add    => 'secrets-add',
+			rotate => 'secrets-rotate',
+			remove => 'secrets-remove',
+		],
+		"Repository" => [
+			provider => 'secrets-provider',
+		],
+	],
+});
+# }}}
+# genesis secrets-check - Check required credentials for an environment. {{{
+define_command("secrets-check", {
 	summary => "Check for missing certificates and credentials needed by the environment.",
-	usage => '<env> check-secrets [<options...>] [<path1> <...pathN>]',
-	alias => 'cs',
+	usage => '<env> secrets-check [<options...>] [<path1> <...pathN>]',
+	aliases => ['check-secrets', 'cs'],
 	description =>
 		"Checks that all required secrets are present.  Returns a exit code of 1 ".
 		"if any are missing, and lists them, otherwise states all secrets are ".
@@ -1218,14 +1264,13 @@ define_command("check-secrets", {
 			"credentials.  Only accepted if the deployment repository does not have ".
 			"a vault specified."
 	]
-});
+}, "Genesis::Commands::Env::check_secrets");
 
 # }}}
-# genesis secrets - List the available secrets for an environment, with filtering. {{{
-define_command("secrets", {
+# genesis secrets-list - List the available secrets for an environment, with filtering. {{{
+define_command("secrets-list", {
 	summary => "List the available secrets for an environment, with filtering.",
-	usage => '<env> secrets [<options...>] [<filter1> <...filterN>]',
-	alias => 's',
+	usage => '<env> secrets-list [<options...>] [<filter1> <...filterN>]',
 	description =>
 		"List the secrets for the environment, with optional filtering.  If no ".
 		"paths are specified, all secrets will be listed.  If filters are ".
@@ -1251,11 +1296,11 @@ define_command("secrets", {
 }, "Genesis::Commands::Env::list_secrets");
 
 # }}}
-# genesis add-secrets - Generate missing credentials for an environment. {{{
-define_command("add-secrets", {
+# genesis secrets-add - Generate missing credentials for an environment. {{{
+define_command("secrets-add", {
 	summary => "Generate missing certificates and credentials for the environment.",
-	usage => '<env> add-secrets [<options...>] [<path1> <...pathN>]',
-	alias => 'as',
+	usage => '<env> secrets-add [<options...>] [<path1> <...pathN>]',
+	aliases => ['add-secrets', 'as'],
 	description =>
 		"Generates any missing secrets required by the deployment.  Useful to ".
 		"generate credentials after upgrading kits.   A list of secret paths can ".
@@ -1281,14 +1326,14 @@ define_command("add-secrets", {
 			"repository does not have a secrets-provider set - see ".
 			"'#g{$ENV{GENESIS_CALL_BIN}} #G{secrets-provider}'."
 	]
-});
+}, "Genesis::Commands::Env::add_secrets");
 
 # }}}
-# genesis rotate-secrets - Rotate required credentials for an environment. {{{
-define_command("rotate-secrets", {
+# genesis secrets-rotate - Rotate required credentials for an environment. {{{
+define_command("secrets-rotate", {
 	summary => "Regenerate secrets for the environment.",
-	usage => '<env> rotate-secrets [<options...>] [<path1> <...pathN>]',
-	aliases => ['rot','rs','regen'],
+	usage => '<env> secrets-rotate [<options...>] [<path1> <...pathN>]',
+	aliases => ['rotate-secrets', 'rot','rs','regen'],
 	function_group => Genesis::Commands::ENVIRONMENT,
 	branch_class   => Genesis::Commands::PRE_DEPLOY,
 	scope => 'env',
@@ -1350,14 +1395,14 @@ define_command("rotate-secrets", {
 			"'#G{remove-secrets}' to remove specific secrets and the ".
 			"'#G{add-secrets}' to add them back."
 	]
-});
+}, "Genesis::Commands::Env::rotate_secrets");
 
 # }}}
-# genesis remove-secrets - Remove credentials from an environment. {{{
-define_command("remove-secrets", {
+# genesis secrets-remove - Remove credentials from an environment. {{{
+define_command("secrets-remove", {
 	summary => "Remove certificates and credentials from the environment",
-	usage => "<env> remove-secrets [<options...>] [<path1> <...pathN>]",
-	aliases => ['rms','ds'],
+	usage => "<env> secrets-remove [<options...>] [<path1> <...pathN>]",
+	aliases => ['remove-secrets', 'rms','ds'],
 	description =>
 		"Removes the generated secrets for the specified environment. If the --all ".
 		"option is specified, it will remove all screts under the environment's ".
@@ -1401,7 +1446,7 @@ define_command("remove-secrets", {
 			"repository does not have a secrets-provider set - see ".
 			"'#g{$ENV{GENESIS_CALL_BIN}} #G{secrets-provider}'.",
 	]
-});
+}, "Genesis::Commands::Env::remove_secrets");
 
 # }}}
 # }}}

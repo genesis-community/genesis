@@ -32,6 +32,8 @@ The class is declared once, at the command's registration, and the same declarat
 
 A command given as a subcommand of `genesis pipeline` is the same command, so it has the same class: `genesis pipeline apply` stands where `genesis pipeline-apply` does. `genesis help` lists the `pipeline-*` commands under the one name, and `genesis pipeline -h` prints each with its marker. See [genesis pipeline, and its subcommands](cli-commands.md#genesis-pipeline-and-its-subcommands).
 
+The secrets commands can be given the same way, as subcommands of `genesis <env> secrets`: `list`, `check`, `add`, `rotate` and `remove`, and `provider` for the repository's secrets provider. `genesis <env> secrets check` is `genesis <env> check-secrets`, with the same class, and every name used on this page still works. `genesis <env> secrets` with no subcommand lists the environment's secrets, as it always has.
+
 ## What a pre-deploy command refuses
 
 Run a pre-deploy command from a deployment branch, a pull request branch, or an artifacts branch and it refuses at `DATAERR` without switching anything. Running `genesis <env> add-secrets` from a deployment branch is the refusal you are most likely to meet first. Derived branches never carry a commit made by hand, so the way out is to move to control or to a feature branch cut from it, and the refusal prints the checkout that does it.

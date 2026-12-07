@@ -510,6 +510,7 @@ integration-tests/genesis_pipeline_config-validation_at_load.t # every command m
 integration-tests/genesis_pipeline_config-repository_where_judged.t # a pipeline is rehearsed before its remote exists
 integration-tests/genesis_config-repair_at_load.t             # genesis config repairs what every other command refuses at load
 integration-tests/genesis_commands-help_flags.t               # T514: -h is counted, -hh adds the global options, --help-globals shows them alone, --globals is free (D180)
+integration-tests/genesis_commands-secrets_subcommands.t      # genesis <env> secrets <subcommand>: the subcommand, the new name and the old name are one command; alone it lists (D220)
 integration-tests/genesis_exit-command_codes.t               # usage exits 2, prerequisites exit 86, no invented codes
 integration-tests/genesis_commands-git_floor.t                # the declared git floor is 2.34.1, for every command
 integration-tests/genesis_commands_pipelines-refresh_flags.t   # the refresh is unconditional and only pipeline-status opts out

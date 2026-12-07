@@ -39,11 +39,14 @@ my %expected = (
 	'pipeline-diff'      => Genesis::Commands::PRE_DEPLOY,
 	# D214: it sends what will be delivered, from control or a branch cut from it.
 	'pipeline-commit'    => Genesis::Commands::PRE_DEPLOY,
-	'check-secrets'     => Genesis::Commands::PRE_DEPLOY,
-	'secrets'            => Genesis::Commands::PRE_DEPLOY,
-	'add-secrets'        => Genesis::Commands::PRE_DEPLOY,
-	'rotate-secrets'     => Genesis::Commands::PRE_DEPLOY,
-	'remove-secrets'     => Genesis::Commands::PRE_DEPLOY,
+	# The secrets family, each by the name it is registered under.  The list
+	# command carries the class; `secrets` itself is the collection, which
+	# runs nothing and so declares none.
+	'secrets-check'      => Genesis::Commands::PRE_DEPLOY,
+	'secrets-list'       => Genesis::Commands::PRE_DEPLOY,
+	'secrets-add'        => Genesis::Commands::PRE_DEPLOY,
+	'secrets-rotate'     => Genesis::Commands::PRE_DEPLOY,
+	'secrets-remove'     => Genesis::Commands::PRE_DEPLOY,
 	'info'               => Genesis::Commands::DEPLOYED_STATE,
 	'bosh'               => Genesis::Commands::DEPLOYED_STATE,
 	'deploy'             => Genesis::Commands::DEPLOYED_STATE,

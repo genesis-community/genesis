@@ -353,7 +353,7 @@ subtest 'the pipeline collection' => sub {
 			"bare $retired is still the retired command");
 	}
 
-	my @members = sort grep {Genesis::Commands::collection_of($_)} Genesis::Commands::commands();
+	my @members = sort grep {(Genesis::Commands::collection_of($_) // '') eq 'pipeline'} Genesis::Commands::commands();
 	is_deeply(\@members, [sort map {"pipeline-$_"}
 			qw/apply commit describe diff graph hold jobs pause release resume status/],
 		'the eleven commands named for it are its members, listed by it alone');
@@ -380,6 +380,77 @@ subtest 'the pipeline collection' => sub {
 		[qw(help pipeline-status)], 'help for a subcommand is help for its command');
 	is_deeply([Genesis::Commands::canonical_command_line(qw(-C pipeline apply))],
 		[qw(-C pipeline apply)], 'a directory named pipeline is a directory');
+};
+
+# `genesis <env> secrets <subcommand>` is the secrets family under one name.
+# Each command is named secrets-<subcommand> and keeps the name it had as an
+# alias, so every command line written before still runs, and the collection
+# hides the family from the list of all commands by the same rule as
+# pipeline's.  Alone, it lists, as `secrets` always has.
+subtest 'the secrets collection' => sub {
+	my $canon = sub {[Genesis::Commands::canonical_command_line(@_)]};
+	my %runs  = (
+		list     => 'secrets-list',
+		check    => 'secrets-check',
+		add      => 'secrets-add',
+		rotate   => 'secrets-rotate',
+		remove   => 'secrets-remove',
+		provider => 'secrets-provider',
+	);
+	lives_ok {Genesis::Commands::check_collections()}
+		'every collection lists registered commands, and every command named for one';
+	is_deeply(Genesis::Commands::subcommand_words('secrets'), \%runs,
+		'the six words, and the command each runs');
+	for my $word (sort keys %runs) {
+		is_deeply($canon->('qa', 'secrets', $word, '--opt', 'arg'), ['qa', $runs{$word}, '--opt', 'arg'],
+			"genesis <env> secrets $word is genesis <env> $runs{$word}, the rest untouched");
+		is(Genesis::Commands::collection_of($runs{$word}), 'secrets',
+			"and $runs{$word} is listed by the collection alone");
+	}
+	my @declared = @{command_properties('secrets')->{subcommands}};
+	is_deeply([@declared[grep {$_ % 2 == 0} 0 .. $#declared]],
+		['Inspect', 'Change', 'Repository'], 'under three headings, in this order');
+
+	# Alone it lists, and what follows that is no subcommand is list's: a
+	# filter, or one of its options.  The word straight after it decides.
+	is(command_properties('secrets')->{default_subcommand}, 'list', 'its default subcommand is list');
+	is_deeply($canon->(qw(qa secrets)), [qw(qa secrets-list)], 'genesis <env> secrets alone lists');
+	is_deeply($canon->(qw(qa secrets vault/path)), [qw(qa secrets-list vault/path)], 'a filter after it is list\'s');
+	is_deeply($canon->(qw(qa secrets -v --json)), [qw(qa secrets-list -v --json)], 'and so are list\'s options');
+	is_deeply($canon->(qw(qa secrets check)), [qw(qa secrets-check)], 'a subcommand straight after it is the subcommand');
+	is_deeply($canon->(qw(qa secrets list check)), [qw(qa secrets-list check)],
+		'a filter of a subcommand\'s name is given after list');
+	is_deeply($canon->(qw(qa secrets -v check)), [qw(qa secrets-list -v check)],
+		'and after an option it is a filter, the adjacent word being what decides');
+	is_deeply($canon->(qw(qa secrets -h)), [qw(qa secrets -h)], 'a help flag straight after it is the collection\'s');
+	is_deeply($canon->(qw(qa s check)), [qw(qa secrets-check)], 'the collection\'s own alias takes subcommands too');
+	is_deeply($canon->(qw(qa s)), [qw(qa secrets-list)], 'and lists alone');
+
+	# Every name that ran one of these before still runs it.
+	my %was = (
+		'check-secrets'  => 'secrets-check',  cs  => 'secrets-check',
+		'add-secrets'    => 'secrets-add',    as  => 'secrets-add',
+		'rotate-secrets' => 'secrets-rotate', rot => 'secrets-rotate', rs => 'secrets-rotate', regen => 'secrets-rotate',
+		'remove-secrets' => 'secrets-remove', rms => 'secrets-remove', ds => 'secrets-remove',
+		sp               => 'secrets-provider',
+		s                => 'secrets',
+	);
+	for my $old (sort keys %was) {
+		is($Genesis::Commands::GENESIS_COMMANDS{$old}, $was{$old}, "$old is still a name for $was{$old}");
+	}
+
+	# What each command is, it still is: the renamed command carries it, and
+	# the collection, which runs nothing, carries none of it.
+	is(command_properties('secrets')->{branch_class}, undef, 'the collection declares no branch class');
+	is(scalar(@{command_properties('secrets')->{options} || []}), 0, 'and no options');
+	for my $cmd (map {"secrets-$_"} qw(list check add rotate remove)) {
+		is(command_properties($cmd)->{branch_class}, Genesis::Commands::PRE_DEPLOY, "$cmd is a pre-deploy command");
+		is(command_properties($cmd)->{scope}, 'env', "$cmd takes an environment");
+	}
+	is(command_properties('secrets-provider')->{branch_class}, undef, 'secrets-provider declares no class, as before');
+	is(command_properties('secrets-provider')->{scope}, 'repo', 'and is the repository\'s');
+	my %list = @{command_properties('secrets-list')->{options}};
+	ok(exists $list{$_}, "secrets-list takes $_") for ('verbose|v+', 'relative|r', 'json|j');
 };
 
 # The deployed-commit flag on the bosh command is the one flag whose place on
