@@ -37,7 +37,7 @@ $ENV{GENESIS_OUTPUT_COLUMNS} = 80;
 $ENV{NOCOLOR} = 1;
 
 subtest 'two due commits become one aggregate' => sub {
-	plan tests => 11;
+	plan tests => 12;
 
 	my $h   = ready(kit => 'omega-v2.7.0');
 	my $gh  = $h->{gh};
@@ -93,6 +93,13 @@ subtest 'two due commits become one aggregate' => sub {
 		'the older commit is listed first');
 	like($body, qr/\Q$short_first\E Raise the instance count/,
 		'each entry is the short hash and the subject');
+	# The reader of this list, asked of what the writer just wrote, so the
+	# two cannot drift apart unnoticed.
+	require Genesis::CI::PullRequest;
+	is_deeply([Genesis::CI::PullRequest::carried_commits($body)], [
+		{sha => $short_first,  subject => 'Raise the instance count'},
+		{sha => $short_second, subject => 'Rotate the uaa signing key'},
+	], 'and carried_commits reads the same two back off it');
 	like($body, qr/kit-overrides\.yml\s+\|\s+2 \+\+/,
 		'and the diff --stat lines for the files it changed in the set');
 	unlike($body, qr/docs\/runbook\.md/,

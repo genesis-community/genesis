@@ -95,6 +95,63 @@ subtest 'a bare subject line still answers' => sub {
 		'the marker is found on a line carrying no sha in front of it');
 };
 
+# A delivery made through a pull request is one commit that carries several
+# control commits.  Its subject, the marker, names the newest, and its body
+# lists them all with their subjects.  Read by its subject alone it gave the
+# reason one commit's subject for however many it carried.  Handed the whole
+# message, every commit it carried is in the reason, and nothing is asked of
+# control, whose commits a clone of the deployment branch may not hold.
+subtest 'a delivery that carries several commits gives the reason all of them' => sub {
+	my $never = sub { die "control was asked for the subject of $_[0]\n" };
+	my $aggregate = {sha => 'd' x 40, message => join("\n",
+		'[pipeline] control@c3d4e5f -> acme-vsphere-west-1-mgmt',
+		'',
+		'Carries 2 control commits:',
+		'',
+		'b2c3d4e Move cloud-config into bosh/ and declare as required_files',
+		' bosh/cloud-config.yml | 9 +++++++++',
+		' 1 file changed, 9 insertions(+)',
+		'',
+		'c3d4e5f Use GENESIS_CALLBACK_BIN for in-script genesis calls',
+		' bin/hook | 2 +-',
+		' 1 file changed, 1 insertion(+), 1 deletion(-)',
+		'')};
+
+	my $got = eval { Genesis::Commands::Env::_format_pipeline_reason([$aggregate], $short, $never) };
+	is($@, '', 'the subjects are read from the delivery, and control is not asked');
+	is($got, join("\n",
+		'2 commits:',
+		'  - Move cloud-config into bosh/ and declare as required_files',
+		'  - Use GENESIS_CALLBACK_BIN for in-script genesis calls',
+	), 'both commits it carried, in the order it lists them');
+
+	# Newest first, as git gives them: the aggregate, and under it a delivery
+	# made directly, whose message is its marker and nothing else.
+	my $direct = {sha => 'e' x 40, message => "[pipeline] control\@a1b2c3d4e5f6 -> acme-vsphere-west-1-mgmt\n"};
+	$got = Genesis::Commands::Env::_format_pipeline_reason([$aggregate, $direct], $short, $subject_of);
+	is($got, join("\n",
+		'3 commits:',
+		'  - Refactor bosh envs to hierarchical config',
+		'  - Move cloud-config into bosh/ and declare as required_files',
+		'  - Use GENESIS_CALLBACK_BIN for in-script genesis calls',
+	), 'with a direct delivery before it: all three, oldest first');
+
+	my $first = {sha => 'f' x 40, message => join("\n",
+		'[pipeline] control@c3d4e5f -> acme-vsphere-west-1-mgmt',
+		'',
+		'Squashes 412 control commits into the first delivery, ending at:',
+		'',
+		'c3d4e5f Use GENESIS_CALLBACK_BIN for in-script genesis calls',
+		'')};
+	is(Genesis::Commands::Env::_format_pipeline_reason([$first], $short, $never),
+		'First delivery of 412 control commits, ending at: Use GENESIS_CALLBACK_BIN for in-script genesis calls',
+		'a first delivery says how many it squashed, and where they end');
+
+	is(Genesis::Commands::Env::_format_pipeline_reason(
+			[{sha => 'a' x 40, message => "Fix a typo by hand\n\nc3d4e5f was wrong\n"}], $short, $never),
+		undef, 'a commit that is no delivery still gives nothing');
+};
+
 # The lookup, against a repository as the pipeline leaves one: control, and a
 # deployment branch named <env>/<type> whose commits are deliveries.  The
 # branch had been looked up by the environment's name alone, which has named
@@ -190,6 +247,28 @@ subtest 'the reason is read from the commit the deploy stands on' => sub {
 	$got = eval { $reason->(at => 'qa/bosh', deployed => 'feedfac' . ('0' x 33)) };
 	is($@, '', 'a last deployed commit this clone lacks does not stop it either');
 	is($got, undef, 'and leaves the reason underived, for the deploy to record as it does with none');
+
+	# A delivery that came through a pull request, carrying two commits this
+	# clone holds neither of: the lookup hands the whole message on, so both
+	# are named by their subjects.
+	my $before = $git->('rev-parse HEAD');
+	open my $fh, '>', "$root/aggregate.txt" or die "aggregate.txt: $!";
+	print $fh join("\n",
+		Genesis::CI::Marker::build('bbbbbbb', 'qa'),
+		'',
+		'Carries 2 control commits:',
+		'',
+		'aaaaaaa Trim the log retention',
+		' qa.yml | 2 +-',
+		'',
+		'bbbbbbb Widen the ingress range',
+		' qa.yml | 3 ++-',
+		'');
+	close $fh;
+	$git->(qq(commit -q --allow-empty -F "$root/aggregate.txt"));
+	is($reason->(at => 'qa/bosh', deployed => $before),
+		join("\n", '2 commits:', '  - Trim the log retention', '  - Widen the ingress range'),
+		'a delivery that carried two commits: both, read from the delivery itself');
 };
 
 done_testing;

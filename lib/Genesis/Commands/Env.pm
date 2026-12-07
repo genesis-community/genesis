@@ -1053,7 +1053,9 @@ sub _derive_deploy_reason {
 	# being reasoned about.
 	my @dep_files = $env->propagation_files;
 	my @lines = eval {
-		$git->log_subjects($range, limit => 50, paths => \@dep_files);
+		# Whole messages: a delivery that carries several commits lists them
+		# in its body.
+		$git->log_subjects($range, limit => 50, paths => \@dep_files, body => 1);
 	};
 	if ($@) {
 		debug "Deriving no deploy reason: the history %s could not be read", $range;
@@ -1100,23 +1102,41 @@ sub _derive_deploy_reason {
 # silent: the strip would take the marker's own first word and leave a line
 # that reads as carrying nothing.  Both reads are anchored, so the second one
 # adds no way for a sha named in passing to match.
+#
+# An entry may be a commit's whole message instead, as {sha, message}.  A
+# delivery made through a pull request carries several control commits and
+# lists them in its body, and its subject names the newest alone, so with the
+# message to hand every commit it carried is read from it, and control is not
+# asked for them.
 sub _format_pipeline_reason {
 	my ($log_lines, $short_sha, $subject_of) = @_;
 	require Genesis::CI::Marker;
+	require Genesis::CI::PullRequest;
 
-	my @controls;
-	for my $line (@{$log_lines || []}) {
-		(my $subject = $line) =~ s/\A\S+[ \t]+//;
-		my $control = Genesis::CI::Marker::in_text($line)
-		           // Genesis::CI::Marker::in_text($subject);
+	# The log is newest first, and the reason reads oldest first.
+	my @subjects;
+	for my $entry (reverse @{$log_lines || []}) {
+		my ($control, @carried);
+		if (ref $entry) {
+			$control = Genesis::CI::Marker::in_text($entry->{message});
+			@carried = Genesis::CI::PullRequest::carried_commits($entry->{message});
+		} else {
+			(my $subject = $entry) =~ s/\A\S+[ \t]+//;
+			$control = Genesis::CI::Marker::in_text($entry)
+			        // Genesis::CI::Marker::in_text($subject);
+		}
 		next unless defined $control;
-		push @controls, $control;
+
+		push @subjects, @carried
+			? (map {
+				$_->{squashed}
+					? sprintf('First delivery of %d control commits, ending at: %s',
+						$_->{squashed}, $_->{subject})
+					: $_->{subject}
+			} @carried)
+			: $subject_of->($control);
 	}
-	return undef unless @controls;
-
-	@controls = reverse @controls;  # log is newest-first; reason reads oldest-first
-
-	my @subjects = map { $subject_of->($_) } @controls;
+	return undef unless @subjects;
 
 	return $subjects[0] if @subjects == 1;
 

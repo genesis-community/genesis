@@ -185,6 +185,61 @@ B<Examples:>
     #         "a1b2c3d Rotate the uaa signing key\n" .
     #         " prod.yml | 1 +\n 1 file changed, 1 insertion(+)\n"
 
+=head2 carried_commits($message)
+
+    my @carried = Genesis::CI::PullRequest::carried_commits($message);
+
+Reads back the control commits a delivery's message says it carries: the list
+C<aggregate_message> writes. The two sit together so that a change to what is
+written is a change to what is read.
+
+A delivery made through a pull request is one commit carrying several control
+commits. Its subject is the marker, which names only the newest, so a reader
+that wants every commit the delivery carried, a deploy's reason for one, reads
+them here. Nothing is asked of git: the subjects are in the message, so the
+list is read where control's own commits are not to hand.
+
+An entry is a line that begins with a short hash and goes on to a subject,
+after the line that says how many are carried. The stat lines under each entry
+are indented, and the paragraphs that may follow, the gate, what the delivery
+supersedes and a quoted review, begin a sentence or a quote mark, so none of
+them is taken for an entry.
+
+B<Parameters:>
+
+=over 4
+
+=item C<$message>
+
+A commit message, or its body alone.
+
+=back
+
+B<Returns:> a list of hashes, oldest first as written, each with C<sha>, the
+short hash as written, and C<subject>. A first delivery, which squashes
+control's history and names only its tip, gives that one entry with
+C<squashed>, the number of commits it stands for. A message that carries no
+such list, a delivery made directly or a hand commit, gives the empty list, as
+does C<undef>.
+
+B<Errors:> None.
+
+B<Limitations:> It reads the wording C<aggregate_message> writes, so a message
+edited by hand, or squashed by a merge that rewrote it, may not read. Deployment
+branches take rebase merges only, which keep the message as written.
+
+B<Examples:>
+
+    carried_commits("[pipeline] control\@a1b2c3d -> prod\n\n" .
+                    "Carries 2 control commits:\n\n" .
+                    "9e8d7c6 Raise the instance count\n prod.yml | 2 ++\n\n" .
+                    "a1b2c3d Rotate the uaa signing key\n prod.yml | 1 +\n");
+    # ({sha => '9e8d7c6', subject => 'Raise the instance count'},
+    #  {sha => 'a1b2c3d', subject => 'Rotate the uaa signing key'})
+
+    carried_commits('[pipeline] control@a1b2c3d -> prod');
+    # ()
+
 =head2 gate_line($commit, $held)
 
     my $line = Genesis::CI::PullRequest::gate_line($newest,

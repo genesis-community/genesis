@@ -123,6 +123,31 @@ sub aggregate_message {
 }
 
 # }}}
+# carried_commits - the control commits an aggregate's message says it carries {{{
+#
+# The reader of what aggregate_message writes, kept beside it so the two
+# change together.  An entry is a line that begins with a short hash; the
+# stat lines under it are indented and the paragraphs after it begin a
+# sentence, so neither is taken for one.
+sub carried_commits {
+	my ($message) = @_;
+	return () unless defined $message;
+
+	my (@carried, $listing, $squashed);
+	for my $line (split /\n/, $message) {
+		if ($line =~ /^Carries \d+ control commits?:\s*$/) {
+			$listing = 1;
+		} elsif ($line =~ /^Squashes (\d+) control commits? into the first delivery/) {
+			($listing, $squashed) = (1, $1);
+		} elsif ($listing && $line =~ /^([0-9a-f]{7,40})[ \t]+(\S.*?)\s*$/) {
+			push @carried, {sha => $1, subject => $2,
+				(defined $squashed ? (squashed => $squashed) : ())};
+		}
+	}
+	return @carried;
+}
+
+# }}}
 # gate_line - the paragraph the body carries when the aggregate is a gate {{{
 #
 # A gate constrains only what follows it, so the aggregate runs up to and
