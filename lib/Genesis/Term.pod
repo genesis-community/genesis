@@ -392,6 +392,15 @@ wrapped lines.
 
 A negative C<$width> enables raw mode: lines are indented but never word-wrapped.
 
+No line returned ends inside a color group. A group such as C<#G{...}> that is
+still open where a line ends, at a wrap or at a newline in C<$str>, is closed
+there and opened again on the next line, after the indent or the
+C<$continue_prefix>. Markup inside a group is not rendered, so a group left
+open across the break would take in the continuation prefix's own markup and
+print it as written; closed and opened again, each line can also be rendered,
+or measured, on its own. A group still open on a line does not count against
+C<$width>. Raw mode rewrites nothing.
+
 Supports an internal marker syntax C<[[prefix>>text> to add per-block sub-indentation
 inline within the string.
 
@@ -433,11 +442,23 @@ B<Returns:>
 
 The wrapped string. Trailing newline is not included.
 
+B<Errors:> None.
+
+B<Limitations:> A line that breaks inside braces of the text's own within a
+color group, as in C<#G{{a b}}> broken between C<a> and C<b>, is left as
+written, the group open across the break: closing it there would leave the
+text's brace unmatched and the group unrendered. A group open across a
+newline in raw mode is left open too.
+
 B<Examples:>
 
   my $out = wrap("The quick brown fox", 15, '  ');
   # Returns:
   #   "  The quick\n  brown fox"
+
+  my $out = wrap('one #G{two three four five} six', 14, '', 2, '#-k{>}');
+  # Returns:
+  #   "  one #G{two}\n#-k{>} #G{three four}\n#-k{>} #G{five} six"
 
   my $raw = wrap("line one\nline two", -1, '> ');
   # Returns: "> line one\n  line two"
@@ -1555,6 +1576,74 @@ B<Examples:>
 
   _columns("\x{26A0}\x{FE0F} ");  # 2
   _columns("\x{1F4A5}");          # 2
+
+=head2 _open_groups
+
+  my @open = _open_groups($text, @open);
+
+The color groups still open once C<$text> has been read, given the ones open
+before it. C<wrap> reads each word through it, to know what a line break at
+that point would fall inside.
+
+B<Parameters:>
+
+=over 4
+
+=item C<$text>
+
+The text to read, in color markup.
+
+=item C<@open>
+
+The groups open before it, outermost first, as an earlier call returned them.
+
+=back
+
+B<Returns:> the list of open groups, outermost first. A color group is held
+as the text that opens it, C<#G{> or C<#Ci{>, which is what opens it again.
+A brace that opens no color group, a glyph's, an emoji's or one of the text's
+own, is held as the empty string, so that the brace closing it is not taken
+for a group's.
+
+B<Errors:> None. A closing brace with nothing open is passed over.
+
+B<Examples:>
+
+  _open_groups('one #G{two');           # ('#G{')
+  _open_groups('three}', '#G{');        # ()
+  _open_groups('#G{a {b');              # ('#G{', '')
+  _open_groups('#G@{+}');               # ()
+
+=head2 _group_break
+
+  my ($close, $reopen) = _group_break(@open);
+
+What to end a line with, and begin the next with, so that neither is left
+inside the color groups in C<@open>.
+
+B<Parameters:>
+
+=over 4
+
+=item C<@open>
+
+The open groups, as C<_open_groups> returns them.
+
+=back
+
+B<Returns:> two strings: a closing brace for each group, and the text that
+opens each again, outermost first. Both are empty where nothing is open, and
+where a brace of the text's own is open among them, since a group cannot be
+closed around half of a braced run.
+
+B<Errors:> None.
+
+B<Examples:>
+
+  _group_break('#G{');           # ('}', '#G{')
+  _group_break('#Y{', '#u{');    # ('}}', '#Y{#u{')
+  _group_break('#G{', '');       # ('', '')
+  _group_break();                # ('', '')
 
 =head2 _stty_size
 

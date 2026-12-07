@@ -540,6 +540,28 @@ sub _columns {
 }
 
 # }}}
+# _open_groups - the colour groups still open once a piece of text is read {{{
+sub _open_groups {
+	my ($text, @open) = @_;
+	# A brace that opens no colour group, a glyph's or the text's own, is
+	# kept as '' so that the brace closing it is not taken for a group's.
+	while ($text =~ /(#[-IUKRGYBMPCW*]{1,4}\{)|(\{)|\}/gi) {
+		if    (defined $1) {push @open, $1}
+		elsif (defined $2) {push @open, ''}
+		else               {pop @open}
+	}
+	return @open;
+}
+
+# }}}
+# _group_break - what closes the open colour groups, and what opens them again {{{
+sub _group_break {
+	my @open = @_;
+	return ('', '') if !@open || grep {$_ eq ''} @open;
+	return ('}' x @open, join('', @open));
+}
+
+# }}}
 
 sub wrap {
 	my ($str, $width, $prefix, $indent, $continue_prefix, $init_col) = @_;
@@ -557,6 +579,12 @@ sub wrap {
 	my ($sub_indent, $sub_prefix);
 	my @blocks = split(/\r?\n/, $str, -1);
 	push @blocks, '' unless @blocks; # '' doesn't split
+
+	# The colour groups open where the line so far ends.  A line never ends
+	# inside one: it is closed there and opened again on the next, since
+	# markup inside a group, a continuation prefix's say, is not rendered.
+	my @open;
+	my $reopened = '';
 	for my $block (@blocks) {
 		if ($width < 0) {
 			# Raw mode, just indent on newlines...
@@ -580,17 +608,26 @@ sub wrap {
 		my $line = "";
 		while (@block_bits) {
 			($word, $next_sep, @block_bits) = @block_bits;
-			if (csize($line . $sep . $word) > $width && $line) {
-				$results .= $line . "\n";
-				$line = $continue_prefix . ' ' x ($indent + $sub_indent - $continue_length);
+			my @after = _open_groups($word, @open);
+			if (csize($line . $sep . $word . (_group_break(@after))[0]) > $width && $line) {
+				my ($close, $again) = _group_break(@open);
+				$results .= $line . $close . "\n";
+				$line = $continue_prefix . ' ' x ($indent + $sub_indent - $continue_length) . $again;
 				$sep = '';
 			}
 			$line .= $sep . $word;
+			@open = @after;
 			$sep = $next_sep;
 		}
-		$line = '' if $line eq (' ' x $indent);
-		$results .= "$line\n";
-		$sep = ' ' x $indent;
+		my ($close, $again) = _group_break(@open);
+		if ($line eq (' ' x $indent) . $reopened) {
+			# Nothing on the line: it stays blank, and what was open stays open.
+			$results .= "\n";
+		} else {
+			$results .= "$line$close\n";
+			$reopened = $again;
+		}
+		$sep = ' ' x $indent . $reopened;
 	}
 	chop $results;
 	$results = substr($results,$init_col) if $init_col;

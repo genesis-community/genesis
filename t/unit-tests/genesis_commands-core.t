@@ -1418,6 +1418,30 @@ subtest 'a collection - it is marked for the contexts its subcommands run in' =>
 		'where a command that is no collection, and runs anywhere, is marked for them all';
 };
 
+# The list is written in colour markup and wrapped to the terminal.  Where a
+# command's aliases, which are one coloured run, wrapped onto a second line,
+# that line's leading markup and the branch marker were printed as written.
+# Read with the terminal narrow enough to wrap the line, which no row did.
+subtest 'command_help - a line that wraps leaves no markup behind' => sub {
+	reset_commands_state();
+	define_command('moor', {
+		summary      => 'Moor one ship.',
+		scope        => 'env',
+		aliases      => [qw(tie-up make-fast secure-alongside)],
+		branch_class => Genesis::Commands::PRE_DEPLOY(),
+	}, sub { });
+
+	local $ENV{GENESIS_OUTPUT_COLUMNS} = 70;
+	my (undef, $listing) = output_from {
+		exits_zero {command_help()} 'command_help exits 0';
+	};
+	unlike $listing, qr/#[-A-Za-z*]{0,4}\@?\{/, 'nothing of the markup is printed as it was written';
+	like $listing, qr/^E\s+moor\s+Moor one ship\. \(aliases: tie-up, make-fast, \[control\]$/m,
+		'the marker ends the line the command is named on, where the aliases go on to the next';
+	like $listing, qr/^ {12,}[^\n]*secure-alongside\)$/m, 'which begins under the summary';
+	is_deeply [grep {length($_) > 70} split /\n/, $listing], [], 'and no line is wider than the terminal';
+};
+
 subtest 'a collection - its own help lists its subcommands under their headings' => sub {
 	define_fleet();
 	prepare_command('fleet');

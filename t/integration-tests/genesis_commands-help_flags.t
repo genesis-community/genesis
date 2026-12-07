@@ -110,6 +110,20 @@ subtest 'with no command' => sub {
 	like($text, $GLOBAL, 'and shows the same');
 };
 
+# The list is wrapped to the terminal, and it is written in colour markup.
+# Where a command's aliases wrapped, the next line's leading markup and the
+# branch marker came out as written: "#-k{     }" and "#Ci{[control]}".  How
+# many lines wrap, and where, follows the width, so it is read at three.
+subtest 'the list of all commands leaves no markup behind where it wraps' => sub {
+	for my $columns (80, 100, 120) {
+		local $ENV{GENESIS_OUTPUT_COLUMNS} = $columns;
+		my ($text, $exit) = said('help', '--all');
+		is($exit, 0, "at $columns columns, help --all exits 0");
+		like($text, qr/^\s+\S[^\n]*\)$/m, 'some command\'s aliases go on to a second line');
+		unlike($text, qr/#[-A-Za-z*]{0,4}\@?\{/, 'and nothing of the markup is printed as it was written');
+	}
+};
+
 # `genesis pipeline <subcommand>`: the pipeline's commands under one name.
 # The list of all commands has one line for them, the collection's own help
 # lists them under their headings, and each still answers to the name it

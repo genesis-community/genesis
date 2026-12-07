@@ -119,6 +119,38 @@ subtest 'wrap - init_col offset strips leading chars' => sub {
 	unlike $result, qr/^  /, 'init_col strips leading spaces from result';
 };
 
+# A colour group runs from "#G{" to its "}".  One the wrap breaks was left
+# open across the break, so it took in whatever the next line began with, and
+# markup inside a group is never rendered: the continuation prefix came out
+# as it was written.  Each line the wrap returns now stands on its own.
+subtest 'wrap - a colour group it breaks is closed and opened again' => sub {
+	my $result = wrap('one #G{two three four five} six', 14, '', 2, '#-k{>}');
+	is $result, join("\n",
+		'  one #G{two}',
+		'#-k{>} #G{three four}',
+		'#-k{>} #G{five} six',
+	), 'closed where the line ends, and opened again after the continuation prefix';
+	is csprintf('%s', $result), "  one two\n> three four\n> five six",
+		'so nothing of the markup is left once it is rendered';
+
+	is wrap('#G{aa bb cc}', 5), "#G{aa bb}\n#G{cc}",
+		'a group still open does not count against the width';
+
+	is wrap("#Y{one\ntwo} three", 40, '', 2), "  #Y{one}\n  #Y{two} three",
+		'a line break written inside a group closes and opens it too';
+	is wrap("#Y{one\n\ntwo}", 40, '', 2), "  #Y{one}\n\n  #Y{two}",
+		'and a blank line inside one stays blank';
+
+	is wrap('#G{{a b} {c d}}', 6), "#G{{a b}}\n#G{{c d}}",
+		'braces of the text\'s own inside a group go with their line';
+	is wrap('#G{{b c}}', 3), "#G{{b\nc}}",
+		'and a break inside such braces is left as it was written';
+	is wrap('one #G@{+} two three', 8), join("\n", 'one #G@{+}', 'two', 'three'),
+		'a glyph is no group to close';
+
+	is wrap("#G{one\ntwo}", -1, '  '), "  #G{one\n  two}", 'raw mode rewrites nothing';
+};
+
 # ---------------------------------------------------------------------------
 # fix_wrap
 # ---------------------------------------------------------------------------
