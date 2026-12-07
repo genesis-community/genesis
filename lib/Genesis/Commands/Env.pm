@@ -1062,6 +1062,16 @@ sub _derive_deploy_reason {
 		return undef;
 	}
 
+	# The oldest delivery in the range is the first where it sits on the
+	# commit the branch was cut with.  Made directly, it says nothing of that
+	# itself: its message is the marker, which names control's tip.
+	require Genesis::CI::Marker;
+	my ($oldest) = grep {defined Genesis::CI::Marker::in_text($_->{message})} reverse @lines;
+	if ($oldest) {
+		my ($under) = eval { $git->log_subjects("$oldest->{sha}^", limit => 1, body => 1) };
+		$oldest->{first} = 1 if $under && Genesis::CI::Marker::is_seed($under->{message});
+	}
+
 	return _format_pipeline_reason(
 		\@lines,
 		sub { $git->sha($_[0], short => 1) },
@@ -1134,6 +1144,8 @@ sub _format_pipeline_reason {
 						$_->{squashed}, $_->{subject})
 					: $_->{subject}
 			} @carried)
+			: ref($entry) && $entry->{first}
+			? sprintf('First delivery, ending at: %s', $subject_of->($control))
 			: $subject_of->($control);
 	}
 	return undef unless @subjects;

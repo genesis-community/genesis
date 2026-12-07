@@ -150,6 +150,19 @@ subtest 'a delivery that carries several commits gives the reason all of them' =
 	is(Genesis::Commands::Env::_format_pipeline_reason(
 			[{sha => 'a' x 40, message => "Fix a typo by hand\n\nc3d4e5f was wrong\n"}], $short, $never),
 		undef, 'a commit that is no delivery still gives nothing');
+
+	# A first delivery made directly says nothing of itself: its message is
+	# the marker, naming control's tip, so its reason was that one commit's
+	# subject, as though one change had been deployed and not the whole
+	# environment.  The lookup marks it, and it is said.  There is no count
+	# to give, the number it squashed being nowhere on the branch.
+	my $marked = {%$direct, first => 1};
+	is(Genesis::Commands::Env::_format_pipeline_reason([$marked], $short, $subject_of),
+		'First delivery, ending at: Refactor bosh envs to hierarchical config',
+		'a first delivery made directly says that it is one, and where it ends');
+	is(Genesis::Commands::Env::_format_pipeline_reason([{%$first, first => 1}], $short, $never),
+		'First delivery of 412 control commits, ending at: Use GENESIS_CALLBACK_BIN for in-script genesis calls',
+		'one that lists what it squashed keeps its own words, with the count');
 };
 
 # The lookup, against a repository as the pipeline leaves one: control, and a
@@ -222,9 +235,19 @@ subtest 'the reason is read from the commit the deploy stands on' => sub {
 	is($reason->(at => 'qa/bosh', deployed => $first),
 		join("\n", '2 commits:', '  - Pin the stemcell', '  - Open the audit port'),
 		'two since: both, oldest first');
+	# The oldest of the three sits on the commit the branch was cut with, so
+	# it is the first delivery, and is said to be: read as one commit's
+	# subject it passed for a single change.
 	is($reason->(at => 'qa/bosh', deployed => undef),
-		join("\n", '3 commits:', '  - Raise the worker count to five', '  - Pin the stemcell', '  - Open the audit port'),
-		'no deploy recorded: everything the branch holds');
+		join("\n", '3 commits:', '  - First delivery, ending at: Raise the worker count to five',
+			'  - Pin the stemcell', '  - Open the audit port'),
+		'no deploy recorded: everything the branch holds, the first delivery named as one');
+	is($reason->(at => $first, deployed => undef),
+		'First delivery, ending at: Raise the worker count to five',
+		'standing on the first delivery alone: that it is the first, and where it ends');
+	is($reason->(at => 'qa/bosh', deployed => $first),
+		join("\n", '2 commits:', '  - Pin the stemcell', '  - Open the audit port'),
+		'with the first delivery already deployed, nothing after it is called first');
 
 	# A pipeline task stands on the commit it was given, detached, and the
 	# branch in its clone can be further on.  What it deploys is what it
