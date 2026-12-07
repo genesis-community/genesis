@@ -1396,6 +1396,28 @@ subtest 'a collection - genesis help lists it, not its members' => sub {
 	like $listing, qr/fleet-status\s+Say where the fleet is\./, 'each of them';
 };
 
+# A collection answers anywhere, so that its help can be had anywhere, but
+# that is not where it does anything.  Its line is marked for the contexts
+# its subcommands run in.
+subtest 'a collection - it is marked for the contexts its subcommands run in' => sub {
+	reset_commands_state();
+	define_command('yard', {
+		summary     => 'Run the yard.',
+		subcommands => ['All' => [berth => 'yard-berth', survey => 'yard-survey']],
+	});
+	define_command('yard-berth',  {summary => 'Berth one ship.',  scope => 'env'},  sub { });
+	define_command('yard-survey', {summary => 'Survey the yard.', scope => 'repo'}, sub { });
+	define_command('anywhere',    {summary => 'Run anywhere.'}, sub { });
+
+	my (undef, $listing) = output_from {
+		exits_zero {command_help()} 'command_help exits 0';
+	};
+	like $listing, qr/^ER   \s*yard\s+Run the yard\./m,
+		'an environment and a repository, which is where its two subcommands run';
+	like $listing, qr/^ERKN \s*anywhere\s+Run anywhere\./m,
+		'where a command that is no collection, and runs anywhere, is marked for them all';
+};
+
 subtest 'a collection - its own help lists its subcommands under their headings' => sub {
 	define_fleet();
 	prepare_command('fleet');

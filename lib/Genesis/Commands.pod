@@ -2638,6 +2638,12 @@ with its branch-class marker (L</_branch_class_marker>) put on after the
 wrap so that it lands on the line the name is on.  L</command_help> and
 L</_collection_listing> both draw their lines with it.
 
+A collection answers anywhere, so that its help can be had anywhere, and
+runs nothing itself.  Its own scope would mark it for every context, which
+says nothing, so a collection's line is marked for the contexts of the
+commands it lists: C<pipeline> and C<secrets> for an environment and a
+repository.
+
 B<Parameters:>
 
 =over 4

@@ -1829,9 +1829,14 @@ sub _command_list_line {
 		: grep {defined($_)} ($PROPS{$cmd}{alias}, @{$PROPS{$cmd}{aliases}||[]});
 	my $scope_width = scalar(@SCOPE_ORDER);
 
-	my $scope_filter = $PROPS{$cmd}{scope};
-	$scope_filter = [$scope_filter] unless ref($scope_filter) eq 'ARRAY';
-	my @cmd_scopes = sort map {ref($_) eq 'ARRAY' ? (ref($_->[1]) eq 'ARRAY' ? @{$_->[1]} : ($_->[1])) :($_)} @${scope_filter};
+	# A collection answers anywhere and runs nothing, so its marks are those
+	# of the commands it lists.
+	my %seen;
+	my @cmd_scopes = sort grep {!$seen{$_}++} map {
+		my $scope_filter = $PROPS{$_}{scope};
+		$scope_filter = [$scope_filter] unless ref($scope_filter) eq 'ARRAY';
+		map {ref($_) eq 'ARRAY' ? (ref($_->[1]) eq 'ARRAY' ? @{$_->[1]} : ($_->[1])) :($_)} @${scope_filter};
+	} ($SUBCOMMANDS{$cmd} ? (grep {$PROPS{$_}} values %{$SUBCOMMANDS{$cmd}}) : $cmd);
 	my $label = '';
 	for my $scope (@SCOPE_ORDER) {
 		my $icon = "#$SCOPE_MARKS{$scope}{c}k{ }";
