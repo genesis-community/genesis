@@ -8341,7 +8341,12 @@ sub _advise_stemcell_updates {
 # _genesis_inherits - return the list of inherited files (recursive) {{{
 sub _genesis_inherits {
 	my ($self,$file, @files) = @_;
-	my ($out,$rc,$err) = run({output => 'reveal', stderr => 0},'cat "$1" | spruce merge --skip-eval --go-patch --multi-doc | spruce json', $self->path($file));
+	# A delete or an insert names an entry of the list the files beneath
+	# this one built, and this read has the one file.  Deferred, spruce
+	# leaves it be; nothing but genesis.inherits is kept of what is read.
+	my ($out,$rc,$err) = run({output => 'reveal', stderr => 0},
+		q{sed -E 's/\(\([[:space:]]*(delete|insert)[[:space:]]/(( defer \1 /g' "$1" }.
+		'| spruce merge --skip-eval --go-patch --multi-doc | spruce json', $self->path($file));
 	# Nothing is resolved in this read, so what spruce said of a file it
 	# could not read is revealed, as the read is declared.
 	bail Genesis::failure_detail('reveal', $err),
@@ -8369,6 +8374,7 @@ sub _genesis_inherits {
 		) unless ref($contents->{genesis}{inherits}) eq 'ARRAY';
 
 		for (@{$contents->{genesis}{inherits}}) {
+			next if /^\s*\(\(.*\)\)\s*$/; # an operator, with no list here to act on
 			s/\.yml$//; # remove any .yml extensions
 			my $cached_file = '';
 			if ($ENV{PREVIOUS_ENV}) {

@@ -228,6 +228,109 @@ EOF
 	ok(!$env->defines('params.env_name'), 'missing comp-dept-iaas-region.yml does not cause issues');
 };
 
+# An array operator names an entry of the list the files before it built:
+# "(( delete x ))" removes one an ancestor listed, "(( insert after x ))"
+# goes in beside one.  To learn what a file inherits, Genesis merged that
+# file by itself, and by itself such an operator has nothing to act on, so
+# spruce refused a file that merges without complaint where it belongs.
+# The delete, on a plain list, is the form this was reported with: spruce
+# refuses it read that way, and graft, which lets a delete of nothing pass,
+# does not.  The insert, on a list of named entries, both refuse.
+subtest 'Array Operators That Lean on an Ancestor' => sub {
+	put_file $top->path('fleet.yml'), <<EOF;
+---
+kit:
+  name:    dev
+  version: latest
+
+genesis:
+  env: fleet
+
+params:
+  berths:
+    - harbour
+    - dry-dock
+    - slipway
+  cranes:
+    - name: gantry
+    - name: jib
+EOF
+
+	put_file $top->path('fleet-north.yml'), <<EOF;
+---
+genesis:
+  env: fleet-north
+  inherits:
+    - chandlery
+
+params:
+  berths:
+    - (( delete dry-dock ))
+    - (( append ))
+    - breakwater
+  cranes:
+    - (( insert after "gantry" ))
+    - name: luffing
+EOF
+
+	put_file $top->path('chandlery.yml'), <<EOF;
+---
+params:
+  stores: rope
+EOF
+
+	my $env;
+	lives_ok {
+		$env = $top->load_env('fleet-north');
+	} 'the environment loads' or return;
+
+	cmp_deeply([$env->actual_environment_files],
+		['./fleet.yml', './chandlery.yml', './fleet-north.yml'],
+		'its files are found in order, the one it inherits among them');
+	cmp_deeply(scalar($env->lookup('params.berths')), [qw(harbour slipway breakwater)],
+		'the delete acts on the list its ancestor built');
+	cmp_deeply([map {$_->{name}} @{scalar($env->lookup('params.cranes'))}], [qw(gantry luffing jib)],
+		'and so does the insert');
+	is($env->lookup('params.stores'), 'rope', 'with what the inherited file sets');
+
+	# Written on one line, where dropping the operator's line would take the
+	# key and the entries beside it too.
+	put_file $top->path('fleet-east.yml'), <<EOF;
+---
+genesis:
+  env: fleet-east
+
+params:
+  berths: [ (( delete dry-dock )), (( append )), quay ]
+EOF
+
+	lives_ok {
+		$env = $top->load_env('fleet-east');
+	} 'an environment with the operator in a one-line list loads' or return;
+	cmp_deeply(scalar($env->lookup('params.berths')), [qw(harbour slipway quay)],
+		'and the operators act there too');
+
+	# An operator in genesis.inherits itself has nothing to act on, each
+	# file's list being read by itself, so it is passed over and the names
+	# beside it are read.  Asked of the listing alone: the merge of all the
+	# files is spruce's to judge.
+	put_file $top->path('fleet-south.yml'), <<EOF;
+---
+genesis:
+  env: fleet-south
+  inherits:
+    - (( insert after "shipwright" ))
+    - chandlery
+EOF
+
+	my @files;
+	lives_ok {
+		@files = Genesis::Env->bare('fleet-south', $top)->actual_environment_files;
+	} 'a file with an operator in its genesis.inherits is listed';
+	cmp_deeply(\@files, ['./fleet.yml', './chandlery.yml', './fleet-south.yml'],
+		'the operator passed over, and the file named beside it inherited');
+};
+
 subtest 'genesis.inherits Chains' => sub {
 	put_file $top->path('base.yml'), <<EOF;
 ---
