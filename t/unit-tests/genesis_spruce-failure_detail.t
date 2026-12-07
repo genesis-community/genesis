@@ -118,12 +118,35 @@ subtest 'so does a merge that fails even without evaluation' => sub {
 	is($error->data_for('detail_exposure'), 'reveal', 'revealed, nothing being resolved in that merge');
 };
 
+# The read ends in spruce json, and only that last exit code was looked at.
+# It exits 0 on no input, so a file spruce refused was reported as one that
+# gave no output and "may have YAML syntax errors or be empty", whatever
+# spruce had said of it.
 subtest 'so does an environment file that cannot be read for what it inherits' => sub {
 	my $error = failed(sub { Genesis::Env::_genesis_inherits($env, 'broken.yml') });
 	ok(ref($error) && $error->can('detail'), 'it fails with an error that can carry detail') or return diag("$error");
-	like($error->msg, qr/Spruce returned empty output when processing file broken\.yml/, 'the message names the file');
-	like($error->detail // '', qr/\S/, 'what spruce printed, which says where the file stops parsing, is its detail');
+	like($error->msg, qr/Could not read broken\.yml for what it inherits: spruce exited [1-9]/,
+		'the message names the file, and says that spruce refused it');
+	unlike($error->msg, qr/empty/, 'and does not call a file that holds text empty');
+	like($error->detail // '', qr/yaml|parse/i, 'what spruce printed, which says where the file stops parsing, is its detail');
 	is($error->data_for('detail_exposure'), 'reveal', 'revealed, as the read is declared');
+
+	put_file("$dir/hollow.yml", 0644, '');
+	$error = failed(sub { Genesis::Env::_genesis_inherits($env, 'hollow.yml') });
+	ok(ref($error), 'a file of no bytes is refused too, as it was') or return diag("$error");
+	like($error->msg, qr/hollow\.yml is empty/, 'as empty, in those words');
+	unlike($error->msg, qr/spruce/i, 'with nothing said of spruce, which has only "no data found" to say');
+
+	# Blank lines alone are a document to spruce, an empty one, and this
+	# read has always taken such a file to inherit nothing.
+	put_file("$dir/blank.yml", 0644, "\n\n");
+	my @inherited = eval { Genesis::Env::_genesis_inherits($env, 'blank.yml') };
+	is($@, '', 'a file of blank lines is not refused');
+	is_deeply(\@inherited, [], 'and inherits nothing');
+
+	$error = failed(sub { Genesis::Env::_genesis_inherits($env, 'absent.yml') });
+	ok(ref($error), 'and so is a file that is not there') or return diag("$error");
+	like($error->msg, qr/absent\.yml does not exist/, 'as not existing');
 };
 
 subtest 'so does a merge a kit\'s hook asks for' => sub {

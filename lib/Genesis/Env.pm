@@ -8344,20 +8344,19 @@ sub _genesis_inherits {
 	# A delete or an insert names an entry of the list the files beneath
 	# this one built, and this read has the one file.  Deferred, spruce
 	# leaves it be; nothing but genesis.inherits is kept of what is read.
+	my $path = $self->path($file);
+	bail "Environment file %s does not exist.", $file unless -f $path;
+	bail "Environment file %s is empty.", $file if -z $path;
+
+	# pipefail, because spruce json ends the pipe and exits 0 on no input.
 	my ($out,$rc,$err) = run({output => 'reveal', stderr => 0},
-		q{sed -E 's/\(\([[:space:]]*(delete|insert)[[:space:]]/(( defer \1 /g' "$1" }.
-		'| spruce merge --skip-eval --go-patch --multi-doc | spruce json', $self->path($file));
+		q{set -o pipefail; sed -E 's/\(\([[:space:]]*(delete|insert)[[:space:]]/(( defer \1 /g' "$1" }.
+		'| spruce merge --skip-eval --go-patch --multi-doc | spruce json', $path);
 	# Nothing is resolved in this read, so what spruce said of a file it
 	# could not read is revealed, as the read is declared.
 	bail Genesis::failure_detail('reveal', $err),
-		"Error processing json in %s: spruce exited %d (%s)%s", $file, $rc, Genesis::failure_kind($err),
-		Genesis::Env::ManifestProvider::_failure_paths($err, $self->path($file)) if $rc;
-
-	# Better error handling for empty output
-	if (!$out || $out =~ /^\s*$/) {
-		bail Genesis::failure_detail('reveal', $err),
-			"Spruce returned empty output when processing file %s - the file may have YAML syntax errors or be empty", $file;
-	}
+		"Could not read %s for what it inherits: spruce exited %d (%s)%s", $file, $rc, Genesis::failure_kind($err),
+		Genesis::Env::ManifestProvider::_failure_paths($err, $path) if $rc || ($out // '') !~ /\S/;
 
 	my @contents = eval {
 		map {load_json($_)} lines($out)
