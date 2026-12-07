@@ -6841,12 +6841,12 @@ sub terminate {
 			# the manifest and vars files from scratch.
 			$self->manifest_provider->unredacted->write_to($self->deployment_cache_path_lookup('manifest'));
 			$self->manifest_provider->unredacted(subset=>'bosh_vars')->write_to($self->deployment_cache_path_lookup('vars'));
-			my $state_path = grep {-f $_} map {$self->path(".genesis/manifests/".$self->name."-state.$_")} (qw/json yml/);
+			my ($state_path) = grep {-f $_} map {$self->path(".genesis/manifests/".$self->name."-state.$_")} (qw/json yml/);
 			bail(
 				"Cannot find state file for previous deployment; cannot proceed with delete-env."
-			) unless -f $state_path;
+			) unless $state_path;
 			copy_or_fail($state_path, $self->deployment_cache_path_lookup('state'));
-			my $store = grep {-f $_} map {$self->path(".genesis/manifests/".$self->name."-store.$_")} (qw/yml json/);
+			my ($store) = grep {-f $_} map {$self->path(".genesis/manifests/".$self->name."-store.$_")} (qw/yml json/);
 			copy_or_fail($store, $self->deployment_cache_path_lookup('store'))
 				if $store;
 		} else {
@@ -6877,9 +6877,9 @@ sub terminate {
 				);
 
 				# Check if we have local state file
-				my $state_path = grep {-f $_} map {$self->path(".genesis/manifests/".$self->name."-state.$_")} (qw/json yml/);
+				my ($state_path) = grep {-f $_} map {$self->path(".genesis/manifests/".$self->name."-state.$_")} (qw/json yml/);
 
-				if (-f $state_path) {
+				if ($state_path) {
 					# We found a state file, let's try to regenerate the manifest
 					info("[[  - >>Found local state file; regenerating manifest and vars files.");
 					$self->manifest_provider->unredacted->write_to($self->deployment_cache_path_lookup('manifest'));
@@ -6887,7 +6887,7 @@ sub terminate {
 					copy_or_fail($state_path, $self->deployment_cache_path_lookup('state'));
 
 					# Also copy store file if it exists
-					my $store = grep {-f $_} map {$self->path(".genesis/manifests/".$self->name."-store.$_")} (qw/yml json/);
+					my ($store) = grep {-f $_} map {$self->path(".genesis/manifests/".$self->name."-store.$_")} (qw/yml json/);
 					copy_or_fail($store, $self->deployment_cache_path_lookup('store'))
 						if $store;
 				} else {

@@ -152,7 +152,7 @@ sub reset_secrets {
 }
 
 subtest 'terminate workflow' => sub {
-	plan tests => 10;
+	plan tests => 11;
 
 	my $vault_target = vault_ok;
 	Service::Vault->clear_all();
@@ -800,6 +800,96 @@ EOF
 		# ------ Cleanup: restore policy to default ------
 		$env->top->config->set('deployment_change_reason_required_size', 0);
 		delete $env->{__deployment_change_reason_required_size_policy};
+	};
+
+	# ------------------------------------------------------------------
+	# Where a create-env terminate finds what delete-env needs
+	# ------------------------------------------------------------------
+	# A bail inside the terminate is caught and handed back as the third
+	# value, so a row can read the error rather than lose the process.
+	my $terminate = sub {
+		my (%o) = @_;
+		my ($rc, $err);
+		my $out = combined_from {
+			local $ENV{GENESIS_NO_UTF8} = 1;
+			$rc = eval { $env->terminate(
+				force        => 1,
+				noprompt     => 1,
+				reason       => 'record test',
+				flags        => '--force --yes',
+				resources    => 0,
+				secrets      => 0,
+				user_secrets => 0,
+				credhub      => 0,
+				networking   => 0,
+				%o,
+			) };
+			$err = $@;
+		};
+		$env->deployments->reset;
+		delete $env->{deployment_state};
+		return ($rc, $out, $err);
+	};
+
+	# A create-env terminate under a test double for delete-env, which
+	# notes what it was handed and removes the state file, as a full
+	# delete does.
+	my $create_env_terminate = sub {
+		my ($handed, %o) = @_;
+		require Service::BOSH::CreateEnvProxy;
+		no warnings 'redefine';
+		local *Genesis::Env::use_create_env = sub { 1 };
+		# A create-env environment names its IaaS; this one has none to name.
+		local *Genesis::Env::iaas = sub { 'vsphere' };
+		local $env->{__bosh};
+		local *Service::BOSH::CreateEnvProxy::delete_env = sub {
+			my ($self, $manifest, %d) = @_;
+			$handed->{manifest} = -f $manifest ? main::slurp($manifest) : undef;
+			$handed->{state} = -f $d{state} ? main::slurp($d{state}) : undef;
+			$handed->{store} = $d{store} && -f $d{store} ? main::slurp($d{store}) : undef;
+			$handed->{calls}++;
+			unlink $d{state};
+			return ("Deleting deployment... Finished", 0, undef);
+		};
+		return $terminate->(%{$o{terminate} // {}});
+	};
+	my $local_copy = sub { $env->path('.genesis/manifests/'.$env->name.$_[0]) };
+
+	subtest "create-env terminate state sources" => sub {
+		plan tests => 2;
+
+		subtest "repository mode hands delete-env the local state and store" => sub {
+			plan tests => 4;
+			reset_exodus_data($env, reason => 'record test deploy');
+			reset_secrets($env);
+			$env->top->config->set('manifest_store', 'repository');
+			mkdir_or_fail($env->path('.genesis/manifests')) unless -d $env->path('.genesis/manifests');
+			put_file($local_copy->('-state.json'), qq({"current_vm_cid":"vm-repo"}\n));
+			put_file($local_copy->('-store.yml'), "store: repo\n");
+			my %handed;
+			my ($rc, $out, $err) = $create_env_terminate->(\%handed);
+			diag("terminate died: $err") unless $rc;
+			$env->top->config->set('manifest_store', 'hybrid');
+			ok($rc, "the terminate succeeds");
+			is($handed{state}, qq({"current_vm_cid":"vm-repo"}\n), "delete-env is handed the local state");
+			is($handed{store}, "store: repo\n", "and the local store");
+			ok(defined $handed{manifest}, "and a regenerated manifest");
+			unlink $local_copy->('-state.json'), $local_copy->('-store.yml');
+		};
+
+		subtest "the local fallback finds the state when no record carries one" => sub {
+			plan tests => 2;
+			reset_exodus_data($env, reason => 'record test deploy');
+			reset_secrets($env);
+			mkdir_or_fail($env->path('.genesis/manifests')) unless -d $env->path('.genesis/manifests');
+			put_file($local_copy->('-state.json'), qq({"current_vm_cid":"vm-local"}\n));
+			my %handed;
+			my ($rc, $out, $err) = $create_env_terminate->(\%handed);
+			diag("terminate died: $err") unless $rc;
+			ok($rc, "the terminate succeeds");
+			is($handed{state}, qq({"current_vm_cid":"vm-local"}\n), "delete-env is handed the local state");
+			unlink $local_copy->('-state.json');
+		};
 	};
 };
 
