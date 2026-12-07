@@ -250,6 +250,17 @@ anything.  The compiler is the half that emits, so the upload itself, the
 resolved options it reads, and the C<--dry-run> YAML all come off the compiler
 the provider handed out.
 
+B<fly is asked first.>  An apply that will run C<fly> asks three things of it
+before the pipeline is compiled: that a target can be found (D86), that the
+C<fly> is there and recent enough
+(L<Genesis::CI::Provider::Concourse/check_prereqs()>), and that it is logged in
+at that target (L<Genesis::CI::Provider::Concourse/login_problem()>).  The
+compile is the long part of an apply, and after it the apply cuts branches and
+makes settings on GitHub before it tells C<fly> to set anything, so a C<fly>
+that could not act was once found out with all of that done.  A dry run runs
+no C<fly> against the server and asks none of the three; an apply given
+C<--output-dir> sets nothing, and asks for the target alone.
+
 B<Parameters:> none. A deployment root has one pipeline, so there is no
 layout to name, and the command declares no positional argument.
 
@@ -345,10 +356,13 @@ skipped, and a dry run has reported all three and written none of them,
 whether or not a directory flag was given with it.  Exits 0 under the
 C<manual> provider, once those stages have run and the skipped stage has
 been named.  Exits 86 when the provider's prerequisites are not met, which
-is asked with the compile, after the pre-flight and before any branch is
-cut or record written, so a compile or a missing C<fly> leaves nothing
-behind (T384).  The pipeline is set from that compile, at C<--target> where
-it is given and at the target the provider resolves otherwise (D86).
+is asked ahead of the compile, and the compile comes after the pre-flight
+and before any branch is cut or record written, so a compile or a missing
+C<fly> leaves nothing behind (T384).  Exits C<Genesis::Exit/CONFIG> where
+C<fly> is not logged in at the target, asked at the same point, naming the
+target and the C<fly login> that puts it right.  The pipeline is set from
+that compile, at C<--target> where it is given and at the target the
+provider resolves otherwise (D86).
 
 B<Errors:>
 

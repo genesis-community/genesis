@@ -14,6 +14,7 @@ use helper;
 use Harness::Propagation;
 
 use Test::More;
+use File::Temp;
 
 use Genesis qw/mkfile_or_fail mkdir_or_fail slurp run/;
 use Genesis::Exit;
@@ -33,7 +34,7 @@ mkfile_or_fail("$ENV{HOME}/.flyrc",
 # held and running, which an apply puts back as it found it (D184; T520 has
 # the other states).
 sub stub_fly {
-	my ($version, $dry) = @_;
+	my ($version, $dry, %as) = @_;
 	$dry //= "jobs:\n  job deploy-qa has changed:\n  + serial: true\n";
 	unlink $log;
 	my $answer = "$ENV{HOME}/bin/fly-dry-run.txt";
@@ -42,6 +43,10 @@ sub stub_fly {
 		'#!/bin/sh',
 		"echo \"\$*\" >> '$log'",
 		"case \"\$*\" in *--version*) echo $version; exit 0;; esac",
+		# `fly status` as fly answers it: nothing wrong, or "logged out" and 1.
+		($as{logged_out}
+			? 'case "$*" in *" status") echo "logged out" >&2; exit 1;; esac'
+			: 'case "$*" in *" status") echo "logged in successfully"; exit 0;; esac'),
 		"case \"\$*\" in *--dry-run*) cat '$answer'; exit 0;; esac",
 		'case "$*" in *"pipelines --json"*) echo \'[{"name":"bosh","paused":false,"team_name":"main"}]\'; exit 0;; esac',
 		'exit 0', ''));
@@ -88,8 +93,8 @@ subtest 'the apply sets the pipeline at the target ~/.flyrc names' => sub {
 };
 
 subtest 'a fly the apply cannot use refuses before anything is written' => sub {
-	# Three rows; the remote and the vault are the proof nothing was written.
-	plan tests => 3;
+	# Four rows; the remote and the vault are the proof nothing was written.
+	plan tests => 4;
 
 	# No fly at all, which the prerequisites check refuses on every apply.
 	local $ENV{GENESIS_FLY_BIN} = "$ENV{HOME}/bin/no-such-fly";
@@ -97,8 +102,58 @@ subtest 'a fly the apply cannot use refuses before anything is written' => sub {
 	my $before = remote_refs($h);
 	my (undef, $err, $exit) = run_genesis($h, {restore => 0}, 'pipeline-apply', '-y');
 	isnt($exit, 0, 'the apply refuses') or diag($err);
+	unlike(unfolded($err), qr/Generating concourse pipeline/,
+		'before the pipeline is compiled, and not after');
 	is(remote_refs($h), $before, 'no deployment branch was created on the remote');
 	no_secret($h->applied_path, 'and no applied record was written');
+};
+
+# A fly that cannot act was found out at the end of the apply.  Whether there
+# was one at all was asked once the pipeline had compiled, and whether it was
+# logged in was never asked: fly said so itself when told to set the pipeline,
+# by which time the branches were cut and the settings on GitHub made.  Both
+# are asked first, of the fly and at the target the apply will use.
+subtest 'a fly that is not logged in is refused before the pipeline is compiled' => sub {
+	# Seven rows; the remote and the vault are the proof nothing was written.
+	plan tests => 7;
+
+	stub_fly('7.11.0', undef, logged_out => 1);
+	my $h = make_harness(envs => ['qa'], provider => 'concourse');
+	my $before = remote_refs($h);
+	my (undef, $err, $exit) = run_genesis($h, {restore => 0}, 'pipeline-apply', '-y');
+	my $said = unfolded($err);
+
+	is($exit, Genesis::Exit::CONFIG, 'the apply is refused at CONFIG') or diag($err);
+	like($said, qr/harness-main.*is not logged in|not logged in.*harness-main/s,
+		'saying the target is not logged in, by its name');
+	like($said, qr{fly -t harness-main login -c https://ci\.harness\.example -n main},
+		'and the command that logs it in');
+	unlike($said, qr/Generating concourse pipeline/, 'the pipeline was not compiled');
+	ok(grep({/-t harness-main status$/} fly_calls()), 'fly was asked for its status at the target')
+		or diag(join("\n", fly_calls()));
+	is_deeply([fly_writes()], [], 'and was told to change nothing');
+	is(remote_refs($h), $before, 'no deployment branch was created on the remote');
+};
+
+subtest 'only an apply that will run fly asks whether it is logged in' => sub {
+	# Four rows, and one more for the dry run's restoration assertion; the
+	# apply to a directory writes branches, so it has none.
+	plan tests => 5;
+
+	# Logged out, so an apply that asked would be refused.
+	stub_fly('7.11.0', undef, logged_out => 1);
+	my $h = make_harness(envs => ['qa'], provider => 'concourse');
+	my (undef, $err, $exit) = run_genesis($h, 'pipeline-apply', '--dry-run');
+	is($exit, 0, 'a dry run succeeds with fly logged out') or diag($err);
+	ok(!grep({/ status$/} fly_calls()), 'having asked fly nothing of its login')
+		or diag(join("\n", fly_calls()));
+
+	stub_fly('7.11.0', undef, logged_out => 1);
+	my $dir = File::Temp->newdir();
+	(undef, $err, $exit) = run_genesis($h, {restore => 0}, 'pipeline-apply', '-y', '--output-dir', "$dir");
+	is($exit, 0, 'and so does one that writes the pipeline to a directory') or diag($err);
+	ok(!grep({/ status$/} fly_calls()), 'which sets nothing with fly, and asks it nothing of its login')
+		or diag(join("\n", fly_calls()));
 };
 
 # Proves T440: the apply asks its own question, so a set nobody confirmed is

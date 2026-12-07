@@ -57,6 +57,8 @@ There is no fallback to `ci.yml`. A repository whose `pipeline:` section is abse
 
 A deployment root has one pipeline, so the command takes no layout. A layout name given as a positional argument, a leftover of `ci.yml`'s `layouts`, is accepted and ignored.
 
+Under Concourse, an apply that will set the pipeline checks `fly` before it does anything else: that it can find your target for this Concourse and team, that `fly` is installed and meets `pipeline.provider.min_fly_version`, and that it is logged in at that target. Where it is not logged in, the apply stops there and gives you the `fly login` command to run. A dry run, and an apply given `--output-dir`, run no `fly` against the server and do not ask whether it is logged in.
+
 The apply runs from `control`, committed and in step with the remote, and does its work in this order:
 
 1. Writes the secrets it owns:

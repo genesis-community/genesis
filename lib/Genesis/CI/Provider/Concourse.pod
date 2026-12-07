@@ -490,6 +490,68 @@ B<Examples:>
 
     my ($table) = $provider->fly_targets;
 
+=head2 fly_status(\%at)
+
+    my ($out, $rc, $err) = $provider->fly_status({target => 'lab'});
+
+Runs C<fly -t E<lt>targetE<gt> status>, which asks the Concourse behind a
+target whether the token C<fly> holds for it is still good. It is declared
+C<reveal>: C<fly> answers with a sentence and no secret.
+
+B<Parameters:>
+
+=over 4
+
+=item C<\%at>
+
+The target options, as L</fly(\%opts, @args)> takes them.
+
+=back
+
+B<Returns:> what L</fly(\%opts, @args)> returns: in list context the output,
+the exit code and what C<fly> wrote to standard error. C<fly> exits 0 where it
+is logged in, and non-zero where it is logged out, its token has expired, or
+the Concourse cannot be reached.
+
+B<Errors:> none of its own.
+
+B<Examples:>
+
+    my ($out, $rc) = $provider->fly_status({target => 'lab'});
+    # ('logged in successfully', 0)
+
+=head2 login_problem()
+
+    my $why = $provider->login_problem;
+
+Says why C<fly> cannot act at this operator's target, or returns C<undef>
+where it can. A command asks it before doing work that only ends in C<fly>
+being told to act: C<fly> says that it is logged out when it is told to do
+something, and by then the work, and whatever the command wrote along the way,
+is done. C<genesis pipeline-apply> asks it before it compiles.
+
+The target is the one L</target_found()> answers, so the question is asked of
+the target the command will use.
+
+B<Returns:> C<undef> where C<fly status> exits 0. Otherwise a sentence in
+color markup that names the target, the Concourse and the team, quotes what
+C<fly> said, and gives the C<fly login> command that puts it right. Where no
+target can be found, the refusal L</target_found()> gives.
+
+B<Errors:> none of its own. A C<fly> that is not on the path fails here as it
+does anywhere; L</check_prereqs()> is the check for that, and is asked first.
+
+B<Limitations:> C<fly status> does not say whether it failed for a token or
+for the network, so the sentence says "not logged in, or cannot reach it" and
+quotes C<fly>, which usually does say.
+
+B<Examples:>
+
+    if (defined(my $why = $provider->login_problem)) {
+        # "The fly target lab is not logged in to https://ci.example.com as
+        #  team main, or cannot reach it.  fly -t lab status said: ..."
+    }
+
 =head2 fly_login(\%at, @args)
 
     $provider->fly_login({target => 'lab', insecure => 0}, '-c', $url, '-n', $team);

@@ -159,6 +159,38 @@ sub fly_targets {
 }
 
 # }}}
+# fly_status - what `fly status` says of a target's login, and how it exited {{{
+sub fly_status {
+	my ($self, $at) = @_;
+	return $self->fly({%$at, output => 'reveal', stderr => 0}, 'status');
+}
+
+# }}}
+# login_problem - why fly cannot act at this operator's target, or nothing {{{
+#
+# Asked before a command does work that only ends in fly being told to act:
+# fly says it is logged out when it is told to, and by then the work is done.
+sub login_problem {
+	my ($self) = @_;
+	my $found = $self->target_found;
+	return $found->{refusal} if $found->{refusal};
+
+	my ($out, $rc, $err) = $self->fly_status({target => $found->{target}});
+	return undef unless $rc;
+
+	my $said = join("\n", grep {defined && /\S/} $out, $err) =~ s/\s+\z//r;
+	my $url  = _api_url($self->{url});
+	return sprintf(
+		"The fly target #C{%s} is not logged in to #C{%s} as team #C{%s}, or ".
+		"cannot reach it.  #C{%s -t %s status} said:\n\n  %s\n\n".
+		"Log in:\n\n  fly -t %s login -c %s -n %s\n\nthen run this again.",
+		$found->{target}, $url, $self->team,
+		$self->fly_command, $found->{target},
+		(length $said ? $said =~ s/\n/\n  /gr : '(nothing)'),
+		$found->{target}, $url, $self->team);
+}
+
+# }}}
 # fly_login - log the operator in to a target, on their terminal {{{
 sub fly_login {
 	my ($self, $at, @args) = @_;

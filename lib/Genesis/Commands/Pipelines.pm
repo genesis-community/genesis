@@ -122,22 +122,35 @@ sub apply {
 		outcome  => 'No branch was created and no pipeline was set.',
 	) if $ENV{GITHUB_AUTH_TOKEN} && !$dry_run;
 
-	# And the fly target, which is each operator's own (D86).
+	# And the fly target, which is each operator's own (D86), with the fly
+	# that will be run there: found, recent enough and logged in.  All of it
+	# ahead of the compile, which is long, and of everything the apply writes
+	# before it tells fly to set the pipeline.
 	if ($platform eq 'concourse' && !$dry_run) {
-		my $found = $top->pipeline_provider(
+		my $provider = $top->pipeline_provider(
 			(defined $opts->{target} ? (target => $opts->{target}) : ()),
-		)->target_found;
+		);
+		my $found = $provider->target_found;
 		Genesis::CI::Preflight::refuse_once(
 			problems => [Genesis::CI::Preflight::problem(CONFIG, $found->{refusal})],
 			action   => 'apply',
 			outcome  => 'No branch was created and no pipeline was set.',
 		) if $found->{refusal};
+
+		# Only where fly will be run: an apply to a directory sets nothing.
+		unless ($opts->{'output-dir'}) {
+			$provider->check_prereqs() or exit 86;
+			my $logged_out = $provider->login_problem;
+			Genesis::CI::Preflight::refuse_once(
+				problems => [Genesis::CI::Preflight::problem(CONFIG, $logged_out)],
+				action   => 'apply',
+				outcome  => 'No branch was created and no pipeline was set.',
+			) if $logged_out;
+		}
 	}
 
-	# Compiled, and fly checked where it will be run, before anything is written (T384).
-	my $deploys = $platform eq 'concourse' && !$dry_run && !$opts->{'output-dir'};
-	my $result  = $platform eq 'manual' ? undef : _compile_pipeline($top, $platform);
-	$result->{provider}->check_prereqs() or exit 86 if $deploys;
+	# Compiled before anything is written (T384).
+	my $result = $platform eq 'manual' ? undef : _compile_pipeline($top, $platform);
 
 	# The webhook token the pipeline references, ahead of the check that
 	# would otherwise find it missing (D145).
