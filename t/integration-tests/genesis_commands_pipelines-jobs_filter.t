@@ -37,7 +37,7 @@ my $jobs = "$ENV{HOME}/bin/fly-jobs.json";
 mkfile_or_fail($jobs, '['.join(',',
 	'{"name":"propagate","finished_build":{"status":"succeeded"}}',
 	'{"name":"deploy-prod","finished_build":{"status":"succeeded"}}',
-	'{"name":"redeploy-prod","paused":true}',
+	'{"name":"redeploy-prod","paused":true,"finished_build":{"status":"errored"}}',
 	'{"name":"deploy-qa","finished_build":{"status":"failed"}}',
 	'{"name":"redeploy-qa"}',
 ).']');
@@ -49,44 +49,68 @@ mkfile_or_fail("$ENV{HOME}/bin/fly", 0755, join("\n",
 
 my $h = make_harness(envs => ['qa', 'prod'], provider => 'concourse');
 
-# The job names a run lists, in the order it lists them.
+# The table a run prints, as rows of environment, job, status and notes, cut
+# at the columns its own headings stand at.  The headings come back too.
+#
+# The table had one column for the job, headed "Environment", so it named
+# deploy-qa an environment, and propagate, which is no environment's.  It has
+# a column for each: the environment once, with its jobs under it by what
+# they do.
 sub listed {
 	my (@args) = @_;
 	my ($out, $err, $exit) = run_genesis($h, 'pipeline-jobs', @args);
-	my @names = map {/^\s+((?:deploy|redeploy|notify)-\S+|propagate)\s/ ? $1 : ()} split /\n/, $out // '';
-	return (\@names, unfolded($out, $err), $exit);
+	my @lines = split /\n/, $out // '';
+	my ($head) = grep {/^\s+Environment\s/} @lines;
+	return ([], [], unfolded($out, $err), $exit) unless defined $head;
+
+	my @at = map {index($head, $_)} qw/Environment Job Status Notes/;
+	my $cell = sub {
+		my ($line, $n) = @_;
+		return '' if length($line) <= $at[$n];
+		my $text = $n < $#at ? substr($line, $at[$n], $at[$n + 1] - $at[$n]) : substr($line, $at[$n]);
+		return $text =~ s/^\s+|\s+$//gr;
+	};
+	my $seen_rule;
+	my @rows = map {my $l = $_; [map {$cell->($l, $_)} 0 .. $#at]}
+		grep {$seen_rule && /\S/ or ($seen_rule ||= /^\s+-{3,}/, 0)[1]} @lines;
+	return (\@rows, [split ' ', $head], unfolded($out, $err), $exit);
 }
 
-subtest 'every job, an environment\'s together' => sub {
-	my ($names, $said, $exit) = listed();
+subtest 'every job, under its environment' => sub {
+	my ($rows, $head, $said, $exit) = listed();
 	is($exit, 0, 'the listing succeeds') or diag($said);
-	is_deeply([sort @$names], [qw/deploy-prod deploy-qa propagate redeploy-prod redeploy-qa/],
-		'every job the pipeline has');
-
-	my %at = map {($names->[$_] => $_)} 0 .. $#$names;
-	is($at{'redeploy-qa'}, $at{'deploy-qa'} + 1, 'qa\'s redeploy job straight after its deploy job');
-	is($at{'redeploy-prod'}, $at{'deploy-prod'} + 1, 'and prod\'s after prod\'s');
-	is($names->[-1], 'propagate', 'with the job that is no environment\'s after them all');
-
-	like($said, qr/redeploy-prod\s+paused/, 'a paused job is said to be');
-	like($said, qr/deploy-qa\s+failed/, 'and a job that last failed, to have');
+	is_deeply($head, [qw/Environment Job Status Notes/],
+		'a column for the environment and one for the job');
+	is_deeply($rows, [
+		['qa',         'deploy',    'failed',    ''],
+		['',           'redeploy',  'pending',   ''],
+		['prod',       'deploy',    'succeeded', ''],
+		['',           'redeploy',  'paused',    'last build errored'],
+		['(pipeline)', 'propagate', 'succeeded', ''],
+	], 'each environment once, in the pipeline\'s order, its jobs under it by what they do, '.
+	   'and the job that is no environment\'s after them all') or diag($said);
+	unlike($said, qr/paused\s+paused/, 'a paused job is said to be paused once');
 };
 
 subtest 'an environment named: its jobs alone' => sub {
-	my ($names, $said, $exit) = listed('qa');
+	my ($rows, undef, $said, $exit) = listed('qa');
 	is($exit, 0, 'the listing succeeds') or diag($said);
-	is_deeply($names, [qw/deploy-qa redeploy-qa/], 'its deploy and its redeploy job, and no other');
+	is_deeply($rows, [
+		['qa', 'deploy',   'failed',  ''],
+		['',   'redeploy', 'pending', ''],
+	], 'its deploy and its redeploy job, and no other') or diag($said);
 
-	($names, $said, $exit) = listed('prod');
-	is_deeply($names, [qw/deploy-prod redeploy-prod/], 'and the other environment\'s for the other');
+	($rows, undef, $said, $exit) = listed('prod');
+	is_deeply([map {$_->[1]} @$rows], [qw/deploy redeploy/], 'and the other environment\'s for the other');
+	is($rows->[0][0], 'prod', 'under its name');
 };
 
 subtest 'an environment the pipeline has not' => sub {
-	my ($names, $said, $exit) = listed('staging');
+	my ($rows, undef, $said, $exit) = listed('staging');
 	is($exit, Genesis::Exit::CONFIG, 'is refused at CONFIG, where it had listed nothing') or diag($said);
 	like($said, qr/staging/, 'naming it');
 	like($said, qr/\bprod\b.*\bqa\b|\bqa\b.*\bprod\b/s, 'and the environments the pipeline has');
-	is_deeply($names, [], 'and no job is listed');
+	is_deeply($rows, [], 'and no job is listed');
 };
 
 done_testing;

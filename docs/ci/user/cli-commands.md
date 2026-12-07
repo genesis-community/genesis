@@ -286,7 +286,19 @@ It shows each path that differs, through `spruce diff`, or reports that the two 
 
 Three commands reach past the compiled pipeline to the jobs the provider is running. All three are Concourse-only today, all three take `--target` or `-t` and `--skip-vault`, and all three take an optional environment name.
 
-`genesis pipeline-jobs [<env>]` queries `fly jobs` and displays the status of every job in the pipeline, each environment's jobs together and in the pipeline's order, with the jobs that belong to no environment after them. Pass an environment name to list that environment's jobs alone; a name the pipeline does not have is refused, naming the ones it has.
+`genesis pipeline-jobs [<env>]` queries `fly jobs` and displays the status of every job in the pipeline. Each environment is named once, in the pipeline's order, with its jobs under it by what they do, and the jobs that belong to no environment follow under `(pipeline)`:
+
+```
+  Environment  Job        Status     Notes
+  -----------  ---------  ---------  --------------------
+  qa           deploy     failed
+               redeploy   pending
+  prod         deploy     succeeded
+               redeploy   paused     last build errored
+  (pipeline)   propagate  succeeded
+```
+
+The status is the job's last build's, `pending` where it has had none, and `paused` where the job is paused, with what its last build did as the note. Pass an environment name to list that environment's jobs alone; a name the pipeline does not have is refused, naming the ones it has.
 
 `genesis pipeline-pause [<env>] [--deploy] [--redeploy]` pauses jobs through `fly pause-job`, or the entire pipeline. An environment has a deploy job and a redeploy job, and a notify job where the pipeline notifies, and what is paused follows from what you name:
 

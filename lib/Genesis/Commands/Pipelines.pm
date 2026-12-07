@@ -1561,32 +1561,43 @@ sub status {
 
 	my %job_by_name = map { $_->{name} => $_ } @$jobs;
 
-	# Each environment's jobs together, in the pipeline's order, and then the
-	# jobs that are no environment's.
-	my $jobs_for = sub {map {$jobs_of->{$_[0]}{$_} // ()} qw/notify deploy redeploy/};
-	my @ordered_names = map {$jobs_for->($_)} @$envs;
-	my %seen = map { $_ => 1 } @ordered_names;
-	push @ordered_names, sort grep { !$seen{$_} } keys %job_by_name;
-	my %wanted = map {($_ => 1)} defined $named ? $jobs_for->($named) : @ordered_names;
+	# A row is an environment, a job by what it does, its status and a note.
+	# The status of a paused job is that it is paused, so what its last
+	# build did, which that hides, is the note.
+	my $row = sub {
+		my ($of, $label, $job) = @_;
+		my $last = ($job->{finished_build} || {})->{status};
+		return [$of, $label, _job_status_label($job),
+			$job->{paused} && $last ? "last build $last" : ''];
+	};
 
-	my $col_w = 40;
-	output "  %-${col_w}s  %-10s  %s", "Environment", "Status", "Notes";
-	output "  %s  %s  %s", '-' x $col_w, '-' x 10, '-' x 20;
-
-	for my $job_name (@ordered_names) {
-		next unless $wanted{$job_name};
-		my $job = $job_by_name{$job_name} or next;
-
-		my $status = _job_status_label($job);
-		my @notes;
-		push @notes, 'paused'  if $job->{paused};
-		push @notes, 'errored' if ($job->{finished_build} || {})->{status} eq 'errored';
-
-		output "  %-${col_w}s  %-10s  %s",
-			$job_name,
-			$status,
-			join(', ', @notes) || '';
+	# Each environment once, in the pipeline's order, its jobs under it, and
+	# then the jobs that are no environment's.
+	my (@rows, %seen);
+	for my $env (defined $named ? ($named) : @$envs) {
+		my $shown = 0;
+		for my $kind (qw/notify deploy redeploy/) {
+			my $job_name = $jobs_of->{$env}{$kind} // next;
+			$seen{$job_name} = 1;
+			my $job = $job_by_name{$job_name} or next;
+			push @rows, $row->($shown++ ? '' : $env, $kind, $job);
+		}
 	}
+	unless (defined $named) {
+		my $shown = 0;
+		push @rows, map {$row->($shown++ ? '' : '(pipeline)', $_, $job_by_name{$_})}
+			sort grep {!$seen{$_}} keys %job_by_name;
+	}
+
+	my @head  = qw/Environment Job Status Notes/;
+	my @width = map {my $i = $_; (sort {$b <=> $a} map {length $_->[$i]} [@head], @rows)[0]} 0 .. 2;
+	my $line  = sub {
+		my $text = sprintf("  %-$width[0]s  %-$width[1]s  %-$width[2]s  %s", @_);
+		return $text =~ s/\s+$//r;
+	};
+	output '%s', $line->(@head);
+	output '%s', $line->((map {'-' x $_} @width), '-' x 20);
+	output '%s', $line->(@$_) for @rows;
 	output "";
 	exit 0;
 }

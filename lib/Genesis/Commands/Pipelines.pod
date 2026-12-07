@@ -1432,13 +1432,20 @@ B<Examples:>
     genesis pipeline-jobs
     genesis pipeline-jobs sandbox
 
-Prints one line per job in the running pipeline, which is the job, the state
-of its last build, and whether it is paused or errored.
+Prints one line per job in the running pipeline, in four columns: the
+environment, the job, its status and a note.
 
-Each environment's jobs are listed together, notify, deploy and redeploy where
-it has them, and the environments in the workflow order the compiled AST
-carries, so the table reads in the order the pipeline runs.  A job that is no
-environment's follows in alphabetical order rather than being left out.
+The environment is named once, on the first of its jobs, and the job is named
+by what it does for it: C<notify>, C<deploy> or C<redeploy>, where the
+environment has one.  The environments come in the workflow order the compiled
+AST carries, so the table reads in the order the pipeline runs.  A job that is
+no environment's, C<propagate> for one, follows under C<(pipeline)> by its own
+name, in alphabetical order, rather than being left out.  The columns are as
+wide as what they hold.
+
+The status is the job's last build's, C<pending> where it has had none, and
+C<paused> where the job is paused.  A paused job's last build is then hidden,
+so it is the note: C<last build failed>.
 
 An environment's jobs are named for it and for what they do,
 C<deploy-E<lt>envE<gt>> and so on, so an environment's name is not a job's.
@@ -1474,6 +1481,18 @@ this command can read.
 B<Examples:>
 
   genesis pipeline-jobs
+  # Pipeline: my-bosh  (target: lab)
+  #
+  #   Environment  Job        Status     Notes
+  #   -----------  ---------  ---------  --------------------
+  #   sandbox      deploy     failed
+  #                redeploy   pending
+  #   prod         deploy     succeeded
+  #                redeploy   paused     last build errored
+  #   (pipeline)   propagate  succeeded
+
+  genesis pipeline-jobs sandbox
+  # the two sandbox rows alone
 
 =head2 pause([$env])
 
