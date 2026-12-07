@@ -1018,13 +1018,13 @@ sub manifest {
 # _derive_deploy_reason - build a default --reason from the pipeline commit range {{{
 #
 # Reads the last successful deployment's `git.commit` from exodus and compares
-# it to the env branch HEAD.  Where the two are equal this is a redeploy, and
-# it returns a "Redeploy of <sha>" stub.  Where they differ it walks commits
-# in the `$last_deployed..$branch_head` range on the env branch and delegates
-# to _format_pipeline_reason to produce the audit string.
+# it to the commit the deploy stands on.  Where the two are equal this is a
+# redeploy, and it returns a "Redeploy of <sha>" stub.  Where they differ it
+# walks the commits between them and delegates to _format_pipeline_reason to
+# produce the audit string.
 #
-# Returns undef if vault is unreachable (caller falls back to the
-# operator-provided or default reason).
+# Returns undef where nothing can be derived, and the caller falls back to
+# the operator's reason or the default.  It never stops a deploy.
 sub _derive_deploy_reason {
 	my ($env, $git) = @_;
 
@@ -1034,14 +1034,17 @@ sub _derive_deploy_reason {
 	my $dep = eval { $env_v->deployments->latest_successful };
 	my $last_deployed = $dep ? ($dep->lookup('git.commit') || '') : '';
 
-	my $branch_head = $git->sha($env->name);
-	return undef unless $branch_head;
+	# What the deploy stands on, which is the commit its record will name.
+	# A pipeline task stands detached on the commit it was given, and the
+	# branch in its clone can be further on.
+	my $head = $git->sha('HEAD');
+	return undef unless $head;
 
-	if ($last_deployed && $last_deployed eq $branch_head) {
-		return sprintf("Redeploy of %s", $git->sha($branch_head, short => 1));
+	if ($last_deployed && $last_deployed eq $head) {
+		return sprintf("Redeploy of %s", $git->sha($head, short => 1));
 	}
 
-	my $range = $last_deployed ? "$last_deployed..$branch_head" : $branch_head;
+	my $range = $last_deployed ? "$last_deployed..$head" : $head;
 
 	# Scope the history to commits that actually touched files this env
 	# depends on.  Without this filter, multi-deploy repos (e.g. bosh and
@@ -1049,20 +1052,24 @@ sub _derive_deploy_reason {
 	# from sibling deployments whose subjects are irrelevant to the deploy
 	# being reasoned about.
 	my @dep_files = $env->propagation_files;
-	my @lines = $git->log_subjects(
-		$range,
-		limit => 50,
-		paths => \@dep_files,
-	);
+	my @lines = eval {
+		$git->log_subjects($range, limit => 50, paths => \@dep_files);
+	};
+	if ($@) {
+		debug "Deriving no deploy reason: the history %s could not be read", $range;
+		return undef;
+	}
 
 	return _format_pipeline_reason(
 		\@lines,
 		sub { $git->sha($_[0], short => 1) },
 		sub {
-			my ($subject) = $git->log_subjects($_[0], limit => 1, format => '%s');
+			# Control's commits are not ancestors of a deployment branch, so
+			# a clone can hold a delivery and lack the commit it names.
+			my ($subject) = eval { $git->log_subjects($_[0], limit => 1, format => '%s') };
 			$subject //= '';
 			$subject =~ s/\s+$//;
-			return $subject;
+			return length($subject) ? $subject : sprintf('control@%s', substr($_[0], 0, 7));
 		},
 	);
 }
