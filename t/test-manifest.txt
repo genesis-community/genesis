@@ -693,6 +693,7 @@ integration-tests/genesis_commands_env-child_non_interactive.t  # the child has 
 integration-tests/genesis_commands_env-child_withheld.t  # what withholds the propagate child, and what catches up
 integration-tests/genesis_commands_env-deployed_commit.t  # both deployed-commit flags share one sentence and refuse where no pipeline is enabled
 integration-tests/genesis_commands_env-deployed_off_branch.t  # a deployed commit off the deployment branch is never stood on: the default run takes the tip, a flag is refused
+integration-tests/genesis_commands_env-deployed_commit_fetched.t  # a clone that has not fetched the delivery fetches the one branch before it says the commit is off it; a current clone reaches for no remote; an unreachable one is said
 integration-tests/genesis_commands_env-redeploy.t  # --redeploy deploys the recorded commit, not the tip, and records the same pair again
 integration-tests/genesis_commands_env-fix_or_block.t  # -F generates what Genesis can and refuses a missing user-provided secret first; the preview names both and blocks at CONFIG; a failed preview still writes why
 integration-tests/genesis_commands_env-pending_changes_layout.t  # pending-changes reads top to bottom: framed summary and verdicts, files and commits since the deployed commit or the seed, like runs folded, the rule, the summary file

@@ -54,7 +54,7 @@ use Genesis;
 use Genesis::State;
 use Genesis::Term qw/wrap terminal_width csprintf decolorize csize plain_error boxed/;
 use Genesis::Log;
-use Genesis::Exit qw/CONFIG UNAVAILABLE/;
+use Genesis::Exit qw/CONFIG UNAVAILABLE TEMPFAIL/;
 
 our ($COMMAND, $CALLED, %RUN, %PROPS, %GENESIS_COMMANDS, @COMMANDS, @COMMAND_ARGS);
 # A collection's words and the commands they run, and each command named
@@ -996,10 +996,51 @@ sub deployed_target {
 	my $commit = $record->{git}{commit};
 	my $git    = $top->git;
 	my $remote = $top->source_control_remote;
-	unless (grep {
-			$git->branch_exists($_) && $git->is_ancestor($commit, $_)
-		} ($branch, "$remote/$branch")) {
-		my $short = substr($commit, 0, 8);
+	my $short  = substr($commit, 0, 8);
+	my $held   = sub {
+		grep {$git->branch_exists($_) && $git->is_ancestor($commit, $_)}
+			($branch, "$remote/$branch");
+	};
+
+	# A clone that has not fetched since the pipeline delivered holds the
+	# commit on neither copy, and that is no sign of where it was deployed
+	# from.  So the one branch is fetched, only here, and the question asked
+	# again; a clone that is current reaches for no remote.
+	my $unreached;
+	unless ($held->()) {
+		my (undef, $fetched) = $git->fetch_branches([$branch]);
+		if (!$fetched->{ok}) {
+			$unreached = $fetched->{kind} eq 'auth'
+				? 'it rejected our credentials' : 'the network or the remote is unreachable';
+		} elsif ($held->()) {
+			info(
+				"Fetched #C{%s} from #C{%s}: this clone did not hold the ".
+				"deployed commit #C{%s}.",
+				$branch, $remote, $short);
+		}
+	}
+
+	if ($unreached && !$held->()) {
+		bail(
+			{exitcode => TEMPFAIL},
+			"Refusing to target the deployed commit for #C{%s}.\n\n".
+			"The deployed commit #C{%s}, named by #C{%s}, is not on #C{%s} as ".
+			"this clone holds it, and #C{%s} could not be reached to look for ".
+			"it there, because %s.  A clone that has not fetched since the ".
+			"pipeline delivered does not hold what it deployed.\n\n".
+			"Restore access to #C{%s} and run the command again, or run it ".
+			"without the flag.  Nothing was changed.",
+			$name, $short, $where, $branch, $remote, $unreached, $remote
+		) if $flagged;
+		info(
+			"The deployed commit #C{%s} is not on #C{%s} as this clone holds ".
+			"it, and #C{%s} could not be reached to look for it there, because ".
+			"%s, so it is not read.  This clone may be behind.",
+			$short, $branch, $remote, $unreached);
+		return undef;
+	}
+
+	unless ($held->()) {
 		bail(
 			{exitcode => CONFIG},
 			"Refusing to target the deployed commit for #C{%s}.\n\n".

@@ -1413,6 +1413,26 @@ run says so in an C<info> line and answers C<undef>; a flagged run bails at
 C<Genesis::Exit::CONFIG>.  The branch session's own refusal of a commit it
 cannot reach (T245) stays as the backstop for its other callers.
 
+B<It looks before it says so.>  A clone that has not fetched since the
+pipeline delivered holds the deployed commit on neither copy either: its own
+branch and the remote's, as it last saw them, both stand where
+C<pipeline-apply> cut them.  That is no sign of where the commit was deployed
+from, and a pull puts it right.  So where the commit is found on neither, the
+environment's one deployment branch is fetched and the question asked again.
+A commit found that way is said in an C<info> line naming the branch, the
+remote and the commit, and the run stands on it.  Only the remote's copy of
+the branch moves, as with any fetch; no local branch does where the clone
+already has one, and nothing is checked out.
+
+The fetch is made only there, so a clone that is current reaches for no
+remote.  Where the remote cannot be reached, the commit is said to be not on
+the branch I<as this clone holds it>, with the reason the remote gave no
+answer, and nothing is guessed about another branch: a default-target run
+answers C<undef> and reads as it did, since a read is not failed for being
+offline, and a flagged run bails at C<Genesis::Exit::TEMPFAIL>, for the caller
+to retry.  Where the commit is on neither copy after the fetch, the sentence
+about another branch is true, and stands.
+
 In list context the path that record was read from comes back beside the
 commit, which is the environment's exodus base with C</deployments> on the
 end.  The branch session refuses a commit the repository cannot reach and
