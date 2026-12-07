@@ -139,6 +139,10 @@ subtest 'the pipeline subcommands' => sub {
 	is($exit, 0, 'genesis help exits 0');
 	like($text, qr/^[A-Z ]*pipeline\s{2,}Apply, inspect and operate the repository's pipeline\./m,
 		'and has one line for the pipeline');
+	# The fifth mark, P, was for commands run in a pipeline task, which are
+	# retired: the key has the four a command runs in.
+	unlike($text, qr/Concourse worker|^\s*P\s+Can only be run/m, 'its key has no mark for a pipeline task');
+	like($text, qr/^   N Cannot be run in an existing Genesis Environment or Kit/m, 'and ends at N, four marks wide');
 	unlike($text, qr/^[A-Z ]*pipeline-[a-z]+\s{2,}/m, 'and none for the commands named for it');
 	like($text, $entry->($_), "$_ keeps its own line")
 		for qw/embed propagate pending-changes/;
@@ -151,6 +155,13 @@ subtest 'the pipeline subcommands' => sub {
 	is($exit, 0, 'genesis pipeline -h exits 0');
 	my @headed = $text =~ /^(Setup|Job control|Workflow)\s*$/mg;
 	is_deeply(\@headed, ['Setup', 'Job control', 'Workflow'], 'its three headings, in order');
+
+	# Its subcommands carry the marks the list of all commands does, and the
+	# key to them was drawn in that list alone.
+	like($text, qr/^Context:\s*\n(?:.+\n)+\s*\nSetup\s*$/m, 'the key to their marks is above them');
+	like($text, qr/^E    Targets a Genesis environment file/m, 'with E, for the ones that take an environment');
+	like($text, qr/^ R   Must be run in a Genesis Environment repository/m, 'and R, for the repository\'s');
+	unlike($text, qr/Genesis Kit repository\./, 'and no mark none of them carries');
 
 	my %under = $text =~ /^(Setup|Job control|Workflow)\s*\n((?:.+\n)+)/mg;
 	my %listed = (

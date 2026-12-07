@@ -1856,11 +1856,42 @@ my %SCOPE_MARKS = (
 		d => "Must be run in a Genesis Kit repository.", },
 	empty => { o => 4,c => "y", i => "N",
 		d => "Cannot be run in an existing Genesis Environment or Kit repository.", },
-	pipeline => { o => 5, c => "R", i => "P",
-		d => "Can only be run in a Genesis pipeline by task running on a Concourse worker.", }
 );
 my @SCOPE_ORDER = sort {$SCOPE_MARKS{$a}{o} <=> $SCOPE_MARKS{$b}{o}} keys %SCOPE_MARKS;
 
+# _marked_contexts - the contexts a command's line is marked for {{{
+sub _marked_contexts {
+	my ($cmd) = @_;
+
+	# A collection answers anywhere and runs nothing, so its marks are those
+	# of the commands it lists.
+	my %scoped = map {($_ => 1)} grep {defined} map {
+		my $scope_filter = $PROPS{$_}{scope};
+		$scope_filter = [$scope_filter] unless ref($scope_filter) eq 'ARRAY';
+		map {ref($_) eq 'ARRAY' ? (ref($_->[1]) eq 'ARRAY' ? @{$_->[1]} : ($_->[1])) :($_)} @${scope_filter};
+	} ($SUBCOMMANDS{$cmd} ? (grep {$PROPS{$_}} values %{$SUBCOMMANDS{$cmd}}) : $cmd);
+	return $scoped{any} ? @SCOPE_ORDER : grep {$scoped{$_}} @SCOPE_ORDER;
+}
+
+# }}}
+# _context_key - the key to the marks: what each context named means {{{
+sub _context_key {
+	my %wanted = map {($_ => 1)} @_;
+	my $width  = scalar(@SCOPE_ORDER);
+
+	my $out = "#ui{Context:}\n";
+	for my $scope (grep {$wanted{$_}} @SCOPE_ORDER) {
+		my $mark  = $SCOPE_MARKS{$scope};
+		my $label = "#-k{" . (' ' x ($mark->{o} - 1)) . "}"
+		          . "#$mark->{c}k{$mark->{i}}"
+		          . "#-k{" . (' ' x ($width - $mark->{o})) . "} ";
+		$out .= wrap("#i{$mark->{d}}", terminal_width, $label, $width + 1,
+			"#-k{".(' ' x $width)."}")."\n";
+	}
+	return $out;
+}
+
+# }}}
 # _command_list_line - one command's line in a list of commands {{{
 sub _command_list_line {
 	my ($cmd, %as) = @_;
@@ -1870,22 +1901,10 @@ sub _command_list_line {
 		: grep {defined($_)} ($PROPS{$cmd}{alias}, @{$PROPS{$cmd}{aliases}||[]});
 	my $scope_width = scalar(@SCOPE_ORDER);
 
-	# A collection answers anywhere and runs nothing, so its marks are those
-	# of the commands it lists.
-	my %seen;
-	my @cmd_scopes = sort grep {!$seen{$_}++} map {
-		my $scope_filter = $PROPS{$_}{scope};
-		$scope_filter = [$scope_filter] unless ref($scope_filter) eq 'ARRAY';
-		map {ref($_) eq 'ARRAY' ? (ref($_->[1]) eq 'ARRAY' ? @{$_->[1]} : ($_->[1])) :($_)} @${scope_filter};
-	} ($SUBCOMMANDS{$cmd} ? (grep {$PROPS{$_}} values %{$SUBCOMMANDS{$cmd}}) : $cmd);
-	my $label = '';
-	for my $scope (@SCOPE_ORDER) {
-		my $icon = "#$SCOPE_MARKS{$scope}{c}k{ }";
-		$icon = "#$SCOPE_MARKS{$scope}{c}k{$SCOPE_MARKS{$scope}{i}}"
-			if (scalar(grep {$_ eq 'any'} @cmd_scopes ) && $scope ne 'pipeline')
-			|| (scalar(grep {$scope eq $_} @cmd_scopes) && $SCOPE_MARKS{$scope}{i});
-		$label .= $icon;
-	}
+	my %marked = map {($_ => 1)} _marked_contexts($cmd);
+	my $label  = join('', map {
+		"#$SCOPE_MARKS{$_}{c}k{".($marked{$_} ? $SCOPE_MARKS{$_}{i} : ' ')."}"
+	} @SCOPE_ORDER);
 	$label .= " #G{$word}  ";
 	my $summary = ($PROPS{$cmd}{summary} || '-- no summary provided -- ');
 	$summary .= " #G{(alias".(@aliases > 1 ? 'es' : '').": ".join(', ',@aliases).")}"
@@ -1911,7 +1930,9 @@ sub _collection_listing {
 	my @entries = _subcommand_entries($PROPS{$name}{subcommands});
 	my $width = (sort {$b <=> $a} map {length((split /\|/, $_->[1])[0])} @entries)[0] // 0;
 
-	my ($out, $under, @own_name) = ('', '');
+	# The key to the marks the subcommands carry, and to no others.
+	my %carried = map {($_ => 1)} map {_marked_contexts($_->[2])} @entries;
+	my ($out, $under, @own_name) = ("\n"._context_key(keys %carried), '');
 	for my $entry (@entries) {
 		my ($heading, $spec, $target) = @$entry;
 		my ($word, @aliases) = split /\|/, $spec;
@@ -2002,20 +2023,7 @@ sub command_help { # {{{
 
 	my $cmd_width = (sort {$b <=> $a} map {length($_)} @commands)[0];
 
-	my %applicable_scopes = %SCOPE_MARKS;
-	my @scopes = @SCOPE_ORDER;
-	my $scope_width = scalar(@scopes);
-	my $cont_prefix = "#-k{".(' ' x $scope_width)."}";
-	$out .= "#ui{Context:}\n";
-	for my $scope (@scopes) {
-		my $label = "#-k{" . (' ' x ($applicable_scopes{$scope}{o} - 1)) . "}";
-		$label .=   "#$applicable_scopes{$scope}{c}k{$applicable_scopes{$scope}{i}}";
-		$label .=   "#-k{" . (' ' x (5 - $applicable_scopes{$scope}{o})) . "} ";
-		$out .= wrap(
-			"#i{$applicable_scopes{$scope}{d}}",
-			terminal_width, $label, $scope_width + 1, $cont_prefix
-		)."\n";
-	}
+	$out .= _context_key(@SCOPE_ORDER);
 
 	for my $order (sort {$a <=> $b} keys %function_groups) {
 		my $section = $function_groups{$order};

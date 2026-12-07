@@ -1418,6 +1418,64 @@ subtest 'a collection - it is marked for the contexts its subcommands run in' =>
 		'where a command that is no collection, and runs anywhere, is marked for them all';
 };
 
+# The key to the marks listed a fifth context, P, "Can only be run in a
+# Genesis pipeline by task running on a Concourse worker".  The commands that
+# ran there are retired, and a command that no longer runs has no context to
+# run in.  The mark and its line are gone, and the marks are four wide.
+subtest 'command_help - the key to the marks has the four contexts a command runs in' => sub {
+	reset_commands_state();
+	define_command('anywhere', {summary => 'Run anywhere.'}, sub { });
+	define_command('old-task', {
+		summary => 'Ran in a task.',
+		scope   => 'pipeline',
+		retired => 'It ran in a pipeline task.',
+	}, sub { });
+
+	$Genesis::Commands::COMMAND_OPTIONS = {all => 1};
+	my (undef, $listing) = output_from {
+		exits_zero {command_help()} 'command_help --all exits 0';
+	};
+	like $listing, qr/^E    Targets a Genesis environment file/m, 'E, in the first place';
+	like $listing, qr/^ R   Must be run in a Genesis Environment repository/m, 'R, in the second';
+	like $listing, qr/^  K  Must be run in a Genesis Kit repository/m, 'K, in the third';
+	like $listing, qr/^   N Cannot be run in an existing Genesis Environment or Kit/m, 'N, in the fourth';
+	unlike $listing, qr/Concourse worker|^\s*P\s+Can only be run/m, 'and no P, for a pipeline task';
+
+	like $listing, qr/^ERKN anywhere\s+Run anywhere\./m,
+		'a command that runs anywhere is marked for the four, its name one space on';
+	like $listing, qr/^ {5}old-task\s+Ran in a task\./m,
+		'and a retired command that ran in a task carries no mark';
+};
+
+# A collection's help lists its subcommands with their marks, and said
+# nothing of what a mark means: the key was drawn inside the list of all
+# commands and nowhere else.  It is drawn above the subcommands too, for the
+# contexts they run in and no others.
+subtest 'a collection - its help has the key to the marks its subcommands carry' => sub {
+	reset_commands_state();
+	define_command('yard', {
+		summary     => 'Run the yard.',
+		subcommands => ['All' => [berth => 'yard-berth', survey => 'yard-survey']],
+	});
+	define_command('yard-berth',  {summary => 'Berth one ship.',  scope => 'env'},  sub { });
+	define_command('yard-survey', {summary => 'Survey the yard.', scope => 'repo'}, sub { });
+	prepare_command('yard');
+
+	my (undef, $usage) = output_from {
+		exits_zero {command_usage(0)} 'the collection\'s help exits 0';
+	};
+	like $usage, qr/^Context:\s*$/m, 'it has the key';
+	like $usage, qr/^E    Targets a Genesis environment file/m, 'with E, which one subcommand carries';
+	like $usage, qr/^ R   Must be run in a Genesis Environment repository/m, 'and R, which the other does';
+	unlike $usage, qr/Genesis Kit repository\.|Cannot be run in an existing/,
+		'and not K or N, which none of them carries';
+
+	my ($key_at, $list_at) = (index($usage, 'Context:'), index($usage, 'Berth one ship.'));
+	ok $key_at >= 0 && $list_at > $key_at, 'above the subcommands it is the key to';
+	like $usage, qr/^E    berth\s+Berth one ship\./m, 'whose marks stand in the places the key gives them';
+	like $usage, qr/^ R   survey\s+Survey the yard\./m, 'each of them';
+};
+
 # The list is written in colour markup and wrapped to the terminal.  Where a
 # command's aliases, which are one coloured run, wrapped onto a second line,
 # that line's leading markup and the branch marker were printed as written.
@@ -1438,7 +1496,8 @@ subtest 'command_help - a line that wraps leaves no markup behind' => sub {
 	unlike $listing, qr/#[-A-Za-z*]{0,4}\@?\{/, 'nothing of the markup is printed as it was written';
 	like $listing, qr/^E\s+moor\s+Moor one ship\. \(aliases: tie-up, make-fast, \[control\]$/m,
 		'the marker ends the line the command is named on, where the aliases go on to the next';
-	like $listing, qr/^ {12,}[^\n]*secure-alongside\)$/m, 'which begins under the summary';
+	# Eleven in: the four marks, a space, the name and the two after it.
+	like $listing, qr/^ {11}(?=\S)[^\n]*secure-alongside\)$/m, 'which begins under the summary';
 	is_deeply [grep {length($_) > 70} split /\n/, $listing], [], 'and no line is wider than the terminal';
 };
 

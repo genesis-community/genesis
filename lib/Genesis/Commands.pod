@@ -2658,11 +2658,8 @@ with its branch-class marker (L</_branch_class_marker>) put on after the
 wrap so that it lands on the line the name is on.  L</command_help> and
 L</_collection_listing> both draw their lines with it.
 
-A collection answers anywhere, so that its help can be had anywhere, and
-runs nothing itself.  Its own scope would mark it for every context, which
-says nothing, so a collection's line is marked for the contexts of the
-commands it lists: C<pipeline> and C<secrets> for an environment and a
-repository.
+The marks are those L</_marked_contexts> answers, four wide: C<E>, C<R>, C<K>
+and C<N>, each in its own place, blank where the command does not run there.
 
 B<Parameters:>
 
@@ -2695,17 +2692,99 @@ B<Errors:> None.
 B<Examples:>
 
   _command_list_line('pipeline-apply', word => 'apply', aliases => ['push'], width => 15);
-  # Returns: " R    apply            Apply the pipeline on the configured provider. (alias: push) [control]"
+  # Returns: " R   apply            Apply the pipeline on the configured provider. (alias: push) [control]"
+
+=head2 _marked_contexts
+
+  my @contexts = _marked_contexts($cmd);
+
+The contexts a command's line is marked for, in the order the marks stand:
+C<env>, C<repo>, C<kit> and C<empty>.
+
+A command whose scope is C<any> is marked for all four.  A collection answers
+anywhere, so that its help can be had anywhere, and runs nothing itself; its
+own scope would mark it for every context, which says nothing, so it is
+marked for the contexts of the commands it lists: C<pipeline> and C<secrets>
+for an environment and a repository.
+
+There is no mark for a pipeline task.  The commands that ran in one, the
+C<ci-*> commands, are retired, and a command that no longer runs has no
+context to run in: their lines, which C<--all> shows, carry none.  The
+C<pipeline> scope they declare is left on their registrations and is not a
+context here.
+
+B<Parameters:>
+
+=over 4
+
+=item C<$cmd>
+
+The command's canonical name.
+
+=back
+
+B<Returns:> the list of contexts, which is empty for a command that runs in
+none of the four.
+
+B<Errors:> None.
+
+B<Examples:>
+
+  _marked_contexts('deploy');      # ('env')
+  _marked_contexts('pipeline');    # ('env', 'repo')
+  _marked_contexts('ping');        # ('env', 'repo', 'kit', 'empty')
+
+=head2 _context_key
+
+  my $key = _context_key(@contexts);
+
+The key to the marks: a C<Context:> heading and, for each context named, a
+line with its mark in the place it stands in a command's line and what it
+means, wrapped to the terminal.  The contexts are given in any order and
+drawn in the marks' own.
+
+L</command_help> draws it for all four, above the list of all commands.
+L</_collection_listing> draws it above a collection's subcommands, for the
+contexts those subcommands carry and no others, so that a list whose commands
+are all marked C<E> or C<R> is not told what C<K> means.
+
+B<Parameters:>
+
+=over 4
+
+=item C<@contexts>
+
+The contexts to give the meaning of: any of C<env>, C<repo>, C<kit> and
+C<empty>.  A name that is none of them is passed over.
+
+=back
+
+B<Returns:> the text in color markup, ending in a newline.
+
+B<Errors:> None.
+
+B<Examples:>
+
+  _context_key('repo', 'env');
+  # Context:
+  # E    Targets a Genesis environment file (with or without .yml suffix)
+  #  R   Must be run in a Genesis Environment repository, or use -C to target one.
 
 =head2 _collection_listing
 
   my $text = _collection_listing($collection);
 
-A collection's subcommands as its help lists them: each heading, then its
-commands in the order declared, each by its word, and the closing lines.
-Where the collection declares a C<default_subcommand>, the first of them
-says which subcommand runs where none is given.  The last is made from the
-list, naming the commands that are listed under a name of their own.
+A collection's subcommands as its help lists them: the key to their marks,
+then each heading and its commands in the order declared, each by its word,
+and the closing lines.  Where the collection declares a
+C<default_subcommand>, the first of them says which subcommand runs where
+none is given.  The last is made from the list, naming the commands that are
+listed under a name of their own.
+
+The key (L</_context_key>) is for the contexts the listed commands carry and
+no others.  The lines here carry the marks the list of all commands does, and
+the key had been drawn in that list alone, so a collection's help showed
+marks and said nothing of what they meant.
 
 B<Parameters:> The collection's name.
 
@@ -2716,9 +2795,13 @@ B<Errors:> None.
 B<Examples:>
 
   _collection_listing('pipeline');
+  # Context:
+  # E    Targets a Genesis environment file (with or without .yml suffix)
+  #  R   Must be run in a Genesis Environment repository, or use -C to target one.
+  #
   # Setup
-  #  R    embed   Embed this version of Genesis into the current Genesis deployment repository.
-  #  R    apply   Apply the pipeline on the configured provider. (alias: push) [control]
+  #  R   embed   Embed this version of Genesis into the current Genesis deployment repository.
+  #  R   apply   Apply the pipeline on the configured provider. (alias: push) [control]
   # ...
   # Run genesis pipeline <subcommand> -h for a subcommand's options.
   # Each also runs on its own: as genesis pipeline-<subcommand>, or, for embed,
