@@ -133,9 +133,11 @@ subtest 'Commands::Pipelines - _job_status_label returns expected labels' => sub
 		finished_build => { status => 'failed' },
 	}), 'failed', "failed job";
 
+	# It read "pending", which is Concourse's own word for a build waiting
+	# in the queue, and no build of this job is waiting: it has had none.
 	is Genesis::Commands::Pipelines::_job_status_label({
 		paused => 0,
-	}), 'pending', "job with no build is pending";
+	}), 'never run', "a job with no build has never run, and is not called pending";
 };
 
 done_testing;

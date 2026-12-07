@@ -83,7 +83,7 @@ subtest 'every job, under its environment' => sub {
 		'a column for the environment and one for the job');
 	is_deeply($rows, [
 		['qa',         'deploy',    'failed',    ''],
-		['',           'redeploy',  'pending',   ''],
+		['',           'redeploy',  'never run', ''],
 		['prod',       'deploy',    'succeeded', ''],
 		['',           'redeploy',  'paused',    'last build errored'],
 		['(pipeline)', 'propagate', 'succeeded', ''],
@@ -97,7 +97,7 @@ subtest 'an environment named: its jobs alone' => sub {
 	is($exit, 0, 'the listing succeeds') or diag($said);
 	is_deeply($rows, [
 		['qa', 'deploy',   'failed',  ''],
-		['',   'redeploy', 'pending', ''],
+		['',   'redeploy', 'never run', ''],
 	], 'its deploy and its redeploy job, and no other') or diag($said);
 
 	($rows, undef, $said, $exit) = listed('prod');

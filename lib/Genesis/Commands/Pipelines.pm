@@ -3578,7 +3578,8 @@ sub _job_status_label {
 	my ($job) = @_;
 	return 'paused' if $job->{paused};
 	my $fb = $job->{finished_build} || {};
-	return $fb->{status} || 'pending';
+	# Not "pending", which is Concourse's word for a build that is queued.
+	return $fb->{status} || 'never run';
 }
 
 # }}}

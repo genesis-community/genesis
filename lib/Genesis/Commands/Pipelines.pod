@@ -1443,7 +1443,7 @@ no environment's, C<propagate> for one, follows under C<(pipeline)> by its own
 name, in alphabetical order, rather than being left out.  The columns are as
 wide as what they hold.
 
-The status is the job's last build's, C<pending> where it has had none, and
+The status is the job's last build's, C<never run> where it has had none, and
 C<paused> where the job is paused.  A paused job's last build is then hidden,
 so it is the note: C<last build failed>.
 
@@ -1486,7 +1486,7 @@ B<Examples:>
   #   Environment  Job        Status     Notes
   #   -----------  ---------  ---------  --------------------
   #   sandbox      deploy     failed
-  #                redeploy   pending
+  #                redeploy   never run
   #   prod         deploy     succeeded
   #                redeploy   paused     last build errored
   #   (pipeline)   propagate  succeeded
@@ -4099,8 +4099,9 @@ The word a job's row in the status table reads, out of one entry of C<fly
 jobs --json>.
 
 A paused job reads paused whatever its last build did, because that is the
-fact an operator acts on, and a job with no finished build reads pending
-rather than blank.
+fact an operator acts on, and a job with no finished build reads C<never run>
+rather than blank.  It once read C<pending>, which is Concourse's own word for
+a build waiting in the queue, and read as though one were.
 
 B<Parameters:>
 
@@ -4112,15 +4113,20 @@ One job as C<fly> described it.
 
 =back
 
-B<Returns:> The label, as one word.
+B<Returns:> The label: C<paused>, the last finished build's status as C<fly>
+gives it, or C<never run>.
 
 B<Errors:> None.
+
+B<Limitations:> It reads the last finished build alone, so a job with a build
+running or queued reads as its last finished build did, or C<never run> where
+this is its first.
 
 B<Examples:>
 
   _job_status_label({paused => 1});                        # 'paused'
   _job_status_label({finished_build => {status => 'ok'}}); # 'ok'
-  _job_status_label({});                                   # 'pending'
+  _job_status_label({});                                   # 'never run'
 
 =head2 _write_pr_summary
 
