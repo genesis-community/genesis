@@ -361,6 +361,21 @@ subtest 'the pipeline collection' => sub {
 	is_deeply([@declared[grep {$_ % 2 == 0} 0 .. $#declared]],
 		['Setup', 'Job control', 'Workflow'], 'under three headings, in this order');
 
+	# With no subcommand it reports where the pipeline stands.
+	my $canon = sub {[Genesis::Commands::canonical_command_line(@_)]};
+	is(command_properties('pipeline')->{default_subcommand}, 'status', 'its default subcommand is status');
+	is_deeply(command_properties('pipeline-status')->{arguments}, [],
+		'which takes no arguments, and declares that it takes none');
+	is_deeply($canon->(qw(pipeline)), [qw(pipeline-status)], 'genesis pipeline alone is genesis pipeline-status');
+	is_deeply($canon->(qw(pipeline --json --no-refresh)), [qw(pipeline-status --json --no-refresh)],
+		'and takes status\'s options');
+	is_deeply($canon->(qw(pipeline -h)), [qw(pipeline -h)], 'a help flag straight after it is the collection\'s');
+	is_deeply($canon->(qw(help pipeline)), [qw(help pipeline)], 'as help for it is');
+	is_deeply($canon->(qw(pipeline stauts)), [qw(pipeline stauts)],
+		'a word that is no subcommand is still the collection\'s to refuse');
+	is_deeply($canon->(qw(pipeline -n apply)), [qw(pipeline -n apply)],
+		'as is a subcommand that does not come straight after it');
+
 	is_deeply([Genesis::Commands::canonical_command_line(qw(help pipeline status))],
 		[qw(help pipeline-status)], 'help for a subcommand is help for its command');
 	is_deeply([Genesis::Commands::canonical_command_line(qw(-C pipeline apply))],

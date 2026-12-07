@@ -2176,7 +2176,7 @@ define_command("ci-pipeline-run-errand", {
 # genesis pipeline - the pipeline's commands, as subcommands {{{
 define_command("pipeline", {
 	summary => "Apply, inspect and operate the repository's pipeline.",
-	usage   => "pipeline <subcommand> [<options and args...>]",
+	usage   => "pipeline [<subcommand>] [<options and args...>]",
 	description =>
 		"The pipeline's commands, gathered under one name.  Give the ".
 		"subcommand directly after #G{pipeline}, and its own options and ".
@@ -2184,11 +2184,18 @@ define_command("pipeline", {
 		"one, goes where it always does, before the command:\n".
 		"\n".
 		"  #g{genesis} #G{pipeline apply} #y{--dry-run}\n".
-		"  #g{genesis} #M{<env>} #G{pipeline hold} #B{<reason>}",
+		"  #g{genesis} #M{<env>} #G{pipeline hold} #B{<reason>}\n".
+		"\n".
+		"With no subcommand it reports where every environment stands, as ".
+		"#G{pipeline status} does, and takes that subcommand's options:\n".
+		"\n".
+		"  #g{genesis} #G{pipeline}\n".
+		"  #g{genesis} #G{pipeline} #y{--json}",
 	function_group     => Genesis::Commands::PIPELINE,
 	scope              => 'any',
 	no_vault           => 1,
 	skip_check_prereqs => 1,
+	default_subcommand => 'status',
 	subcommands        => [
 		"Setup" => [
 			embed        => 'embed',
@@ -2294,6 +2301,9 @@ define_command("pipeline-status", {
 	refresh        => 'optional',
 	scope          => 'repo',
 	option_group   => Genesis::Commands::REPO_OPTIONS,
+	# The whole pipeline, so there is nothing to name; as the default of
+	# `genesis pipeline`, this is what has a stray word after that refused.
+	arguments      => [],
 	options => [
 		"no-refresh" =>
 			"Report from the remote-tracking refs this clone already has, ".

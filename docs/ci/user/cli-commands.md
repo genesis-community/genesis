@@ -34,9 +34,10 @@ genesis <env> pipeline <subcommand> [options and arguments]
 
 `genesis pipeline -h` lists them with a line on each, and `genesis pipeline <subcommand> -h`, or `genesis help pipeline <subcommand>`, shows a subcommand's own help. `genesis help` has one line for `pipeline` and none for the hyphenated `pipeline-*` names, which `genesis help --all` still lists; `embed`, `propagate` and `pending-changes` keep their own lines there as well.
 
-Three things to know about the form:
+Four things to know about the form:
 
-- **The subcommand comes directly after `pipeline`,** and its options after the subcommand. `genesis pipeline -n apply` is refused, with the line it should have been.
+- **With no subcommand, `genesis pipeline` is `genesis pipeline status`.** It reports where every environment stands, and takes status's own options, so `genesis pipeline --json` is `genesis pipeline-status --json`. `genesis pipeline -h` is still the help for `pipeline` itself, with the list of subcommands.
+- **The subcommand comes directly after `pipeline`,** and its options after the subcommand. `genesis pipeline -n apply` is refused, with the line it should have been, and a word that is no subcommand, such as a misspelt one, is refused with the list of those there are.
 - **An environment, where a command takes one, goes before `pipeline`,** as it does before any command: `genesis prod pipeline hold "waiting on the capacity report"`.
 - **An environment whose file is `pipeline.yml`** has to be given with its extension, as `genesis pipeline.yml deploy`. A command's name is read before an environment's, which was already true of an environment named for any other command.
 

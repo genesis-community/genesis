@@ -170,9 +170,20 @@ subtest 'the pipeline subcommands' => sub {
 	is($exit, 0, 'an environment goes before the collection, as before any command');
 	like($text, qr/pipeline-hold - Hold propagation to an environment/, 'and the subcommand\'s help is shown');
 
-	($text, $exit) = said('pipeline');
-	is($exit, 0, 'alone, the collection exits 0');
-	like($text, qr/^Workflow\s*$/m, 'and lists its subcommands');
+	# With no subcommand it reports where the pipeline stands: its default
+	# subcommand is status.  Whatever status does here, the collection alone
+	# does the same, and so it does with status's own options after it.
+	for my $with ([], ['--json']) {
+		my ($status, $status_exit) = said('pipeline-status', @$with);
+		($text, $exit) = said('pipeline', @$with);
+		my $given = @$with ? "with @$with" : 'alone';
+		is($exit, $status_exit, "$given, the collection exits as pipeline-status does");
+		is($text, $status, "$given, it prints what pipeline-status prints");
+		unlike($text, qr/^Workflow\s*$/m, "$given, it does not list its subcommands");
+	}
+	($text, $exit) = said('pipeline', '-h');
+	like($text =~ s/\s+/ /gr, qr/With no subcommand, \S*genesis pipeline runs status\./,
+		'its help says which subcommand runs where none is given');
 
 	($text, $exit) = said('pipeline', 'frobnicate');
 	is($exit, 2, 'a word that is no subcommand exits 2');
