@@ -717,7 +717,13 @@ Four of the five methods above guard on the `config` key, and `generate_descript
   derives the `fly` target and the `-k` flag from the compiled result, reading both through the compiler's `provider_option`.
 
 - `_job_status_label($job)`
-  derives a display status from a `fly jobs` entry.
+  derives a display status from a `fly jobs` entry: what the job is doing now.
+
+- `_job_in_flight($job)`
+  says whether the build a job has in flight is running or queued.
+
+- `_job_status_note($job)`
+  derives the note beside the status: what it leaves unsaid of the job's builds.
 
 The branch, protection, record, and propagation helpers are `_apply_init_branches`, `_protection_rules_for`, `_apply_branch_protection`, `_apply_records`, `_preview_warnings`, `_push_failure`, `_describe_source_control`, and `_describe_topology`.
 

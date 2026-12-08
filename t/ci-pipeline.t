@@ -140,6 +140,46 @@ subtest 'Commands::Pipelines - _job_status_label returns expected labels' => sub
 	}), 'never run', "a job with no build has never run, and is not called pending";
 };
 
+# The status was the job's last finished build alone, so a job that was
+# building read as it had ended the time before.  fly gives a job its build
+# in flight as next_build, "started" once it runs and "pending" while it
+# waits.  The status is what the job is doing now, and the note is how its
+# last build ended, which the status no longer says.
+subtest 'Commands::Pipelines - a build running or queued is the job\'s status' => sub {
+	my $label = \&Genesis::Commands::Pipelines::_job_status_label;
+	my $note  = \&Genesis::Commands::Pipelines::_job_status_note;
+	my %ended = (finished_build => {status => 'failed'});
+
+	is $label->({next_build => {status => 'started'}, %ended}), 'running',
+		'a job with a build running is running, whatever its last build did';
+	is $label->({next_build => {status => 'pending'}, %ended}), 'queued',
+		'one with a build waiting is queued, and not called pending';
+	is $label->({next_build => {status => 'started'}}), 'running',
+		'a first build running is running, and not "never run"';
+	is $label->({paused => 1, next_build => {status => 'started'}, %ended}), 'paused',
+		'a paused job stays paused with a build running';
+
+	is $note->({next_build => {status => 'started'}, %ended}), 'last build failed',
+		'the note of a running job is how its last build ended';
+	is $note->({next_build => {status => 'pending'}, %ended}), 'last build failed',
+		'and so is a queued job\'s';
+	is $note->({next_build => {status => 'started'}}), 'first build',
+		'a job running its first build says so';
+	is $note->({paused => 1, next_build => {status => 'started'}, %ended}),
+		'build running, last build failed',
+		'a paused job\'s note has the build in flight, then the last one';
+	is $note->({paused => 1, next_build => {status => 'pending'}, %ended}),
+		'build queued, last build failed', 'running or queued';
+	is $note->({paused => 1, next_build => {status => 'pending'}}), 'first build queued',
+		'and its first build, where it has had none';
+
+	is $note->({paused => 1, %ended}), 'last build failed',
+		'a paused job with no build in flight keeps the note it had';
+	is $note->({%ended}), '', 'a job at rest has no note: its status is its last build';
+	is $note->({}), '', 'and neither has one that has never run';
+	is $note->({paused => 1}), '', 'paused or not';
+};
+
 done_testing;
 
 ### Helpers

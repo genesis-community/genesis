@@ -1443,9 +1443,14 @@ no environment's, C<propagate> for one, follows under C<(pipeline)> by its own
 name, in alphabetical order, rather than being left out.  The columns are as
 wide as what they hold.
 
-The status is the job's last build's, C<never run> where it has had none, and
-C<paused> where the job is paused.  A paused job's last build is then hidden,
-so it is the note: C<last build failed>.
+The status is what the job is doing now: C<paused> where it is paused,
+C<running> or C<queued> where it has a build in flight, and otherwise how its
+last build ended, or C<never run> where it has had none
+(L</_job_status_label($job)>).  The note is what that leaves unsaid
+(L</_job_status_note($job)>): how the last build ended, for a job with a build
+in flight, or C<first build>; and for a paused job, whose status hides both,
+the build in flight and then the last one, as in C<build running, last build
+errored>.
 
 An environment's jobs are named for it and for what they do,
 C<deploy-E<lt>envE<gt>> and so on, so an environment's name is not a job's.
@@ -1484,11 +1489,11 @@ B<Examples:>
   # Pipeline: my-bosh  (target: lab)
   #
   #   Environment  Job        Status     Notes
-  #   -----------  ---------  ---------  --------------------
-  #   sandbox      deploy     failed
+  #   -----------  ---------  ---------  ---------------------------------
+  #   sandbox      deploy     running    last build failed
   #                redeploy   never run
-  #   prod         deploy     succeeded
-  #                redeploy   paused     last build errored
+  #   prod         deploy     queued     last build succeeded
+  #                redeploy   paused     build running, last build errored
   #   (pipeline)   propagate  succeeded
 
   genesis pipeline-jobs sandbox
@@ -4096,12 +4101,15 @@ B<Examples:>
     my $label = _job_status_label($job);
 
 The word a job's row in the status table reads, out of one entry of C<fly
-jobs --json>.
+jobs --json>: what the job is doing now.
 
-A paused job reads paused whatever its last build did, because that is the
-fact an operator acts on, and a job with no finished build reads C<never run>
-rather than blank.  It once read C<pending>, which is Concourse's own word for
-a build waiting in the queue, and read as though one were.
+A paused job reads paused whatever its builds are doing, because that is the
+fact an operator acts on.  One with a build in flight reads C<running> or
+C<queued>, by L</_job_in_flight($job)>, so that a job building now does not
+read as it ended the time before.  A job at rest reads as its last finished
+build ended, and one with no build at all reads C<never run> rather than
+blank.  It once read C<pending>, which is Concourse's own word for a build
+waiting in the queue, and read as though one were.
 
 B<Parameters:>
 
@@ -4113,20 +4121,99 @@ One job as C<fly> described it.
 
 =back
 
-B<Returns:> The label: C<paused>, the last finished build's status as C<fly>
-gives it, or C<never run>.
+B<Returns:> The label: C<paused>, C<running>, C<queued>, the last finished
+build's status as C<fly> gives it, or C<never run>.
 
 B<Errors:> None.
 
-B<Limitations:> It reads the last finished build alone, so a job with a build
-running or queued reads as its last finished build did, or C<never run> where
-this is its first.
+B<Limitations:> It knows a build in flight by the job's C<next_build>, which
+is one build: a job with one running and more waiting reads C<running> and
+says nothing of the queue behind it.
 
 B<Examples:>
 
-  _job_status_label({paused => 1});                        # 'paused'
-  _job_status_label({finished_build => {status => 'ok'}}); # 'ok'
-  _job_status_label({});                                   # 'never run'
+  _job_status_label({paused => 1});                           # 'paused'
+  _job_status_label({next_build => {status => 'started'}});   # 'running'
+  _job_status_label({next_build => {status => 'pending'}});   # 'queued'
+  _job_status_label({finished_build => {status => 'ok'}});    # 'ok'
+  _job_status_label({});                                      # 'never run'
+
+=head2 _job_in_flight($job)
+
+    my $flight = _job_in_flight($job);
+
+Whether the build a job has in flight is running or waiting, out of one entry
+of C<fly jobs --json>.  C<fly> gives that build as the job's C<next_build>,
+with the status C<started> once it runs and C<pending> while it waits for a
+worker or for the builds ahead of it.
+
+The waiting build is called C<queued> here.  C<pending> is Concourse's word
+for it, and in this table it was once taken for a job that had not run.
+
+B<Parameters:>
+
+=over 4
+
+=item C<$job>
+
+One job as C<fly> described it.
+
+=back
+
+B<Returns:> C<running>, C<queued>, or undef where the job has no build in
+flight.
+
+B<Errors:> None.
+
+B<Limitations:> Any status but C<started> is taken for a build that waits.
+Concourse gives a build in flight no other today.
+
+B<Examples:>
+
+  _job_in_flight({next_build => {status => 'started'}});   # 'running'
+  _job_in_flight({next_build => {status => 'pending'}});   # 'queued'
+  _job_in_flight({finished_build => {status => 'ok'}});    # undef
+
+=head2 _job_status_note($job)
+
+    my $note = _job_status_note($job);
+
+The note beside a job's status in the status table: what the status leaves
+unsaid of the job's builds.
+
+A job at rest has none, since its status is its last build.  A job with a
+build in flight has how its last build ended, or C<first build> where it has
+had none.  A paused job's status hides both, so its note has both: the build
+in flight where there is one, then the last one.
+
+B<Parameters:>
+
+=over 4
+
+=item C<$job>
+
+One job as C<fly> described it.
+
+=back
+
+B<Returns:> The note, or the empty string where there is nothing to add.
+
+B<Errors:> None.
+
+B<Limitations:> None beyond those of L</_job_in_flight($job)>.
+
+B<Examples:>
+
+  my %ended = (finished_build => {status => 'failed'});
+  _job_status_note({%ended});                                    # ''
+  _job_status_note({next_build => {status => 'started'}, %ended});
+      # 'last build failed'
+  _job_status_note({next_build => {status => 'started'}});      # 'first build'
+  _job_status_note({paused => 1, %ended});                       # 'last build failed'
+  _job_status_note({paused => 1, next_build => {status => 'pending'}, %ended});
+      # 'build queued, last build failed'
+  _job_status_note({paused => 1, next_build => {status => 'pending'}});
+      # 'first build queued'
 
 =head2 _write_pr_summary
 

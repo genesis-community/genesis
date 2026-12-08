@@ -113,4 +113,28 @@ subtest 'an environment the pipeline has not' => sub {
 	is_deeply($rows, [], 'and no job is listed');
 };
 
+# Last, since it changes what the stub fly answers.  The status was the
+# job's last finished build alone, so a job that was building read as it had
+# ended the time before.  fly gives a job's build in flight as next_build.
+subtest 'a build running or queued' => sub {
+	put_file($jobs, '['.join(',',
+		'{"name":"propagate","paused":true,"next_build":{"status":"pending"}}',
+		'{"name":"deploy-prod","next_build":{"status":"pending"},"finished_build":{"status":"failed"}}',
+		'{"name":"redeploy-prod","paused":true,"next_build":{"status":"started"},"finished_build":{"status":"errored"}}',
+		'{"name":"deploy-qa","next_build":{"status":"started"},"finished_build":{"status":"succeeded"}}',
+		'{"name":"redeploy-qa","next_build":{"status":"started"}}',
+	).']');
+
+	my ($rows, undef, $said, $exit) = listed();
+	is($exit, 0, 'the listing succeeds') or diag($said);
+	is_deeply($rows, [
+		['qa',         'deploy',    'running', 'last build succeeded'],
+		['',           'redeploy',  'running', 'first build'],
+		['prod',       'deploy',    'queued',  'last build failed'],
+		['',           'redeploy',  'paused',  'build running, last build errored'],
+		['(pipeline)', 'propagate', 'paused',  'first build queued'],
+	], 'the status is what the job is doing now, and the note is how its last build ended; '.
+	   'a paused job stays paused, with its build in flight in the note') or diag($said);
+};
+
 done_testing;

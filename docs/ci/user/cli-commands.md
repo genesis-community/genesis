@@ -290,15 +290,25 @@ Three commands reach past the compiled pipeline to the jobs the provider is runn
 
 ```
   Environment  Job        Status     Notes
-  -----------  ---------  ---------  --------------------
-  qa           deploy     failed
+  -----------  ---------  ---------  ---------------------------------
+  qa           deploy     running    last build failed
                redeploy   never run
-  prod         deploy     succeeded
-               redeploy   paused     last build errored
+  prod         deploy     queued     last build succeeded
+               redeploy   paused     build running, last build errored
   (pipeline)   propagate  succeeded
 ```
 
-The status is the job's last build's, `never run` where it has had none, and `paused` where the job is paused, with what its last build did as the note. Pass an environment name to list that environment's jobs alone; a name the pipeline does not have is refused, naming the ones it has.
+The status is what the job is doing now:
+
+| Status | The job |
+|---|---|
+| `paused` | is paused, whatever its builds are doing |
+| `running` | has a build running |
+| `queued` | has a build waiting to start |
+| `succeeded`, `failed`, `errored`, `aborted` | is at rest, and this is how its last build ended |
+| `never run` | has had no build |
+
+The note is what the status leaves unsaid. A job that is running or queued notes how its last build ended, or `first build` where it has had none. A paused job notes the build it has in flight, if any, and then its last one. Pass an environment name to list that environment's jobs alone; a name the pipeline does not have is refused, naming the ones it has.
 
 `genesis pipeline-pause [<env>] [--deploy] [--redeploy]` pauses jobs through `fly pause-job`, or the entire pipeline. An environment has a deploy job and a redeploy job, and a notify job where the pipeline notifies, and what is paused follows from what you name:
 

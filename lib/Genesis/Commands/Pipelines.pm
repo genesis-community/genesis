@@ -1562,13 +1562,9 @@ sub status {
 	my %job_by_name = map { $_->{name} => $_ } @$jobs;
 
 	# A row is an environment, a job by what it does, its status and a note.
-	# The status of a paused job is that it is paused, so what its last
-	# build did, which that hides, is the note.
 	my $row = sub {
 		my ($of, $label, $job) = @_;
-		my $last = ($job->{finished_build} || {})->{status};
-		return [$of, $label, _job_status_label($job),
-			$job->{paused} && $last ? "last build $last" : ''];
+		return [$of, $label, _job_status_label($job), _job_status_note($job)];
 	};
 
 	# Each environment once, in the pipeline's order, its jobs under it, and
@@ -1590,13 +1586,14 @@ sub status {
 	}
 
 	my @head  = qw/Environment Job Status Notes/;
-	my @width = map {my $i = $_; (sort {$b <=> $a} map {length $_->[$i]} [@head], @rows)[0]} 0 .. 2;
+	my @width = map {my $i = $_; (sort {$b <=> $a} map {length $_->[$i]} [@head], @rows)[0]} 0 .. 3;
+	$width[3] = 20 if $width[3] < 20;
 	my $line  = sub {
 		my $text = sprintf("  %-$width[0]s  %-$width[1]s  %-$width[2]s  %s", @_);
 		return $text =~ s/\s+$//r;
 	};
 	output '%s', $line->(@head);
-	output '%s', $line->((map {'-' x $_} @width), '-' x 20);
+	output '%s', $line->(map {'-' x $_} @width);
 	output '%s', $line->(@$_) for @rows;
 	output "";
 	exit 0;
@@ -3573,13 +3570,32 @@ sub _concourse_target {
 }
 
 # }}}
-# _job_status_label - derive a display status from a fly jobs JSON entry {{{
+# _job_status_label - what a job is doing now, from a fly jobs JSON entry {{{
 sub _job_status_label {
 	my ($job) = @_;
 	return 'paused' if $job->{paused};
-	my $fb = $job->{finished_build} || {};
-	# Not "pending", which is Concourse's word for a build that is queued.
-	return $fb->{status} || 'never run';
+	return _job_in_flight($job) // ($job->{finished_build} || {})->{status} || 'never run';
+}
+
+# }}}
+# _job_in_flight - whether a job's build in flight is running or queued {{{
+sub _job_in_flight {
+	my ($job) = @_;
+	my $status = ($job->{next_build} || {})->{status} // return undef;
+	# "queued" for the build Concourse calls pending.
+	return $status eq 'started' ? 'running' : 'queued';
+}
+
+# }}}
+# _job_status_note - what a job's status leaves unsaid of its builds {{{
+sub _job_status_note {
+	my ($job) = @_;
+	my $flight = _job_in_flight($job);
+	my $last   = ($job->{finished_build} || {})->{status};
+
+	return $job->{paused} && $last ? "last build $last" : '' unless $flight;
+	return $last ? "last build $last" : 'first build' unless $job->{paused};
+	return $last ? "build $flight, last build $last" : "first build $flight";
 }
 
 # }}}
