@@ -303,6 +303,7 @@ unit-tests/helper-mock_nested_packages.t            # mock clears a real class's
 unit-tests/harness_propagation-pair.t               # harness pair, bare remote and two copies
 unit-tests/harness_propagation-refs.t               # remote-tracking refs across a publish
 unit-tests/harness_propagation-fixtures.t           # branch, delivery, and vault-record fixtures
+unit-tests/harness_propagation-staging.t            # a file the harness wrote that did not reach the index stops the row
 unit-tests/harness_propagation-w_restored.t         # working state restored across a whole command
 unit-tests/harness_propagation-snapshot.t           # a delivery read back against its source
 unit-tests/harness_propagation-faults.t             # a named git step made to fail partway

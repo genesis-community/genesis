@@ -28,7 +28,7 @@ sub contract_harness {
 	compilable_pipeline($h);
 	for my $env (sort keys %{$opts{env_files} || {}}) {
 		helper::put_file($h->a."/$ROOT/$env.yml", $opts{env_files}{$env});
-		run({dir => $h->a}, 'git', 'add', '--', "$ROOT/$env.yml");
+		Harness::Propagation::_stage($h->a, "$ROOT/$env.yml");
 		run({dir => $h->a, onfailure => "Failed to commit $env.yml"},
 			'git', 'commit', '-q', '-m', "write $env.yml");
 	}

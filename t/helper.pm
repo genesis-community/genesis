@@ -344,8 +344,18 @@ sub put_file {
 	open my $fh, ">", $file
 		or fail "failed to open '$file' for writing: $!";
 
-	print $fh $contents;
-	close $fh;
+	# A write that did not land is said here, naming the file, and not left
+	# for whatever reads the file next to trip over.
+	print $fh $contents or die "failed to write '$file': $!\n";
+	close $fh           or die "failed to write '$file': $!\n";
+
+	# This file's handles encode as UTF-8, and that layer hands a failed
+	# write back to neither print nor close, so the file is measured against
+	# what was sent to it.
+	my $sent = length(Encode::encode('UTF-8', $contents // ''));
+	my $held = (stat $file)[7] // 0;
+	die "failed to write '$file': it holds $held bytes of the $sent written\n"
+		unless $held == $sent;
 	chmod $mode, $file if defined($mode);
 }
 

@@ -244,6 +244,33 @@ code path writes.
 Commits a file set in copy A and returns the new sha.  Takes C<files>,
 C<message>, C<trailers>, C<branch>, and C<push>.
 
+Each file is staged as it is written, and the staging is checked, as it is
+wherever the harness stages a file it wrote: see L</Staging>.
+
+=head2 Staging
+
+Every C<git add> the harness makes goes through one sub, C<_stage($dir,
+@paths)>, which stages the named paths, or the whole tree where none is
+named.  It dies where the add fails, naming the paths.  For each named path
+that is a plain file it then reads the entry back from the index and compares
+its blob with the file's own, and dies where the two differ, with the file's
+size, time and blob, the index's blob and time, the flag C<git ls-files -v>
+lists the entry under, and what C<git status> says of the path.
+
+The second check is there because an add can exit 0 and stage nothing.  git
+decides whether a file changed from its stat and from the flags on its entry,
+and where it decides wrongly the commit that follows finds nothing to commit
+and says that alone.  A full run failed that way once, in a fixture's setup,
+and the cause could not be traced from what it left.
+
+C<helper::put_file> checks its side of the same thing: it dies where the file
+does not hold as many bytes as were written to it.  It measures the file
+because the handle encodes as UTF-8, and under that layer neither C<print> nor
+C<close> reports a write that failed.
+
+Limitations: a path named as a directory, and a tree staged whole, are checked
+for the add's exit alone.  A file that is a symbolic link is not read back.
+
 =head2 commit_from_b($h, %opts)
 
 The same commit in copy B, never published.

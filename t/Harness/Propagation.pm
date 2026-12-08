@@ -9,6 +9,7 @@ use Exporter qw/import/;
 use Cwd ();
 use JSON::PP;
 use POSIX ();
+use Digest::SHA ();
 use Genesis qw/run load_yaml_file/;
 use Service::Git;
 use Harness::GitEnv;
@@ -997,7 +998,7 @@ sub _seed_control {
 	# the set and a row that asked for a shared file would find none.
 	helper::put_file("$root/$_", "---\nshared: 0\n") for @{$self->{shared}};
 
-	run({dir => $self->{a}}, 'git', 'add', '-A');
+	_stage($self->{a});
 	run({dir => $self->{a}, onfailure => "Failed to seed control"},
 		'git', 'commit', '-q', '-m', 'seed the control branch');
 	run({dir => $self->{a}, onfailure => "Failed to publish control"},
@@ -1217,6 +1218,52 @@ sub env_path {
 }
 
 # }}}
+# _stage - git add, and a check that what the files hold is what is staged {{{
+sub _stage {
+	my ($dir, @paths) = @_;
+
+	run({dir => $dir, onfailure => 'Failed to stage '.(@paths ? join(', ', @paths) : "the tree of $dir")},
+		'git', 'add', @paths ? ('--', @paths) : '-A');
+
+	# The add can exit 0 and leave a file staged as it was: git takes its
+	# word for what changed from the file's stat, and from the flags on the
+	# entry.  The commit after it then finds nothing to commit and says that
+	# alone, so the file's blob is read back here.
+	for my $path (grep {-f "$dir/$_" && !-l "$dir/$_"} @paths) {
+		my ($listed) = run({dir => $dir}, 'git', 'ls-files', '-s', '-v', '--', $path);
+		my ($flag, $staged) = ($listed // '') =~ /^(\S) \d+ ([0-9a-f]+) \d+\t/;
+
+		open my $fh, '<:raw', "$dir/$path" or Genesis::bail(
+			"Failed to stage %s: the file cannot be read back: %s", $path, $!);
+		my $bytes = do { local $/; <$fh> } // '';
+		close $fh;
+		my $blob = 'blob '.length($bytes)."\0".$bytes;
+		my $held = length($staged // '') == 64
+			? Digest::SHA::sha256_hex($blob) : Digest::SHA::sha1_hex($blob);
+		next if defined $staged && $staged eq $held;
+
+		my ($index) = run({dir => $dir}, 'git', 'rev-parse', '--git-path', 'index');
+		chomp($index //= '');
+		$index = "$dir/$index" unless $index =~ m{^/};
+		my ($status) = run({dir => $dir}, 'git', 'status', '--short', '--', $path);
+		chomp($status //= '');
+		Genesis::bail(
+			"Failed to stage %s in %s: the index does not hold what the file does.\n".
+			"  file:   %d bytes, modified %s, blob %s\n".
+			"  index:  %s, written %s\n".
+			"  flag:   %s (as git ls-files -v lists it)\n".
+			"  status: %s",
+			$path, $dir,
+			length($bytes), (stat "$dir/$path")[9] // 'unknown', $held,
+			$staged // 'no entry', (stat $index)[9] // 'unknown',
+			$flag // 'none',
+			length($status) ? $status : 'nothing to report',
+		);
+	}
+	return;
+}
+
+# }}}
 # _write_tree - lay a file set into a copy, removing the undefined paths {{{
 sub _write_tree {
 	my ($self, $dir, $files) = @_;
@@ -1241,7 +1288,7 @@ sub _write_tree {
 			defined $from
 				? helper::put_file("$dir/$path", $removed{$from}, $files->{$path})
 				: helper::put_file("$dir/$path", $files->{$path});
-			run({dir => $dir}, 'git', 'add', '--', $path);
+			_stage($dir, $path);
 		} else {
 			run({dir => $dir, passfail => 1}, 'git', 'rm', '-q', '-f', '--', $path);
 		}
@@ -2038,7 +2085,7 @@ sub amend_tip {
 
 	if (my $files = $opts{files}) {
 		helper::put_file("$dir/$_", $files->{$_}) for keys %$files;
-		run({dir => $dir}, 'git', 'add', '-A');
+		_stage($dir);
 	}
 
 	my $message = $opts{message};
@@ -2272,7 +2319,7 @@ sub set_repo_config {
 	$config->save;
 
 	if (defined $opts{commit} ? $opts{commit} : 1) {
-		run({dir => $self->{a}}, 'git', 'add', '--', $path);
+		_stage($self->{a}, $path);
 		run({dir => $self->{a}, onfailure => "Failed to write $path"},
 			'git', 'commit', '-q', '-m', "set $key");
 		$self->_publish_control;
@@ -2372,7 +2419,7 @@ sub add_deployment_root {
 	$self->write_env_file($_, root => $path, type => $type, commit => 0)
 		for @{$opts{envs} || []};
 
-	run({dir => $self->{a}}, 'git', 'add', '-A');
+	_stage($self->{a});
 	run({dir => $self->{a}, onfailure => "Failed to add the $type root"},
 		'git', 'commit', '-q', '-m', "add the $type deployment root");
 	run({dir => $self->{a}}, 'git', 'push', '-q', 'origin', $self->{control});
@@ -2454,7 +2501,7 @@ sub write_env_file {
 
 	helper::put_file("$self->{a}/$path", $body);
 	if (defined $opts{commit} ? $opts{commit} : 1) {
-		run({dir => $self->{a}}, 'git', 'add', '--', $path);
+		_stage($self->{a}, $path);
 		run({dir => $self->{a}, onfailure => "Failed to write $path"},
 			'git', 'commit', '-q', '-m', "write $path");
 	}
@@ -2532,7 +2579,7 @@ sub due_on_control {
 			genesis => {pipeline => {prior_env => 'qa'}},
 			params  => {n => 2}, commit => 0),
 	);
-	run({dir => $self->{a}}, 'git', 'add', '--', @paths);
+	_stage($self->{a}, @paths);
 	run({dir => $self->{a}, onfailure => 'Failed to commit the due change'},
 		'git', 'commit', '-q', '-m', 'A change both environments are due');
 	$self->push_from('a', $self->{control});
@@ -3610,7 +3657,7 @@ sub fixture_preflight {
 		helper::put_file("$dir/a-file", "a line\n");
 		run({dir => $dir}, 'git', 'config', 'user.email', 'nobody@example.com');
 		run({dir => $dir}, 'git', 'config', 'user.name', 'Nobody');
-		run({dir => $dir}, 'git', 'add', '-A');
+		_stage($dir);
 		run({dir => $dir}, 'git', 'commit', '-q', '-m', 'a commit');
 		run({dir => $dir}, 'git', 'config', '--unset', 'user.email');
 		run({dir => $dir}, 'git', 'config', '--unset', 'user.name');
@@ -3620,7 +3667,7 @@ sub fixture_preflight {
 		helper::put_file("$dir/a-file", "a line\n");
 		run({dir => $dir}, 'git', 'config', 'user.email', 'nobody@example.com');
 		run({dir => $dir}, 'git', 'config', 'user.name', 'Nobody');
-		run({dir => $dir}, 'git', 'add', '-A');
+		_stage($dir);
 		run({dir => $dir}, 'git', 'commit', '-q', '-m', 'a commit');
 		helper::put_file("$dir/.git/harness-dubious", "1\n");
 
@@ -3754,7 +3801,7 @@ sub fixture_kit {
 			unless $on eq $self->{control};
 
 		my $rel = join('/', grep {length} $root, 'dev');
-		run({dir => $self->{a}}, 'git', 'add', '--', $rel);
+		_stage($self->{a}, $rel);
 		run({dir => $self->{a}, onfailure => "Failed to commit the dev kit"},
 			'git', 'commit', '-q', '-m', "Add the $name kit");
 		$self->push_from('a', $self->{control});
@@ -3790,7 +3837,7 @@ sub install_compiled_kit {
 		'cp', $from, "$dir/$file");
 
 	if (defined $opts{commit} ? $opts{commit} : 1) {
-		run({dir => $self->{a}}, 'git', 'add', '--', $rel);
+		_stage($self->{a}, $rel);
 		run({dir => $self->{a}, onfailure => "Failed to commit $rel"},
 			'git', 'commit', '-q', '-m', "install the $file kit archive");
 	}
@@ -3961,7 +4008,7 @@ sub fixture_command {
 
 	return sub {
 		helper::put_file("$dir/left-behind.yml", "---\nstaged: true\n");
-		run({dir => $dir}, 'git', 'add', '--', 'left-behind.yml');
+		_stage($dir, 'left-behind.yml');
 	} if $kind eq 'leaves_staged';
 
 	# The last checkout names the repository with -C rather than running from
@@ -3970,7 +4017,7 @@ sub fixture_command {
 	return sub {
 		helper::mkdir_or_fail("$dir/only-here");
 		helper::put_file("$dir/only-here/thing.yml", "---\n");
-		run({dir => $dir}, 'git', 'add', '-A');
+		_stage($dir);
 		run({dir => $dir}, 'git', 'commit', '-q', '-m', 'a directory on one branch');
 		chdir "$dir/only-here" or die "cannot enter only-here: $!\n";
 		run({}, 'git', '-C', $dir, 'checkout', '-q', 'HEAD~1');
@@ -5701,8 +5748,7 @@ sub stale_set_delivery {
 sub _stage_env_file {
 	my ($self, $env, %opts) = @_;
 	my $path = $self->write_env_file($env, %opts, commit => 0);
-	run({dir => $self->{a}, onfailure => "Failed to stage $path"},
-		'git', 'add', '--', $path);
+	_stage($self->{a}, $path);
 	return $path;
 }
 
@@ -5714,8 +5760,7 @@ sub stage_unrelated {
 	my $copy = $opts{copy} // 'a';
 	helper::put_file("$self->{$copy}/$path",
 		$opts{content} // "a change nobody asked about\n");
-	run({dir => $self->{$copy}, onfailure => "Failed to stage $path"},
-		'git', 'add', '--', $path);
+	_stage($self->{$copy}, $path);
 	return $path;
 }
 
@@ -5895,7 +5940,7 @@ sub automated {
 	# only where the file changed, so a row that asks for the shape twice, or
 	# asks for it on a repository that already carries it, is not taken down
 	# by a commit with no delta to make.
-	run({dir => $h->{a}}, 'git', 'add', '--', $path);
+	_stage($h->{a}, $path);
 	my $unchanged = run({dir => $h->{a}, passfail => 1},
 		'git', 'diff', '--cached', '--quiet', '--', $path);
 	run({dir => $h->{a}, onfailure => "Failed to write the automated shape"},
@@ -5961,7 +6006,7 @@ sub _write_whole_config {
 	$written->set($_ => $whole{$_}) for sort keys %whole;
 	$written->save;
 
-	run({dir => $h->{a}}, 'git', 'add', '--', $path);
+	_stage($h->{a}, $path);
 	# The commit option is write_env_file's, defaulting to 1, so a row can
 	# put a whole configuration into the index and commit it alongside
 	# whatever else that one control commit is meant to carry.
