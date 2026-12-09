@@ -2222,6 +2222,7 @@ define_command("ci-pipeline-run-errand", {
 define_command("pipeline", {
 	summary => "Apply, inspect and operate the repository's pipeline.",
 	usage   => "pipeline [<subcommand>] [<options and args...>]",
+	alias   => 'p',
 	description =>
 		"The pipeline's commands, gathered under one name.  Give the ".
 		"subcommand directly after #G{pipeline}, and its own options and ".

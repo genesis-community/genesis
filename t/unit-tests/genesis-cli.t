@@ -380,6 +380,17 @@ subtest 'the pipeline collection' => sub {
 		[qw(help pipeline-status)], 'help for a subcommand is help for its command');
 	is_deeply([Genesis::Commands::canonical_command_line(qw(-C pipeline apply))],
 		[qw(-C pipeline apply)], 'a directory named pipeline is a directory');
+
+	# p, for short, as s is for secrets.
+	is(command_properties('pipeline')->{alias}, 'p', 'the collection answers to p');
+	ok(Genesis::Commands::is_equivalent_command('p', 'pipeline'), 'which is the same command');
+	is_deeply($canon->(qw(p apply --dry-run)), [qw(pipeline-apply --dry-run)], 'p takes the subcommands');
+	is_deeply($canon->(qw(qa p hold reason)), [qw(qa pipeline-hold reason)], 'after an environment too');
+	is_deeply($canon->(qw(p)), [qw(pipeline-status)], 'alone it is status, as pipeline alone is');
+	is_deeply($canon->(qw(p --json)), [qw(pipeline-status --json)], 'with status\'s options');
+	is_deeply($canon->(qw(p -h)), [qw(p -h)], 'and a help flag straight after it is the collection\'s');
+	is_deeply($canon->(qw(help p apply)), [qw(help pipeline-apply)], 'help for a subcommand through it is help for its command');
+	is_deeply($canon->(qw(-C p apply)), [qw(-C p apply)], 'a directory named p is a directory');
 };
 
 # `genesis <env> secrets <subcommand>` is the secrets family under one name.

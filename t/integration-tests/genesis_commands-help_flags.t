@@ -210,6 +210,24 @@ subtest 'the pipeline subcommands' => sub {
 	like($text =~ s/\s+/ /gr, qr/With no subcommand, \S*genesis pipeline runs status\./,
 		'its help says which subcommand runs where none is given');
 
+	# p, for short.
+	($text, $exit) = said('help');
+	like($text, qr/^[A-Z ]*pipeline\s{2,}Apply, inspect and operate the repository's pipeline\. \(alias: p\)/m,
+		'the list of commands names p as the pipeline\'s alias');
+	($text, $exit) = said('p', '-h');
+	is($exit, 0, 'genesis p -h exits 0');
+	is_deeply([$text =~ /^(Setup|Job control|Workflow)\s*$/mg], ['Setup', 'Job control', 'Workflow'],
+		'and lists the pipeline\'s subcommands under their headings');
+	($text, $exit) = said('p', 'apply', '-h');
+	is($exit, 0, 'genesis p apply -h exits 0');
+	like($text, $APPLY, 'and shows pipeline-apply\'s help');
+	{
+		my ($status, $status_exit) = said('pipeline-status');
+		($text, $exit) = said('p');
+		is($exit, $status_exit, 'genesis p alone exits as pipeline-status does');
+		is($text, $status, 'and prints what it prints');
+	}
+
 	($text, $exit) = said('pipeline', 'frobnicate');
 	is($exit, 2, 'a word that is no subcommand exits 2');
 	like($text, qr/frobnicate is not a subcommand of pipeline, whose subcommands are embed, apply,.*hold and\s+release\./s,
