@@ -1546,6 +1546,18 @@ sub status {
 		$name, $filter_env, Genesis::sentence_join(map {"#C{$_}"} @$envs)
 	) if $filter_env && !defined $named;
 
+	# The kinds asked for, as pause and resume take them, and the pipeline's
+	# own job beside them.  With none named, every kind.
+	my @kinds  = grep {$opts->{$_}} qw/notify deploy redeploy/;
+	my $asked  = @kinds || $opts->{propagate};
+	my @wanted = $asked ? @kinds : qw/notify deploy redeploy/;
+	my @of     = defined $named ? ($named) : @$envs;
+	bail({exitcode => CONFIG},
+		"Refusing to list the jobs.  The pipeline #C{%s} has no %s job%s.",
+		$name, join(' or ', @kinds), defined $named ? " for #C{$named}" : ''
+	) if @kinds && !$opts->{propagate}
+		&& !grep {my $e = $_; grep {$jobs_of->{$e}{$_}} @kinds} @of;
+
 	my $target = _concourse_target($result, $opts);
 
 	my ($json_out, $rc) = $result->{provider}->jobs({target => $target}, $name);
@@ -1570,19 +1582,32 @@ sub status {
 	# Each environment once, in the pipeline's order, its jobs under it, and
 	# then the jobs that are no environment's.
 	my (@rows, %seen);
-	for my $env (defined $named ? ($named) : @$envs) {
+	for my $env (@$envs) {
+		$seen{$_} = 1 for grep {defined} @{$jobs_of->{$env}}{qw/notify deploy redeploy/};
+	}
+	for my $env (@of) {
 		my $shown = 0;
-		for my $kind (qw/notify deploy redeploy/) {
+		for my $kind (@wanted) {
 			my $job_name = $jobs_of->{$env}{$kind} // next;
-			$seen{$job_name} = 1;
 			my $job = $job_by_name{$job_name} or next;
 			push @rows, $row->($shown++ ? '' : $env, $kind, $job);
 		}
 	}
-	unless (defined $named) {
-		my $shown = 0;
-		push @rows, map {$row->($shown++ ? '' : '(pipeline)', $_, $job_by_name{$_})}
-			sort grep {!$seen{$_}} keys %job_by_name;
+	# The jobs that are no environment's: propagate where it is asked for,
+	# and all of them where nothing is asked for and no environment named.
+	my @own = $opts->{propagate}        ? grep {$_ eq 'propagate'} keys %job_by_name
+	        : $asked || defined $named  ? ()
+	        : grep {!$seen{$_}} keys %job_by_name;
+	my $shown = 0;
+	push @rows, map {$row->($shown++ ? '' : '(pipeline)', $_, $job_by_name{$_})} sort @own;
+
+	# The pipeline as compiled has the jobs asked for, or the run was
+	# refused above, so none here means the one fly holds does not.
+	unless (@rows) {
+		output "  fly lists none of the jobs asked for.  The pipeline it holds may ".
+			"be older than the one this repository describes: #G{genesis pipeline-apply} sets it.";
+		output "";
+		exit 0;
 	}
 
 	my @head  = qw/Environment Job Status Notes/;

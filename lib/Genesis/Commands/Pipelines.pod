@@ -1431,6 +1431,7 @@ B<Examples:>
 
     genesis pipeline-jobs
     genesis pipeline-jobs sandbox
+    genesis pipeline-jobs --deploy --propagate
 
 Prints one line per job in the running pipeline, in four columns: the
 environment, the job, its status and a note.
@@ -1471,17 +1472,42 @@ in the pipeline.
 =back
 
 B<Options (via C<get_options>):> C<--target> and C<--skip-vault>, as
-L</diff()> takes them.
+L</diff()> takes them, and four that narrow the listing by kind of job:
 
-B<Returns:> Nothing. It prints the table and exits 0.
+=over 4
+
+=item C<--deploy>, C<--redeploy>, C<--notify>
+
+Jobs of that kind, the named environment's or every environment's.  They are
+the words L</pause([$env])> takes, with C<--notify> beside them.
+
+=item C<--propagate>
+
+The pipeline's own C<propagate> job, under C<(pipeline)>.  An environment
+named beside it plays no part in it.
+
+=back
+
+Given together, each kind named is listed.  With a kind named, a job that is
+no environment's is listed only where C<--propagate> asks for it.
+
+B<Returns:> Nothing. It prints the table and exits 0.  Where C<fly> holds none
+of the jobs asked for, it says that in place of an empty table, and that the
+pipeline C<fly> holds may be older than the one the repository describes.
 
 B<Errors:> Refuses at C<CONFIG> before it compiles where the pipeline is not
 enabled, its provider is not Concourse, or C<prior_env> forms a cycle,
 through L</_concourse_compile($top, $command)> (T386).  Refuses at C<CONFIG>,
 before C<fly> is asked anything, where the pipeline has no environment of the
-name given, naming the ones it has.  Bails where the compiled AST carries no
-name, where C<fly> could not list the jobs, and where its answer is not JSON
-this command can read.
+name given, naming the ones it has; and where the pipeline as compiled has no
+job of any kind named, for the environment named or for any, as
+L</pause([$env])> refuses one.  A kind with no job, named beside one that has
+some or beside C<--propagate>, is not refused.  Bails where the compiled AST
+carries no name, where C<fly> could not list the jobs, and where its answer is
+not JSON this command can read.
+
+B<Limitations:> C<--propagate> names the one job.  Any other job that is no
+environment's is listed only by the form with no kind and no environment.
 
 B<Examples:>
 

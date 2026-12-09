@@ -113,6 +113,59 @@ subtest 'an environment the pipeline has not' => sub {
 	is_deeply($rows, [], 'and no job is listed');
 };
 
+# The listing is narrowed by kind of job with the words pause and resume
+# take, --deploy and --redeploy, and two more: --notify, and --propagate for
+# the pipeline's own job.  Named together they are each of them.
+subtest 'a kind named: jobs of that kind alone' => sub {
+	my ($rows, undef, $said, $exit) = listed('--deploy');
+	is($exit, 0, '--deploy succeeds') or diag($said);
+	is_deeply($rows, [
+		['qa',   'deploy', 'failed',    ''],
+		['prod', 'deploy', 'succeeded', ''],
+	], 'every environment\'s deploy job, and no other job') or diag($said);
+
+	($rows, undef, $said) = listed('--redeploy');
+	is_deeply($rows, [
+		['qa',   'redeploy', 'never run', ''],
+		['prod', 'redeploy', 'paused',    'last build errored'],
+	], '--redeploy: every environment\'s redeploy job') or diag($said);
+
+	($rows, undef, $said) = listed('--propagate');
+	is_deeply($rows, [['(pipeline)', 'propagate', 'succeeded', '']],
+		'--propagate: the pipeline\'s own job, and no environment\'s') or diag($said);
+
+	($rows, undef, $said) = listed('--deploy', '--propagate');
+	is_deeply($rows, [
+		['qa',         'deploy',    'failed',    ''],
+		['prod',       'deploy',    'succeeded', ''],
+		['(pipeline)', 'propagate', 'succeeded', ''],
+	], 'two kinds named: both') or diag($said);
+
+	($rows, undef, $said) = listed('qa', '--redeploy');
+	is_deeply($rows, [['qa', 'redeploy', 'never run', '']],
+		'with an environment: that kind of its jobs') or diag($said);
+
+	($rows, undef, $said) = listed('qa', '--deploy', '--propagate');
+	is_deeply($rows, [
+		['qa',         'deploy',    'failed',    ''],
+		['(pipeline)', 'propagate', 'succeeded', ''],
+	], 'and the pipeline\'s own beside it where that is asked for') or diag($said);
+
+	# The harness's pipeline has nowhere to notify, so no notify jobs.
+	($rows, undef, $said, $exit) = listed('--notify');
+	is($exit, Genesis::Exit::CONFIG, 'a kind the pipeline has no job of is refused at CONFIG') or diag($said);
+	like($said, qr/no notify job/, 'saying there is no such job');
+	is_deeply($rows, [], 'and nothing is listed');
+
+	($rows, undef, $said, $exit) = listed('qa', '--notify');
+	is($exit, Genesis::Exit::CONFIG, 'for one environment too') or diag($said);
+	like($said, qr/no notify job for qa/, 'which is named');
+
+	($rows, undef, $said, $exit) = listed('--notify', '--deploy');
+	is($exit, 0, 'where one of the kinds named has jobs, those are listed') or diag($said);
+	is_deeply([map {$_->[1]} @$rows], [qw/deploy deploy/], 'and the other kind is simply not there');
+};
+
 # Last, since it changes what the stub fly answers.  The status was the
 # job's last finished build alone, so a job that was building read as it had
 # ended the time before.  fly gives a job's build in flight as next_build.
@@ -135,6 +188,40 @@ subtest 'a build running or queued' => sub {
 		['(pipeline)', 'propagate', 'paused',  'first build queued'],
 	], 'the status is what the job is doing now, and the note is how its last build ended; '.
 	   'a paused job stays paused, with its build in flight in the note') or diag($said);
+};
+
+# After the rest, since it changes the pipeline: an environment that waits
+# for a person has a notify job where the pipeline has somewhere to notify.
+subtest 'a notify job, where the pipeline has one' => sub {
+	$h->set_repo_config('pipeline.notifications.slack.webhook', 'ci/slack:webhook');
+	$h->set_repo_config('pipeline.notifications.slack.channel', '#deploys');
+	# The pipeline as fly holds it has qa's notify job and not yet prod's,
+	# as one that was applied before prod was told to wait would.
+	put_file($jobs, '['.join(',',
+		'{"name":"propagate","finished_build":{"status":"succeeded"}}',
+		'{"name":"notify-qa","finished_build":{"status":"succeeded"}}',
+		'{"name":"deploy-qa","finished_build":{"status":"failed"}}',
+		'{"name":"redeploy-qa"}',
+		'{"name":"deploy-prod","finished_build":{"status":"succeeded"}}',
+		'{"name":"redeploy-prod","finished_build":{"status":"succeeded"}}',
+	).']');
+
+	my ($rows, undef, $said, $exit) = listed('--notify');
+	is($exit, 0, '--notify succeeds') or diag($said);
+	is_deeply($rows, [['qa', 'notify', 'succeeded', '']],
+		'the one notify job there is, under its environment') or diag($said);
+
+	($rows, undef, $said) = listed('qa');
+	is_deeply([map {$_->[1]} @$rows], [qw/notify deploy redeploy/],
+		'and it leads its environment\'s jobs where no kind is named') or diag($said);
+
+	# A job the pipeline would have and fly does not hold is no row, and
+	# a listing with no rows says so in place of an empty table.
+	($rows, undef, $said, $exit) = listed('prod', '--notify');
+	is($exit, 0, 'a job fly does not hold is not an error') or diag($said);
+	is_deeply($rows, [], 'and is not listed');
+	like($said, qr/fly lists none of the jobs asked for/, 'which the listing says') or diag($said);
+	unlike($said, qr/Environment\s+Job\s+Status/, 'with no table drawn for it');
 };
 
 done_testing;

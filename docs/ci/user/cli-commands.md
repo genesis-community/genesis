@@ -298,7 +298,7 @@ It shows each path that differs, through `spruce diff`, or reports that the two 
 
 Three commands reach past the compiled pipeline to the jobs the provider is running. All three are Concourse-only today, all three take `--target` or `-t` and `--skip-vault`, and all three take an optional environment name.
 
-`genesis pipeline-jobs [<env>]` queries `fly jobs` and displays the status of every job in the pipeline. Each environment is named once, in the pipeline's order, with its jobs under it by what they do, and the jobs that belong to no environment follow under `(pipeline)`:
+`genesis pipeline-jobs [<env>] [--deploy] [--redeploy] [--notify] [--propagate]` queries `fly jobs` and displays the status of every job in the pipeline. Each environment is named once, in the pipeline's order, with its jobs under it by what they do, and the jobs that belong to no environment follow under `(pipeline)`:
 
 ```
   Environment  Job        Status     Notes
@@ -321,6 +321,19 @@ The status is what the job is doing now:
 | `never run` | has had no build |
 
 The note is what the status leaves unsaid. A job that is running or queued notes how its last build ended, or `first build` where it has had none. A paused job notes the build it has in flight, if any, and then its last one. Pass an environment name to list that environment's jobs alone; a name the pipeline does not have is refused, naming the ones it has.
+
+The listing is narrowed by kind of job with the words `pipeline-pause` takes, and two more:
+
+| Option | Lists |
+|---|---|
+| `--deploy` | deploy jobs |
+| `--redeploy` | redeploy jobs |
+| `--notify` | notify jobs, which an environment that waits for a person has where the pipeline notifies |
+| `--propagate` | the pipeline's own propagate job |
+
+The first three are the named environment's, or every environment's where none is named. Given together, each kind named is listed: `genesis pipeline-jobs --deploy --propagate` is every deploy job and the propagate job. A kind the pipeline has no job of is refused, as it is for a pause, unless another kind named with it has some.
+
+Where `fly` holds none of the jobs asked for, the listing says so. That is the pipeline `fly` holds being older than the one the repository describes, which `genesis pipeline-apply` sets.
 
 `genesis pipeline-pause [<env>] [--deploy] [--redeploy]` pauses jobs through `fly pause-job`, or the entire pipeline. An environment has a deploy job and a redeploy job, and a notify job where the pipeline notifies, and what is paused follows from what you name:
 

@@ -2592,12 +2592,17 @@ define_command("pipeline-diff", {
 # genesis pipeline-jobs - show per-environment job health (Concourse) {{{
 define_command("pipeline-jobs", {
 	summary => "Show per-environment pipeline job health (Concourse).",
-	usage   => "pipeline-jobs [<env>]",
+	usage   => "pipeline-jobs [<env>] [--deploy] [--redeploy] [--notify] [--propagate]",
 	description =>
 		"Queries `fly jobs` and displays the status of every job in the ".
 		"pipeline, each environment's jobs together: its notify, deploy and ".
 		"redeploy jobs, where it has them.  Pass an environment name to list ".
-		"that environment's jobs alone.",
+		"that environment's jobs alone.\n".
+		"\n".
+		"#y{--deploy}, #y{--redeploy} and #y{--notify} narrow the listing to ".
+		"jobs of that kind, the named environment's or every environment's, ".
+		"and #y{--propagate} lists the pipeline's own propagate job.  Given ".
+		"together, each kind named is listed.",
 	function_group => Genesis::Commands::PIPELINE,
 	scope          => 'repo',
 	option_group   => Genesis::Commands::REPO_OPTIONS,
@@ -2605,6 +2610,20 @@ define_command("pipeline-jobs", {
 		'env?' => "List this environment's jobs alone.",
 	],
 	options => [
+		'deploy' =>
+			"List deploy jobs.",
+
+		'redeploy' =>
+			"List redeploy jobs.",
+
+		'notify' =>
+			"List notify jobs, which an environment that waits for a person ".
+			"has where the pipeline notifies.",
+
+		'propagate' =>
+			"List the pipeline's propagate job, which belongs to no ".
+			"environment.",
+
 		'target|t=s' =>
 			"The fly target for this run.  Without it, this clone's ".
 			"genesis.fly-target pin, else the one ~/.flyrc target whose URL ".
