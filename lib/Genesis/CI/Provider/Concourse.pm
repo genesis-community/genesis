@@ -278,7 +278,8 @@ sub set_job_paused {
 	my ($self, $at, $name, $job, $paused, %opts) = @_;
 	my $verb = $paused ? 'pause' : 'unpause';
 	return $self->fly({%$at, interactive => 1, onfailure => $opts{onfailure} // "Could not $verb job $job in pipeline $name"},
-		"$verb-job", '-p', $name, '-j', $job);
+		# fly names a job with its pipeline, and takes no -p here.
+		"$verb-job", '-j', "$name/$job");
 }
 
 # }}}

@@ -788,6 +788,12 @@ Pauses or unpauses one job of a pipeline, on the operator's terminal. Its
 parameters are those of L</set_pipeline_paused(\%at, $name, $paused, %opts)>,
 with the job after the pipeline.
 
+C<fly> names a job to C<pause-job> and C<unpause-job> as C<-j
+E<lt>pipelineE<gt>/E<lt>jobE<gt>>, and takes no C<-p> there, unlike the
+pipeline's own commands. The job was once given as C<-p E<lt>pipelineE<gt> -j
+E<lt>jobE<gt>>, which C<fly> refuses as an unknown flag, so no job was paused
+or resumed.
+
 B<Returns:> what an interactive C<run> returns.
 
 B<Errors:> C<onfailure>, or C<"Could not pause job %s in pipeline %s"> or

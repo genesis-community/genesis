@@ -1628,8 +1628,8 @@ B<Errors:> Those L</pause([$env])> lists.
 B<Examples:>
 
   _set_paused(1, 'sandbox');
-  # fly pause-job -p my-bosh -j deploy-sandbox
-  # fly pause-job -p my-bosh -j redeploy-sandbox
+  # fly pause-job -j my-bosh/deploy-sandbox
+  # fly pause-job -j my-bosh/redeploy-sandbox
 
 =head2 _env_jobs($result)
 

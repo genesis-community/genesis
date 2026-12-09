@@ -13,6 +13,12 @@
 # https://ci.harness.example, team main, and ~/.flyrc holds the one target
 # that matches.  Its pipeline has deploy and redeploy jobs for qa and prod,
 # and no notify jobs, having nowhere to notify.
+#
+# fly names a job to pause-job and unpause-job as -j <pipeline>/<job>, and
+# takes no -p there.  The jobs were named to it as -p <pipeline> -j <job>,
+# which fly refuses with "unknown flag `p'", so no job was ever paused or
+# resumed.  The stub took any arguments, and the rows here asserted the form
+# the code used, so they passed.  The stub now refuses what fly refuses.
 use strict;
 use warnings;
 use utf8;
@@ -39,19 +45,24 @@ mkfile_or_fail("$ENV{HOME}/bin/fly", 0755, join("\n",
 	'#!/bin/sh',
 	"echo \"\$*\" >> '$log'",
 	'case "$*" in *--version*) echo 7.11.0; exit 0;; esac',
+	# As fly 7.11 answers them: no -p, and a job named with its pipeline.
+	'case "$*" in *pause-job*)',
+	'  case " $* " in *" -p "*) echo "error: unknown flag \`p\'" >&2; exit 1;; esac',
+	'  case "$*" in *"-j "*/*) ;; *) echo "error: invalid argument for flag \`-j, --job\' (expected flaghelpers.JobFlag): argument format should be <pipeline>/<job>" >&2; exit 1;; esac',
+	';; esac',
 	'exit 0', ''));
 
 my $h = make_harness(envs => ['qa', 'prod'], provider => 'concourse');
 
-# What fly was told to pause or unpause by one run: "<verb> <job>" for a job,
-# and the verb alone for the pipeline.
+# What fly was told to pause or unpause by one run: "<verb> <job>" for a job
+# of the harness's pipeline, and the verb alone for the pipeline.
 sub told {
 	my (@args) = @_;
 	unlink $log;
 	my ($out, $err, $exit) = run_genesis($h, @args);
 	my @calls = -f $log ? split /\n/, slurp($log) : ();
 	my @told = map {
-		  /\b(pause|unpause)-job\b.*?-j (\S+)/      ? "$1 $2"
+		  /\b(pause|unpause)-job\b.*?-j bosh\/(\S+)/ ? "$1 $2"
 		: /\b(pause|unpause)-pipeline\b/            ? "$1 the pipeline"
 		: ()
 	} @calls;
@@ -74,9 +85,11 @@ subtest 'an environment named: every job of that environment' => sub {
 	is_deeply([sort @$told], ['pause deploy-qa', 'pause redeploy-qa'],
 		'its deploy and its redeploy job, by the names the pipeline gives them')
 		or diag(join("\n", @$calls));
-	ok(!grep({/ -j qa$/} @$calls), 'and no job named for the environment alone, there being none');
-	ok(@$calls && !grep({/pause-job/ && !/-t harness-main\b.*-p bosh\b/} @$calls),
-		'each at the matched target, in the pipeline') or diag(join("\n", @$calls));
+	ok(!grep({m{ -j (?:bosh/)?qa$}} @$calls), 'and no job named for the environment alone, there being none');
+	my @job_calls = grep {/pause-job/} @$calls;
+	ok(@job_calls && !grep({!m{-t harness-main\b.* -j bosh/\S+$}} @job_calls),
+		'each at the matched target, named with its pipeline as fly takes a job') or diag(join("\n", @$calls));
+	ok(!grep({/ -p /} @job_calls), 'and with no -p, which fly does not take there') or diag(join("\n", @$calls));
 	like($said, qr/Paused job deploy-qa/, 'it says each job it paused');
 
 	($told, $said, $exit) = told('pipeline-resume', 'qa');
