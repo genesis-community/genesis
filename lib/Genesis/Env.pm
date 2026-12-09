@@ -8342,15 +8342,19 @@ sub _advise_stemcell_updates {
 sub _genesis_inherits {
 	my ($self,$file, @files) = @_;
 	# A delete or an insert names an entry of the list the files beneath
-	# this one built, and this read has the one file.  Deferred, spruce
-	# leaves it be; nothing but genesis.inherits is kept of what is read.
+	# this one built, and this read has the one file.  Its line is dropped,
+	# or, where it shares a line with the rest of its list, it is deferred;
+	# nothing but genesis.inherits is kept of what is read.
 	my $path = $self->path($file);
 	bail "Environment file %s does not exist.", $file unless -f $path;
 	bail "Environment file %s is empty.", $file if -z $path;
 
 	# pipefail, because spruce json ends the pipe and exits 0 on no input.
 	my ($out,$rc,$err) = run({output => 'reveal', stderr => 0},
-		q{set -o pipefail; sed -E 's/\(\([[:space:]]*(delete|insert)[[:space:]]/(( defer \1 /g' "$1" }.
+		q{set -o pipefail; sed -E }.
+		# Deferred it is a string, which a list merged by key cannot hold.
+		q{-e '/^[[:space:]]*-[[:space:]]*.?\(\([[:space:]]*(delete|insert)[[:space:]].*\)\).?[[:space:]]*(#.*)?$/d' }.
+		q{-e 's/\(\([[:space:]]*(delete|insert)[[:space:]]/(( defer \1 /g' "$1" }.
 		'| spruce merge --skip-eval --go-patch --multi-doc | spruce json', $path);
 	# Nothing is resolved in this read, so what spruce said of a file it
 	# could not read is revealed, as the read is declared.

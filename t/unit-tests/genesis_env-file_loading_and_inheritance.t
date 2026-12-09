@@ -293,6 +293,46 @@ EOF
 		'and so does the insert');
 	is($env->lookup('params.stores'), 'rope', 'with what the inherited file sets');
 
+	# A list that merges by key holds nothing but entries with that key.
+	# The operator, set aside as text, was a string among them: spruce
+	# refused the list where the delete came after the entries ("new object
+	# is a string, not a map"), and where it came before the merge it stopped
+	# with a panic.  Both forms merge where they belong.
+	for my $form (
+		['fleet-west',  'after its entries', <<'EOF'],
+    - (( merge on name ))
+    - name: luffing
+    - (( delete name "jib" ))
+EOF
+		['fleet-south-west', 'before the merge', <<'EOF'],
+    - (( delete name "jib" ))
+    - (( merge on name ))
+    - name: luffing
+EOF
+	) {
+		my ($name, $where, $cranes) = @$form;
+		put_file $top->path("$name.yml"), <<EOF;
+---
+genesis:
+  env: $name
+  inherits:
+    - chandlery
+
+params:
+  cranes:
+$cranes
+EOF
+
+		lives_ok {
+			$env = $top->load_env($name);
+		} "an environment whose list merges by key, with a delete $where, loads" or next;
+		cmp_deeply([$env->actual_environment_files],
+			['./fleet.yml', './chandlery.yml', "./$name.yml"],
+			'its files are found in order, the one it inherits among them');
+		cmp_deeply([map {$_->{name}} @{scalar($env->lookup('params.cranes'))}], [qw(gantry luffing)],
+			'and the delete acts on the list its ancestor built');
+	}
+
 	# Written on one line, where dropping the operator's line would take the
 	# key and the entries beside it too.
 	put_file $top->path('fleet-east.yml'), <<EOF;
