@@ -536,6 +536,41 @@ sub _jsonable {
 }
 
 # }}}
+# _tree_order - the rows with each directly under the one it follows {{{
+#
+# The record's rows come level by level, as the pipeline is walked, and a
+# tree drawn by indent in that order puts an environment under the last of
+# the level above it, whichever it follows.
+sub _tree_order {
+	my (@rows) = @_;
+
+	my %present = map {($_->{env} => 1)} @rows;
+	my (%under, @top);
+	for my $row (@rows) {
+		my $prior = $row->{prior_env};
+		defined $prior && $present{$prior} && $prior ne $row->{env}
+			? push @{$under{$prior}}, $row
+			: push @top, $row;
+	}
+
+	my (@ordered, %drawn);
+	my $draw;
+	$draw = sub {
+		for my $row (@_) {
+			next if $drawn{$row->{env}}++;
+			push @ordered, $row;
+			$draw->(@{$under{$row->{env}} || []});
+		}
+	};
+	$draw->(@top);
+	# A loop of environments has no top to be reached from.
+	push @ordered, grep {!$drawn{$_->{env}}++} @rows;
+	undef $draw;
+
+	return @ordered;
+}
+
+# }}}
 # render_tree - the root's environments as an indented tree in DAG order {{{
 #
 # The rendering is a constraint and not a suggestion, so we render the tree,
@@ -566,8 +601,10 @@ sub render_tree {
 		unless @{$record->{environments} || []};
 	push @out, '';
 
+	my @rows = _tree_order(@{$record->{environments} || []});
+
 	my $width = 0;
-	for my $row (@{$record->{environments}}) {
+	for my $row (@rows) {
 		my $w = ($row->{depth} * 2) + length($row->{env});
 		$width = $w if $w > $width;
 	}
@@ -580,7 +617,7 @@ sub render_tree {
 	# them, so there is no new field for the renderer to read.
 	my %breached = map {($_->{env} => 1)} @{$record->{breaches} || []};
 
-	for my $row (@{$record->{environments}}) {
+	for my $row (@rows) {
 		my @phrase = compose_phrase($row, stale => $opts{stale});
 		# The glyph and the name take the worst thing on the row, and a
 		# marker naming a commit nothing can fetch is worse than anything

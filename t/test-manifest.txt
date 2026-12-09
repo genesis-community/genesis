@@ -279,6 +279,7 @@ unit-tests/genesis_ci_report-render_run.t           # an error prints whole, and
 unit-tests/genesis_ci_report-commit_lines.t         # a commit line quotes its subject and says only held
 unit-tests/genesis_ci_status-pull_request_state.t   # the report degrades where no owner and repository pair resolves
 unit-tests/genesis_ci_status-empty_table.t          # a report with no environments says why, and which branch it did not read
+unit-tests/genesis_ci_status-tree_order.t           # the tree draws each environment under the one it follows
 unit-tests/genesis_ci_publish-confirm.t             # the delta is shown three ways, and -y answers the ask alone
 unit-tests/genesis_ci_publish-recheck_control.t     # every refusal the pre-publish control check raises
 unit-tests/genesis_ci_publish-declined.t            # a no at the ask resets every branch and publishes nothing

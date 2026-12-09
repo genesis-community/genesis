@@ -373,8 +373,10 @@ B<Examples:>
   print Genesis::CI::Status::render_tree($record);
 
 Renders one root's record as the header, the column heads, and one line per
-environment in DAG order, each indented to its depth and carrying its branch
-column, its deploy column, and its composed phrase.  The header names the
+environment, each indented to its depth and directly under the environment it
+follows, carrying its branch column, its deploy column, and its composed
+phrase.  The rows are put in that order by C<_tree_order>, since the record
+holds them level by level.  The header names the
 pipeline by the label the configuration gives it, and by the deployment type
 where a repository names no label, and names control at the commit the
 topology was read at.  Where the local control branch stands elsewhere, the
@@ -1125,6 +1127,47 @@ B<Examples:>
   my $line = Genesis::CI::Status::_local_control_line($record);
   # '  local control is 1 commit ahead of control@58ec6a5; its changes to the
   #  pipeline are not in effect until it is pushed'
+
+=head2 _tree_order(@rows)
+
+  my @rows = Genesis::CI::Status::_tree_order(@{$record->{environments}});
+
+The record's rows in the order a tree is drawn in: each directly under the
+environment it follows, by its C<prior_env>, and those that follow the same
+one in the order they came.
+
+The record holds its rows level by level, every environment of one depth
+before any of the next, which is the order the pipeline is walked in.  A tree
+that indents by depth and prints in that order puts an environment under the
+last one of the level above, whichever it follows.  With two environments on
+one level and one after each, both of those were drawn under the second, and
+an environment read as following one it does not.
+
+B<Parameters:>
+
+=over 4
+
+=item C<@rows>
+
+The record's environment rows, each with C<env> and C<prior_env>.
+
+=back
+
+B<Returns:> the same rows, reordered.  None is added or left out.
+
+B<Errors:> None.
+
+B<Limitations:> A row keeps the depth the walk gave it.  In a report narrowed
+to some environments, a row whose C<prior_env> is not among them is drawn
+where it came, at that depth, with nothing above it to be under.  Rows that
+follow one another in a loop are drawn last, in the order they came.
+
+B<Examples:>
+
+  # hub, then east and west after it, then one after each: the record has
+  # hub, east, west, east-prod, west-prod.
+  map {$_->{env}} Genesis::CI::Status::_tree_order(@rows);
+  # hub, east, east-prod, west, west-prod
 
 =head1 SEE ALSO
 
