@@ -539,6 +539,9 @@ sub hold_for {
 		return {
 			reason         => 'ancestor-overlap',
 			ancestor       => $ancestor->{name},
+			# What the ancestor has deployed, which is where a first delivery
+			# held at the tip is made in its place.
+			ancestor_certified => $certified->{control_commit},
 			ancestor_files => [sort @hit],
 			ancestor_state => $waits_for_trigger
 				? 'awaiting its trigger'
@@ -672,6 +675,41 @@ sub released_gates {
 # }}}
 ### The walk {{{
 
+# _first_delivery_behind - where a first delivery held at the tip is made {{{
+#
+# The commit the holding ancestor has deployed, where the first delivery's
+# range holds it and nothing holds it in turn.  An ancestor further up that
+# holds that commit is asked for the one it has deployed, and so on up.
+sub _first_delivery_behind {
+	my (%args) = @_;
+	my ($git, $due, $gate) = @args{qw/git due gate/};
+
+	# A tip past a gate is the gate's to hold, and is left to it.
+	return if $gate && !$git->is_ancestor($due->[-1]{sha}, $gate->{gate});
+
+	my %at;
+	$at{$due->[$_]{sha}} = $_ for 0 .. $#$due;
+
+	my $below = $#$due;
+	my $hold  = $args{hold_check}->($due->[-1], $args{tip}{triggering});
+	while ($hold && ($hold->{reason} // '') eq 'ancestor-overlap') {
+		# A record may name its commit in short, and may name one this
+		# clone does not hold.
+		my $deployed = $hold->{ancestor_certified} // return;
+		my $sha = eval {$git->sha($deployed)} // return;
+		my $n   = $at{$sha} // return;
+		return unless $n < $below;
+
+		# A set that cannot be read there leaves the tip held as it was.
+		my $set = eval {$args{whole}->($due->[$n])} // return;
+		$hold = $args{hold_check}->($due->[$n], $set->{triggering})
+			or return ($n, $set);
+		$below = $n;
+	}
+	return;
+}
+
+# }}}
 # walk_env - one environment's walk, from its newest marker to control {{{
 #
 # Each commit is routed on its own, in control order, and the first hold
@@ -780,13 +818,28 @@ sub walk_env {
 	# A branch with no marker takes its first delivery as one squash at the
 	# tip (D125): no set is read but the tip's, and the whole of it triggers,
 	# since the branch holds none of it.  The holds still ask of the tip.
+	#
+	# Where an ancestor's undeployed files hold the tip, the squash is made
+	# at the commit that ancestor has deployed, and the tip is held after it
+	# as it would be on a branch with a marker (D125 as amended 2026-12-09).
+	# The commits between the two wait for the next run, which walks them
+	# from the marker: a first delivery stays alone in its run.
 	if ($args{squash} && @due) {
-		my $tip   = $due[-1];
-		my $kinds = $env->_propagation_file_kinds_at($tip->{sha}, git => $git);
-		$place->($tip, {
-			triggering => [sort grep {$kinds->{$_}}  keys %$kinds],
-			carried    => [sort grep {!$kinds->{$_}} keys %$kinds],
-		}, squashed => scalar(@due));
+		my $whole = sub {
+			my $kinds = $env->_propagation_file_kinds_at($_[0]{sha}, git => $git);
+			return {
+				triggering => [sort grep {$kinds->{$_}}  keys %$kinds],
+				carried    => [sort grep {!$kinds->{$_}} keys %$kinds],
+			};
+		};
+		my $tip = $whole->($due[-1]);
+
+		my ($at, $set) = _first_delivery_behind(
+			git => $git, due => \@due, tip => $tip, whole => $whole,
+			gate => $gate, hold_check => $args{hold_check},
+		);
+		$place->($due[$at], $set, squashed => $at + 1) if defined $at;
+		$place->($due[-1], $tip, defined $at ? () : (squashed => scalar(@due)));
 		return $record;
 	}
 

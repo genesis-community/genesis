@@ -143,6 +143,16 @@ genesis propagate [options]
 
 The run takes no environment argument. It walks control forward from every deployment branch's newest marker and routes each commit on its own, in control order. A commit is delivered to an environment when nothing upstream of it is still waiting to deploy the files that commit touches, and is held with its reason when something is. The run switches to the control branch inside its own session and leaves you on the branch you started on.
 
+An environment's first delivery is different in one way: its branch has no marker to walk from, so everything control holds for it arrives as one commit, and the report says how many control commits that commit squashes. It is made at control's newest commit where nothing holds that commit. Where the environment ahead has not yet deployed a file the newest commit touches, the first delivery is made at the commit that environment has deployed, and the commits after it are held and delivered one at a time in later runs, as they are for any other branch:
+
+```
+  qa: propagated
+    control@12f7977 "Bump shared ops"
+      squashing 41 commits into the first delivery
+    control@72907df "Bump shared ops again"  held
+      H held by lab (ops/shared.yml), lab awaiting deployment
+```
+
 Before anything moves, the run reads the remote once and asks every question it depends on: your working tree, the remote itself, the applied record, control's standing against the remote, whether the pipeline is enabled, the provider, the pull request branches, every deployment branch's state, and the pull request reviews. Where any of them fails, it refuses once, naming every problem it found, at the most serious exit code among them, and nothing in your clone has moved, not even the remote-tracking refs. A question that cannot be answered because an earlier one failed, such as everything read from control when control has moved under you, is named as not checked. Only a run that finds nothing brings what it read into the remote-tracking refs, creates the branches it needs, and walks.
 
 A pipeline that is not enabled is refused at `CONFIG`. Where `pipeline-apply` has applied it, the refusal is the disowned pipeline's; where it never has, the refusal names `pipeline.enabled`. A control branch whose configuration has no `pipeline` section is refused before the remote is read at all.

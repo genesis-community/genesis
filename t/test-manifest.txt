@@ -555,6 +555,7 @@ integration-tests/genesis_ci_walk-holds.t                     # an ancestor's un
 integration-tests/genesis_ci_walk-seed.t                      # an unseeded branch is walked from the commit that introduced it
 integration-tests/genesis_ci_walk-split_commit.t              # a commit whose set cannot be read rides with its fix; only a broken newest commit fails
 integration-tests/genesis_ci_walk-squash_first.t              # the first delivery to a branch with no marker is one squash at the tip
+integration-tests/genesis_ci_walk-squash_held_tip.t           # a first delivery held at the tip is made at the commit the ancestor deployed
 integration-tests/genesis_ci_walk-set_read_on_control.t       # a writing propagate never reads a set with a deployment branch checked out; the delivery reuses the walk's read
 integration-tests/genesis_ci_walk-preview_hand_edit.t         # a preview names a hand edit only where there is one
 integration-tests/genesis_ci_walk-gates.t                     # a gate travels with the commits already due, and three things release it

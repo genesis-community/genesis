@@ -1012,7 +1012,10 @@ inert under the manual provider.
 
 B<Returns:> A hashref carrying C<reason> and C<ancestor>, with
 C<ancestor_files> beside them for an overlap and C<ancestor_state> in both
-cases, or undefined where no ancestor holds the commit.
+cases, or undefined where no ancestor holds the commit.  An overlap also
+carries C<ancestor_certified>, the control commit the ancestor has deployed,
+which is where a first delivery held by it is made
+(L</_first_delivery_behind>).
 
 B<Errors:> Raises whatever reading an ancestor's undeployed set raises, for
 the reasons L</undeployed_set> gives.
@@ -1235,6 +1238,17 @@ read but that commit's, the whole of it routes, every path triggering since
 the branch holds none, and the entry carries C<squashed>, the number of due
 commits it stands for.  The gate and C<hold_check> are asked of it as of any
 commit.
+
+Where what holds that commit is an ancestor's undeployed files, the first
+delivery is made behind it, at the commit that ancestor has deployed, found by
+L</_first_delivery_behind> (D125 as amended 2026-12-09).  The record then
+carries a pending entry for that commit, with C<squashed> counting the due
+commits up to it, and a held entry for the newest due commit, as a branch with
+a marker would have.  The commits between the two are not walked in this run:
+the next run walks them from the marker, so that a first delivery is the only
+delivery its run makes.  Before the amendment an environment with no delivery
+was given nothing for as long as the newest commit was held, though the
+ancestor had deployed every commit before it.
 
 =back
 
@@ -1644,6 +1658,82 @@ B<Examples:>
 
     Genesis::CI::Walk::_automated('concourse');  # 1
     Genesis::CI::Walk::_automated(undef);        # 0
+
+=head2 _first_delivery_behind
+
+    my ($at, $set) = Genesis::CI::Walk::_first_delivery_behind(
+        git => $git, due => \@due, tip => $tip_set, whole => $whole,
+        gate => $gate, hold_check => $hold_check);
+
+Where a first delivery is made when the newest due commit is held by an
+ancestor's undeployed files: at the commit that ancestor has deployed.
+
+A first delivery is one squash, and was asked about at the newest due commit
+alone.  An ancestor that had deployed everything but that commit's change then
+held the whole of it, and the environment was given nothing.  The commit the
+ancestor has deployed holds nothing of its own it has not deployed, so the
+squash can be made there, and the newest commit held after it as it would be
+on a branch with a marker.
+
+The hold names the ancestor and, under C<ancestor_certified>, the control
+commit it deployed.  That commit is taken where the due range holds it and
+nothing holds it in turn.  Where an ancestor further up holds it, the commit
+that one deployed is tried, and so on up, each older than the last.
+
+B<Parameters:>
+
+=over 4
+
+=item C<git>
+
+The handle to resolve a commit's name and the gate's ancestry through.
+
+=item C<due>
+
+The due commits, oldest first, as L</control_commits> answers them.
+
+=item C<tip>
+
+The newest due commit's whole set, as C<triggering> and C<carried>.
+
+=item C<whole>
+
+A coderef answering the same for any due commit.
+
+=item C<gate>
+
+The gate L</walk_env> was given, or undefined.
+
+=item C<hold_check>
+
+The coderef L</walk_env> was given.
+
+=back
+
+B<Returns:> The index into C<due> of the commit to squash at, and its whole
+set.  The empty list where the first delivery stays where it was, at the
+newest due commit, held or not.
+
+B<Errors:> None.  A commit that does not resolve, and a set that cannot be
+read at the commit tried, answer the empty list.
+
+B<Limitations:> It moves the first delivery for one kind of hold alone.  A
+newest commit past a gate is left to the gate, though the gate's own commit
+could be delivered; so is one under a standing hold, and one whose ancestor
+has never certified a commit, which has nothing behind it to deliver.  The
+commit chosen is the one the ancestor deployed, and a later commit that
+touches none of the held files is not looked for: the next run, walking from
+the marker, delivers it.
+
+B<Examples:>
+
+    # lab has deployed control as far as the third of five due commits,
+    # and the fifth changes a file lab reads
+    my ($at, $set) = Genesis::CI::Walk::_first_delivery_behind(%args);
+    # (2, {triggering => [...], carried => [...]})
+
+    # lab has deployed the fifth, or has deployed nothing
+    # ()
 
 =head2 _before_introduction
 
