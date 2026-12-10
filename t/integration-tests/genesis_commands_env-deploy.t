@@ -290,6 +290,41 @@ EOF
 		"deploy does not run pre-deploy reactions when disabled");
 	unlike($stderr, qr/POST-DEPLOY/,
 		"deploy does not run post-deploy reactions when disabled");
+
+	# Under a pipeline the deploy command hands the deploy its git session
+	# among its options, and the options are given to a reaction as JSON.  A
+	# session is an object, which JSON cannot hold, so every deploy of an
+	# environment with reactions died there: "encountered object
+	# 'Service::Git::Session=HASH(...)'".  The handle is the deploy's own and
+	# no option of the operator's, so a reaction is not given it.
+	{
+		package Local::StandInSession;
+		sub finish_if_clean {1}
+	}
+	$env = $top->load_env('postdeploy-reaction-fail');
+	$env->use_config($top->path(".cloud.yml"));
+	$env->manifest_provider->reset->set_deployment('unredacted');
+	($stdout,$stderr,$err) = (
+		output_from {lives_ok {
+			$env->deploy(session => bless({}, 'Local::StandInSession'), redeploy => 1)
+		} "deploy with reactions runs when it is handed a session, as under a pipeline"},
+		$@
+	);
+	eq_or_diff($err, "", "no fatal error");
+	like($stderr, qr/PRE-DEPLOY\] Running script `bin\/pass-script\.sh`/,
+		"its pre-deploy reactions run");
+
+	# What a reaction is given as GENESIS_DEPLOY_OPTIONS, for those options.
+	my $given = eval {JSON::PP::decode_json(Genesis::Env::_deploy_options_json(
+		session => bless({}, 'Local::StandInSession'), redeploy => 1,
+		network_map => {default => {held => bless({}, 'Local::StandInSession')}},
+	))};
+	is(ref($given), 'HASH', "the options a reaction is given are JSON") or diag($@);
+	ok(!exists(($given || {})->{session}), "without the session, which is no option of the operator's");
+	is(($given || {})->{redeploy}, 1, "and with the options that are");
+	is_deeply(($given || {})->{network_map}, {default => {held => undef}},
+		"an object further in is given as nothing, where it stopped the deploy");
+
 	logger->configure_log('/tmp/cleanup.out',level=>'T',show_stack =>'full',truncate=>1,no_color=>0);
 
   popd;

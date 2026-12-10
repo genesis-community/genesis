@@ -5416,6 +5416,19 @@ sub _deployment_may_affect_secrets_vault {
 }
 
 # }}}
+# _deploy_options_json - a deploy's options, as a reaction is given them {{{
+#
+# What the deploy was handed to work with, its git session for one, is an
+# object and no option, and JSON holds no object.
+sub _deploy_options_json {
+	my (%opts) = @_;
+	require Scalar::Util;
+	return JSON::PP->new->utf8->allow_blessed->encode(
+		{map {($_ => $opts{$_})} grep {!Scalar::Util::blessed($opts{$_})} keys %opts}
+	);
+}
+
+# }}}
 # _pre_deploy - handle pre-deployment setup and validation {{{
 sub _pre_deploy {
 	my ($self, %opts) = @_;
@@ -5476,7 +5489,7 @@ sub _pre_deploy {
 				GENESIS_PREDEPLOY_DATAFILE => $data_fn,
 				GENESIS_MANIFEST_FILE => $unpruned_manifest_path,
 				GENESIS_BOSHVARS_FILE => $vars_path,
-				GENESIS_DEPLOY_OPTIONS => JSON::PP::encode_json(\%opts),
+				GENESIS_DEPLOY_OPTIONS => _deploy_options_json(%opts),
 				GENESIS_DEPLOY_DRYRUN => $opts{"dry-run"} ? "true" : "false"
 			};
 			$self->{deployment_state}{reaction_vars} = $reaction_vars;
