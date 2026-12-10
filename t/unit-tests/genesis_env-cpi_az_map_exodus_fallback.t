@@ -46,6 +46,12 @@ sub make_env {
 	local *Genesis::Env::use_create_env = sub {
 		$_[0]->{__use_create_env} // 0;
 	};
+	# The map asks the environment whether it states a CPI of its own
+	# (bosh-configs.cpi.name).  This stand-in has no file to ask, and
+	# states none unless a row gives it one.
+	local *Genesis::Env::stated_cpi_name = sub {
+		$_[0]->{__stated_cpi_name};
+	};
 	local *Genesis::Env::director_exodus_lookup = sub {
 		my ($self, $key) = @_;
 		return $self->{__director_network} if $key eq '/network';

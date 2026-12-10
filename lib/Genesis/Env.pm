@@ -2752,6 +2752,27 @@ sub cpi_name {
 	return scalar $self->director_exodus_lookup('default_cpi_config', undef);
 }
 
+# stated_cpi_name - the CPI an environment says its workloads run under {{{
+sub stated_cpi_name {
+	my $self = shift;
+	my $name = $self->_given_cpi_name;
+	return $name if defined $name;
+
+	# Turned on in the environment's own files, with no name given: its own.
+	# Not cpi_enabled, which is also true of an OCFP environment that says
+	# nothing, and whose AZs the director's advertisement maps.
+	return $self->cpi_config->{enabled} ? $self->name : undef;
+}
+
+# }}}
+# _given_cpi_name - bosh-configs.cpi.name, where it holds a name {{{
+sub _given_cpi_name {
+	my $self = shift;
+	my $name = $self->lookup('bosh-configs.cpi.name', undef);
+	return defined($name) && !ref($name) && length($name) ? $name : undef;
+}
+
+# }}}
 sub cpi_credhub_base {
 	# This is the location that the cpi credhub secrets will be uploaded to when
 	# the environment is not uploading a director default CPI config.
@@ -2818,10 +2839,14 @@ sub cpi_az_map {
 	             grep { ref($_) eq 'HASH' && defined($_->{name}) }
 	             @{$cloud_azs || []};
 
+	# An AZ whose CPI nothing here gives is under the one the environment
+	# states, and under the director's default where it states none.
+	my $unmapped = $self->stated_cpi_name // '<default>';
+
 	my %map;
 	for my $az (@azs) {
 		my $cpi = $az_cpi{$az};
-		$cpi = '<default>' unless defined($cpi) && length($cpi);
+		$cpi = $unmapped unless defined($cpi) && length($cpi);
 		push @{$map{$cpi}}, $az;
 	}
 	$map{$_} = [sort @{$map{$_}}] for keys %map;
@@ -8747,7 +8772,12 @@ sub _get_stemcell_status {
 	# create-env envs that skip the check earlier) keep working
 	# unchanged.
 	my @cpis = $self->needed_cpis;
-	@cpis = ($self->cpi_enabled ? $self->cpi_name : '<default>') unless @cpis;
+	# A name given outright comes first.  With CPIs on and none given, what
+	# the director advertises is asked under, as it was, and the
+	# environment's own name only where the director advertises none.
+	@cpis = ($self->_given_cpi_name // ($self->cpi_enabled
+		? ($self->cpi_name // $self->stated_cpi_name // '<default>')
+		: '<default>')) unless @cpis;
 
 	my @results = ();
 
