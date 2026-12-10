@@ -40,18 +40,53 @@ provided:
           prompt: The harness token
 YAML
 
-my $BLUEPRINT =
-	qq{cat > manifest.yml <<'MANIFEST'\n}.
-	qq{---\n}.
-	qq{name: qa-bosh\n}.
-	qq{generated: (( vault "secret/qa/bosh/harness/generated:password" ))\n}.
-	qq{provided: (( vault "secret/qa/bosh/harness/provided:token" ))\n}.
-	# No kit defines this one; only the manifest names it.
-	qq{manual: (( vault "secret/qa/bosh/harness/manual:value" ))\n}.
-	qq{releases:\n- name: harness\n  version: 1.2.3\n  url: https://releases.example/harness-1.2.3.tgz\n}.
-	qq{stemcells:\n- alias: default\n  os: ubuntu-jammy\n  version: "1.1"\n}.
-	qq{MANIFEST\n}.
-	qq{echo manifest.yml\n};
+sub blueprint {
+	my (@extra) = @_;
+	return
+		qq{cat > manifest.yml <<'MANIFEST'\n}.
+		qq{---\n}.
+		qq{name: qa-bosh\n}.
+		qq{generated: (( vault "secret/qa/bosh/harness/generated:password" ))\n}.
+		qq{provided: (( vault "secret/qa/bosh/harness/provided:token" ))\n}.
+		# No kit defines this one; only the manifest names it.
+		qq{manual: (( vault "secret/qa/bosh/harness/manual:value" ))\n}.
+		join('', map {"$_\n"} @extra).
+		qq{releases:\n- name: harness\n  version: 1.2.3\n  url: https://releases.example/harness-1.2.3.tgz\n}.
+		qq{stemcells:\n- alias: default\n  os: ubuntu-jammy\n  version: "1.1"\n}.
+		qq{MANIFEST\n}.
+		qq{echo manifest.yml\n};
+}
+my $BLUEPRINT = blueprint();
+
+# Kit secrets that are not one vault key each: a certificate and an ssh key
+# are a path whose keys Genesis writes together, and a formatted password
+# keeps its formatted value under a key of its own.  The manifest reads each
+# by a key, which is never what the kit names.
+my $PATH_KIT = <<'YAML';
+certificates:
+  base:
+    harness/tls:
+      ca:
+        valid_for: 1h
+credentials:
+  base:
+    harness/generated:
+      password: random 16
+    harness/ssh: ssh 1024
+    harness/hashed:
+      password: random 16 fmt crypt-sha512
+provided:
+  base:
+    harness/provided:
+      keys:
+        token:
+          prompt: The harness token
+YAML
+my $PATH_BLUEPRINT = blueprint(
+	q{tls: (( vault "secret/qa/bosh/harness/tls/ca:certificate" ))},
+	q{ssh: (( vault "secret/qa/bosh/harness/ssh:public" ))},
+	q{hashed: (( vault "secret/qa/bosh/harness/hashed:password-crypt-sha512" ))},
+);
 
 # qa delivered once and never deployed, with whichever secrets the row sets.
 sub repository {
@@ -75,7 +110,7 @@ YAML
 	# The harness vault outlives each repository, so what a row does not set
 	# is cleared of what an earlier row set.
 	run({env => {SAFE_TARGET => $h->{vault_target}}}, 'safe', 'rm', '-f', "secret/qa/bosh/harness/$_")
-		for qw/generated provided manual/;
+		for qw/generated provided manual tls\/ca ssh hashed/;
 	# The manifest-only secret is set unless a row is about its absence.
 	$h->_write_record('secret/qa/bosh/harness/manual', value => 'set-by-hand')
 		unless $set{no_manual};
@@ -84,7 +119,7 @@ YAML
 	$h->_write_record('secret/qa/bosh/harness/provided', token => 'already-provided')
 		if $set{provided};
 
-	fixture_bosh($h, hooks => {blueprint => $BLUEPRINT}, metadata => $KIT);
+	fixture_bosh($h, hooks => {blueprint => $set{blueprint} // $BLUEPRINT}, metadata => $set{kit} // $KIT);
 	bosh_answer($h, manifest => '');
 	bosh_answer($h, '/deployment_configs?deployment=qa-bosh' => '[]');
 	bosh_answer($h, '/configs?latest=true' => '[]');
@@ -186,6 +221,45 @@ subtest 'T450: -F refuses a secret only the manifest names' => sub {
 	is($exit, Genesis::Exit::CONFIG, 'the deploy exits CONFIG') or diag($all);
 	like($all, qr/harness\/manual:value/, 'naming it') or diag($all);
 	ok(!vault_has($h, 'secret/qa/bosh/harness/generated:password'), 'the generated secret was not written');
+};
+
+# The kit defines a certificate or an ssh key by its path, and a formatted
+# password's formatted value by a key the kit never names, yet the manifest
+# reads each by a key: none is the manifest's alone, so a fresh environment
+# has them generated, not refused as only an operator's to set.
+subtest 'T451: secrets a kit defines by path are generated, not provided' => sub {
+	my $h = repository(provided => 1, kit => $PATH_KIT, blueprint => $PATH_BLUEPRINT);
+	my ($all, $exit) = preview($h);
+	is($exit, 0, 'the preview succeeds') or diag($all);
+	unlike($all, qr/must be provided.*harness\/\Q$_\E/, "not counting $_ as the operator's") or diag($all)
+		for qw{tls/ca:certificate ssh:public hashed:password-crypt-sha512};
+	like($all, qr/\nSecrets\n(?:.*\n)*?.*would generate.*harness\/tls\/ca\b/,
+		'it would generate the certificate') or diag($all);
+	like($all, qr/\nSecrets\n(?:.*\n)*?.*would generate.*harness\/ssh\b/,
+		'and the ssh key') or diag($all);
+	like($all, qr/\nSecrets\n(?:.*\n)*?.*would generate.*harness\/hashed:password\b/,
+		'and the formatted password') or diag($all);
+};
+
+subtest 'T450: -F generates secrets a kit defines by path' => sub {
+	my $h = repository(provided => 1, no_entomb => 1, kit => $PATH_KIT, blueprint => $PATH_BLUEPRINT);
+	my ($out, $err, $exit) = run_genesis($h, {restore => 0}, 'qa', 'deploy', '-F', '-y');
+	my $all = "$out$err";
+	unlike($all, qr/Refusing to deploy/, 'the deploy does not refuse') or diag($all);
+	ok(vault_has($h, "secret/qa/bosh/harness/$_"), "it generates $_") or diag($all)
+		for qw{tls/ca:certificate ssh:public hashed:password-crypt-sha512};
+	is(scalar(bosh_runs($h, command => 'deploy')), 1, 'and the deploy reaches BOSH') or diag($all);
+};
+
+# Only a secret the kit defines by its bare path owns every key under it.  A
+# key the manifest reads beside a kit's password is still the operator's.
+subtest 'T451: another key beside a kit password is still the operator\'s' => sub {
+	my $h = repository(generated => 1, provided => 1,
+		blueprint => blueprint(q{beside: (( vault "secret/qa/bosh/harness/generated:beside" ))}));
+	my ($all, $exit) = preview($h);
+	is($exit, Genesis::Exit::CONFIG, 'the preview exits CONFIG') or diag($all);
+	like($all, qr/\nSecrets\n(?:.*\n)*?.*must be provided.*harness\/generated:beside.*referenced by the manifest/,
+		'naming it as referenced by the manifest') or diag($all);
 };
 
 subtest 'T452: a failed preview still writes why' => sub {
