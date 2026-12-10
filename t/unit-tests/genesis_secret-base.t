@@ -165,6 +165,41 @@ subtest 'all_paths() method' => sub {
 		"all_paths() includes format_path for formatted random secret");
 };
 
+subtest 'written_paths() lists each key a secret writes' => sub {
+	local $ENV{GENESIS_SKIP_SECRET_DEFINITION_VALIDATION} = 1;
+	my %cases = (
+		'a password, by its own key' =>
+			[['random', 'pw/path:value', size => 8], ['pw/path:value']],
+		'a formatted password, with its formatted key' =>
+			[['random', 'fmt/path:value', size => 8, format => 'base64'],
+			 ['fmt/path:value', 'fmt/path:value-base64']],
+		'a formatted password, at the key the kit names' =>
+			[['random', 'at/path:value', size => 8, format => 'base64', destination => 'wrapped'],
+			 ['at/path:value', 'at/path:wrapped']],
+		'a UUID, by its own key' =>
+			[['uuid', 'id/path:uuid'], ['id/path:uuid']],
+		'a user-provided secret, by its own key' =>
+			[['user-provided', 'up/path:token', prompt => 'token'], ['up/path:token']],
+		'a CA, with its serial and revocation list' =>
+			[['x509', 'tls/ca', is_ca => 1, _feature => 'base'],
+			 [map {"tls/ca:$_"} qw/certificate combined key crl serial/]],
+		'a leaf certificate, with no serial or revocation list' =>
+			[['x509', 'tls/leaf', names => ['leaf'], _feature => 'base'],
+			 [map {"tls/leaf:$_"} qw/certificate combined key/]],
+		'an ssh key, with its fingerprint' =>
+			[['ssh', 'ssh/path', size => 1024], [map {"ssh/path:$_"} qw/private public fingerprint/]],
+		'an rsa key, with no fingerprint' =>
+			[['rsa', 'rsa/path', size => 1024], [map {"rsa/path:$_"} qw/private public/]],
+		'dhparams' =>
+			[['dhparams', 'dh/path', size => 1024], ['dh/path:dhparam-pem']],
+	);
+	for my $case (sort keys %cases) {
+		my ($type, $path, @opts) = @{$cases{$case}[0]};
+		my $secret = Genesis::Secret->build($type, 'kit', $path, @opts);
+		cmp_deeply([$secret->written_paths], bag(@{$cases{$case}[1]}), $case);
+	}
+};
+
 subtest 'loaded and reset state' => sub {
 	local $ENV{GENESIS_SKIP_SECRET_DEFINITION_VALIDATION} = 1;
 

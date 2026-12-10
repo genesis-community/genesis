@@ -3233,25 +3233,27 @@ sub secret_fixes {
 	# definition to generate from, so it is the operator's, vaultified or
 	# not; only its absence is asked, since nothing says what valid is.
 	#
-	# A kit secret is defined by each path it writes: a formatted password
-	# by its formatted key as well, and a certificate, ssh, rsa or dhparams
-	# secret by its bare path, under which it writes all of its keys.  A
-	# manifest reads such a secret by a key, so a reference whose path is a
-	# bare kit path is the kit's.  A keyed kit secret never defines its bare
-	# path, so another key under it is still the operator's.
+	# A kit secret defines each key it writes: a formatted password its
+	# formatted key as well, and a certificate, ssh, rsa or dhparams secret
+	# the keys its type writes under its bare path, which a manifest reads
+	# it by.  Any other key under a kit secret's path, such as a misspelling,
+	# has nothing to generate it, so it is the operator's too.  A bare path
+	# stays defined, for a reference that names no key.
 	my %defined = map {
 		my $s = $_;
-		map {('/'.(($s->base_path.$_) =~ s{^/}{}r) => 1)} $s->all_paths
+		map {('/'.(($s->base_path.$_) =~ s{^/}{}r) => 1)} ($s->all_paths, $s->written_paths)
 	} $plan->secrets;
 	my $base = $self->secrets_base;
 	for my $ref (sort keys %{$self->manifest_provider->vault_paths(notify => 0) || {}}) {
 		my $full = '/'.($ref =~ s{^/}{}r);
 		my ($path, $key) = split /:/, $full, 2;
-		next if $defined{$full} || $defined{$path};
+		next if $defined{$full};
 		next if $self->vault->has($path, $key);
 		push @{$fixes{provide}}, {
 			path => ($full =~ s{^\Q$base\E}{}r), full_path => $full, label => 'Manifest',
-			why => 'missing', prompt => 'referenced by the manifest; no kit defines it',
+			why => 'missing', prompt => $defined{$path}
+				? 'referenced by the manifest; the kit secret at its path writes no such key'
+				: 'referenced by the manifest; no kit defines it',
 		};
 	}
 

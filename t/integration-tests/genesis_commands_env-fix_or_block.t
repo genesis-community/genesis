@@ -291,6 +291,39 @@ subtest 'T450: -F generates secrets a kit defines by path' => sub {
 	is(scalar(bosh_runs($h, command => 'deploy')), 1, 'and the deploy reaches BOSH') or diag($all);
 };
 
+# A certificate, key pair, or dhparams owns only the keys its type writes, so
+# a key the manifest reads under its path that it never writes, such as a
+# misspelling or a revocation list under a certificate that is not a CA, has
+# nothing to generate it.  It is the operator's, and is refused before any
+# secret is written rather than failing at the render after they all are.
+my $UNWRITTEN_BLUEPRINT = blueprint(
+	q{tls: (( vault "secret/qa/bosh/harness/tls/ca:certficate" ))},
+	q{crl: (( vault "secret/qa/bosh/harness/tls/server:crl" ))},
+);
+
+subtest 'T451: a key a kit secret does not write blocks the deploy' => sub {
+	my $h = repository(provided => 1, kit => $PATH_KIT, blueprint => $UNWRITTEN_BLUEPRINT);
+	my ($all, $exit) = preview($h);
+	is($exit, Genesis::Exit::CONFIG, 'the preview exits CONFIG') or diag($all);
+	like($all, qr/\nSecrets\n(?:.*\n)*?.*must be provided.*harness\/\Q$_\E.*writes no such key/,
+		"naming $_ as a key the kit secret does not write") or diag($all)
+		for qw{tls/ca:certficate tls/server:crl};
+	like($all, qr/Deploying it is blocked: 2 user-provided secrets must be set first/, 'the verdict is blocked')
+		or diag($all);
+};
+
+subtest 'T450: -F refuses a key a kit secret does not write' => sub {
+	my $h = repository(provided => 1, kit => $PATH_KIT, blueprint => $UNWRITTEN_BLUEPRINT);
+	my ($out, $err, $exit) = run_genesis($h, {restore => 0}, 'qa', 'deploy', '-F', '-y');
+	my $all = "$out$err";
+	is($exit, Genesis::Exit::CONFIG, 'the deploy exits CONFIG') or diag($all);
+	like($all, qr/harness\/\Q$_\E/, "naming $_") or diag($all)
+		for qw{tls/ca:certficate tls/server:crl};
+	ok(!vault_has($h, "secret/qa/bosh/harness/$_"), "$_ was not written")
+		for qw{tls/ca:certificate generated:password};
+	is(scalar(bosh_runs($h, command => 'deploy')), 0, 'and BOSH was never asked to deploy');
+};
+
 # The same holds where the manifest defines the secrets as BOSH variables.
 subtest 'T451: a vaultified manifest\'s own secrets are generated, not provided' => sub {
 	my $h = repository(provided => 1, vaultify => 1, blueprint => $VAULTIFIED_BLUEPRINT);

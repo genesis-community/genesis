@@ -172,6 +172,18 @@ sub class_of {
 	})->{$type} || ucfirst($type));
 }
 
+# written_paths - every path, with its key, that the secret writes
+#
+# A path with a key is written as it is.  A bare path is written as each key
+# its type requires, which are the keys safe writes for that type, or as its
+# default key where the type requires none, the way the store writes a value.
+sub written_paths {
+	my $self = shift;
+	my @keys = grep {defined} $self->_required_value_keys;
+	@keys = ($self->default_key // 'value') unless @keys;
+	return map {my $p = $_; $p =~ /:/ ? $p : map {"$p:$_"} @keys} $self->all_paths;
+}
+
 # valid - return true if the secret definition is valid
 sub valid {
 	return 1; # Default is always valid - override in derived class
