@@ -183,7 +183,10 @@ The Secrets section, kept for printing: each secret the deploy would
 generate or rotate, and each it cannot because an operator must provide it,
 with its prompt. It names a placeholder for each missing one on the
 provider, C<secret_placeholders>, keyed C</path:key>, which the entombed
-render reads in its place.
+render reads in its place. A kit secret's placeholder stands at each path
+and key in its C<written_paths>, so a certificate, a key pair, dhparams, or
+a formatted password renders as one the deploy generates under every key
+the manifest reads of it.
 
 B<Errors:> C<secret_fixes>'.
 

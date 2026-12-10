@@ -181,6 +181,13 @@ sub vault_has {
 	return $rc == 0;
 }
 
+# The rendered manifest's value for a top-level key, with its colors off.
+sub rendered {
+	my ($all, $key) = @_;
+	(my $plain = $all) =~ s/\e\[[0-9;]*m//g;
+	return $plain =~ /^\s*\Q$key\E:\s+"?([^"\n]*)"?\s*$/m ? $1 : undef;
+}
+
 sub preview {
 	my ($h, @flags) = @_;
 	my ($out, $err, $exit) = run_genesis($h, 'qa', 'pending-changes', @flags);
@@ -279,6 +286,8 @@ subtest 'T451: secrets a kit defines by path are generated, not provided' => sub
 	like($all, qr/\nSecrets\n(?:.*\n)*?.*would generate.*harness\/\Q$_\E(?![\w\/:-])/, "it would generate $_")
 		or diag($all)
 		for qw{tls/ca tls/server ssh rsa dh hashed:password encoded:password};
+	is(rendered($all, $_), '<generated on deploy>', "the manifest renders $_ as one the deploy generates")
+		for sort keys %PATH_READS;
 };
 
 subtest 'T450: -F generates secrets a kit defines by path' => sub {
@@ -333,6 +342,8 @@ subtest 'T451: a vaultified manifest\'s own secrets are generated, not provided'
 	like($all, qr/\nSecrets\n(?:.*\n)*?.*would generate.*\b\Q$_\E(?![\w\/:-])/, "it would generate $_")
 		or diag($all)
 		for qw{harness_ca harness_leaf harness_pw:password};
+	is(rendered($all, $_), '<generated on deploy>', "the manifest renders $_ as one the deploy generates")
+		for qw{ca leaf pw};
 };
 
 # Only a secret the kit defines by its bare path owns every key under it.  A

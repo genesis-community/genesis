@@ -3263,6 +3263,7 @@ sub secret_fixes {
 		my ($result, $msg) = $secret->validate_value($plan);
 		next unless $result =~ /^(missing|error)$/;
 		my %entry = (path => ($secret->describe)[0], full_path => $secret->full_path,
+			written_paths => [map {'/'.(($secret->base_path.$_) =~ s{^/}{}r)} $secret->written_paths],
 			label => $secret->label, why => $result eq 'missing' ? 'missing' : 'invalid');
 		if ($secret->isa('Genesis::Secret::UserProvided')) {
 			push @{$fixes{provide}}, {%entry, prompt => $secret->get('prompt')};

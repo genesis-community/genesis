@@ -202,14 +202,19 @@ sub _print_commit {
 # _secrets - what the deploy's -F would do to the secrets, and what it cannot {{{
 #
 # The render that follows reads each missing secret as the placeholder named
-# here, so it shows the manifest whole without a value the vault lacks.
+# here, so it shows the manifest whole without a value the vault lacks.  The
+# render looks a value up by its path and key, so a kit secret's placeholder
+# stands at each key it writes, which for a certificate, a key pair, or a
+# formatted password is not its full path alone.
 sub _secrets {
 	my ($self) = @_;
 	my $f = $self->{fixes} = $self->{env}->secret_fixes;
 	my %placeholder;
 	for ([generate => '<generated on deploy>'], [provide => '<must be provided>']) {
 		my ($kind, $text) = @$_;
-		$placeholder{'/'.($_->{full_path} =~ s{^/}{}r)} = $text for grep {$_->{why} eq 'missing'} @{$f->{$kind}};
+		for my $e (grep {$_->{why} eq 'missing'} @{$f->{$kind}}) {
+			$placeholder{'/'.($_ =~ s{^/}{}r)} = $text for @{$e->{written_paths} // [$e->{full_path}]};
+		}
 	}
 	$self->_provider->{secret_placeholders} = \%placeholder;
 
