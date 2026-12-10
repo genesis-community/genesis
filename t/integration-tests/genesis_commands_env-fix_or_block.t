@@ -58,23 +58,31 @@ sub blueprint {
 }
 my $BLUEPRINT = blueprint();
 
-# Kit secrets that are not one vault key each: a certificate and an ssh key
-# are a path whose keys Genesis writes together, and a formatted password
-# keeps its formatted value under a key of its own.  The manifest reads each
-# by a key, which is never what the kit names.
+# Kit secrets that are not one vault key each: a certificate, an ssh or rsa
+# key, and dhparams are a path whose keys Genesis writes together, and a
+# formatted password keeps its formatted value under a key of its own, which
+# is its key with the format after it unless the kit names one with `at`.
+# The manifest reads each by a key, which is never what the kit names.
 my $PATH_KIT = <<'YAML';
 certificates:
   base:
     harness/tls:
       ca:
         valid_for: 1h
+      server:
+        valid_for: 1h
+        names: [server.harness]
 credentials:
   base:
     harness/generated:
       password: random 16
     harness/ssh: ssh 1024
+    harness/rsa: rsa 1024
+    harness/dh: dhparams 1024
     harness/hashed:
       password: random 16 fmt crypt-sha512
+    harness/encoded:
+      password: random 16 fmt base64 at wrapped
 provided:
   base:
     harness/provided:
@@ -82,11 +90,45 @@ provided:
         token:
           prompt: The harness token
 YAML
-my $PATH_BLUEPRINT = blueprint(
-	q{tls: (( vault "secret/qa/bosh/harness/tls/ca:certificate" ))},
-	q{ssh: (( vault "secret/qa/bosh/harness/ssh:public" ))},
-	q{hashed: (( vault "secret/qa/bosh/harness/hashed:password-crypt-sha512" ))},
+# What the manifest reads of each, by a key the secret writes.  A CA's
+# revocation list is one only a CA writes, and the server certificate is a
+# leaf the CA signs.
+my %PATH_READS = (
+	tls       => 'tls/ca:certificate',
+	tls_crl   => 'tls/ca:crl',
+	server    => 'tls/server:key',
+	ssh       => 'ssh:public',
+	rsa       => 'rsa:private',
+	dh        => 'dh:dhparam-pem',
+	hashed    => 'hashed:password-crypt-sha512',
+	encoded   => 'encoded:wrapped',
 );
+my @PATH_READS = map {$PATH_READS{$_}} sort keys %PATH_READS;
+my $PATH_BLUEPRINT = blueprint(
+	map {qq{$_: (( vault "secret/qa/bosh/harness/$PATH_READS{$_}" ))}} sort keys %PATH_READS
+);
+
+# A vaultified environment's manifest defines its own secrets as BOSH
+# variables and reads them by the keys BOSH names, which Genesis turns into
+# vault references to the keys it writes: a certificate's private_key is its
+# key, and a password is read by its name alone.
+my $VAULTIFIED_BLUEPRINT =
+	qq{cat > manifest.yml <<'MANIFEST'\n}.
+	qq{---\n}.
+	qq{name: qa-bosh\n}.
+	qq{provided: (( vault "secret/qa/bosh/harness/provided:token" ))\n}.
+	qq{ca: ((harness_ca.certificate))\n}.
+	qq{leaf: ((harness_leaf.private_key))\n}.
+	qq{pw: ((harness_pw))\n}.
+	qq{variables:\n}.
+	qq{- name: harness_ca\n  type: certificate\n  options: {is_ca: true, common_name: harness}\n}.
+	qq{- name: harness_leaf\n  type: certificate\n}.
+	qq{  options: {ca: harness_ca, common_name: leaf.harness, alternative_names: [leaf.harness]}\n}.
+	qq{- name: harness_pw\n  type: password\n}.
+	qq{releases:\n- name: harness\n  version: 1.2.3\n  url: https://releases.example/harness-1.2.3.tgz\n}.
+	qq{stemcells:\n- alias: default\n  os: ubuntu-jammy\n  version: "1.1"\n}.
+	qq{MANIFEST\n}.
+	qq{echo manifest.yml\n};
 
 # qa delivered once and never deployed, with whichever secrets the row sets.
 sub repository {
@@ -102,7 +144,7 @@ kit:
   features: []
 genesis:
   env:      qa
-@{[$set{no_entomb} ? "  entomb:   false\n" : '']}
+@{[$set{no_entomb} ? "  entomb:   false\n" : '']}@{[$set{vaultify} ? "  vaultify: true\n" : '']}
 YAML
 	init_branch($h, 'qa');
 	deliver($h, 'qa', control => $c);
@@ -110,7 +152,7 @@ YAML
 	# The harness vault outlives each repository, so what a row does not set
 	# is cleared of what an earlier row set.
 	run({env => {SAFE_TARGET => $h->{vault_target}}}, 'safe', 'rm', '-f', "secret/qa/bosh/harness/$_")
-		for qw/generated provided manual tls\/ca ssh hashed/;
+		for qw/generated provided manual tls\/ca tls\/server ssh rsa dh hashed encoded/;
 	# The manifest-only secret is set unless a row is about its absence.
 	$h->_write_record('secret/qa/bosh/harness/manual', value => 'set-by-hand')
 		unless $set{no_manual};
@@ -223,22 +265,20 @@ subtest 'T450: -F refuses a secret only the manifest names' => sub {
 	ok(!vault_has($h, 'secret/qa/bosh/harness/generated:password'), 'the generated secret was not written');
 };
 
-# The kit defines a certificate or an ssh key by its path, and a formatted
-# password's formatted value by a key the kit never names, yet the manifest
-# reads each by a key: none is the manifest's alone, so a fresh environment
-# has them generated, not refused as only an operator's to set.
+# The kit defines a certificate, an ssh or rsa key, or dhparams by its path,
+# and a formatted password's formatted value by a key the kit never names,
+# yet the manifest reads each by a key.  None is the manifest's alone, so a
+# fresh environment has them generated, not refused as only an operator's to
+# set.
 subtest 'T451: secrets a kit defines by path are generated, not provided' => sub {
 	my $h = repository(provided => 1, kit => $PATH_KIT, blueprint => $PATH_BLUEPRINT);
 	my ($all, $exit) = preview($h);
 	is($exit, 0, 'the preview succeeds') or diag($all);
 	unlike($all, qr/must be provided.*harness\/\Q$_\E/, "not counting $_ as the operator's") or diag($all)
-		for qw{tls/ca:certificate ssh:public hashed:password-crypt-sha512};
-	like($all, qr/\nSecrets\n(?:.*\n)*?.*would generate.*harness\/tls\/ca\b/,
-		'it would generate the certificate') or diag($all);
-	like($all, qr/\nSecrets\n(?:.*\n)*?.*would generate.*harness\/ssh\b/,
-		'and the ssh key') or diag($all);
-	like($all, qr/\nSecrets\n(?:.*\n)*?.*would generate.*harness\/hashed:password\b/,
-		'and the formatted password') or diag($all);
+		for @PATH_READS;
+	like($all, qr/\nSecrets\n(?:.*\n)*?.*would generate.*harness\/\Q$_\E(?![\w\/:-])/, "it would generate $_")
+		or diag($all)
+		for qw{tls/ca tls/server ssh rsa dh hashed:password encoded:password};
 };
 
 subtest 'T450: -F generates secrets a kit defines by path' => sub {
@@ -247,8 +287,19 @@ subtest 'T450: -F generates secrets a kit defines by path' => sub {
 	my $all = "$out$err";
 	unlike($all, qr/Refusing to deploy/, 'the deploy does not refuse') or diag($all);
 	ok(vault_has($h, "secret/qa/bosh/harness/$_"), "it generates $_") or diag($all)
-		for qw{tls/ca:certificate ssh:public hashed:password-crypt-sha512};
+		for @PATH_READS;
 	is(scalar(bosh_runs($h, command => 'deploy')), 1, 'and the deploy reaches BOSH') or diag($all);
+};
+
+# The same holds where the manifest defines the secrets as BOSH variables.
+subtest 'T451: a vaultified manifest\'s own secrets are generated, not provided' => sub {
+	my $h = repository(provided => 1, vaultify => 1, blueprint => $VAULTIFIED_BLUEPRINT);
+	my ($all, $exit) = preview($h);
+	is($exit, 0, 'the preview succeeds') or diag($all);
+	unlike($all, qr/must be provided/, 'counting none of them as the operator\'s') or diag($all);
+	like($all, qr/\nSecrets\n(?:.*\n)*?.*would generate.*\b\Q$_\E(?![\w\/:-])/, "it would generate $_")
+		or diag($all)
+		for qw{harness_ca harness_leaf harness_pw:password};
 };
 
 # Only a secret the kit defines by its bare path owns every key under it.  A
