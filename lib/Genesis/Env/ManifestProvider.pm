@@ -10,6 +10,10 @@ use JSON::PP qw/encode_json decode_json/;
 use Time::HiRes qw/gettimeofday/;
 use Data::Dumper;
 
+# What a listed vault path holds where another secret's value belongs: spruce
+# writes REDACTED, and graft the inner secret's path in angle brackets.
+use constant UNBUILT_VAULT_PATH => qr/REDACTED|<[^<>]*>/;
+
 ### Class Methods {{{
 # accessor methods for each Manifest type - dynamically built {{{
 my $manifest_types = {};
@@ -551,7 +555,9 @@ sub vault_paths {
 	my %secrets_map = map {
 		(($_->{key} =~ /^\// ? '':'/').$_->{key}, $_->{references})
 	} @{$json->{secrets}};
-	return \%secrets_map;
+	return \%secrets_map
+		if $opts{as_reported} || !grep {$_ =~ UNBUILT_VAULT_PATH} keys %secrets_map;
+	return $self->_build_nested_vault_paths(\%secrets_map, $file, notify => $opts{notify} // 1);
 }
 
 # }}}
@@ -592,28 +598,109 @@ sub _subset_plans {
 # or id.
 sub _spruce_path_value {
 	my ($what, $path) = @_;
-	return $what unless defined($path) && length($path);
+	my $slot = _spruce_path_slot(\$what, $path);
+	return $slot ? $$slot : undef;
+}
 
+# }}}
+# _spruce_path_slot - where an unevaluated document holds a path spruce named {{{
+#
+# The walk _spruce_path_value describes, handing back a reference to the
+# place in the document, so what is held there can be replaced.
+sub _spruce_path_slot {
+	my ($slot, $path) = @_;
+	return $slot unless defined($path) && length($path);
+
+	my $what = $$slot;
 	my @labels;
 	if (ref($what) eq 'HASH') {
-		@labels = map {[$_, $what->{$_}]} sort {length($b) <=> length($a) || $a cmp $b} keys %$what;
+		@labels = map {[$_, \$what->{$_}]} sort {length($b) <=> length($a) || $a cmp $b} keys %$what;
 	} elsif (ref($what) eq 'ARRAY') {
 		for my $i (0 .. $#$what) {
 			my $item = $what->[$i];
-			push @labels, [$_, $item] for grep {defined && !ref}
+			push @labels, [$_, \$what->[$i]] for grep {defined && !ref}
 				(ref($item) eq 'HASH' ? @{$item}{qw/name key id/} : ()), $i;
 		}
 	}
 
 	for my $label (@labels) {
-		my ($name, $value) = @$label;
+		my ($name, $held) = @$label;
 		next unless length($name) && index($path, $name) == 0;
 		my $rest = substr($path, length($name));
 		next unless $rest eq '' || $rest =~ s/^\.//;
-		my $found = _spruce_path_value($value, $rest);
-		return $found if defined $found;
+		my $found = _spruce_path_slot($held, $rest);
+		return $found if $found && defined $$found;
 	}
 	return undef;
+}
+
+# }}}
+# _build_nested_vault_paths - list a path built from another secret as what it is {{{
+#
+# Each secret already listed is swapped, where the manifest reads it, for a
+# marker, and spruce is asked again: a built path then names, by marker, the
+# secrets it is built from, and only those are read.
+sub _build_nested_vault_paths {
+	my ($self, $reported, $file, %opts) = @_;
+
+	my (%listed, %waiting);
+	for my $path (keys %$reported) {
+		if ($path =~ UNBUILT_VAULT_PATH) {
+			$waiting{$_} = undef for @{$reported->{$path} || []};
+		} else {
+			$listed{$path} = [@{$reported->{$path} || []}];
+		}
+	}
+
+	my $doc = load_yaml_file($file);
+	my (%marker, %secret_of, %marked, %value);
+	while (%waiting && ref($doc) eq 'HASH') {
+		for my $path (sort keys %listed) {
+			for my $where (grep {!$marked{$_}++} @{$listed{$path}}) {
+				my $slot = _spruce_path_slot(\$doc, $where) or next;
+				next if ref($$slot);
+				$marker{$path} //= sprintf('__genesis_secret_%d__', scalar(keys %marker) + 1);
+				$secret_of{$marker{$path}} = $path;
+				$$slot = $marker{$path};
+			}
+		}
+
+		my $found = $self->vault_paths(data => $doc, as_reported => 1, notify => 0);
+		my $built = 0;
+		%waiting = ();
+		for my $key (sort keys %$found) {
+			my ($path, $missing) = ($key, undef);
+			for my $mark ($key =~ /(__genesis_secret_\d+__)/g) {
+				my $secret = $secret_of{$mark};
+				$value{$secret} = $self->env->vault->get($secret) unless exists $value{$secret};
+				my $part = $value{$secret};
+				$missing //= $secret unless defined($part) && !ref($part) && length($part);
+				$path =~ s/\Q$mark\E/$part/ unless $missing;
+			}
+			if ($missing || $path =~ UNBUILT_VAULT_PATH) {
+				$waiting{$_} = $missing for @{$found->{$key} || []};
+				next;
+			}
+			$path =~ s{^/+}{/};
+			$built += grep {!$marked{$_}} @{$found->{$key} || []};
+			$listed{$path} = [uniq(@{$listed{$path} || []}, @{$found->{$key} || []})];
+		}
+		last unless $built;
+	}
+	return \%listed unless %waiting;
+
+	my $said = sprintf(
+		"The vault path of %s read in %s cannot be worked out, so %s left out:\n%s",
+		(keys %waiting == 1 ? ('a secret', $self->env->name, 'it is')
+			: (scalar(keys %waiting).' secrets', $self->env->name, 'they are')),
+		join("\n", map {sprintf(
+			"  - %s: built from %s", $_,
+			defined($waiting{$_}) ? "$waiting{$_}, which vault does not hold"
+				: "another secret's value, which could not be followed"
+		)} sort keys %waiting)
+	);
+	$opts{notify} ? warning("%s", $said) : debug("%s", $said);
+	return \%listed;
 }
 
 # }}}

@@ -744,9 +744,43 @@ inspected.
 =item C<notify>
 
 Optional boolean. Controls whether a notification is emitted when the
-C<unevaluated> manifest must be built. Defaults to C<1> (notify).
+C<unevaluated> manifest must be built, and whether a path that could not be
+built from another secret is said as a warning or only traced. Defaults to
+C<1> (notify).
+
+=item C<as_reported>
+
+Optional boolean. Returns the paths as spruce reported them, with a path
+built from another secret's value left holding spruce's placeholder. It is
+for L</_build_nested_vault_paths>, which asks again of a marked document;
+no other caller has a use for a path vault cannot hold.
 
 =back
+
+B<Paths built from another secret:>
+
+A manifest may read a secret whose path is itself built from another secret's
+value, as a kit does that reads another deployment's base path from its
+exodus and then a secret beneath it:
+
+  meta:
+    base: (( vault "secret/exodus/lab/bosh:vault_base" ))
+  properties:
+    secret: (( vault meta.base "/uaa/clients/monitor:secret" ))
+
+C<spruce vaultinfo> reads nothing from vault, so it has no value to build the
+second path from: spruce lists it as C<REDACTED/uaa/clients/monitor:secret>,
+and graft as C<< <secret/exodus/lab/bosh:vault_base>/uaa/clients/monitor:secret >>.
+Neither is a path vault holds. Where any listed path holds such a
+placeholder, L</_build_nested_vault_paths> reads the secrets those paths are
+built from, and no others, and the path is listed as the one the manifest
+really reads. A manifest with no such path is listed without vault being
+asked for anything.
+
+A path that cannot be built, because vault does not hold the secret it is
+built from, is left out of what is returned, and said: as a warning where
+C<notify> is true, and at debug level otherwise. The secret it waits on is
+still listed.
 
 B<Returns:> A hash reference where each key is a vault path string (always
 beginning with C</>) and each value is an array reference of the locations
@@ -757,6 +791,10 @@ B<Errors:>
 Dies with C<"Expecting spruce vaultinfo to return an array of secrets, got this instead:\n\n">
 followed by a Data::Dumper dump of the unexpected value, if the
 C<spruce vaultinfo> output is not a hash containing a C<secrets> array.
+
+Raises what the environment's vault raises where a secret a path is built
+from cannot be read: a vault that cannot be reached, or that refuses the
+read, is not taken for one that holds nothing.
 
 B<Examples:>
 
@@ -928,6 +966,117 @@ B<Examples:>
 
   # instance_groups: [{name: bosh, jobs: [{name: uaa, ...}]}]
   _spruce_path_value($doc, 'instance_groups.bosh.jobs.uaa');
+
+=head2 _spruce_path_slot
+
+  my $slot = Genesis::Env::ManifestProvider::_spruce_path_slot(\$document, $path);
+
+Where an unevaluated document holds a path spruce named: the walk
+L</_spruce_path_value> describes, handing back a reference to the place
+and not a copy of what is there, so a caller can replace it.
+
+B<Parameters:> a reference to the document, as parsed, and the path without
+its leading C<$.>. An empty path is the document's own place.
+
+B<Returns:> a reference to the place the path leads to, or C<undef> where no
+reading of the path leads to a place that holds a value. Assigning through
+the reference changes the document.
+
+B<Errors:> None.
+
+B<Examples:>
+
+  # meta: {base: '(( vault "secret/exodus/lab/bosh:vault_base" ))'}
+  my $slot = _spruce_path_slot(\$doc, 'meta.base');
+  $$slot = '__genesis_secret_1__';   # $doc->{meta}{base} is now the marker
+
+  _spruce_path_slot(\$doc, 'meta.nothing.here');   # undef
+
+=head2 _build_nested_vault_paths
+
+  my $paths = $provider->_build_nested_vault_paths($reported, $file, notify => 1);
+
+Lists a vault path that is built from another secret's value as the path it
+is. L</vault_paths> calls it where a path spruce reported holds a
+placeholder, C<REDACTED> from spruce or an inner path in angle brackets from
+graft; see there for the shape of manifest that gives one.
+
+spruce does the reading of the manifest throughout, and Genesis parses no
+operator. Each secret already listed with a whole path is swapped, at every
+place the manifest reads it, for a marker of its own, and spruce is asked for
+the paths of the marked document. A built path then comes back naming, by
+marker, exactly the secrets it is built from, whether the value reached the
+lookup directly or through a C<grab> or a C<concat>. Those secrets are read
+from the environment's vault, once each, and each marker gives way to the
+value read. No other secret is read, and no value read is written to a file:
+the marked document holds markers only.
+
+A path built from a secret whose own path was built takes another round: the
+paths built in one round are marked for the next. The rounds end when
+nothing is left waiting or a round builds nothing.
+
+B<Parameters:>
+
+=over 4
+
+=item C<$reported>
+
+The map L</vault_paths> made of what spruce reported: path to the places it
+is read.
+
+=item C<$file>
+
+The manifest file those paths were reported for, read again as the document
+to mark.
+
+=item C<notify>
+
+Whether what could not be built is said as a warning (true) or at debug
+level (false).
+
+=back
+
+B<Returns:> a hash reference of the same shape as C<$reported>, with each
+built path under its real name, a leading run of slashes made one, and the
+paths that could not be built left out. Where a built path is one already
+listed, the places both are read are listed together.
+
+B<Errors:>
+
+Raises what the environment's vault raises where a secret a path is built
+from cannot be read.
+
+Does not raise for a secret vault does not hold, or one whose value is empty
+or not text: the path waiting on it is left out, and a warning or debug line
+names the place it is read and the secret it waits on:
+
+  The vault path of a secret read in lab cannot be worked out, so it is left out:
+    - properties.secret: built from /secret/exodus/lab/bosh:vault_base, which vault does not hold
+
+A path that cannot be followed for another reason, a manifest file that does
+not read as one document or a place the walk cannot find, is left out the
+same way, and is said to be built from another secret's value, which could
+not be followed.
+
+B<Examples:>
+
+  # spruce reported, for the manifest shown under vault_paths:
+  #   /secret/exodus/lab/bosh:vault_base            => ['meta.base']
+  #   /REDACTED/uaa/clients/monitor:secret       => ['properties.secret']
+  # and vault holds secret/lab/bosh at the first.
+  my $paths = $provider->_build_nested_vault_paths($reported, $file, notify => 0);
+  # {
+  #   '/secret/exodus/lab/bosh:vault_base'             => ['meta.base'],
+  #   '/secret/lab/bosh/uaa/clients/monitor:secret' => ['properties.secret'],
+  # }
+
+B<Limitations:>
+
+A real vault path that holds the text C<REDACTED>, or a pair of angle
+brackets, is taken for one waiting to be built; it comes back from the marked
+document unchanged and is left out with the rest. The marker,
+C<__genesis_secret_N__>, is assumed to appear nowhere in a manifest's own
+vault paths.
 
 =head2 _failure_paths
 

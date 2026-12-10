@@ -669,6 +669,53 @@ EOF
 	teardown_vault();
 };
 
+# A path built from another secret's value is listed as the path it is, read
+# through the environment's own vault.  The unit rows in
+# genesis_env_manifestprovider-nested_vault_paths.t hold the cases; this one
+# holds that the real read answers them.
+subtest 'vault paths built from another secret' => sub {
+	my $vault_target = vault_ok;
+	Service::Vault->clear_all();
+	my $top = Genesis::Top->create(workdir, 'thing', vault=>$VAULT_URL);
+	$top->link_dev_kit('t/src/fancy');
+	put_file $top->path(".cloud.yml"), <<EOF;
+---
+networks:
+- name: dummy
+
+EOF
+	`safe set --quiet secret/exodus/lab/bosh vault_base='secret/lab/bosh'`;
+	put_file $top->path('standalone.yml'), <<'EOF';
+---
+genesis:
+  env:     standalone
+
+kit:
+  name:    dev
+  version: latest
+  features:
+    - oscar
+
+params:
+  base:   (( vault "secret/exodus/lab/bosh:vault_base" ))
+  client: (( vault params.base "/uaa/clients/monitor:secret" ))
+  absent: (( vault "secret/exodus/lab/cf:vault_base" ))
+  other:  (( vault params.absent "/uaa/clients/nozzle:secret" ))
+EOF
+
+	my $env = $top->load_env('standalone');
+	$env->use_config($top->path(".cloud.yml"));
+	my $paths;
+	quietly { $paths = $env->vault_paths(notify => 0) };
+	cmp_deeply($paths, {
+		"/secret/exodus/lab/bosh:vault_base" => ["params.base"],
+		"/secret/lab/bosh/uaa/clients/monitor:secret" => ["params.client"],
+		"/secret/exodus/lab/cf:vault_base" => ["params.absent"],
+	}, "a path is built from what vault holds, and left out where vault holds nothing to build it from");
+
+	teardown_vault();
+};
+
 subtest 'manifest pruning' => sub {
 	my $vault_target = vault_ok;
 	Service::Vault->clear_all();
