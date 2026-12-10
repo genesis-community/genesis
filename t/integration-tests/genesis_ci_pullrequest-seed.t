@@ -34,7 +34,7 @@ $ENV{GENESIS_OUTPUT_COLUMNS} = 80;
 $ENV{NOCOLOR} = 1;
 
 subtest 'the first pull request is the seed' => sub {
-	plan tests => 7;
+	plan tests => 8;
 
 	my $h   = make_harness(envs => ['qa'], mode => 'pr', github => 1,
 		kit => 'omega-v2.7.0');
@@ -69,9 +69,11 @@ subtest 'the first pull request is the seed' => sub {
 
 	my ($body) = run({dir => $h->a}, 'git', 'log', '-1', '--format=%b',
 		"origin/$pr");
-	# A first delivery is one squash of everything due from E onward (D125).
-	like($body, qr/Squashes 2 control commits into the first delivery/,
-		'and squashes everything due from E onward');
+	# A first delivery is one commit holding everything that applies to the
+	# environment, as control holds it at the newest due commit (D125).
+	like($body, qr/First delivery: the \d+ files that apply to \S+, as control holds them at:/,
+		'and says it is the first delivery, of the files that apply as control holds them there');
+	unlike($body, qr/Squashes|\b2 control commits/, 'with no count of the commits before it');
 
 	my @files = $git->ls_tree("origin/$pr", '.');
 	ok(!(grep {$_ eq 'init'} @files), 'the first delivered commit deleted init');

@@ -213,7 +213,10 @@ B<Examples:>
 One commit as the report reads it: its C<kind> (C<propagated>, C<manual> or
 C<seed>), its files under the root, and the author, time and subject of the
 control commit its marker names, or its own where that commit is not held,
-marked C<unread>, or where it is no delivery. A squash's count is kept.
+marked C<unread>, or where it is no delivery. A delivery whose message says
+it is the environment's first, in either of the two ways that has been
+worded, is marked C<first>, and the report says C<(first delivery)> beside
+it.
 
 B<Returns:> a hashref.
 

@@ -463,8 +463,17 @@ sub render_run {
 # _render_rides - the commits whose sets could not be read, riding along {{{
 sub _render_rides {
 	my ($entry) = @_;
-	info "      #Ci{squashing %d commits} into the first delivery",
-		$entry->{squashed} if $entry->{squashed};
+	# A first delivery is the files that apply to the environment, as
+	# control holds them at the commit.  The number is of the files the
+	# delivery wrote, or would; one that is held has delivered none, and
+	# no number is given for it.
+	if ($entry->{squashed}) {
+		my $files = $entry->{delivered} ? scalar(@{$entry->{delivered}}) : undef;
+		my $one = defined $files && $files == 1;
+		info "      #Ci{first delivery:} the %s that appl%s to it, as control holds %s here",
+			defined $files ? sprintf('%d file%s', $files, $one ? '' : 's') : 'files',
+			$one ? 'ies' : 'y', $one ? 'it' : 'them';
+	}
 	info "      #Yi{with control\@%s} \"%s\": its set could not be read at that ".
 	     "commit, so it rides with this one (%s)",
 		substr($_->{control_commit}, 0, 7), $_->{subject}, $_->{reason}

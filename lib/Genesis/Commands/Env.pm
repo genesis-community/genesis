@@ -1139,13 +1139,13 @@ sub _format_pipeline_reason {
 
 		push @subjects, @carried
 			? (map {
-				$_->{squashed}
-					? sprintf('First delivery of %d control commits, ending at: %s',
-						$_->{squashed}, $_->{subject})
+				# Either way a first delivery's message has said so.
+				$_->{first} || $_->{squashed}
+					? sprintf('First delivery, at: %s', $_->{subject})
 					: $_->{subject}
 			} @carried)
 			: ref($entry) && $entry->{first}
-			? sprintf('First delivery, ending at: %s', $subject_of->($control))
+			? sprintf('First delivery, at: %s', $subject_of->($control))
 			: $subject_of->($control);
 	}
 	return undef unless @subjects;

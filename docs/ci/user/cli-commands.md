@@ -145,12 +145,12 @@ genesis propagate [options]
 
 The run takes no environment argument. It walks control forward from every deployment branch's newest marker and routes each commit on its own, in control order. A commit is delivered to an environment when nothing upstream of it is still waiting to deploy the files that commit touches, and is held with its reason when something is. The run switches to the control branch inside its own session and leaves you on the branch you started on.
 
-An environment's first delivery is different in one way: its branch has no marker to walk from, so everything control holds for it arrives as one commit, and the report says how many control commits that commit squashes. It is made at control's newest commit where nothing holds that commit. Where the environment ahead has not yet deployed a file the newest commit touches, the first delivery is made at the commit that environment has deployed, and the commits after it are held and delivered one at a time in later runs, as they are for any other branch:
+An environment's first delivery is different in one way: its branch has no marker to walk from, so it arrives as one commit holding every file that applies to the environment, as control holds them at the commit it is made at: the environment's own file, the files it inherits from, the kit, the configuration and whatever else it reads, however long ago each was last changed. The report says how many files that is. It is made at control's newest commit where nothing holds that commit. Where the environment ahead has not yet deployed a file the newest commit touches, the first delivery is made at the commit that environment has deployed, and the commits after it are held and delivered one at a time in later runs, as they are for any other branch:
 
 ```
   qa: propagated
     control@12f7977 "Bump shared ops"
-      squashing 41 commits into the first delivery
+      first delivery: the 13 files that apply to it, as control holds them here
     control@72907df "Bump shared ops again"  held
       H held by lab (ops/shared.yml), lab awaiting deployment
 ```

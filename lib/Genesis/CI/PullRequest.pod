@@ -115,11 +115,18 @@ stood at the delivered commit. The pull request carries that body verbatim,
 so the commit and the pull request can never disagree about what is being
 proposed.
 
-A first delivery is a squash (D125), whose newest entry carries C<squashed>,
-and whose history may run to thousands of commits, so its body names their
-number and the tip alone, C<Squashes N control commits into the first
-delivery, ending at:>, with no per-commit stat; the reviewer reads the whole
-set in the pull request's diff against C<init>.
+A first delivery (D125) is the files that apply to the environment, as
+control holds them at one commit, and its newest entry carries C<squashed>.
+Its body says what it is and names that commit alone, C<First delivery: the N
+files that apply to E<lt>envE<gt>, as control holds them at:>, with no
+per-commit stat; the reviewer reads the whole set in the pull request's diff
+against C<init>.  N is the number of files in the environment's set at that
+commit.
+
+It once read C<Squashes N control commits into the first delivery, ending
+at:>, where N was the number of control commits since the environment's own
+file was added.  That number says nothing of what is delivered, which does
+not depend on when the environment was added, and it read as though it did.
 
 The sha in the subject is abbreviated, which is the form every other builder
 in the tree hands the marker. Nothing downstream loses by it:
@@ -216,9 +223,11 @@ A commit message, or its body alone.
 =back
 
 B<Returns:> a list of hashes, oldest first as written, each with C<sha>, the
-short hash as written, and C<subject>. A first delivery, which squashes
-control's history and names only its tip, gives that one entry with
-C<squashed>, the number of commits it stands for. A message that carries no
+short hash as written, and C<subject>. A first delivery, which names only the
+commit it was made at, gives that one entry with a true C<first>. One written
+before the sentence was reworded, C<Squashes N control commits into the first
+delivery>, which branches already delivered to still carry, gives the entry
+with C<squashed>, that N, in its place. A message that carries no
 such list, a delivery made directly or a hand commit, gives the empty list, as
 does C<undef>.
 

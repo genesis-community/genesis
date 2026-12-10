@@ -205,7 +205,7 @@ subtest 'a gate ends the aggregate and holds what follows' => sub {
 # is no such commit and the whole of control is due, that first commit
 # included.
 subtest "control's own first commit is summarised too" => sub {
-	plan tests => 4;
+	plan tests => 5;
 
 	my $h  = ready(kit => 'omega-v2.7.0', delivered => [], certified => []);
 	my $pr = $h->pr_branch('prod');
@@ -218,11 +218,15 @@ subtest "control's own first commit is summarised too" => sub {
 		"origin/$pr");
 	like($body, qr/seed the control branch/,
 		'the body carries an entry for the first commit');
-	# A first delivery is a squash (D125), whose body names the commits it
-	# squashes and the tip, here control's root commit, with no per-commit
-	# stat; the reviewer reads the set in the diff against init.
-	like($body, qr/Squashes 1 control commit into the first delivery/,
-		'as the tip of the first delivery\'s squash');
+	# A first delivery is everything that applies to the environment, as
+	# control holds it at one commit (D125).  Its body says that, how many
+	# files, and names the commit, here control's root, with no per-commit
+	# stat; the reviewer reads the set in the diff against init.  It said
+	# "Squashes 1 control commit", a count of the commits since the
+	# environment's file was added, which is nothing the delivery holds.
+	like($body, qr/First delivery: the \d+ files that apply to \S+, as control holds them at:/,
+		'as the commit the first delivery is made at');
+	unlike($body, qr/Squashes/, 'and it is not called a squash');
 };
 
 # A gate need not be a commit this environment receives.  gate_state reads the

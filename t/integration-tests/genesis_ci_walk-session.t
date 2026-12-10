@@ -100,9 +100,9 @@ subtest 'a copy with control only on the remote is turned away' => sub {
 };
 
 subtest 'a dry run reads the topology control carries' => sub {
-	# Four rather than three, because run_genesis asserts the restoration of
+	# Five rather than four, because run_genesis asserts the restoration of
 	# the working state in its own words and that assertion is counted here.
-	plan tests => 4;
+	plan tests => 5;
 
 	my $h = ready_harness(delivered => [], certified => ['lab'],
 		kit => 'omega-v2.7.0');
@@ -125,12 +125,14 @@ subtest 'a dry run reads the topology control carries' => sub {
 	like($err, qr{^\s*qa:\s+would propagate}m,
 		'the preview names the environment only control knows about');
 	# Nothing has been delivered to qa, so the seeding commit is due beside
-	# the one this row laid down, and a first delivery squashes the two
-	# (D125).  The count is taken from qa's own block, since lab has never
-	# been delivered to either.
+	# the one this row laid down, and a first delivery is one commit for
+	# both (D125).  It is read from qa's own block, since lab has never been
+	# delivered to either.
 	my ($block) = $err =~ /^\s*qa: would propagate\n(.*)\z/ms;
-	like($block // '', qr/squashing 2 commits/,
-		'both of the commits due to it are previewed, as one squash');
+	like($block // '', qr/first delivery: the \d+ files that apply to it, as control holds them here/,
+		'what is due to it is previewed as its first delivery');
+	is(scalar(() = ($block // '') =~ /control\@[0-9a-f]{7}/g), 1,
+		'made at one commit, the newest');
 	unlike($err, qr/No environments with pipeline metadata found/,
 		'the topology was not read off the feature branch');
 };

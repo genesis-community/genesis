@@ -782,8 +782,13 @@ B<Examples:>
 Names, under a pending or held commit, each commit riding with it because its
 own set could not be read (D61, noted 2026-10-28): its short sha, its subject,
 and the reason, so the operator sees that it was carried and why.  A first
-delivery's squash (D125) is named here too, as the number of commits it
-squashes, read from the entry's C<squashed>.
+delivery (D125), an entry with C<squashed>, is named here too: C<first
+delivery: the N files that apply to it, as control holds them here>, N being
+the number of files the delivery wrote or would write, from the entry's
+C<delivered>.  A first delivery that is held has written none, and the line
+gives no number.  It once read C<squashing N commits into the first
+delivery>, counting the control commits since the environment's file was
+added, which says nothing of what is delivered.
 
 B<Parameters:> C<$entry>, a pending or held entry, whose C<rides> may be
 absent.

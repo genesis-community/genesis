@@ -128,7 +128,8 @@ sub _entry {
 	if (defined $control) {
 		my $meta = _meta($git, $control);
 		%e = (%e, kind => 'propagated', control => $control, %{$meta // {%$own, subject => $subject, unread => 1}});
-		$e{squash} = $1 if $commit->{message} =~ /Squashes (\d+) control commits/;
+		# As a first delivery's message says it, now and as it did.
+		$e{first} = 1 if $commit->{message} =~ /^First delivery: |^Squashes \d+ control commits/m;
 	} else {
 		%e = (%e, kind => Genesis::CI::Marker::is_seed($commit->{message}) ? 'seed' : 'manual', %$own, subject => $subject);
 	}
@@ -187,7 +188,7 @@ sub _print_commit {
 		: sprintf('#Y{manual} commit %s', substr($e->{sha}, 0, 8));
 	my $count = scalar @{$e->{files}};
 	info("[[  %-*s  >>%s by %s%s", $self->{when_width} // 0, $e->{when} // '', $what, $e->{author} // 'unknown',
-		$e->{squash} ? " (squash of $e->{squash} control commits)" : '');
+		$e->{first} ? ' (first delivery)' : '');
 	info("[[                >>\"%s\"  #K{(%d file%s)}", $e->{subject} // '', $count, $count == 1 ? '' : 's');
 	return unless $self->{verbose};
 	info("[[                  >>%s", $_) for @{$e->{files}};

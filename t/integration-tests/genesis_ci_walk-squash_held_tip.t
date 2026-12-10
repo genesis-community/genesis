@@ -67,7 +67,7 @@ subtest 'the first delivery is made at the commit the environment ahead has depl
 	my $short = substr($deployed, 0, 7);
 
 	my ($dry) = unfolded(run_genesis($h, 'propagate', '--dry-run'));
-	like($dry, qr{qa: would propagate control\@\Q$short\E "Bump shared ops" squashing},
+	like($dry, qr{qa: would propagate control\@\Q$short\E "Bump shared ops" first delivery:},
 		'the preview would deliver the commit lab has deployed, as qa\'s first delivery');
 	is(scalar(commits_on($h, $ref)), 1, 'and delivers nothing');
 
@@ -81,8 +81,10 @@ subtest 'the first delivery is made at the commit the environment ahead has depl
 	is(scalar(commits_on($h, $ref)), 2, 'as one commit on the commit its branch was cut with');
 	like(shared_on($h, $ref), qr/^shared: 1$/m,
 		'which mirrors the set as control held it there, and not at the tip');
-	like($said, qr{squashing \d+ commits into the first delivery},
-		'the report says it is a first delivery, and how many commits it squashes');
+	my $held = scalar(@{tree_of($h->a, $ref)});
+	like($said, qr{first delivery: the $held files that apply to it, as control holds them here},
+		'the report says it is a first delivery, of as many files as the branch now holds');
+	unlike($said, qr{squashing}, 'and does not call it a squash');
 	like($said, qr{control\@\Q@{[substr($tip, 0, 7)]}\E "Bump shared ops again"\s+held},
 		'and that the commit after it is held');
 	like($said, qr{held by .?lab.? \(.?ops/shared\.yml.?\), lab awaiting deployment},
@@ -99,7 +101,7 @@ subtest 'what was held is walked from the marker, as on any branch' => sub {
 	my $said = unfolded($out, $err);
 	is($exit, 0, 'a second run succeeds') or diag($said);
 	is(harness_marker($h, $h->slug('qa')), $deployed, 'and leaves qa where the first delivery put it');
-	unlike($said, qr{qa:.*squashing}s, 'with no first delivery to speak of');
+	unlike($said, qr{qa:.*first delivery:}s, 'with no first delivery to speak of');
 	like($said, qr{held by .?lab.? \(.?ops/shared\.yml.?\)}, 'and the tip still held by lab');
 
 	# lab deploys the tip, which the first run delivered to it.

@@ -87,14 +87,16 @@ sub aggregate_message {
 		'',
 	);
 
-	# A first delivery is a squash (D125), whose history could run to
-	# thousands of commits, so the body names their number and the tip, and
-	# the reviewer reads the whole set in the diff against init.
+	# A first delivery is the files that apply to the environment, as
+	# control holds them at one commit (D125).  The body says that and names
+	# the commit, and the reviewer reads the whole set in the diff against
+	# init.  carried_commits reads this sentence back.
 	if ($newest->{squashed}) {
+		my $one = @paths == 1;
 		push @lines,
-			sprintf('Squashes %d control commit%s into the first delivery, '.
-				'ending at:', $newest->{squashed},
-				$newest->{squashed} == 1 ? '' : 's'),
+			sprintf('First delivery: the %d file%s that appl%s to %s, as control holds %s at:',
+				scalar(@paths), $one ? '' : 's', $one ? 'ies' : 'y', $env->name,
+				$one ? 'it' : 'them'),
 			'',
 			sprintf('%s %s', $git->sha($newest->{control_commit}, short => 1),
 				$newest->{subject}),
@@ -133,15 +135,19 @@ sub carried_commits {
 	my ($message) = @_;
 	return () unless defined $message;
 
-	my (@carried, $listing, $squashed);
+	my (@carried, $listing, $squashed, $first);
 	for my $line (split /\n/, $message) {
 		if ($line =~ /^Carries \d+ control commits?:\s*$/) {
 			$listing = 1;
+		} elsif ($line =~ /^First delivery: the \d+ files? that appl(?:y|ies) to /) {
+			($listing, $first) = (1, 1);
 		} elsif ($line =~ /^Squashes (\d+) control commits? into the first delivery/) {
+			# As a first delivery was worded before; branches carry it.
 			($listing, $squashed) = (1, $1);
 		} elsif ($listing && $line =~ /^([0-9a-f]{7,40})[ \t]+(\S.*?)\s*$/) {
 			push @carried, {sha => $1, subject => $2,
-				(defined $squashed ? (squashed => $squashed) : ())};
+				(defined $squashed ? (squashed => $squashed) : ()),
+				($first ? (first => 1) : ())};
 		}
 	}
 	return @carried;
