@@ -137,8 +137,8 @@ subtest 'the pipeline subcommands' => sub {
 
 	my ($text, $exit) = said('help');
 	is($exit, 0, 'genesis help exits 0');
-	like($text, qr/^[A-Z ]*pipeline\s{2,}Apply, inspect and operate the repository's pipeline\./m,
-		'and has one line for the pipeline');
+	like($text, qr/^[A-Z ]*pipeline \.\.\.\s{2,}Apply, inspect and operate the repository's pipeline\./m,
+		'and has one line for the pipeline, its name followed by the dots a collection\'s has');
 	# The fifth mark, P, was for commands run in a pipeline task, which are
 	# retired: the key has the four a command runs in.
 	unlike($text, qr/Concourse worker|^\s*P\s+Can only be run/m, 'its key has no mark for a pipeline task');
@@ -212,7 +212,7 @@ subtest 'the pipeline subcommands' => sub {
 
 	# p, for short.
 	($text, $exit) = said('help');
-	like($text, qr/^[A-Z ]*pipeline\s{2,}Apply, inspect and operate the repository's pipeline\. \(alias: p\)/m,
+	like($text, qr/^[A-Z ]*pipeline \.\.\.\s{2,}Apply, inspect and operate the repository's pipeline\. \(alias: p\)/m,
 		'the list of commands names p as the pipeline\'s alias');
 	($text, $exit) = said('p', '-h');
 	is($exit, 0, 'genesis p -h exits 0');

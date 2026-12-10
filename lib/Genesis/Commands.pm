@@ -131,6 +131,10 @@ use constant BRANCH_OVERRIDES => ('use-embed-branch', 'use-config-branch'); # {{
 # }}}
 use constant REFRESH_MODES => ('optional', 'never'); # {{{
 # }}}
+# What follows a collection's name in a list of commands: its subcommands
+# go after it.
+use constant COLLECTION_SUFFIX => ' ...'; # {{{
+# }}}
 
 our @global_options = ( # {{{
 	[
@@ -1905,7 +1909,12 @@ sub _command_list_line {
 	my $label  = join('', map {
 		"#$SCOPE_MARKS{$_}{c}k{".($marked{$_} ? $SCOPE_MARKS{$_}{i} : ' ')."}"
 	} @SCOPE_ORDER);
-	$label .= " #G{$word}  ";
+	# A collection in the darker green of the binary's own name, since it
+	# too is a name other commands are given under, and in italics.  The
+	# colour carries it where italics are not drawn, as under tmux, and the
+	# dots where no colour is.
+	$label .= ($PROPS{$cmd}{subcommands}
+		? " #gi{$word}#g{".COLLECTION_SUFFIX."}  " : " #G{$word}  ");
 	my $summary = ($PROPS{$cmd}{summary} || '-- no summary provided -- ');
 	$summary .= " #G{(alias".(@aliases > 1 ? 'es' : '').": ".join(', ',@aliases).")}"
 		if @aliases;
@@ -2021,7 +2030,9 @@ sub command_help { # {{{
 		@commands
 	);
 
-	my $cmd_width = (sort {$b <=> $a} map {length($_)} @commands)[0];
+	my $cmd_width = (sort {$b <=> $a} map {
+		length($_) + ($PROPS{$_}{subcommands} ? length(COLLECTION_SUFFIX) : 0)
+	} @commands)[0];
 
 	$out .= _context_key(@SCOPE_ORDER);
 

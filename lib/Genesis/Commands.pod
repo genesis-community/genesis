@@ -2661,6 +2661,17 @@ L</_collection_listing> both draw their lines with it.
 The marks are those L</_marked_contexts> answers, four wide: C<E>, C<R>, C<K>
 and C<N>, each in its own place, blank where the command does not run there.
 
+A command's name is green.  A collection's, a command that holds other
+commands, is the darker green the binary's own name has in the usage line, in
+italics, so that in the list of all commands the names with subcommands under
+them are told from the ones without.  It is followed by C< ...>
+(C<COLLECTION_SUFFIX>), for the subcommands that go after it.  The three say
+one thing three ways because each can be absent: italics are not drawn under
+tmux, and no colour is drawn under C<NOCOLOR> or into a file, where the dots
+carry it alone.  The name column of the list is as wide as the longest name
+with its dots.  A subcommand listed under its collection is a plain command:
+green, with no dots.
+
 B<Parameters:>
 
 =over 4

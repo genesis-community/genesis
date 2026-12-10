@@ -1383,7 +1383,7 @@ subtest 'a collection - genesis help lists it, not its members' => sub {
 	my (undef, $listing) = output_from {
 		exits_zero {command_help()} 'command_help exits 0';
 	};
-	like   $listing, qr/^\s*\S*\s+fleet\s+Run the fleet\./m, 'the collection has a line';
+	like   $listing, qr/^\s*\S*\s+fleet \.\.\.\s+Run the fleet\./m, 'the collection has a line';
 	unlike $listing, qr/fleet-launch|fleet-status/,           'its members have none';
 	like   $listing, qr/^\s*\S*\s+dock\s+Dock one ship\./m,
 		'a command it lists under another name keeps its own';
@@ -1412,7 +1412,7 @@ subtest 'a collection - it is marked for the contexts its subcommands run in' =>
 	my (undef, $listing) = output_from {
 		exits_zero {command_help()} 'command_help exits 0';
 	};
-	like $listing, qr/^ER   \s*yard\s+Run the yard\./m,
+	like $listing, qr/^ER   \s*yard \.\.\.\s+Run the yard\./m,
 		'an environment and a repository, which is where its two subcommands run';
 	like $listing, qr/^ERKN \s*anywhere\s+Run anywhere\./m,
 		'where a command that is no collection, and runs anywhere, is marked for them all';
@@ -1474,6 +1474,50 @@ subtest 'a collection - its help has the key to the marks its subcommands carry'
 	ok $key_at >= 0 && $list_at > $key_at, 'above the subcommands it is the key to';
 	like $usage, qr/^E    berth\s+Berth one ship\./m, 'whose marks stand in the places the key gives them';
 	like $usage, qr/^ R   survey\s+Survey the yard\./m, 'each of them';
+};
+
+# A collection is a command that holds other commands, and in the list of all
+# commands it read as any other: the same green.  Its name is drawn in the
+# darker green the binary's own name has in the usage line, and in italics,
+# so the commands that have subcommands under them stand out from the ones
+# that do not.  Both, since italics are not drawn under tmux and the colour
+# then carries it alone.  Asked of the line as it is written, the colour
+# being markup until printed.
+subtest 'a collection - its name is drawn apart from a plain command\'s' => sub {
+	reset_commands_state();
+	define_command('yard', {
+		summary     => 'Run the yard.',
+		subcommands => ['All' => [berth => 'yard-berth']],
+	});
+	define_command('yard-berth', {summary => 'Berth one ship.', scope => 'env'}, sub { });
+	define_command('anywhere',   {summary => 'Run anywhere.'}, sub { });
+
+	my $line = sub {Genesis::Commands::_command_list_line(@_, width => 10)};
+	like $line->('yard'), qr/#gi\{yard\}/, 'a collection\'s name is the darker green, in italics';
+	unlike $line->('yard'), qr/#G\w*\{yard\}/, 'and not the green of a plain command';
+	like $line->('anywhere'), qr/#G\{anywhere\}/, 'a plain command keeps its green';
+	like $line->('yard-berth', word => 'berth'), qr/#G\{berth\}/,
+		'and so does a subcommand, listed under its collection';
+
+	# And it is followed by " ...", for the subcommands that go after it,
+	# which says the same where no colour is drawn at all.
+	like $line->('yard'), qr/#gi\{yard\}#g\{ \.\.\.\}/, 'a collection\'s name is followed by " ..."';
+	unlike $line->('anywhere'), qr/\.\.\./, 'and a plain command\'s is not';
+
+	# The column is as wide as the longest name with what follows it, so a
+	# collection with the longest name still stands clear of its summary.
+	define_command('shipyards', {
+		summary     => 'Run every yard.',
+		subcommands => ['All' => [berth => 'yard-berth']],
+	});
+	$Genesis::Commands::COMMAND_OPTIONS = {};
+	my (undef, $listing) = output_from {
+		exits_zero {command_help()} 'command_help exits 0';
+	};
+	like $listing, qr/^[A-Z ]{4} shipyards \.\.\.  Run every yard\.$/m,
+		'the longest name, a collection\'s, has its dots and two spaces before its summary';
+	like $listing, qr/^[A-Z ]{4} anywhere {7}Run anywhere\.$/m,
+		'and a plain command\'s summary starts in the same column';
 };
 
 # The list is written in colour markup and wrapped to the terminal.  Where a

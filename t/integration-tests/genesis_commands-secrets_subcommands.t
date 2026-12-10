@@ -34,9 +34,9 @@ my $entry = sub {my ($name) = @_; qr/^[A-Z ]*\Q$name\E\s{2,}\S/m};
 subtest 'the list of all commands has one line for the family' => sub {
 	my ($text, $exit) = said('help');
 	is($exit, 0, 'genesis help exits 0');
-	like($text, qr/^[A-Z ]*secrets\s{2,}List, check and change the secrets of an environment\. \(alias: s\)/m,
-		'with one line for secrets, and its alias');
-	like($text, qr/^ER   \s*secrets\s{2,}/m,
+	like($text, qr/^[A-Z ]*secrets \.\.\.\s{2,}List, check and change the secrets of an environment\. \(alias: s\)/m,
+		'with one line for secrets, its name followed by the dots a collection\'s has, and its alias');
+	like($text, qr/^ER   \s*secrets \.\.\.\s{2,}/m,
 		'marked for the contexts its subcommands run in, an environment and a repository');
 	unlike($text, qr/^[A-Z ]*secrets-[a-z]+\s{2,}/m, 'and none for the commands named for it');
 	unlike($text, qr/^[A-Z ]*(?:check|add|rotate|remove)-secrets\s{2,}/m, 'under either name');
