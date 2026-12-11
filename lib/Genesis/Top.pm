@@ -2909,7 +2909,7 @@ sub load_env {
 }
 
 # }}}
-# has_env - returns true if the repo has an enviroment of the given name {{{
+# has_env - returns true if the repo has an environment of the given name {{{
 sub has_env {
 	my ($self, $name) = @_;
 	# Delegate to Genesis::Env for all validation logic

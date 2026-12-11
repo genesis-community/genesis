@@ -1010,7 +1010,7 @@ sub manifest_store {
 		if ($self->feature_compatibility($min_version));
 
 	debug(
-		"Using 'repository' manifest store because enviroment does ".
+		"Using 'repository' manifest store because environment does".
 		"not specify a genesis.minimum_version of %s or greater",
 		$min_version
 	);
@@ -1165,7 +1165,7 @@ sub use_create_env {
 			if ($kuce eq 'no') {
 				$clear_and_bail->($self,
 					"BOSH environments must specify the name of the parent BOSH director ".
-					"that will deploy this enviornment under #C{genesis.bosh_env} in the ".
+					"that will deploy this environment under #C{genesis.bosh_env} in the ".
 					"file, because unlike other kits, it cannot derive its director from ".
 					"its environment name."
 				) if $is_bosh_director && !$different_bosh_env;
@@ -5520,7 +5520,7 @@ sub _pre_deploy {
 			$self->{deployment_state}{reaction_vars} = $reaction_vars;
 			$ok = $self->_process_reactions('pre-deploy', $reaction_vars);
 			bail(
-				"Cannnot deploy: environment pre-deploy reaction failed!"
+				"Cannot deploy: environment pre-deploy reaction failed!"
 			) unless $ok;
 		}
 	}

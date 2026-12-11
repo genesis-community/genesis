@@ -137,7 +137,7 @@ define_command("version", {
 				"Local time and date of the build for this version of Genesis",
 
 			'commit' =>
-				"Provide the git commit hash the verison was based on",
+				"Provide the git commit hash the version was based on",
 
 			'is_dirty' =>
 				"Outputs true if version was built with uncommitted changes, false otherwise",
@@ -351,10 +351,10 @@ define_command("edit", {
 			"mvim, etc), emacs, or VSCode (code).",
 
 		'ancestors!' =>
-			"If specified, all possible hierarchial files will be opened in the ".
+			"If specified, all possible hierarchical files will be opened in the ".
 			"split window, even if they don't exist.  If --no-ancestors is specified, ".
 			"only the environment file will be opened.  By default, existing ancestor ".
-			"files will be opened underneith the environment file in the split window.".
+			"files will be opened underneath the environment file in the split window.".
 			"\n".
 			"[[Note: >>this option is only valid if the editor is vi-based (vim, ".
 			"mvim, etc) or VSCode (code)",
@@ -435,7 +435,7 @@ define_command("manifest", {
 			"produce the default deployment manifest.",
 
 		'subset|s=s' =>
-			"Will deterimine what subset of manifest content is returned.  By default ".
+			"Will determine what subset of manifest content is returned.  By default ".
 			"the full manifest will be returned.",
 	]
 });
@@ -570,7 +570,7 @@ define_command("deploy", {
 			"Can be used with a create-env environment.",
 
 		'recreate-persistent-disks|rpd' =>
-			"Recreates all persistant disks, even if the deployment is a no-op ".
+			"Recreates all persistent disks, even if the deployment is a no-op ".
 			"(Shortform: #y{--rpd})",
 
 		'skip-drain:s@' =>
@@ -1063,7 +1063,7 @@ define_command("lookup", {
 		"exodus" =>
 			"Lookup data from the genesis exodus data for the last deployment.",
 		"exodus-for=s" =>
-			"Lookup data from the genesis exodus data for a different enviroment.  ".
+			"Lookup data from the genesis exodus data for a different environment.  ".
 			"Takes an argument of the form 'env-name/deployment-type'",
 		"env" =>
 			"Lookup environment variables used by Genesis for the given environment.",
@@ -1086,7 +1086,7 @@ define_command("yamls", {
 	alias => 'yml',
 	description =>
 		"List the manifest fragments that will be merged, in order, to build the ".
-		"deployment manifest.  This includes any hierarchial files that share the ".
+		"deployment manifest.  This includes any hierarchical files that share the ".
 		"sub-names of the kit (ie #M{c.yml} and #M{c-region.yml} if environment ".
 		"is named #M{c-region-env.yml}), as well as any ops files, or specified ".
 		"by 'genesis.inherits' array in the environment file.\n".
@@ -1407,7 +1407,7 @@ define_command("secrets-remove", {
 	aliases => ['remove-secrets', 'rms','ds'],
 	description =>
 		"Removes the generated secrets for the specified environment. If the --all ".
-		"option is specified, it will remove all screts under the environment's ".
+		"option is specified, it will remove all secrets under the environment's ".
 		"secrets base path, including any manually put there (such as by the ".
 		"'#g{genesis} #G{create}' command).  Otherwise, secrets can be specified ".
 		"on the command line to further limit the scope of what will be removed ".
@@ -1799,7 +1799,7 @@ define_command("list-kits", {
 	option_group => Genesis::Commands::REPO_OPTIONS,
 	arguments => [
 		'name?' =>
-			"name of the kit to list versions (cannnot be used with #y{--filter})",
+			"name of the kit to list versions (cannot be used with #y{--filter})",
 	],
 	options => [
 		'updates|u' =>
@@ -1846,7 +1846,7 @@ define_command("fetch-kit", {
 	         "<env> fetch-kit",
 	alias => 'fk',
 	description =>
-		"Fetch the specified kit version for this deployent.  With no arguments, ".
+		"Fetch the specified kit version for this deployment.  With no arguments, ".
 		"it will update all local kits.  If you have a single local kit, you can ".
 		"specify a list of versions of that kit to be fetched.  An environment, ".
 		"named in place of a kit, fetches the kit and version it uses.",

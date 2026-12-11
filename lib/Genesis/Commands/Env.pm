@@ -460,7 +460,7 @@ sub edit {
 		@ancestors = grep {-f $_} @ancestors unless $show_ancestors;
 		push @files, map {Cwd::abs_path($_)} @ancestors;
 		info(
-			"[[  - >>including %s hierarchial ancestor files",
+			"[[  - >>including %s hierarchical ancestor files",
 			$show_ancestors ? "all" : 'existing'
 		) if @ancestors;
 	}

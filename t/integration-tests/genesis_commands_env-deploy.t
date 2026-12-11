@@ -189,7 +189,7 @@ EOF
 	);
 	eq_or_diff($err->rendered, <<EOF, "deploy error should specify failed reactions");
 
-[FATAL] Cannnot deploy: environment pre-deploy reaction failed!
+[FATAL] Cannot deploy: environment pre-deploy reaction failed!
 
 EOF
 
