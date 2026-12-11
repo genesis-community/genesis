@@ -1651,15 +1651,23 @@ sub _set_paused {
 	my ($verb, $done) = $paused ? ('pause', 'Paused') : ('resume', 'Resumed');
 
 	my $opts   = get_options;
+	bail({exitcode => CONFIG},
+		"Refusing to %s.  The propagate job is no environment's: it propagates ".
+		"to every one, so name it without #C{%s}.  To stop or restart ".
+		"propagation to #C{%s} alone, use #G{genesis pipeline-hold} or ".
+		"#G{genesis pipeline-release}.  Nothing was %sd.",
+		$verb, $env, $env, $verb
+	) if defined $env && $opts->{propagate};
+
 	my $top    = _get_top($opts, skip_vault => 1);
 	my $result = _concourse_compile($top, "pipeline-$verb");
 	my $ast    = $result->{ast};
 	my $name   = $ast->metadata->{name}
 		or bail("Pipeline AST has no name defined");
-	my @kinds  = grep {$opts->{$_}} qw/deploy redeploy/;
+	my @kinds  = grep {$opts->{$_}} qw/notify deploy redeploy/;
 
 	# Asked before the target is, so a run fly would do nothing for needs none.
-	my @jobs;
+	my @jobs = $opts->{propagate} ? ('propagate') : ();
 	if (defined $env || @kinds) {
 		my ($envs, $jobs_of) = _env_jobs($result);
 		my ($named) = defined $env
@@ -1674,7 +1682,7 @@ sub _set_paused {
 		# With no kind named, every job the environment has.
 		my @of     = defined $named ? ($named) : @$envs;
 		my @wanted = @kinds ? @kinds : qw/notify deploy redeploy/;
-		@jobs = map {my $e = $_; map {$jobs_of->{$e}{$_} // ()} @wanted} @of;
+		unshift @jobs, map {my $e = $_; map {$jobs_of->{$e}{$_} // ()} @wanted} @of;
 		bail({exitcode => CONFIG},
 			"Refusing to %s.  The pipeline #C{%s} has no %s job%s.  Nothing was %sd.",
 			$verb, $name, join(' or ', @wanted),

@@ -1483,13 +1483,13 @@ L</diff()> takes them, and four that narrow the listing by kind of job:
 
 =item C<--deploy>, C<--redeploy>, C<--notify>
 
-Jobs of that kind, the named environment's or every environment's.  They are
-the words L</pause([$env])> takes, with C<--notify> beside them.
+Jobs of that kind, the named environment's or every environment's.
 
 =item C<--propagate>
 
 The pipeline's own C<propagate> job, under C<(pipeline)>.  An environment
-named beside it plays no part in it.
+named beside it plays no part in it.  L</pause([$env])> takes the same four,
+and refuses that last pairing, where a listing can do no harm by it.
 
 =back
 
@@ -1540,10 +1540,17 @@ B<Examples:>
 Pauses an environment's jobs, one kind of job, or the whole pipeline, through
 C<fly>.  With nothing named it pauses the pipeline.  With an environment
 named it pauses every job the pipeline has for that environment: its deploy
-job, its redeploy job and its notify job, where it has them.  C<--deploy> and
-C<--redeploy> narrow that to one kind, and with no environment named they
-pause that kind for every environment.  L</_set_paused($paused, [$env])>
-does the work for this and for L</resume([$env])>.
+job, its redeploy job and its notify job, where it has them.  C<--deploy>,
+C<--redeploy> and C<--notify> narrow that to jobs of that kind, and with no
+environment named they pause that kind for every environment.
+C<--propagate> pauses the pipeline's own propagate job.
+L</_set_paused($paused, [$env])> does the work for this and for
+L</resume([$env])>.
+
+The propagate job is one job, and propagates to every environment, so
+C<--propagate> takes no environment.  Typed with one it most likely means to
+stop propagation to that environment, which is C<genesis pipeline-hold>, and
+it is refused naming that.
 
 B<Parameters:>
 
@@ -1556,16 +1563,17 @@ pipeline.
 
 =back
 
-B<Options (via C<get_options>):> C<--deploy> and C<--redeploy>, which name
-the kinds of job; given together, both.  C<--target> and C<--skip-vault>, as
-L</diff()> takes them.
+B<Options (via C<get_options>):> C<--deploy>, C<--redeploy>, C<--notify> and
+C<--propagate>, which name the kinds of job; given together, each of them.
+C<--target> and C<--skip-vault>, as L</diff()> takes them.
 
 B<Returns:> Nothing. It says each thing it paused and exits 0.
 
 B<Errors:> Refuses at C<CONFIG> before it compiles as L</status([$env])>
-does.  Refuses at C<CONFIG>, with C<fly> told nothing, where the pipeline has
-no environment of that name, naming the ones it has, and where it has no job
-of the kind asked for.  Bails where the compiled AST carries no name and
+does, and where C<--propagate> is given with an environment.  Refuses at
+C<CONFIG>, with C<fly> told nothing, where the pipeline has no environment of
+that name, naming the ones it has, and where it has no job of any kind asked
+for.  Bails where the compiled AST carries no name and
 where C<fly> refuses a pause, naming the job; the jobs before it stay paused.
 
 B<Examples:>
@@ -1603,8 +1611,9 @@ neither it nor a kind is given.
 
 =back
 
-B<Options (via C<get_options>):> C<--deploy>, C<--redeploy>, C<--target> and
-C<--skip-vault>, as L</pause([$env])> takes them.
+B<Options (via C<get_options>):> C<--deploy>, C<--redeploy>, C<--notify>,
+C<--propagate>, C<--target> and C<--skip-vault>, as L</pause([$env])> takes
+them.
 
 B<Returns:> Nothing. It says each thing it resumed and exits 0.
 
@@ -1637,8 +1646,9 @@ L</_env_jobs($result)>, which reads them off the pipeline as it compiles.
 
 With neither an environment nor a kind given, the pipeline itself is paused or
 resumed.  Otherwise the jobs are those of the environment named, or of every
-environment where none is, and of the kinds C<--deploy> and C<--redeploy>
-name, or of every kind where neither is given.  Which jobs are meant is
+environment where none is, and of the kinds C<--deploy>, C<--redeploy> and
+C<--notify> name, or of every kind where an environment is named and no kind
+is.  C<--propagate> adds the propagate job after them.  Which jobs are meant is
 settled, and refused where there are none, before the C<fly> target is asked
 for.
 

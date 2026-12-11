@@ -2639,15 +2639,21 @@ define_command("pipeline-jobs", {
 # genesis pipeline-pause - pause an environment job or entire pipeline {{{
 define_command("pipeline-pause", {
 	summary => "Pause an environment's jobs, one kind of job, or the entire pipeline.",
-	usage   => "pipeline-pause [<env>] [--deploy] [--redeploy]",
+	usage   => "pipeline-pause [<env>] [--deploy] [--redeploy] [--notify]\n".
+	           "pipeline-pause --propagate [--deploy] [--redeploy] [--notify]",
 	description =>
 		"With nothing named, pauses the entire pipeline.\n".
 		"\n".
 		"With an environment named, pauses every job the pipeline has for it: ".
 		"its deploy job, its redeploy job and its notify job, where it has ".
-		"them.  #y{--deploy} and #y{--redeploy} narrow that to one kind of ".
-		"job, and with no environment named they pause that kind for every ".
-		"environment.  Each job is paused through `fly pause-job`.",
+		"them.  #y{--deploy}, #y{--redeploy} and #y{--notify} narrow that to ".
+		"jobs of that kind, and with no environment named they pause that ".
+		"kind for every environment.  Each job is paused through ".
+		"`fly pause-job`.\n".
+		"\n".
+		"#y{--propagate} pauses the pipeline's own propagate job, which ".
+		"stops propagation to every environment, so it takes no environment. ".
+		" #G{genesis pipeline-hold} stops propagation to one.",
 	function_group => Genesis::Commands::PIPELINE,
 	scope          => 'repo',
 	option_group   => Genesis::Commands::REPO_OPTIONS,
@@ -2661,8 +2667,17 @@ define_command("pipeline-pause", {
 
 		'redeploy' =>
 			"Pause redeploy jobs only: the named environment's, or every ".
-			"environment's where none is named.  Given with #y{--deploy}, ".
-			"both kinds are paused.",
+			"environment's where none is named.  Given with another kind, ".
+			"both are paused.",
+
+		'notify' =>
+			"Pause notify jobs only: the named environment's, or every ".
+			"environment's where none is named.  An environment that waits ".
+			"for a person has one where the pipeline notifies.",
+
+		'propagate' =>
+			"Pause the pipeline's propagate job, which belongs to no ".
+			"environment.",
 
 		'target|t=s' =>
 			"The fly target for this run.  Without it, this clone's ".
@@ -2677,15 +2692,21 @@ define_command("pipeline-pause", {
 # genesis pipeline-resume - resume an environment job or entire pipeline {{{
 define_command("pipeline-resume", {
 	summary => "Resume an environment's jobs, one kind of job, or the entire pipeline.",
-	usage   => "pipeline-resume [<env>] [--deploy] [--redeploy]",
+	usage   => "pipeline-resume [<env>] [--deploy] [--redeploy] [--notify]\n".
+	           "pipeline-resume --propagate [--deploy] [--redeploy] [--notify]",
 	description =>
 		"With nothing named, resumes the entire pipeline.\n".
 		"\n".
 		"With an environment named, resumes every job the pipeline has for ".
 		"it: its deploy job, its redeploy job and its notify job, where it ".
-		"has them.  #y{--deploy} and #y{--redeploy} narrow that to one kind ".
-		"of job, and with no environment named they resume that kind for ".
-		"every environment.  Each job is resumed through `fly unpause-job`.",
+		"has them.  #y{--deploy}, #y{--redeploy} and #y{--notify} narrow ".
+		"that to jobs of that kind, and with no environment named they ".
+		"resume that kind for every environment.  Each job is resumed ".
+		"through `fly unpause-job`.  A job does not run while the pipeline ".
+		"itself is paused, and where it is, resuming jobs warns of it.\n".
+		"\n".
+		"#y{--propagate} resumes the pipeline's own propagate job, which ".
+		"propagates to every environment, so it takes no environment.",
 	function_group => Genesis::Commands::PIPELINE,
 	scope          => 'repo',
 	option_group   => Genesis::Commands::REPO_OPTIONS,
@@ -2699,8 +2720,17 @@ define_command("pipeline-resume", {
 
 		'redeploy' =>
 			"Resume redeploy jobs only: the named environment's, or every ".
-			"environment's where none is named.  Given with #y{--deploy}, ".
-			"both kinds are resumed.",
+			"environment's where none is named.  Given with another kind, ".
+			"both are resumed.",
+
+		'notify' =>
+			"Resume notify jobs only: the named environment's, or every ".
+			"environment's where none is named.  An environment that waits ".
+			"for a person has one where the pipeline notifies.",
+
+		'propagate' =>
+			"Resume the pipeline's propagate job, which belongs to no ".
+			"environment.",
 
 		'target|t=s' =>
 			"The fly target for this run.  Without it, this clone's ".

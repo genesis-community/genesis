@@ -324,7 +324,7 @@ The note is what the status leaves unsaid. A job that is running or queued notes
 
 A pipeline is paused apart from its jobs, and while it is, none of them runs, whatever status each one shows. The listing says so above the table: `The pipeline is paused, so none of its jobs run.`
 
-The listing is narrowed by kind of job with the words `pipeline-pause` takes, and two more:
+The listing is narrowed by kind of job, with the words `pipeline-pause` and `pipeline-resume` also take:
 
 | Option | Lists |
 |---|---|
@@ -337,7 +337,7 @@ The first three are the named environment's, or every environment's where none i
 
 Where `fly` holds none of the jobs asked for, the listing says so. That is the pipeline `fly` holds being older than the one the repository describes, which `genesis pipeline-apply` sets.
 
-`genesis pipeline-pause [<env>] [--deploy] [--redeploy]` pauses jobs through `fly pause-job`, or the entire pipeline. An environment has a deploy job and a redeploy job, and a notify job where the pipeline notifies, and what is paused follows from what you name:
+`genesis pipeline-pause [<env>] [--deploy] [--redeploy] [--notify] [--propagate]` pauses jobs through `fly pause-job`, or the entire pipeline. An environment has a deploy job and a redeploy job, and a notify job where the pipeline notifies, and what is paused follows from what you name:
 
 | Typed | Pauses |
 |---|---|
@@ -345,11 +345,13 @@ Where `fly` holds none of the jobs asked for, the listing says so. That is the p
 | `genesis pipeline-pause qa` | every job of `qa` |
 | `genesis pipeline-pause --deploy` | the deploy job of every environment |
 | `genesis pipeline-pause --redeploy` | the redeploy job of every environment |
+| `genesis pipeline-pause --notify` | the notify job of every environment that has one |
 | `genesis pipeline-pause qa --redeploy` | the redeploy job of `qa` alone |
+| `genesis pipeline-pause --propagate` | the pipeline's propagate job, which stops propagation to every environment |
 
-Given together, `--deploy` and `--redeploy` pause both kinds. An environment the pipeline does not have, or a kind it has no job of, is refused, naming what the pipeline does have, and nothing is paused.
+Given together, each kind named is paused. An environment the pipeline does not have, or a kind it has no job of, is refused, and nothing is paused. So is `--propagate` with an environment named, since there is one propagate job for all of them: `genesis pipeline-hold` stops propagation to one.
 
-`genesis pipeline-resume [<env>] [--deploy] [--redeploy]` takes the same forms and resumes through `fly unpause-job`. Resuming an environment's jobs leaves the pipeline as it is, and a job of a paused pipeline does not run, so where the pipeline is itself paused the command warns of it. `genesis pipeline-resume` with nothing named resumes the pipeline.
+`genesis pipeline-resume [<env>] [--deploy] [--redeploy] [--notify] [--propagate]` takes the same forms and resumes through `fly unpause-job`. Resuming an environment's jobs leaves the pipeline as it is, and a job of a paused pipeline does not run, so where the pipeline is itself paused the command warns of it. `genesis pipeline-resume` with nothing named resumes the pipeline.
 
 These three are about the provider's jobs and not about propagation. To stop delivering to an environment, use `genesis pipeline-hold`, which is the one that `genesis propagate` and `genesis pipeline-status` both read.
 

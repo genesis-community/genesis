@@ -125,6 +125,30 @@ subtest 'an environment and a kind: that one job' => sub {
 	is_deeply($told, ['unpause deploy-prod'], 'and resume, the other environment\'s deploy job alone');
 };
 
+# The propagate job is the pipeline's own, one for every environment.
+subtest 'the pipeline\'s own propagate job' => sub {
+	my ($told, $said, $exit) = told('pipeline-pause', '--propagate');
+	is($exit, 0, 'the pause succeeds') or diag($said);
+	is_deeply($told, ['pause propagate'], 'it is paused alone, and no environment\'s job');
+
+	($told, $said, $exit) = told('pipeline-resume', '--propagate');
+	is_deeply($told, ['unpause propagate'], 'and resume unpauses it');
+
+	($told, $said, $exit) = told('pipeline-pause', '--deploy', '--propagate');
+	is_deeply([sort @$told], ['pause deploy-prod', 'pause deploy-qa', 'pause propagate'],
+		'with a kind beside it, both');
+
+	# Pausing it stops every environment's propagation, so one environment's
+	# name beside it asks for something it cannot do.
+	for my $command (qw/pipeline-pause pipeline-resume/) {
+		($told, $said, $exit) = told($command, 'qa', '--propagate');
+		isnt($exit, 0, "$command refuses it with an environment named") or diag($said);
+		like($said, qr/no environment's/, 'saying it is no environment\'s job') or diag($said);
+		like($said, qr/pipeline-hold/, 'and naming what stops propagation to one');
+		is_deeply($told, [], 'and fly is told nothing');
+	}
+};
+
 # Resuming a job of a paused pipeline starts nothing, and said only that the
 # job was resumed.
 subtest 'a job resumed while the pipeline is paused' => sub {
@@ -169,6 +193,29 @@ subtest 'what cannot be paused is refused, and fly told nothing' => sub {
 
 	($told, $said, $exit) = told('pipeline-pause', 'qa');
 	is_deeply($told, ['pause deploy-qa'], 'while the environment alone pauses the jobs it does have');
+
+	($told, $said, $exit) = told('pipeline-pause', '--notify');
+	is($exit, Genesis::Exit::CONFIG, 'notify jobs too, where the pipeline has nowhere to notify') or diag($said);
+	like($said, qr/no notify job/, 'saying there is no such job');
+	is_deeply($told, [], 'and nothing is paused');
+
+	($told, $said, $exit) = told('pipeline-pause', '--notify', '--propagate');
+	is($exit, 0, 'a kind with no job, beside one that has one, is not refused') or diag($said);
+	is_deeply($told, ['pause propagate'], 'and that one is paused');
+};
+
+# Last, since it gives the pipeline somewhere to notify, and so notify jobs.
+subtest 'notify jobs, where the pipeline has them' => sub {
+	$h->set_repo_config('pipeline.notifications.slack.webhook', 'ci/slack:webhook');
+	$h->set_repo_config('pipeline.notifications.slack.channel', '#deploys');
+
+	my ($told, $said, $exit) = told('pipeline-pause', '--notify');
+	is($exit, 0, 'the pause succeeds') or diag($said);
+	is_deeply([sort @$told], ['pause notify-prod', 'pause notify-qa'],
+		'--notify: every environment\'s notify job');
+
+	($told, $said, $exit) = told('pipeline-resume', 'qa', '--notify');
+	is_deeply($told, ['unpause notify-qa'], 'and with an environment, that one\'s');
 };
 
 done_testing;
