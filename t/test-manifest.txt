@@ -708,6 +708,7 @@ integration-tests/genesis_commands_env-fix_or_block.t  # -F generates what Genes
 integration-tests/genesis_commands_env-pending_changes_layout.t  # pending-changes reads top to bottom: framed summary and verdicts, files and commits since the deployed commit or the seed, like runs folded, the rule, the summary file
 integration-tests/genesis_commands_env-redeploy_on_branch.t  # the two flags stand only on a recorded commit on the deployment branch; no record, or a commit off it held or not, is refused
 integration-tests/genesis_commands_env-pending_changes.t  # pending-changes says what a deploy of the branch would change, and changes nothing (D123)
+unit-tests/genesis_env_pendingchanges-masking.t           # each side of a manifest diff masked from its own redacted copy; every changed value where a side has none
 integration-tests/genesis_commands_env-secrets_certified.t  # a rotation against the tip says the version it served is not the certified one
 integration-tests/genesis_commands_repo-init.t   # repo-init validate + execute against real workdirs (fs, git, tarball, symlink)
 #integration-tests/genesis_env-terminate.t   # Replaced by genesis_env-terminate_workflow.t

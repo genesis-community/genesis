@@ -2967,7 +2967,9 @@ sub certify {
 		'kit.version'        => 'latest',
 		'kit.is_dev'         => 1,
 		'kit.features'       => '',
-		'manifest.type'      => 'unredacted',
+		# The kind of manifest the deploy sent: a reader of the record trusts
+		# an entombed one to hold no vault value in clear.
+		'manifest.type'      => $opts{manifest_type} // 'unredacted',
 		'manifest.sha2'      => '0' x 64,
 		'git.commit'         => $opts{commit},
 		'git.control_commit' => $opts{control_commit},

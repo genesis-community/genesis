@@ -238,42 +238,52 @@ sub _manifest {
 
 	my $provider = $self->_provider;
 	my $current  = $self->_current;
-	my @secrets  = _redacted_paths(eval {$provider->redacted(subset => 'pruned')->data});
+	# Each side is masked from its own redacted copy (_diff).  The branch's
+	# is made as the deploy makes it, and undef where that fails; the
+	# deployed one's is the one its deploy kept.
+	my $branch_red = eval {$provider->redacted(subset => 'pruned')->data};
+	my @secrets    = _redacted_paths($branch_red);
 
 	my $record   = $self->_record;
 	my $exodus   = _yaml_artifact($record, 'manifest');
 	my $director = $env->use_create_env ? undef : $self->_director_manifest;
+	my $deployed_red = $self->_deployed_redacted($record, 'redacted');
 
 	# A first deploy: nothing anywhere to compare with, so the whole manifest
 	# is the change, shown as additions against an empty one.
 	unless ($director || $exodus) {
 		$self->{facts}{first} = 1;
-		$self->_compare('nothing deployed, a first deploy', {}, $current, \@secrets,
-			'nothing', 'branch', '');
+		$self->_compare('nothing deployed, a first deploy', {}, $current,
+			'nothing', 'branch', '', {}, $branch_red);
 	} else {
 		if ($env->use_create_env) {
 			$self->_say("[[  >>a create-env environment has no director; comparing with the last deploy alone.");
 		} else {
-			$self->_compare('the director\'s live manifest', $director, $current, \@secrets,
-				'director', 'branch', 'the director holds no manifest for '.$env->deployment_name);
+			$self->_compare('the director\'s live manifest', $director, $current,
+				'director', 'branch', 'the director holds no manifest for '.$env->deployment_name,
+				$deployed_red, $branch_red);
 		}
-		$self->_compare('the last manifest Genesis deployed (exodus)', $exodus, $current, \@secrets,
-			'exodus', 'branch', 'no deployed manifest is recorded in exodus');
+		$self->_compare('the last manifest Genesis deployed (exodus)', $exodus, $current,
+			'exodus', 'branch', 'no deployed manifest is recorded in exodus',
+			$deployed_red, $branch_red);
 
 		if ($director && $exodus) {
-			my ($diff) = $self->_diff($exodus, $director, \@secrets, 'exodus', 'director');
+			my ($diff, $why) = $self->_diff($exodus, $director, 'exodus', 'director',
+				old => $deployed_red, new => $deployed_red);
 			if ($diff) {
 				$self->{facts}{drift} = 1;
 				$self->_say("[[  >>#R{drift:} the director's manifest differs from the last one Genesis ".
-					"deployed, so something was deployed outside Genesis:\n\n%s", $diff);
+					"deployed, so something was deployed outside Genesis%s:\n\n%s",
+					$why ? " ($why)" : '', $diff);
 			}
 		}
 
 		my $vars = eval {$provider->deployment(subset => 'bosh_vars')->data};
 		if ($vars && %$vars) {
-			my @var_secrets = _redacted_paths(eval {$provider->redacted(subset => 'bosh_vars')->data});
 			$self->_compare('the last deployed BOSH variables', _yaml_artifact($record, 'vars'),
-				$vars, \@var_secrets, 'exodus', 'branch', 'no deployed BOSH variables are recorded');
+				$vars, 'exodus', 'branch', 'no deployed BOSH variables are recorded',
+				$self->_deployed_redacted($record, 'redacted_vars'),
+				scalar(eval {$provider->redacted(subset => 'bosh_vars')->data}));
 		}
 	}
 
@@ -524,21 +534,72 @@ sub _current {
 # }}}
 # _compare - keep one baseline's diff against the branch {{{
 sub _compare {
-	my ($self, $what, $old, $new, $secrets, $old_label, $new_label, $absent) = @_;
+	my ($self, $what, $old, $new, $old_label, $new_label, $absent, $old_red, $new_red) = @_;
 	return $self->_say("[[  >>against %s: #Y{%s}", $what, $absent) unless $old;
-	my ($diff) = $self->_diff($old, $new, $secrets, $old_label, $new_label);
+	my ($diff, $why) = $self->_diff($old, $new, $old_label, $new_label, old => $old_red, new => $new_red);
 	return $self->_say("[[  >>against %s: #G{no differences}", $what) unless $diff;
 	$self->{pending}++;
 	$self->{facts}{manifest} = 1;
-	$self->_say("[[  >>against %s:\n\n%s", $what, $diff);
+	$self->_say("[[  >>against %s%s:\n\n%s", $what, $why ? " ($why)" : '', $diff);
 }
 
 # }}}
 # _diff - spruce diff of two manifests, vault values masked unless unredacted {{{
+#
+# Each side is masked by the paths where it differs from its own redacted
+# copy.  Where a side has none, every value that changes is masked, and the
+# reason is the second value returned.
 sub _diff {
-	my ($self, $old, $new, $secrets, $old_label, $new_label) = @_;
-	($old, $new) = _masked($old, $new, $secrets) if $self->{redact};
-	return _spruce({object => $old, label => $old_label}, {object => $new, label => $new_label});
+	my ($self, $old, $new, $old_label, $new_label, %red) = @_;
+	my $why;
+	if ($self->{redact}) {
+		my %paths = (old => _secret_paths($old, $red{old}), new => _secret_paths($new, $red{new}));
+		if (my @blind = grep {!defined $paths{$_}} qw/old new/) {
+			($old, $new) = _mask_changed($old, $new);
+			my %label = (old => $old_label, new => $new_label);
+			$why = sprintf('every value that changes is masked: %s', join(' and ', map {
+				$_ eq 'old'
+					? "the $label{old} manifest's deploy kept no redacted copy of it"
+					: "a redacted copy of the $label{new} manifest could not be made"
+			} @blind));
+		} else {
+			($old, $new) = _masked($old, $new, $paths{old}, $paths{new});
+		}
+	}
+	return (_spruce({object => $old, label => $old_label}, {object => $new, label => $new_label}), $why);
+}
+
+# }}}
+# _deployed_redacted - the deployed side's redacted copy, as _diff takes it {{{
+#
+# 'entombed' where the deployed manifest was, which names its vault values
+# and holds none; the copy the deploy kept; or undef where it kept none.
+sub _deployed_redacted {
+	my ($self, $record, $artifact) = @_;
+	return {} unless $record;
+	return 'entombed' if (scalar($record->lookup(['manifest.type', 'manifest_type'])) // '') =~ /entombed/;
+	return _yaml_artifact($record, $artifact);
+}
+
+# }}}
+# _secret_paths - the paths of a document's vault values, from its redacted copy {{{
+#
+# A vault value is where the document and its redacted copy differ: spruce
+# writes REDACTED in each one's place, and a value made from one, such as its
+# base64, comes out different too.  A path the copy lacks is counted.  An
+# entombed document has none, and undef is no copy at all.
+sub _secret_paths {
+	my ($real, $red, @at) = @_;
+	return [] if defined $red && !ref $red && $red eq 'entombed';
+	return undef if !@at && !defined $red;
+	if (ref $real eq 'HASH') {
+		return [map {@{_secret_paths($real->{$_}, (ref $red eq 'HASH' ? $red->{$_} : undef), @at, $_) || []}} sort keys %$real];
+	}
+	if (ref $real eq 'ARRAY') {
+		return [map {@{_secret_paths($real->[$_], (ref $red eq 'ARRAY' ? $red->[$_] : undef), @at, $_) || []}} 0 .. $#$real];
+	}
+	return [] unless defined $real;
+	return (defined $red && !ref $red && $red eq $real) ? [] : [[@at]];
 }
 
 # }}}
@@ -585,16 +646,27 @@ sub _director_manifest {
 # An entombed value is its CredHub reference, the name a deploy sends and an
 # operator reads, so it is shown and only a value in clear is masked.
 sub _masked {
-	my ($old, $new, $paths) = @_;
+	my ($old, $new, $old_paths, $new_paths) = @_;
+	my $was = $old;
 	$old = JSON::PP->new->decode(JSON::PP->new->encode($old));
 	$new = JSON::PP->new->decode(JSON::PP->new->encode($new));
 	# A reference, or the placeholder for a secret the vault lacks (D129).
 	my $ref = qr/^(?:\(\(.*\)\)|<(?:generated on deploy|must be provided|missing)>)$/;
-	for my $path (@$paths) {
-		my ($o, $n) = (_at($old, $path), _at($new, $path));
-		my $same = defined $o && defined $n && JSON::PP->new->canonical->encode([$$o]) eq JSON::PP->new->canonical->encode([$$n]);
-		$$n = $same ? $MASK : $MASK_DIFF if $n && ($$n // '') !~ $ref;
+	my $json = JSON::PP->new->canonical->allow_nonref;
+	# Each side by its own paths, so a deployed value is masked wherever it
+	# now is, gone or turned into a reference.  A branch value is said to
+	# have changed or not against the deployed one at its place, and where
+	# that is the same value it is masked there too.
+	for my $path (@$old_paths) {
+		my $o = _at($old, $path);
 		$$o = $MASK if $o && ($$o // '') !~ $ref;
+	}
+	for my $path (@$new_paths) {
+		my ($n, $w, $o) = (_at($new, $path), _at($was, $path), _at($old, $path));
+		next unless $n && ($$n // '') !~ $ref;
+		my $same = $w && $json->encode($$w) eq $json->encode($$n);
+		$$n = $same ? $MASK : $MASK_DIFF;
+		$$o = $MASK if $same;
 	}
 	return ($old, $new);
 }

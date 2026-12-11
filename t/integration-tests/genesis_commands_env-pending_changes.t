@@ -79,8 +79,11 @@ sub pending_harness {
 	my $deployed = deliver($h, 'qa', control => $first);
 	my %c = (first => $first, deployed => $deployed);
 	unless ($opts{never_deployed}) {
+		# Entombed, as deployed_manifest is, unless a row gives the deploy's
+		# manifest and its kind itself.
 		certify($h, 'qa', commit => $deployed, control_commit => $first,
-			artifacts => {'qa.yml' => deployed_manifest('the-deployed-version', $SECRET)});
+			manifest_type => $opts{manifest_type} // 'entombed',
+			artifacts => $opts{artifacts} // {'qa.yml' => deployed_manifest('the-deployed-version', $SECRET)});
 	}
 	$c{second} = commit_on_control($h, files => {'qa.yml' => env_file('the-coming-version')},
 		message => 'the coming content', push => 1);
@@ -197,6 +200,48 @@ subtest 'T447: a config diff is masked under redaction' => sub {
 	is($exit, 0, 'the unredacted run succeeds') or diag($all);
 	like($all, qr/the-old-config-secret/, '--no-redact shows the old value');
 	like($all, qr/the-new-config-secret/, 'and the new');
+};
+
+# A deploy whose manifest was not entombed sent its vault values in clear,
+# and the director and the record hold them so.  The report knew which of a
+# deployed manifest's values came from the vault only by where the branch's
+# manifest kept its own, so one whose place had changed was shown, and here,
+# where the branch now entombs it, the deployed password was shown beside the
+# reference that replaces it.  The deploy now keeps a redacted copy, by which
+# the deployed side is masked; a record with none has every value that
+# changes masked, and the report says why.
+subtest 'a deployed manifest that was not entombed shows none of its vault values' => sub {
+	# It also held a vault value the branch's manifest no longer has, so
+	# nothing in the branch's redacted copy marks its place.
+	my $retired = 'retired-and-never-in-clear';
+	(my $clear = deployed_manifest('the-deployed-version', $SECRET))
+		=~ s/password: "[^"]*"/password: "$SECRET"\nretired_token: "$retired"/;
+	(my $redacted = $clear) =~ s/\Q$SECRET\E|\Q$retired\E/REDACTED/g;
+	my $diff_shows = sub {
+		my ($all) = @_;
+		unlike($all, qr/\Q$SECRET\E/, 'the deployed password is not shown');
+		unlike($all, qr/\Q$retired\E/, 'nor the vault value the branch no longer has');
+		like($all, qr/retired_token/, 'which is said to be going');
+		like($all, qr/the-coming-version/, 'while a change that is not from the vault is shown');
+	};
+
+	my ($h) = pending_harness(manifest_type => 'unredacted', director_manifest => $clear,
+		artifacts => {'qa.yml' => $clear, 'qa-unpruned.yml' => $clear, 'qa-redacted.yml' => $redacted});
+	my ($out, $err, $exit) = run_genesis($h, 'qa', 'pending-changes');
+	my $all = "$out$err";
+	is($exit, 0, 'with the redacted copy the deploy kept, it succeeds') or diag($all);
+	$diff_shows->($all);
+	like($all, qr/\Q@{[entombed_ref($SECRET)]}\E/, 'and the reference the branch sends in its place is');
+	unlike($all, qr/every value that changes is masked/, 'nothing more is masked than the vault values');
+
+	($h) = pending_harness(manifest_type => 'unredacted', director_manifest => $clear,
+		artifacts => {'qa.yml' => $clear, 'qa-unpruned.yml' => $clear});
+	($out, $err, $exit) = run_genesis($h, 'qa', 'pending-changes');
+	$all = "$out$err";
+	is($exit, 0, 'with a record that kept no redacted copy, it succeeds') or diag($all);
+	unlike($all, qr/\Q$SECRET\E|\Q$retired\E/, 'no deployed vault value is shown');
+	like($all, qr/every value that changes is masked: the \w+ manifest's deploy kept no redacted copy/,
+		'every changed value is masked, and the report says why');
 };
 
 subtest 'T421: an environment never deployed says so' => sub {

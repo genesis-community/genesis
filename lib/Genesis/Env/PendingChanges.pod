@@ -400,30 +400,87 @@ B<Examples:>
 
     my $manifest = $self->_current;
 
-=head2 _compare($what, $old, $new, $secrets, $old_label, $new_label, $absent)
+=head2 _compare($what, $old, $new, $old_label, $new_label, $absent, $old_red, $new_red)
 
 Keeps one baseline's diff against the branch, or that there is none, or
 C<$absent> where the baseline is missing, and counts a difference as pending
-and as a manifest change.
+and as a manifest change.  C<$old_red> and C<$new_red> are each side's
+redacted copy, as C<_diff> takes them, and where every changed value had to
+be masked the line says why.
 
 B<Errors:> C<_spruce>'s.
 
 B<Examples:>
 
     $self->_compare('the director\'s live manifest', $director, $current,
-        \@secrets, 'director', 'branch', 'the director holds no manifest');
+        'director', 'branch', 'the director holds no manifest',
+        $deployed_red, $branch_red);
 
-=head2 _diff($old, $new, $secrets, $old_label, $new_label)
+=head2 _diff($old, $new, $old_label, $new_label, old => $old_red, new => $new_red)
 
-The spruce diff of two manifests, after C<_masked> where redaction is on.
+The spruce diff of two manifests, each masked from its own redacted copy
+where redaction is on.
 
-B<Returns:> the diff text, empty where the two agree.
+Each side's vault values are found where it and its redacted copy differ
+(C<_secret_paths>), and masked by C<_masked>.  The branch's copy is the one
+spruce makes as the deploy makes it; the deployed side's is the one its
+deploy kept in its record (C<_deployed_redacted>).  A deployed value is so
+masked wherever it now is, moved, gone, or replaced by a reference.
+
+Where either side has no copy, C<undef>, every value that changes is masked
+(C<_mask_changed>), whatever it is, and the reason is returned beside the
+diff.  The string C<'entombed'> for a side says its manifest was entombed,
+holding references to its vault values and none of the values.
+
+Before the deploy kept a redacted copy, the deployed side was masked at the
+paths the branch's own copy marked, by position, so a deployed value whose
+place had moved or gone was shown in the clear, and every value was when the
+branch's copy could not be made.  The notify job prints this report to its
+build log.
+
+B<Returns:> the diff text, empty where the two agree, and the reason every
+changed value was masked, or C<undef>.
 
 B<Errors:> C<_spruce>'s.
 
 B<Examples:>
 
-    my $diff = $self->_diff($exodus, $director, \@secrets, 'exodus', 'director');
+    my ($diff, $why) = $self->_diff($exodus, $director, 'exodus', 'director',
+        old => $deployed_red, new => $deployed_red);
+
+=head2 _deployed_redacted($record, $artifact)
+
+The deployed side's redacted copy for C<_diff>: C<{}> where there is no
+record, so an empty manifest has nothing to mask; C<'entombed'> where the
+record's C<manifest.type> says the manifest was entombed; else the record's
+C<$artifact>, C<redacted> or C<redacted_vars>, parsed, or C<undef> where the
+deploy kept none, as one before it was kept, or one of a manifest that was
+not entombed and wrote no variables file, did not.
+
+B<Returns:> a document, C<'entombed'>, C<{}> or C<undef>.
+
+B<Errors:> none.
+
+B<Examples:>
+
+    my $red = $self->_deployed_redacted($record, 'redacted');
+
+=head2 _secret_paths($real, $red)
+
+The paths of a document's vault values: where it and its redacted copy
+differ.  spruce writes C<REDACTED> in each vault value's place, and a value
+made from one, such as its base64, comes out different too, which spruce
+does not mark.  A path the copy lacks is counted.
+
+B<Returns:> an arrayref of paths, each an arrayref of keys and indices; C<[]>
+for C<'entombed'>; C<undef> where C<$red> is C<undef>, which is no copy at
+all.
+
+B<Errors:> none.
+
+B<Examples:>
+
+    _secret_paths({a => 'x', b => 'y'}, {a => 'REDACTED', b => 'y'});   # [['a']]
 
 =head2 _config_diff($old, $new, $plain)
 
@@ -471,11 +528,14 @@ B<Examples:>
 
     my $director = $self->_director_manifest;
 
-=head2 _masked($old, $new, $paths)
+=head2 _masked($old, $new, $old_paths, $new_paths)
 
-Copies of two manifests with each value in clear at C<$paths> replaced, by
-C<< <redacted> >> where the two agree and C<< <redacted: changed> >> on the
-new side where they do not. A C<((...))> reference is left as it is.
+Copies of two manifests with each one's vault values replaced, the old at
+C<$old_paths> and the new at C<$new_paths>.  An old one is
+C<< <redacted> >>.  A new one is C<< <redacted> >> where the old manifest
+holds the same value at that place, and the old one there is masked too, and
+C<< <redacted: changed> >> where it does not.  A C<((...))> reference, and a
+placeholder for a secret the vault lacks, are left as they are.
 
 B<Returns:> the two copies.
 
@@ -483,7 +543,7 @@ B<Errors:> none.
 
 B<Examples:>
 
-    ($old, $new) = _masked($old, $new, [['password']]);
+    ($old, $new) = _masked($old, $new, [['password']], [['password']]);
 
 =head2 _mask_changed($old, $new)
 
