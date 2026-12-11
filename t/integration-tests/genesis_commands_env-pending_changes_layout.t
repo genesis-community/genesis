@@ -166,7 +166,9 @@ subtest 'real changes' => sub {
 	like($summary, qr/Deploying it changes the manifest\./, 'the manifest change, counted by kind');
 	like($all, qr/the coming content.*\n(?:.*\n)*?.*a comment on the coming content.*\n(?:.*\n)*?.*a hand edit on the branch/,
 		'the commits oldest first');
-	like($all, qr/\w{3} \d\d \d\d:\d\d  \(.* ago\)  propagated from control\@[0-9a-f]{8} by \S/,
+	# The dates are padded to the widest, and the commits' fuzzy dates can
+	# differ: on a slow run the first is about a minute old and the last less.
+	like($all, qr/\w{3} \d\d \d\d:\d\d  \(.* ago\)  +propagated from control\@[0-9a-f]{8} by \S/,
 		'each with an absolute and a fuzzy date, its control commit and author');
 	like($all, qr/"the coming content"  \(1 file\)/, 'its subject and a file count');
 	unlike($all, qr/^\s+qa\.yml\s*$/m, 'no file names without --verbose');
