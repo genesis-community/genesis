@@ -1607,7 +1607,8 @@ sub _task_config {
 		# The pipeline running, not an operator: every pre-flight gate reads
 		# it, and Service::BOSH keeps HTTPS_PROXY under it.
 		GENESIS_PIPELINE_TASK => 1,
-		# A task has no terminal, so Genesis would wrap at 80 (contract f10).
+		# Without it a task's output wraps at Genesis's 80-column fallback
+		# (contract f10).
 		GENESIS_OUTPUT_COLUMNS => 120,
 		CI_NO_REDACT     => $config->{unredacted} || 0,
 		GIT_AUTHOR_NAME  => ($sc->{commit_author} ? $sc->{commit_author}{name}  : undef)

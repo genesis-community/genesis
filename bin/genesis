@@ -533,7 +533,9 @@ define_command("deploy", {
 
 		'redact!' =>
 			"Determines if values are shown on the diff output.  By default, the ".
-			"manifest will be redacted unless being output to the live console.",
+			"manifest will be redacted unless being output to the live console.  ".
+			"A pipeline's deploy redacts unless its manifest is entombed, or ".
+			"#C{pipeline.unredacted} is set.",
 
 		'fix' =>
 			"Recreate unresponsive VMs instead of raising an error.  (Precludes ".

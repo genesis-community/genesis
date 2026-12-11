@@ -334,4 +334,4 @@ A redeploy runs `genesis <env> deploy --redeploy` against what the environment l
 |-----|--------------|
 | `exodus_mount` | The vault mount every pipeline record lives under, `/secret/exodus/` by default. Every environment's `genesis.exodus_mount` must resolve to it |
 | `recreate_on_deploy` | `never` (the default), `redeploy-only` or `always`: which runs pass `--recreate` to BOSH. A deploy reads it itself, so it takes effect without an apply |
-| `unredacted` | Print each deploy's manifest diff unredacted, as `CI_NO_REDACT`. A security risk; use it only to debug |
+| `unredacted` | Print each deploy's manifest diff unredacted, as `CI_NO_REDACT`. A security risk; use it only to debug. Left false, a pipeline's deploy redacts the diff unless the manifest it deploys is entombed. An entombed manifest holds references to its secrets in the director's CredHub, shows no value, and is printed as it is. A manifest that is vaultified and not entombed is redacted |
