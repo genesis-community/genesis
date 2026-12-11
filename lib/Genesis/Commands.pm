@@ -2230,8 +2230,12 @@ sub command_usage { # {{{
 
 	# Add notice about global options if they're not being shown
 	if (!$show_global && defined($show_global)) {
-		$out .= "\n#i{To see all options including global ones, use }#g{${\(humanize_bin)}} #G{$command} #y{-hh}#i{ or }#y{--help-full}\n";
-		$out .= "#i{To see only global options, use }#g{${\(humanize_bin)}} #y{--help-globals}\n";
+		$out .= "\n".wrap(
+			"#i{To see all options including global ones, use} ".
+			"#g{${\(humanize_bin)}} #G{$command} #y{-hh} #i{or} #y{--help-full}\n".
+			"#i{To see only global options, use} #g{${\(humanize_bin)}} #y{--help-globals}",
+			terminal_width
+		)."\n";
 	}
 
 	# Extended usage: render help from registered handlers (preferred),

@@ -44,6 +44,24 @@ subtest '-h shows the command alone, and says how to see more' => sub {
 	unlike($text, qr/--globals\b/, 'and no longer --globals');
 };
 
+# The two sentences at the foot of a command's help were printed as one line
+# each whatever the terminal's width, so at 80 columns the first ran past the
+# edge of nearly every command's help.
+subtest 'the help\'s closing sentences keep to the terminal\'s width' => sub {
+	for my $width (40, 60, 80) {
+		local $ENV{GENESIS_OUTPUT_COLUMNS} = $width;
+		my ($text) = said('pipeline-describe', '-h');
+		my ($foot) = $text =~ /^(To see all options.*)\z/ms;
+		ok(defined $foot, "the sentences are there at $width columns") or diag($text);
+		$foot =~ s/\n\n.*//s; # what follows the help is not its
+		is_deeply([grep {length > $width} split /\n/, $foot], [], "and no line passes $width columns");
+		my $joined = join(' ', split ' ', $foot);
+		like($joined, qr/^To see all options including global ones, use \S+ pipeline-describe -hh or --help-full To see only global options, use \S+ --help-globals\b/,
+			"and they say what they said, at $width columns");
+		unlike($foot, qr/#\w*\{|\}/, 'with no colour markup left in them');
+	}
+};
+
 subtest '-h given twice adds the global options' => sub {
 	for my $args (['-hh'], ['-h', '-h'], ['--help', '--help'], ['-h', '--help']) {
 		my ($text, $exit) = said('ping', @$args);
