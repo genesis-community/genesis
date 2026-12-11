@@ -1,6 +1,11 @@
 Pipelines
 =========
 
+> **This page describes the Genesis v2 pipeline, which 3.2 no longer runs.** For
+> the pipeline in 3.2, start at [Genesis CI Pipeline Documentation](ci/README.md).
+> To move from this one to that, see
+> [Pipeline Migration: v2 to v3](ci/operations/pipeline-v2-to-v3-migration.html).
+
 Concourse is an integral part of Genesis v2.  But rather than force operators
 to define the full structure of a Concourse deployment pipeline (which can get
 rather complex), we want to provide them a domain-specific language for

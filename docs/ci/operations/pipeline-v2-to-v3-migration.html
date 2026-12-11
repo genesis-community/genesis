@@ -77,7 +77,7 @@
   <li><strong>Make <code>control</code>.</strong> Cut it from the current default branch, keeping its history, and make it the repository's default branch on GitHub:
 <pre><code>git switch -c control origin/&lt;default-branch&gt;
 git push -u origin control</code></pre>
-  History isn't carried into the deployment branches. Each deployment branch's first delivery is a single commit squashing control's applicable files. Name the branch <code>control</code>. <code>pipeline.source_control.control_branch</code> can name another, and is best left alone: <code>control</code> is the name every note and message assumes.</li>
+  History isn't carried into the deployment branches. Each deployment branch's first delivery is a single commit of every file that applies to the environment, as control holds them. Name the branch <code>control</code>. <code>pipeline.source_control.control_branch</code> can name another, and is best left alone: <code>control</code> is the name every note and message assumes.</li>
   <li><strong>Clear old environment-named branches.</strong> Delete a branch named for an environment alone (<code>lab</code>), or rename it to the new form (<code>git branch -m lab lab/&lt;type&gt;</code>). Every clone then runs <code>git fetch --prune</code> once.</li>
   <li><strong>Write the configuration</strong> on <code>control</code>, with <code>genesis config</code> only. <code>.genesis/config</code> is generated, so don't edit it by hand. The order matters:
 <pre><code>genesis config --set version 3
@@ -150,7 +150,7 @@ git rm ci.yml</code></pre>
   <tr><td>(none)</td><td><code>pipeline.shuttle</code>: <code>backend: s3</code>, <code>bucket</code>, <code>region</code>, <code>endpoint</code>, <code>auth</code>, <code>tls_skip_verify</code></td><td>Required. <code>auth</code> is a path holding <code>access_key_id</code> and <code>secret_access_key</code>, or a block naming each as <code>&lt;path&gt;:&lt;key&gt;</code> or <code>((path.key))</code> where they are stored under other names (section 6).</td></tr>
   <tr><td><code>public</code></td><td><code>pipeline.provider.public</code></td><td>False by default: build logs are private unless you set it.</td></tr>
   <tr><td><code>tagged: true</code></td><td><code>genesis.pipeline.provider.tag</code> per environment (section 5)</td><td><code>pipeline.provider.tagged</code> is not a key, and is refused as unknown.</td></tr>
-  <tr><td><code>unredacted</code></td><td><code>pipeline.unredacted</code></td><td></td></tr>
+  <tr><td><code>unredacted</code></td><td><code>pipeline.unredacted</code></td><td>Still false by default. A v2 pipeline then redacted every deploy's diff. A v3 one redacts it unless the manifest is entombed, when the diff holds no vault secret to hide.</td></tr>
   <tr><td><code>ocfp</code></td><td>none</td><td>OCFP is read from each environment's <code>kit.features</code>.</td></tr>
   <tr><td><code>debug</code>, <code>require-passed-caches</code></td><td>none</td><td>The v2 cache resources are gone.</td></tr>
   <tr><td><code>groups</code></td><td>none</td><td>Groups are fixed (section 7).</td></tr>

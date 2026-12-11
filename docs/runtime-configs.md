@@ -8,7 +8,7 @@ Runtime configs are BOSH configurations that apply to all deployments on a BOSH 
 
 ## Basic Usage
 
-Runtime config options are specified under the `bosh-configs` top-level key in your environment file:
+Runtime config options are specified under the `bosh-configs` top-level key in your environment file. The other keys it takes are listed in [The `bosh-configs` Block](bosh-configs.md).
 
 ```yaml
 bosh-configs:

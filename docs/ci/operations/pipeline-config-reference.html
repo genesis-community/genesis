@@ -8,7 +8,7 @@
     size: letter landscape;
     margin: 0.4in 0.4in 0.55in 0.4in;
     @bottom-left {
-      content: "Genesis v3 pipeline configuration reference \00B7  3.2.0 pipeline build 026628a3 \00B7  2026-11-30";
+      content: "Genesis v3 pipeline configuration reference \00B7  3.2.0 \00B7  2026-12-11";
       font: 7pt "Helvetica Neue", Helvetica, Arial, sans-serif;
       color: #555;
     }
@@ -82,7 +82,7 @@
 
 <h1>Genesis v3 pipeline configuration reference</h1>
 <p class="meta">Operators' reference sheet for the repository-level and environment-level pipeline keys.
-Describes Genesis 3.2.0 pipeline build <code>026628a3</code>. Dated 2026-11-30.
+Describes Genesis 3.2.0. Dated 2026-12-11.
 Every key, default and allowed value is taken from the schema and validation code of that build.</p>
 
 <h2>How to set the keys</h2>
@@ -125,7 +125,7 @@ genesis config --set pipeline.enabled true</pre>
 <tr><td><code>pipeline.name</code></td><td>string</td><td>the value of <code>deployment_type</code></td><td>any non-empty string</td><td>No</td><td>The pipeline's name in its provider. Under Concourse it is also the pipeline scope of the secrets store.</td></tr>
 <tr><td><code>pipeline.exodus_mount</code></td><td>string</td><td><code>/secret/exodus/</code></td><td>a vault mount</td><td>No</td><td>The vault mount the pipeline's records live under. Every environment's <code>genesis.exodus_mount</code> must resolve to it.</td></tr>
 <tr><td><code>pipeline.recreate_on_deploy</code></td><td>enum</td><td><code>never</code></td><td><code>never</code>, <code>redeploy-only</code>, <code>always</code></td><td>No</td><td>Which runs pass <code>--recreate</code> to the BOSH deploy.</td></tr>
-<tr><td><code>pipeline.unredacted</code></td><td>boolean</td><td><code>false</code></td><td>true, false</td><td>No</td><td>Whether the pipeline's deploys print their manifest diffs unredacted. Reaches the deploy as <code>CI_NO_REDACT</code>.</td></tr>
+<tr><td><code>pipeline.unredacted</code></td><td>boolean</td><td><code>false</code></td><td>true, false</td><td>No</td><td>Whether the pipeline's deploys print their manifest diffs unredacted. Where false, a pipeline's deploy redacts the diff unless the manifest it deploys is entombed (<code>genesis.entomb</code>): an entombed manifest names its vault secrets and shows none of their values. Where true, nothing is redacted, nor is the notify job's report of pending changes; a security risk, for debugging. Reaches the task as <code>CI_NO_REDACT</code>, so a change takes effect at the next <code>genesis pipeline-apply</code>.</td></tr>
 
 <tr class="g"><td colspan="6"><strong><code>pipeline.provider</code></strong>:the automation that owns the pipeline. The keys allowed depend on <code>type</code>; a key the chosen type does not declare is refused as unknown.</td></tr>
 <tr><td><code>pipeline.provider.type</code></td><td>enum</td><td><code>manual</code></td><td><code>manual</code>, <code>concourse</code>, <code>github-actions</code></td><td>No</td><td>Selects the provider. <code>manual</code> sets no pipeline and declares no other provider key. <code>github-actions</code> is accepted by the schema and cannot yet compile a pipeline; its one key is <code>pipeline.provider.output_layout</code> (<code>single</code> or <code>multiple</code>, default <code>single</code>).</td></tr>
@@ -275,6 +275,17 @@ genesis config --set pipeline.enabled true</pre>
 <tr><td><code>genesis.unseal_vault_after_deploy</code></td><td>boolean</td><td>worked out from the kit and its addresses</td><td>true, false</td><td>No</td><td>Says outright whether deploying this environment can seal the vault Genesis itself is using. Where it can, the deploy needs the unseal keys at <code>&lt;secrets_mount&gt;vault/seal/keys</code> before it starts, and unseals the vault afterwards.</td></tr>
 <tr><td><code>genesis.reactions</code></td><td>map</td><td>&ndash;</td><td>keys <code>pre-deploy</code> and <code>post-deploy</code>, each a list of maps holding one <code>script</code> or one <code>addon</code></td><td>No</td><td>Scripts or kit addons run around a deploy. Any other key is refused.</td></tr>
 <tr><td><code>genesis.ops_dir</code></td><td>string</td><td><code>ops</code></td><td>a directory under the deployment root</td><td>No</td><td>Where a name in <code>kit.features</code> that is no kit feature is looked for as <code>&lt;name&gt;.yml</code>.</td></tr>
+
+<tr class="g"><td colspan="6"><strong>The <code>bosh-configs</code> block</strong>:top-level in the environment file, beside <code>genesis</code>. Read for any environment, with a pipeline or without. None is required, and a key under it that is not below is refused. <code>docs/bosh-configs.md</code> describes each.</td></tr>
+<tr><td><code>bosh-configs.cpi.enabled</code></td><td>boolean</td><td><code>true</code> on an OCFP environment, otherwise <code>false</code></td><td>true, false</td><td>No</td><td>Whether the environment uses a named CPI.</td></tr>
+<tr><td><code>bosh-configs.cpi.name</code></td><td>string</td><td>&ndash; (the environment's own name where <code>cpi.enabled: true</code> is written in its files)</td><td>a CPI's name, as <code>bosh stemcells</code> shows it in its CPI column</td><td>No</td><td>The CPI the stemcell check and <code>--fix-stemcells</code> use for an availability zone that neither the manifest nor an OCFP director gives one. Without it they use the director's default CPI, which a stemcell uploaded under a named CPI does not satisfy.</td></tr>
+<tr><td><code>bosh-configs.cpi.&lt;property&gt;</code></td><td>any</td><td>from the kit and the OCFP configuration</td><td>a property the kit's CPI config takes</td><td>No</td><td>Sets a property of a CPI config the kit generates.</td></tr>
+<tr><td><code>bosh-configs.cpi.credhub_base</code></td><td>string</td><td>the environment's own path in the director's CredHub</td><td>a CredHub path</td><td>No</td><td>Where the secrets in a CPI config the kit generates are put.</td></tr>
+<tr><td><code>bosh-configs.director-cpi</code></td><td>map</td><td>&ndash;</td><td>keys <code>cpis</code>, <code>default</code> and <code>name</code>; <code>name</code> needs <code>cpis</code></td><td>No</td><td>In a BOSH director's own environment, with CPIs on: the CPIs uploaded to it after it deploys, and which is the default.</td></tr>
+<tr><td><code>bosh-configs.stemcells.os</code></td><td>string</td><td>the manifest's, or the current Ubuntu LTS where it names none</td><td>a stemcell OS, such as <code>ubuntu-jammy</code></td><td>No</td><td>The operating system of the stemcells Genesis looks for.</td></tr>
+<tr><td><code>bosh-configs.stemcells.type</code></td><td>string</td><td>either, a light one where there is one</td><td><code>light</code>, <code>regular</code></td><td>No</td><td>The type of stemcell Genesis looks for.</td></tr>
+<tr><td><code>bosh-configs.cloud</code>, <code>.director_cloud</code></td><td>map</td><td>&ndash;</td><td>see <code>docs/bosh-config-overrides.md</code></td><td>No</td><td>Overrides to the cloud config made for this deployment, and to a director's own.</td></tr>
+<tr><td><code>bosh-configs.runtime</code></td><td>map, or boolean</td><td>&ndash;</td><td>see <code>docs/runtime-configs.md</code></td><td>No</td><td>Which of the kit's runtime configs are uploaded, and their options.</td></tr>
 </tbody>
 </table>
 

@@ -73,6 +73,8 @@ Variables related to command execution, hooks, and operational flow.
 | `GENESIS_NO_MODULE_HOOKS` | Disables module hooks during operations. | - | User environment | /lib/Genesis/Helpers.pm (skips module hooks for addons)<br />/lib/Genesis/Kit.pm (prevents loading module hooks) | - |
 | `GENESIS_DEPLOY_DRYRUN` | Indicates whether the deployment is a dry-run. | `true` or `false` | Genesis::Env based on deployment options | Genesis::Env (deployment control) | - |
 | `GENESIS_DEPLOY_OPTIONS` | Stores a JSON representation of deployment options. | - | Genesis::Env during deployment initialization | Genesis::Env (deployment configuration) | - |
+| `GENESIS_PIPELINE_TASK` | Says that Genesis is running in a pipeline's task and not for an operator. A deploy then redacts its manifest diff unless the manifest is entombed, the checks on who may run a command by hand do not apply, and BOSH keeps `HTTPS_PROXY`. | `1` in a task, otherwise unset | Every task of a v3 pipeline | Genesis::Commands::Env (redaction)<br />Genesis::CI::Preflight (gates)<br />Service::BOSH (proxy) | Set by the pipeline. Not for an operator's shell |
+| `CI_NO_REDACT` | Has a deploy, and `genesis <env> pending-changes`, show values in their diffs. `--redact` on the command overrides it. | `1` or `true` to show values; anything else is off | The pipeline's tasks, from `pipeline.unredacted` in `.genesis/config` | Genesis::Commands::Env | Secret values reach the log |
 | `GENESIS_DEPLOY_RC` | Represents the return code of the BOSH deploy call. `0` indicates success, non-zero indicates failure. | - | Genesis::Kit or Genesis::Env during deployment | Genesis::Kit (return code handling)<br />Genesis::Env (deployment result processing) | - |
 
 ## 5. Environment & Kit Management

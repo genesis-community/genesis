@@ -13,7 +13,7 @@ Use bosh-config overrides when you need to:
 
 ## Basic Structure
 
-All overrides are defined under the `bosh-configs.cloud` key in your environment file:
+All overrides are defined under the `bosh-configs.cloud` key in your environment file. The other keys `bosh-configs` takes are listed in [The `bosh-configs` Block](bosh-configs.md).
 
 ```yaml
 # In your environment file (e.g., prod-us-east-1.yml)
