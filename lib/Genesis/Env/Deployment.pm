@@ -816,6 +816,13 @@ sub _get_artifact_hash {
 
 		# Load each artifact
 		foreach my $ref (@artifacts) {
+			if ($self->{derived}{manifest} && $self->_get_artifact_type($ref) eq 'manifest') {
+				$results{$ref} = $self->_pruned_from_unpruned(
+					$artifact_tarball->get_content($artifacts_map->{unpruned})
+					// bail("Failed to extract artifact 'unpruned' from archive")
+				);
+				next;
+			}
 			my $fileref = $artifacts_map->{$ref} // $ref;
 			my $content = $artifact_tarball->get_content($fileref);
 			bail("Failed to extract artifact '$ref' from archive") unless defined($content);
@@ -844,8 +851,9 @@ sub _build_artifacts_file {
 		$tar->add_data(basename($artifacts{$artifact}), slurp($artifacts{$artifact}));
 	}
 
-	# Add in the artifact map
-	my $artifact_map = $self->_artifact_map();
+	# Add in the artifact map, of what the archive holds: a manifest the
+	# record answers for by pruning is no file in it.
+	my $artifact_map = $self->_stored_artifact_map();
 	$tar->add_data(
 		artifact_map_file,
 		encode_json($artifact_map)
@@ -931,11 +939,51 @@ sub _get_artifact_tarball {
 
 # }}}
 # _artifact_map - return the artifact map for this deployment {{{
+#
+# A record keeps the unpruned manifest and not the pruned one, which is the
+# unpruned one less the prunable keys, so the pruned one is listed where the
+# record holds the unpruned one and stores no pruned one.
 sub _artifact_map {
 	my ($self) = @_;
-
 	return undef unless $self->{artifacts};
 	return $self->{artifacts}{map} if $self->{artifacts}{map};
+	my $map = $self->_stored_artifact_map;
+	if (!exists $map->{manifest} && exists $map->{unpruned}) {
+		$map->{manifest} = $self->env->name.'.yml';
+		$self->{derived}{manifest} = 1;
+	}
+	return $self->{artifacts}{map} = $map;
+}
+
+# }}}
+# _pruned_from_unpruned - the pruned manifest, made from the unpruned one as a deploy makes it {{{
+sub _pruned_from_unpruned {
+	my ($self, $unpruned) = @_;
+	my $in  = $self->env->workpath('archived-unpruned-'.$self->timestamp.'.yml');
+	my $out = $self->env->workpath('archived-pruned-'.$self->timestamp.'.yml');
+	mkfile_or_fail($in, 0600, $unpruned);
+	# The same command, to a file, as the deploy's own prune, so the result
+	# is the bytes the deploy sent: the record's checksum of them holds.
+	# What spruce says is concealed, the manifest holding the deployment's
+	# values.
+	my (undef, $rc) = Genesis::run(
+		{output => 'conceal', stderr => 0},
+		'fin="$1";fout="$2"; shift 2; spruce merge --skip-eval "$@" "$fin" > "$fout"',
+		$in, $out, map {('--prune', $_)} $self->env->prunable_keys
+	);
+	my $pruned = $rc ? undef : slurp($out);
+	unlink $in, $out;
+	bail(
+		"Could not make the pruned manifest of deployment %s from its unpruned manifest",
+		$self->timestamp
+	) unless defined $pruned;
+	return $pruned;
+}
+
+# }}}
+# _stored_artifact_map - the artifacts the record itself stores, by type {{{
+sub _stored_artifact_map {
+	my ($self) = @_;
 
 	my %artifact_map = ();
 	if ($self->{artifacts}{format} eq 'local-file-hash') {
@@ -956,7 +1004,7 @@ sub _artifact_map {
 			my $artifact_map_content = $artifact_tarball->get_content(artifact_map_file);
 			# RISK: This will fail if the artifact map is not valid JSON
 			# FIXME: Do we need to filter out any files that don't exist?
-			return $self->{artifacts}{map} = decode_json($artifact_map_content)
+			return decode_json($artifact_map_content)
 				if $artifact_map_content;
 		}
 		# Tarball does not contain an artifact map, so we need to build it
@@ -968,6 +1016,8 @@ sub _artifact_map {
 			state     => qr/^${env_name}-state\.(json|yml)$/,
 			store     => qr/^${env_name}-store\.(json|yml)$/,
 			unpruned  => qr/^${env_name}-unpruned\.yml$/,
+			redacted  => qr/^${env_name}-redacted\.yml$/,
+			redacted_vars => qr/^${env_name}-redacted\.vars$/,
 			manifest  => qr/^${env_name}\.yml$/
 		};
 		my @tarball_files = $artifact_tarball->list_files();
@@ -986,7 +1036,7 @@ sub _artifact_map {
 			}
 		}
 	}
-	return $self->{artifacts}{map} = \%artifact_map;
+	return \%artifact_map;
 }
 
 # }}}

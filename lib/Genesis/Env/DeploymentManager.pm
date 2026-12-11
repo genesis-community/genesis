@@ -493,13 +493,21 @@ sub _base_artifacts {
 	my $env = $self->env;
 	# Return a hashref of artifacts based on the action
 	if ($action eq 'deploy') {
+		# No pruned manifest: it is the unpruned one less the prunable keys,
+		# and the record answers for it from that.  A redacted copy cannot be
+		# made again after the fact, so it is kept, where the manifest held
+		# the values it redacts: an entombed one names them in CredHub.
+		my $entombed = ($env->deployment_manifest_type // '') =~ /entombed/;
 		return {
 			log      => $env->deployment_cache_path_lookup('deploy_log'),
-			manifest => $env->deployment_cache_path_lookup('manifest'),
 			unpruned => $env->deployment_cache_path_lookup('unpruned_manifest'),
 			vars     => $env->deployment_cache_path_lookup('vars'),
 			state    => $env->deployment_cache_path_lookup('state'),
 			store    => $env->deployment_cache_path_lookup('store'),
+			($entombed ? () : (
+				redacted      => $env->deployment_cache_path_lookup('redacted_manifest'),
+				redacted_vars => $env->deployment_cache_path_lookup('redacted_vars'),
+			)),
 			secrets  => [keys($env->manifest_provider->vault_paths(notify => 0)->%*)],
 			# TODO: add the dev kit, the ops directory and the env and its ancestors.
 		};

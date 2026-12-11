@@ -1171,7 +1171,8 @@ Builds a gzip-compressed tar archive of the deployment artifacts and writes
 it as a base64-encoded string to C<$artifact_file>. The C<secrets> key in
 C<%artifacts>, if present, is handled separately by calling
 C<_collect_secrets_from_paths()> and stored as C<secrets.json> in the archive.
-The artifact map (C<_artifact_map.json>) is also included in the archive.
+The artifact map (C<_artifact_map.json>) is also included in the archive, from
+L</_stored_artifact_map>, so it names only the files the archive holds.
 
 B<Returns:> 1 on success.
 
@@ -1258,12 +1259,76 @@ B<Examples:>
     $self->_artifact_map()
 
 Returns a hashref mapping artifact type names to artifact filenames for this
-deployment. The result is cached in C<$self-E<gt>{artifacts}{map}>. Returns
-C<undef> if the deployment has no artifacts. For C<'local-file-hash'> format,
-builds the map from the local file hash (only including files that exist on
-disk). For C<'b64-gzipped'> format, reads the embedded C<_artifact_map.json>
-from the tarball, or constructs a map by matching filenames against
-environment-name-based patterns.
+deployment: what L</_stored_artifact_map> finds, and the pruned manifest,
+C<manifest>, where the record stores the unpruned one and no pruned one. The
+result is cached in C<$self-E<gt>{artifacts}{map}>. Returns C<undef> if the
+deployment has no artifacts.
+
+A deploy no longer archives the pruned manifest, which is the unpruned one less
+the environment's prunable keys and so can be made again from it, and archives
+a redacted copy in its place, where the manifest was not entombed: a redacted
+copy cannot be made after the fact.  The pruned manifest is listed under the
+name a stored one had, C<E<lt>envE<gt>.yml>, and every reader asks for it as
+before; L</_get_artifact_hash> makes it with L</_pruned_from_unpruned> when it
+is asked for.  A record written before the change stores its pruned manifest,
+and is answered with what it stores.
+
+B<Returns:> hashref, or C<undef>.
+
+B<Errors:> those of L</_stored_artifact_map>.
+
+B<Examples:>
+
+    # a record storing the unpruned manifest and the log
+    $self->_artifact_map;
+    # { unpruned => 'myenv-unpruned.yml', log => 'myenv-output.log',
+    #   manifest => 'myenv.yml' }
+
+=head2 _stored_artifact_map
+
+    $self->_stored_artifact_map()
+
+The artifacts the record itself holds, as a hashref of type name to file name.
+For C<'local-file-hash'> format, builds the map from the local file hash (only
+including files that exist on disk). For C<'b64-gzipped'> format, reads the
+embedded C<_artifact_map.json> from the tarball, or constructs a map by
+matching filenames against environment-name-based patterns.
+
+It is what L</_build_artifacts_file> writes into the archive as its map, so
+the map names only files the archive holds, and the pruned manifest a record
+answers for by pruning is found missing from it, and made, when it is read.
+
+B<Returns:> hashref.
+
+B<Errors:> those of L</_get_artifact_tarball>.
+
+B<Examples:>
+
+    $self->_stored_artifact_map;
+    # { unpruned => 'myenv-unpruned.yml', log => 'myenv-output.log' }
+
+=head2 _pruned_from_unpruned
+
+    my $pruned = $self->_pruned_from_unpruned($unpruned_yaml);
+
+The pruned manifest of a deployment, made from its unpruned manifest as the
+deploy makes it: C<spruce merge --skip-eval> with a C<--prune> for each of the
+environment's prunable keys (L<Genesis::Env/prunable_keys>), written to a file
+and read back, so the bytes are the deploy's and the record's checksum of the
+manifest, C<manifest.sha2>, holds for them.  The keys are the environment's
+now, which for a create-env environment keep what C<bosh create-env> needs.
+
+B<Parameters:> C<$unpruned_yaml>, the unpruned manifest's text.
+
+B<Returns:> the pruned manifest's text.
+
+B<Errors:> bails with C<"Could not make the pruned manifest of deployment %s
+from its unpruned manifest"> where spruce fails.  What spruce said is not
+shown: the manifest holds the deployment's values.
+
+B<Examples:>
+
+    my $pruned = $self->_pruned_from_unpruned($self->artifact('unpruned'));
 
 =head2 _is_artifact_type
 

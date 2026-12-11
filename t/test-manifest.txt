@@ -336,6 +336,7 @@ unit-tests/genesis_env-remove_secrets_tree.t  # removing an env's secrets goes t
 unit-tests/genesis_env-ensure_vault_ready_for_exodus.t    # vault unseal before an exodus write
 unit-tests/genesis_env_deployment-artifact_chunking.t     # exodus artifact chunking
 unit-tests/genesis_env_deployment-core.t                  # Deployment core
+unit-tests/genesis_env_deployment-derived_manifest.t      # a record with no pruned manifest answers for one, pruned from its unpruned one
 unit-tests/genesis_env_deploymentmanager-core.t           # DeploymentManager core
 unit-tests/genesis_env_deploymentmanager-shell_user.t     # the audit's user.shell where a pipeline task has no login and no USER
 unit-tests/genesis_env-hook_callback_bin.t                 # a hook calls back into the extracted runtime, never a working tree; the process's value stays for embed

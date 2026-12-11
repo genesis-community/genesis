@@ -21,6 +21,7 @@ use Test::More;
 
 use Genesis;
 use Genesis::Exit;
+use Digest::SHA ();
 
 $ENV{GENESIS_OUTPUT_COLUMNS} = 80;
 $ENV{NOCOLOR} = 1;
@@ -120,6 +121,64 @@ subtest 'the two timestamp forms stay apart' => sub {
 
 	my @iso = grep {$_ =~ /T\d{2}:\d{2}:\d{2}/} @times;
 	is_deeply(\@iso, [], 'and no value carries an ISO form');
+};
+
+# A record kept the pruned manifest beside the unpruned one, the one being
+# the other less its Genesis keys, and no redacted copy, which cannot be made
+# again after the fact.  It now keeps the unpruned manifest, answers for the
+# pruned one from it, and keeps a redacted copy where the manifest deployed
+# was not entombed.
+subtest 'the record keeps a redacted manifest, and answers for the pruned one' => sub {
+	my $h = tracked_harness();
+	# The newest record's artifacts, fetched to files, by type: the bytes as
+	# the record holds them, which printing one to the terminal does not keep.
+	my %file = (manifest => 'qa.yml', unpruned => 'qa-unpruned.yml',
+		redacted => 'qa-redacted.yml', redacted_vars => 'qa-redacted.vars');
+	my $fetched = 0;
+	my $artifact;
+	my $fetch = sub {
+		my $dir = workdir('fetched-'.++$fetched);
+		run_genesis($h, {restore => 0}, 'qa', 'info', '--fetch-artifacts-to', $dir);
+		$artifact = sub {-f "$dir/$file{$_[0]}" ? slurp("$dir/$file{$_[0]}") : undef};
+	};
+	# The director is named for the environment, so a record write replaces
+	# its credentials; they are put back before the second deploy, as the
+	# first subtest does.
+	my $director = record_at($h, $h->env_path('qa'));
+
+	my ($out, $err, $exit) = run_genesis($h, 'qa', 'deploy', '--no-propagate', '-y', 'r');
+	is($exit, 0, 'the environment deploys') or diag($err);
+	my $record = newest_record($h, $h->env_path('qa').'/deployments');
+	like(($record->{manifest} || {})->{type} // '', qr/entombed/, 'with an entombed manifest');
+	$fetch->();
+	my $pruned = $artifact->('manifest');
+	ok(defined $pruned && length $pruned, 'its record answers for the pruned manifest');
+	is(Digest::SHA::sha256_hex($pruned // ''), ($record->{manifest} || {})->{sha2},
+		'byte for byte the one the deploy sent BOSH, by the checksum the record took of it');
+	ok(defined $artifact->('unpruned'), 'it keeps the unpruned manifest');
+	ok(!defined $artifact->('redacted'), 'and no redacted copy of a manifest that is entombed');
+
+	hand_commit($h, $h->slug('qa'),
+		# A BOSH variable too, without which a deploy writes no variables
+		# file to keep, redacted or not.
+		files   => {edited_file($h, 'qa') => tracking_body($h, 'lab')."  entomb: false\n"
+			."bosh-variables:\n  greeting: hello\n"},
+		message => 'stop entombing');
+	refresh($h, 'a', $h->control, $h->slug('qa'));
+	fixture_director($h, 'qa', url => $director->{url});
+	($out, $err, $exit) = run_genesis($h, 'qa', 'deploy', '--no-propagate', '-y', 'r');
+	is($exit, 0, 'the environment, no longer entombed, deploys') or diag($err);
+	$record = newest_record($h, $h->env_path('qa').'/deployments');
+	unlike(($record->{manifest} || {})->{type} // '', qr/entombed/, 'with a manifest that is not entombed');
+	$fetch->();
+	my $redacted = $artifact->('redacted');
+	ok(defined $redacted && length $redacted, 'and its record keeps the redacted manifest');
+	like($redacted // '', qr/^genesis:/m, 'unpruned, so every value it hides can be found');
+	# What is in it is the stand-in director's: it answers an interpolation
+	# with a word of its own.
+	ok(defined $artifact->('redacted_vars'), 'and the redacted BOSH variables');
+	is(Digest::SHA::sha256_hex($artifact->('manifest') // ''), ($record->{manifest} || {})->{sha2},
+		'and answers for its pruned manifest as before');
 };
 
 subtest 'a failed exodus write after BOSH deployed names its own code' => sub {

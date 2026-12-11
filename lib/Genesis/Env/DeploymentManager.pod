@@ -647,9 +647,21 @@ B<Examples:>
 
 Returns a hashref of deployment artifact paths keyed by artifact type.
 
-For C<'deploy'> actions the hashref contains: C<log>, C<manifest>,
-C<unpruned>, C<vars>, C<state>, C<store>, and C<secrets> (an arrayref of Vault
-paths). For C<'terminate'> actions only C<log> and C<state> are included.
+For C<'deploy'> actions the hashref contains: C<log>, C<unpruned>, C<vars>,
+C<state>, C<store>, and C<secrets> (an arrayref of Vault paths), and, where the
+manifest deployed is not entombed, C<redacted> and C<redacted_vars>.  For
+C<'terminate'> actions only C<log> and C<state> are included.
+
+There is no pruned manifest, C<manifest>: it is the unpruned one less the
+prunable keys, and the record answers for it by pruning the unpruned one
+(L<Genesis::Env::Deployment/_artifact_map>).  The redacted copies are kept in
+its place because they cannot be made again after the fact, and a report that
+compares a deployed manifest against a new one, such as
+C<genesis E<lt>envE<gt> pending-changes>, has to know which of the deployed
+manifest's values came from the vault.  An entombed manifest holds references
+to its vault values and none of the values, so it needs no copy.  A file a
+deploy did not write, such as the variables of an environment with no BOSH
+variables, is left out of the archive.
 
 B<Parameters:>
 
