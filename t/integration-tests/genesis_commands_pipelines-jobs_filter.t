@@ -33,6 +33,7 @@ $ENV{GENESIS_FLY_BIN} = "$ENV{HOME}/bin/fly";
 mkfile_or_fail("$ENV{HOME}/.flyrc",
 	"targets:\n  harness-main:\n    api: https://ci.harness.example\n    team: main\n");
 
+my $held = "$ENV{HOME}/bin/fly-pipelines.json";
 my $jobs = "$ENV{HOME}/bin/fly-jobs.json";
 mkfile_or_fail($jobs, '['.join(',',
 	'{"name":"propagate","finished_build":{"status":"succeeded"}}',
@@ -45,6 +46,8 @@ mkfile_or_fail("$ENV{HOME}/bin/fly", 0755, join("\n",
 	'#!/bin/sh',
 	'case "$*" in *--version*) echo 7.11.0; exit 0;; esac',
 	"case \"\$*\" in *\"jobs -p \"*) cat '$jobs'; exit 0;; esac",
+	# The pipelines fly holds, or fly's own error where a row has none.
+	"case \"\$*\" in *\"pipelines --json\"*) [ -f '$held' ] || { echo 'error: not authorized' >&2; exit 1; }; cat '$held'; exit 0;; esac",
 	'exit 0', ''));
 
 my $h = make_harness(envs => ['qa', 'prod'], provider => 'concourse');
@@ -164,6 +167,40 @@ subtest 'a kind named: jobs of that kind alone' => sub {
 	($rows, undef, $said, $exit) = listed('--notify', '--deploy');
 	is($exit, 0, 'where one of the kinds named has jobs, those are listed') or diag($said);
 	is_deeply([map {$_->[1]} @$rows], [qw/deploy deploy/], 'and the other kind is simply not there');
+};
+
+# A pipeline is paused apart from its jobs, and while it is none of them
+# runs, whatever each one's own state.  The table told of the jobs alone, so
+# a paused pipeline read as one whose jobs were ready to go.
+subtest 'the pipeline itself paused' => sub {
+	my $paused = qr/The pipeline is paused/;
+
+	put_file($held, '[{"name":"other","paused":false,"team_name":"main"},'.
+		'{"name":"bosh","paused":true,"team_name":"main"}]');
+	my ($rows, undef, $said, $exit) = listed();
+	is($exit, 0, 'the listing succeeds') or diag($said);
+	like($said, $paused, 'it says the pipeline is paused') or diag($said);
+	like($said, qr/genesis pipeline-resume/, 'and what resumes it');
+	like($said, qr/$paused.*Environment\s+Job\s+Status/s, 'ahead of the table');
+	is(scalar(@$rows), 5, 'which lists every job as it does otherwise') or diag($said);
+
+	(undef, undef, $said) = listed('qa', '--deploy');
+	like($said, $paused, 'a narrowed listing says so too');
+
+	put_file($held, '[{"name":"bosh","paused":false,"team_name":"main"}]');
+	(undef, undef, $said) = listed();
+	unlike($said, $paused, 'nothing is said of a pipeline that is not paused');
+
+	put_file($held, '[{"name":"bosh","paused":true,"team_name":"elsewhere"},'.
+		'{"name":"bosh","paused":false,"team_name":"main"}]');
+	(undef, undef, $said) = listed();
+	unlike($said, $paused, 'nor of another team\'s pipeline of the same name');
+
+	unlink $held;
+	($rows, undef, $said, $exit) = listed();
+	is($exit, 0, 'where fly will not say, the listing still succeeds') or diag($said);
+	is(scalar(@$rows), 5, 'with every job') or diag($said);
+	unlike($said, $paused, 'and claims nothing of the pipeline');
 };
 
 # Last, since it changes what the stub fly answers.  The status was the

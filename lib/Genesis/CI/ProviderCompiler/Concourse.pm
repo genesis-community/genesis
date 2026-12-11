@@ -15,7 +15,6 @@ use Genesis::Top;
 use Genesis::Config;
 use Genesis::CI::Legacy;
 use Genesis::CI::Compiler::PipelineDescriptor;
-use JSON::PP;
 
 ### Provider Constants {{{
 
@@ -352,26 +351,15 @@ sub deploy {
 sub _found_pause_state {
 	my ($self, $at, $name, $team) = @_;
 
-	# Apart from stdout, where a fly out of step with its Concourse warns.
-	my ($out, $rc, $err) = $self->provider->pipelines($at);
-	my $list = $rc ? undef : eval {JSON::PP->new->decode($out // '')};
+	my ($state, $why) = $self->provider->pause_state($at, $name, $team);
 	bail(
 		"Could not read whether pipeline #C{%s} is paused, which leaving it ".
 		"as it was found needs: %s\n\nNothing was paused or set.  Run with ".
 		"#C{--paused} or #C{--unpaused} to say which state to leave it in, ".
 		"which needs no reading.",
-		$name, $rc ? ($err || $out || 'fly gave no reason')
-		           : '`fly pipelines --json` did not answer with a list'
-	) unless ref($list) eq 'ARRAY';
-
-	my ($held) = grep {
-		ref($_) eq 'HASH'
-			&& ($_->{name} // '') eq $name
-			&& (!defined $_->{team_name} || $_->{team_name} eq $team)
-			&& !$_->{instance_vars}
-	} @$list;
-	return 'new' unless $held;
-	return $held->{paused} ? 'paused' : 'unpaused';
+		$name, $why
+	) unless defined $state;
+	return $state;
 }
 
 # }}}

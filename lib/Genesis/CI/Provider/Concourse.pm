@@ -8,6 +8,7 @@ use Genesis::Config;
 use Genesis::Exit qw/CONFIG/;
 use Genesis::UI;
 
+use JSON::PP ();
 use POSIX qw(mktime);
 
 # The one DEFAULT_TEAM, here beside the fragment that declares it as the
@@ -237,6 +238,29 @@ sub get_pipeline {
 sub pipelines {
 	my ($self, $at) = @_;
 	return $self->fly({%$at, output => 'reveal', stderr => 0}, 'pipelines', '--json');
+}
+
+# }}}
+# pause_state - paused, unpaused or new, as Concourse holds a pipeline {{{
+sub pause_state {
+	my ($self, $at, $name, $team) = @_;
+	$team //= $self->team;
+
+	# Apart from stdout, where a fly out of step with its Concourse warns.
+	my ($out, $rc, $err) = $self->pipelines($at);
+	my $list = $rc ? undef : eval {JSON::PP->new->decode($out // '')};
+	return (undef, $rc ? ($err || $out || 'fly gave no reason')
+	                   : '`fly pipelines --json` did not answer with a list'
+	) unless ref($list) eq 'ARRAY';
+
+	my ($held) = grep {
+		ref($_) eq 'HASH'
+			&& ($_->{name} // '') eq $name
+			&& (!defined $_->{team_name} || $_->{team_name} eq $team)
+			&& !$_->{instance_vars}
+	} @$list;
+	return ('new') unless $held;
+	return ($held->{paused} ? 'paused' : 'unpaused');
 }
 
 # }}}

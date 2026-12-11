@@ -1569,6 +1569,9 @@ sub status {
 	bail("Failed to parse fly jobs output: %s", $@) if $@;
 
 	output "#G{Pipeline}: #C{%s}  (#Yi{target}: %s)", $name, $target;
+	# A paused pipeline runs none of its jobs, whatever each one's state.
+	output "#Y{The pipeline is paused}, so none of its jobs run.  #G{genesis pipeline-resume} resumes it."
+		if _pipeline_paused($result, $target, $name);
 	output "";
 
 	my %job_by_name = map { $_->{name} => $_ } @$jobs;
@@ -1692,7 +1695,21 @@ sub _set_paused {
 			onfailure => "Could not $verb job '$job' in pipeline '$name'");
 		info("%s job #C{%s} in pipeline #C{%s}", $done, $job, $name);
 	}
+	_caution(
+		"The pipeline #C{%s} is itself paused, so its jobs do not run.  ".
+		"#G{genesis pipeline-resume}, with nothing named, resumes it.", $name
+	) if !$paused && _pipeline_paused($result, $target, $name);
 	exit 0;
+}
+
+# }}}
+# _pipeline_paused - whether fly holds the pipeline paused, false where it will not say {{{
+sub _pipeline_paused {
+	my ($result, $target, $name) = @_;
+	my ($state, $why) = $result->{provider}->pause_state({target => $target}, $name);
+	debug("Could not read whether pipeline #C{%s} is paused: %s", $name, $why)
+		unless defined $state;
+	return ($state // '') eq 'paused';
 }
 
 # }}}

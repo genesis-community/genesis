@@ -36,7 +36,8 @@ use Genesis::Exit;
 $ENV{GENESIS_OUTPUT_COLUMNS} = 999;
 $ENV{NOCOLOR} = 1;
 
-my $log = "$ENV{HOME}/fly.log";
+my $log  = "$ENV{HOME}/fly.log";
+my $held = "$ENV{HOME}/bin/fly-pipelines.json";
 mkdir_or_fail("$ENV{HOME}/bin");
 $ENV{GENESIS_FLY_BIN} = "$ENV{HOME}/bin/fly";
 mkfile_or_fail("$ENV{HOME}/.flyrc",
@@ -50,6 +51,8 @@ mkfile_or_fail("$ENV{HOME}/bin/fly", 0755, join("\n",
 	'  case " $* " in *" -p "*) echo "error: unknown flag \`p\'" >&2; exit 1;; esac',
 	'  case "$*" in *"-j "*/*) ;; *) echo "error: invalid argument for flag \`-j, --job\' (expected flaghelpers.JobFlag): argument format should be <pipeline>/<job>" >&2; exit 1;; esac',
 	';; esac',
+	# The pipelines fly holds, or fly's own error where a row has none.
+	"case \"\$*\" in *\"pipelines --json\"*) [ -f '$held' ] || { echo 'error: not authorized' >&2; exit 1; }; cat '$held'; exit 0;; esac",
 	'exit 0', ''));
 
 my $h = make_harness(envs => ['qa', 'prod'], provider => 'concourse');
@@ -120,6 +123,34 @@ subtest 'an environment and a kind: that one job' => sub {
 
 	($told, $said, $exit) = told('pipeline-resume', 'prod', '--deploy');
 	is_deeply($told, ['unpause deploy-prod'], 'and resume, the other environment\'s deploy job alone');
+};
+
+# Resuming a job of a paused pipeline starts nothing, and said only that the
+# job was resumed.
+subtest 'a job resumed while the pipeline is paused' => sub {
+	my $warned = qr/pipeline bosh is itself paused/;
+
+	put_file($held, '[{"name":"bosh","paused":true,"team_name":"main"}]');
+	my ($told, $said, $exit) = told('pipeline-resume', 'qa', '--deploy');
+	is($exit, 0, 'the resume succeeds') or diag($said);
+	is_deeply($told, ['unpause deploy-qa'], 'the job is resumed, and the pipeline left as it is');
+	like($said, $warned, 'and it warns that the pipeline is paused') or diag($said);
+	like($said, qr/genesis pipeline-resume/, 'naming what resumes it');
+
+	(undef, $said) = told('pipeline-pause', 'qa');
+	unlike($said, $warned, 'a pause has nothing to warn of');
+	(undef, $said) = told('pipeline-resume');
+	unlike($said, $warned, 'nor has a resume of the pipeline itself');
+
+	put_file($held, '[{"name":"bosh","paused":false,"team_name":"main"}]');
+	(undef, $said) = told('pipeline-resume', 'qa');
+	unlike($said, $warned, 'nor one under a pipeline that is not paused');
+
+	unlink $held;
+	($told, $said, $exit) = told('pipeline-resume', 'qa', '--deploy');
+	is($exit, 0, 'where fly will not say, the resume still succeeds') or diag($said);
+	is_deeply($told, ['unpause deploy-qa'], 'with the job resumed');
+	unlike($said, $warned, 'and nothing is claimed of the pipeline');
 };
 
 subtest 'what cannot be paused is refused, and fly told nothing' => sub {

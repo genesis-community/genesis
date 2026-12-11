@@ -689,6 +689,52 @@ B<Examples:>
 
     my ($json, $rc, $err) = $provider->pipelines({target => 'lab'});
 
+=head2 pause_state(\%at, $name, $team)
+
+    my ($state, $why) = $provider->pause_state(\%at, $name);
+
+Whether Concourse holds a pipeline paused, as L</pipelines(\%at)> lists it.
+A pipeline is paused apart from its jobs, so the list of its jobs does not
+say.
+
+The pipeline is the entry of that name in that team. An entry naming another
+team is passed over, as is an instance of an instanced pipeline, which
+Genesis never sets.
+
+B<Parameters:>
+
+=over 4
+
+=item C<\%at>
+
+The C<fly> options the call carries, the target among them.
+
+=item C<$name>
+
+The pipeline's name.
+
+=item C<$team>
+
+The Concourse team it is set for. Defaults to L</team($value)>.
+
+=back
+
+B<Returns:> in list context, C<paused>, C<unpaused>, or C<new> where no such
+pipeline is listed. Where C<fly> fails or answers with something that is not
+a list, C<undef> and the reason.
+
+B<Errors:> none of its own. What an answer that cannot be read means is the
+caller's: an apply that has to leave the pipeline as it was found refuses,
+and a listing goes on without saying.
+
+B<Examples:>
+
+    my ($state) = $provider->pause_state({target => 'lab'}, 'bosh');
+    # 'paused'
+
+    my ($state, $why) = $provider->pause_state({target => 'lab'}, 'bosh');
+    # (undef, 'error: not authorized')
+
 =head2 jobs(\%at, $name)
 
     my ($json, $rc) = $provider->jobs(\%at, 'deployments');

@@ -489,10 +489,9 @@ lists it. C<deploy> asks before it pauses anything, and only where the
 end state is C<unchanged>, since that is the one state that needs to know
 (D184).
 
-The pipeline is the entry of that name in that team. An entry naming
-another team is passed over, as is an instance of an instanced pipeline,
-which Genesis never sets. Standard error is kept apart from the list,
-because a C<fly> out of step with its Concourse warns there.
+The provider reads it
+(L<Genesis::CI::Provider::Concourse/pause_state(\%at, $name, $team)>), and
+this refuses where it could not.
 
 B<Parameters:>
 

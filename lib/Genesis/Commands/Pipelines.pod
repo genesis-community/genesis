@@ -1453,6 +1453,11 @@ in flight, or C<first build>; and for a paused job, whose status hides both,
 the build in flight and then the last one, as in C<build running, last build
 errored>.
 
+A pipeline is paused apart from its jobs, and while it is none of them runs,
+whatever each one's status says. Where it is, the listing says so above the
+table and names what resumes it (L</_pipeline_paused($result, $target,
+$name)>). Where C<fly> will not say, the listing does not either.
+
 An environment's jobs are named for it and for what they do,
 C<deploy-E<lt>envE<gt>> and so on, so an environment's name is not a job's.
 They are found through L</_env_jobs($result)>, as L</pause([$env])> finds
@@ -1582,6 +1587,11 @@ Resumes an environment's jobs, one kind of job, or the whole pipeline, through
 C<fly>.  It is L</pause([$env])> the other way round, and the two take the
 same arguments and the same options.
 
+Resuming a job starts nothing while the pipeline around it is paused, so a
+resume of jobs ends with a warning where it is, naming what resumes the
+pipeline.  It leaves the pipeline as it found it: resuming it would start
+every other job too.
+
 B<Parameters:>
 
 =over 4
@@ -1656,6 +1666,42 @@ B<Examples:>
   _set_paused(1, 'sandbox');
   # fly pause-job -j my-bosh/deploy-sandbox
   # fly pause-job -j my-bosh/redeploy-sandbox
+
+=head2 _pipeline_paused($result, $target, $name)
+
+    if (_pipeline_paused($result, $target, $name)) { ... }
+
+Whether C<fly> holds the pipeline paused, for L</status([$env])> and
+L</resume([$env])> to say so.
+
+B<Parameters:>
+
+=over 4
+
+=item C<$result>
+
+What the compile returned; its C<provider> is asked.
+
+=item C<$target>
+
+The C<fly> target.
+
+=item C<$name>
+
+The pipeline's name.
+
+=back
+
+B<Returns:> true where the pipeline is paused, and false where it is not,
+where C<fly> holds no such pipeline, and where C<fly> will not say.  The
+reason for the last goes to the debug log: neither caller's own answer
+depends on it, so neither fails for want of it.
+
+B<Errors:> none.
+
+B<Examples:>
+
+  output "The pipeline is paused" if _pipeline_paused($result, 'lab', 'bosh');
 
 =head2 _env_jobs($result)
 
