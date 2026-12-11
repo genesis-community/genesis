@@ -713,8 +713,11 @@ Four of the five methods above guard on the `config` key, and `generate_descript
 - `_refuse_disabled_pipeline()`
   refuses to apply a pipeline nobody declared, and it reads `.genesis/config` raw so the refusal lands ahead of any vault connection.
 
-- `_concourse_target($result, $opts, $name)`
-  derives the `fly` target and the `-k` flag from the compiled result, reading both through the compiler's `provider_option`.
+- `_concourse_target($provider, $opts)`
+  the `fly` target: `--target` where given, else the one the provider resolves from the clone's pin or `~/.flyrc`.
+
+- `_refuse_unless_concourse($top, $command)`
+  refuses a command that works a live Concourse pipeline where the pipeline is not enabled or its provider is not Concourse; `pipeline-pause` and `pipeline-resume` with nothing named ask it and compile nothing.
 
 - `_job_status_label($job)`
   derives a display status from a `fly jobs` entry: what the job is doing now.

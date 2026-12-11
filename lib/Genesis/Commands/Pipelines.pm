@@ -1457,7 +1457,7 @@ sub diff {
 
 	my $name   = $ast->metadata->{name}
 		or bail("Pipeline AST has no name defined");
-	my $target = _concourse_target($result, $opts);
+	my $target = _concourse_target($result->{provider}, $opts);
 
 	my $compiled = $output->{'pipeline.yml'}
 		or bail("Concourse provider did not produce pipeline.yml");
@@ -1558,7 +1558,7 @@ sub status {
 	) if @kinds && !$opts->{propagate}
 		&& !grep {my $e = $_; grep {$jobs_of->{$e}{$_}} @kinds} @of;
 
-	my $target = _concourse_target($result, $opts);
+	my $target = _concourse_target($result->{provider}, $opts);
 
 	my ($json_out, $rc) = $result->{provider}->jobs({target => $target}, $name);
 	bail("Could not get jobs for pipeline '%s' on target '%s': %s", $name, $target, $json_out)
@@ -1571,7 +1571,7 @@ sub status {
 	output "#G{Pipeline}: #C{%s}  (#Yi{target}: %s)", $name, $target;
 	# A paused pipeline runs none of its jobs, whatever each one's state.
 	output "#Y{The pipeline is paused}, so none of its jobs run.  #G{genesis pipeline-resume} resumes it."
-		if _pipeline_paused($result, $target, $name);
+		if _pipeline_paused($result->{provider}, $target, $name);
 	output "";
 
 	my %job_by_name = map { $_->{name} => $_ } @$jobs;
@@ -1659,16 +1659,16 @@ sub _set_paused {
 		$verb, $env, $env, $verb
 	) if defined $env && $opts->{propagate};
 
-	my $top    = _get_top($opts, skip_vault => 1);
-	my $result = _concourse_compile($top, "pipeline-$verb");
-	my $ast    = $result->{ast};
-	my $name   = $ast->metadata->{name}
-		or bail("Pipeline AST has no name defined");
-	my @kinds  = grep {$opts->{$_}} qw/notify deploy redeploy/;
+	my $top   = _get_top($opts, skip_vault => 1);
+	my @kinds = grep {$opts->{$_}} qw/notify deploy redeploy/;
 
 	# Asked before the target is, so a run fly would do nothing for needs none.
-	my @jobs = $opts->{propagate} ? ('propagate') : ();
+	my ($name, $provider, @jobs);
 	if (defined $env || @kinds) {
+		my $result = _concourse_compile($top, "pipeline-$verb");
+		$provider  = $result->{provider};
+		$name      = $result->{ast}->metadata->{name}
+			or bail("Pipeline AST has no name defined");
 		my ($envs, $jobs_of) = _env_jobs($result);
 		my ($named) = defined $env
 			? grep {$_ eq $env || ($jobs_of->{$_}{alias} // '') eq $env} @$envs
@@ -1682,39 +1682,47 @@ sub _set_paused {
 		# With no kind named, every job the environment has.
 		my @of     = defined $named ? ($named) : @$envs;
 		my @wanted = @kinds ? @kinds : qw/notify deploy redeploy/;
-		unshift @jobs, map {my $e = $_; map {$jobs_of->{$e}{$_} // ()} @wanted} @of;
+		@jobs = map {my $e = $_; map {$jobs_of->{$e}{$_} // ()} @wanted} @of;
 		bail({exitcode => CONFIG},
 			"Refusing to %s.  The pipeline #C{%s} has no %s job%s.  Nothing was %sd.",
 			$verb, $name, join(' or ', @wanted),
 			defined $named ? " for #C{$named}" : '', $verb
-		) unless @jobs;
+		) unless @jobs || $opts->{propagate};
+	} else {
+		# The pipeline and its propagate job are named by the configuration,
+		# so stopping them waits on no environment or kit.
+		_refuse_unless_concourse($top, "pipeline-$verb");
+		$provider = $top->pipeline_provider;
+		$name     = $top->pipeline_effective_name
+			or bail("Neither pipeline.name nor deployment_type names the pipeline");
 	}
+	push @jobs, 'propagate' if $opts->{propagate};
 
-	my $target = _concourse_target($result, $opts);
+	my $target = _concourse_target($provider, $opts);
 	unless (@jobs) {
-		$result->{provider}->set_pipeline_paused({target => $target}, $name, $paused,
+		$provider->set_pipeline_paused({target => $target}, $name, $paused,
 			onfailure => "Could not $verb pipeline '$name'");
 		info("%s pipeline #C{%s}", $done, $name);
 		exit 0;
 	}
 
 	for my $job (@jobs) {
-		$result->{provider}->set_job_paused({target => $target}, $name, $job, $paused,
+		$provider->set_job_paused({target => $target}, $name, $job, $paused,
 			onfailure => "Could not $verb job '$job' in pipeline '$name'");
 		info("%s job #C{%s} in pipeline #C{%s}", $done, $job, $name);
 	}
 	_caution(
 		"The pipeline #C{%s} is itself paused, so its jobs do not run.  ".
 		"#G{genesis pipeline-resume}, with nothing named, resumes it.", $name
-	) if !$paused && _pipeline_paused($result, $target, $name);
+	) if !$paused && _pipeline_paused($provider, $target, $name);
 	exit 0;
 }
 
 # }}}
 # _pipeline_paused - whether fly holds the pipeline paused, false where it will not say {{{
 sub _pipeline_paused {
-	my ($result, $target, $name) = @_;
-	my ($state, $why) = $result->{provider}->pause_state({target => $target}, $name);
+	my ($provider, $target, $name) = @_;
+	my ($state, $why) = $provider->pause_state({target => $target}, $name);
 	debug("Could not read whether pipeline #C{%s} is paused: %s", $name, $why)
 		unless defined $state;
 	return ($state // '') eq 'paused';
@@ -3418,6 +3426,15 @@ sub _preview_shape {
 # _concourse_compile - the compile a command that works a live Concourse pipeline makes {{{
 sub _concourse_compile {
 	my ($top, $command) = @_;
+	_refuse_unless_concourse($top, $command);
+	$top->pipeline_topology; # the prior_env graph is refused here, by name
+	return _compile_pipeline($top, 'concourse');
+}
+
+# }}}
+# _refuse_unless_concourse - refuse a command that works a live Concourse pipeline where there is none {{{
+sub _refuse_unless_concourse {
+	my ($top, $command) = @_;
 	bail({exitcode => CONFIG},
 		"Refusing to run #C{genesis %s}: the pipeline is not enabled, so there is no ".
 		"live pipeline to work.  Set #C{pipeline.enabled true}, then run ".
@@ -3428,8 +3445,7 @@ sub _concourse_compile {
 		"Refusing to run #C{genesis %s}: it works a Concourse pipeline, and this ".
 		"pipeline's provider is %s.", $command, $type)
 		unless $type eq 'concourse';
-	$top->pipeline_topology; # the prior_env graph is refused here, by name
-	return _compile_pipeline($top, 'concourse');
+	return 1;
 }
 
 # }}}
@@ -3615,8 +3631,8 @@ sub _describe_topology {
 # }}}
 # _concourse_target - the fly target a command talks to {{{
 sub _concourse_target {
-	my ($result, $opts) = @_;
-	return $opts->{target} // $result->{provider}->resolve_target;
+	my ($provider, $opts) = @_;
+	return $opts->{target} // $provider->resolve_target;
 }
 
 # }}}

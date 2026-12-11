@@ -82,6 +82,33 @@ subtest 'with nothing named, the whole pipeline' => sub {
 	is_deeply($told, ['unpause the pipeline'], 'and the pipeline is unpaused');
 };
 
+# A pause of the whole pipeline, or of its propagate job, is the one to reach
+# for when something must stop at once, and it needs only the pipeline's name
+# and its Concourse, both in .genesis/config.  It compiled the pipeline all
+# the same, loading every environment and its kit before fly was told.
+subtest 'the whole pipeline, and its propagate job, without compiling it' => sub {
+	my $compiled = qr/Parsing pipeline configuration|Building pipeline AST|Resolving pipeline/;
+	for my $argv (['pipeline-pause'], ['pipeline-resume'],
+	              ['pipeline-pause', '--propagate'], ['pipeline-resume', '--propagate']) {
+		my ($told, $said, $exit, $calls) = told(@$argv);
+		is($exit, 0, "`genesis @$argv` succeeds") or diag($said);
+		unlike($said, $compiled, 'and compiles nothing') or diag($said);
+		ok(grep({/-t harness-main\b.*(?:pause-pipeline -p bosh$|pause-job -j bosh\/propagate$)/} @$calls),
+			'telling fly at the matched target, by the deployment type\'s name')
+			or diag(join("\n", @$calls));
+	}
+
+	# The name it is set under is pipeline.name, where the configuration gives one.
+	$h->set_repo_config('pipeline.name', 'deployments');
+	my (undef, $said, $exit, $calls) = told('pipeline-pause');
+	ok(grep({/pause-pipeline -p deployments$/} @$calls), 'pipeline.name names the pipeline')
+		or diag(join("\n", @$calls), $said);
+	(undef, $said, $exit, $calls) = told('pipeline-pause', '--propagate');
+	ok(grep({/pause-job -j deployments\/propagate$/} @$calls), 'and the pipeline of its propagate job')
+		or diag(join("\n", @$calls), $said);
+	$h->set_repo_config('pipeline.name', 'bosh');
+};
+
 subtest 'an environment named: every job of that environment' => sub {
 	my ($told, $said, $exit, $calls) = told('pipeline-pause', 'qa');
 	is($exit, 0, 'the pause succeeds') or diag($said);
@@ -216,6 +243,24 @@ subtest 'notify jobs, where the pipeline has them' => sub {
 
 	($told, $said, $exit) = told('pipeline-resume', 'qa', '--notify');
 	is_deeply($told, ['unpause notify-qa'], 'and with an environment, that one\'s');
+};
+
+# Last, since it leaves the environments unable to compile.  A pipeline in
+# trouble is the one to stop, and trouble in its environments did not let it.
+subtest 'a pipeline whose environments cannot compile is still stopped' => sub {
+	write_env_file($h, 'qa',   pipeline => {prior_env => 'prod'});
+	write_env_file($h, 'prod', pipeline => {prior_env => 'qa'});
+
+	my ($told, $said, $exit) = told('pipeline-pause');
+	is($exit, 0, 'the pipeline is paused') or diag($said);
+	is_deeply($told, ['pause the pipeline'], 'and nothing else');
+	($told, $said, $exit) = told('pipeline-pause', '--propagate');
+	is_deeply($told, ['pause propagate'], 'and so is its propagate job') or diag($said);
+
+	($told, $said, $exit) = told('pipeline-pause', 'qa');
+	isnt($exit, 0, 'while an environment\'s jobs, read off the compile, are refused') or diag($said);
+	like($said, qr/cycle/i, 'saying why') or diag($said);
+	is_deeply($told, [], 'with fly told nothing');
 };
 
 done_testing;

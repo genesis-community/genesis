@@ -2031,6 +2031,13 @@ sub pipeline_name {
 }
 
 # }}}
+# pipeline_effective_name - the name the pipeline goes by, pipeline.name or the deployment type {{{
+sub pipeline_effective_name {
+	my ($self) = @_;
+	return $self->pipeline_name // $self->type;
+}
+
+# }}}
 # pipeline_secrets_store - where Concourse resolves the pipeline's references, or undef {{{
 sub pipeline_secrets_store {
 	my ($self) = @_;

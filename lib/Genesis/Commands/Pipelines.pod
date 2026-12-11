@@ -1455,7 +1455,7 @@ errored>.
 
 A pipeline is paused apart from its jobs, and while it is none of them runs,
 whatever each one's status says. Where it is, the listing says so above the
-table and names what resumes it (L</_pipeline_paused($result, $target,
+table and names what resumes it (L</_pipeline_paused($provider, $target,
 $name)>). Where C<fly> will not say, the listing does not either.
 
 An environment's jobs are named for it and for what they do,
@@ -1652,6 +1652,13 @@ is.  C<--propagate> adds the propagate job after them.  Which jobs are meant is
 settled, and refused where there are none, before the C<fly> target is asked
 for.
 
+Only an environment or a kind compiles the pipeline, since only those need
+its jobs' names.  The pipeline itself and its propagate job are named by the
+configuration: the name by L<Genesis::Top/pipeline_effective_name>, and the
+provider by L<Genesis::Top/pipeline_provider>, after
+L</_refuse_unless_concourse($top, $command)>.  So stopping a pipeline loads no
+environment and no kit, and is not held up by one that cannot compile.
+
 B<Parameters:>
 
 =over 4
@@ -1677,9 +1684,9 @@ B<Examples:>
   # fly pause-job -j my-bosh/deploy-sandbox
   # fly pause-job -j my-bosh/redeploy-sandbox
 
-=head2 _pipeline_paused($result, $target, $name)
+=head2 _pipeline_paused($provider, $target, $name)
 
-    if (_pipeline_paused($result, $target, $name)) { ... }
+    if (_pipeline_paused($provider, $target, $name)) { ... }
 
 Whether C<fly> holds the pipeline paused, for L</status([$env])> and
 L</resume([$env])> to say so.
@@ -1688,9 +1695,9 @@ B<Parameters:>
 
 =over 4
 
-=item C<$result>
+=item C<$provider>
 
-What the compile returned; its C<provider> is asked.
+The Concourse provider, the compile's or the configuration's, which is asked.
 
 =item C<$target>
 
@@ -1711,7 +1718,7 @@ B<Errors:> none.
 
 B<Examples:>
 
-  output "The pipeline is paused" if _pipeline_paused($result, 'lab', 'bosh');
+  output "The pipeline is paused" if _pipeline_paused($provider, 'lab', 'bosh');
 
 =head2 _env_jobs($result)
 
@@ -3805,13 +3812,13 @@ B<Examples:>
   my @envs = _root_environments($top);
   # ('lab', 'qa', 'prod'), in the order the walk reads them
 
-=head2 _concourse_target($result, $opts)
+=head2 _concourse_target($provider, $opts)
 
-    my $target = _concourse_target($result, $opts);
+    my $target = _concourse_target($provider, $opts);
 
 The C<fly> target the four commands that talk to Concourse name in their
 own messages: the C<--target> option where the operator gave one, else the
-target the compile's provider resolves, from the clone's pin or the one
+target the provider resolves, from the clone's pin or the one
 matching F<~/.flyrc> target (D86, noted 2026-10-15). Nothing falls back to
 the pipeline's name, because a target is an entry in the operator's
 F<~/.flyrc>, not a name Genesis can make up.
@@ -3820,9 +3827,10 @@ B<Parameters:>
 
 =over 4
 
-=item C<$result>
+=item C<$provider>
 
-The compile's answer, whose C<provider> resolves the target.
+The Concourse provider, the compile's or the configuration's, which resolves
+the target.
 
 =item C<$opts>
 
@@ -3837,7 +3845,7 @@ at C<Genesis::Exit::CONFIG>, where none is to be found.
 
 B<Examples:>
 
-  my $target = _concourse_target($result, {}, 'my-bosh');
+  my $target = _concourse_target($top->pipeline_provider, {target => 'my-bosh'});
   # 'my-bosh'
 
 =head2 _describe_topology($top, $nodes, $edges)
@@ -3948,9 +3956,10 @@ B<Examples:>
     my $result = _concourse_compile($top, 'pipeline-jobs');
 
 The compile a command that works a live Concourse pipeline makes:
-C<pipeline-diff>, C<pipeline-jobs>, C<pipeline-pause> and C<pipeline-resume>.
-Before it hands the root to L</_compile_pipeline>, it refuses a pipeline that
-is not enabled, a provider other than Concourse, and a C<prior_env> graph
+C<pipeline-diff>, C<pipeline-jobs>, and C<pipeline-pause> and
+C<pipeline-resume> where they name an environment or a kind.
+Before it hands the root to L</_compile_pipeline>, it refuses what
+L</_refuse_unless_concourse($top, $command)> refuses, and a C<prior_env> graph
 L<Genesis::Top/pipeline_topology> refuses, so none of those reaches the
 parser (T386).  C<pipeline-diff> has already left through
 L</_preview_shape($top)> where its preview reads a disabled pipeline.
@@ -3978,7 +3987,43 @@ unknown environment, as L<Genesis::Top/pipeline_topology> says.
 
 B<Examples:>
 
-  _concourse_compile($top, 'pipeline-pause');
+  _concourse_compile($top, 'pipeline-jobs');
+  # Refusing to run genesis pipeline-jobs: it works a Concourse pipeline,
+  # and this pipeline's provider is manual.
+
+=head2 _refuse_unless_concourse($top, $command)
+
+    _refuse_unless_concourse($top, 'pipeline-pause');
+
+Refuses a command that works a live Concourse pipeline where there is none to
+work: a pipeline that is not enabled, or a provider other than Concourse.
+L</_concourse_compile($top, $command)> asks it first, and
+L</_set_paused($paused, [$env])> asks it alone where it compiles nothing, so
+both forms refuse alike and before anything else is read (T386).
+
+B<Parameters:>
+
+=over 4
+
+=item C<$top>
+
+The deployment root.
+
+=item C<$command>
+
+The command's name, which each refusal names.
+
+=back
+
+B<Returns:> 1 where the pipeline is an enabled Concourse one.
+
+B<Errors:> Bails at C<CONFIG> where the pipeline is not enabled, naming
+C<pipeline.enabled> and C<genesis pipeline-apply>; and where the provider is
+not Concourse, naming it.
+
+B<Examples:>
+
+  _refuse_unless_concourse($top, 'pipeline-pause');
   # Refusing to run genesis pipeline-pause: it works a Concourse pipeline,
   # and this pipeline's provider is manual.
 

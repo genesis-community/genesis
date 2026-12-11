@@ -2121,6 +2121,36 @@ B<Examples:>
     my $name = $top->pipeline_name();
     # returns undef where pipeline.name is unset
 
+=head2 pipeline_effective_name
+
+    my $name = $top->pipeline_effective_name();
+
+The name the pipeline goes by on its provider: C<pipeline.name>, and the
+deployment type where that is unset.  It is the rule the compiler's parser
+applies to the pipeline's metadata, so a command that stops the pipeline
+without compiling it, as C<genesis pipeline-pause> with nothing named does,
+names the pipeline the compile would.
+
+B<Parameters:> None.
+
+B<Returns:> L</pipeline_name>, or L</type> where that is C<undef>; C<undef>
+where both are.
+
+B<Errors:> None.
+
+B<Limitations:> The parser keeps its own copy of the rule
+(C<Genesis::CI::Compiler::Parser::_parse_genesis_config>), since the tests
+that drive it hand it a stand-in root without this method.  The two must
+change together.
+
+B<Examples:>
+
+    my $name = $top->pipeline_effective_name();
+    # returns 'acme-control' where pipeline.name says so
+
+    my $name = $top->pipeline_effective_name();
+    # returns 'bosh' in a bosh repository that names no pipeline
+
 =head2 shape_commit
 
     my $sha = $top->shape_commit();
