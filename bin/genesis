@@ -99,6 +99,9 @@ define_command("version", {
 
 		function_group => Genesis::Commands::GENESIS,
 		skip_check_prereqs => 1,
+		# The floor it reports is in the repository's files; asking which
+		# Genesis is installed never needs the vault.
+		no_vault => 1,
 		arguments => [
 			'env?' =>
 				"Optional environment name.  When supplied (and we are inside a ".
