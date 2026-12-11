@@ -201,7 +201,9 @@ sub version {
 		%version = %version{@args} if @args;
 		output encode_json(\%version);
 	} else {
-		output ($_ =~ /^is_/ ? ($version{$_} ? 'true' : 'false') : $version{$_})
+		# A field with no value, such as the floor of a repository that
+		# declares none, is an empty line.
+		output ($_ =~ /^is_/ ? ($version{$_} ? 'true' : 'false') : $version{$_} // '')
 			for (@args);
 	}
 	exit 0

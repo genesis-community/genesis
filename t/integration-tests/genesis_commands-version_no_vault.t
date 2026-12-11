@@ -40,4 +40,12 @@ for my $argv (['version'], ['-v'], ['version', 'qa'], ['version', '--json'], ['v
 my ($out) = run_genesis($h, 'version');
 like($out, qr/3\.1\.0.*repository/, 'the version line carries the repository\'s floor');
 
+# A field with no value, here because the harness's environment has no kit
+# to load and so no floor of its own, printed a Perl warning's dump in its
+# place.
+my ($err, $exit);
+($out, $err, $exit) = run_genesis($h, 'version', 'qa', 'feature_compatibility');
+is($exit, 0, 'a field with no value is asked for without error');
+unlike("$out$err", qr/uninitialized|\$VAR1/, 'and is printed as nothing, not as a warning');
+
 done_testing;

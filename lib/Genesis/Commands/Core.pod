@@ -86,9 +86,18 @@ Zero or more field names to query.  Valid field names are:
 
 Boolean fields (those beginning with C<is_>) are printed as the literal strings
 C<true> or C<false> in plain output mode.  In JSON mode they are proper JSON
-booleans.
+booleans.  A field with no value, such as C<rc> of a release, or
+C<feature_compatibility> where no floor is declared, is printed as an empty
+line.
 
 =back
+
+Inside a deployment repository the version line also carries the Genesis floor
+the repository declares, or an environment's where one is named, read from the
+repository's files.  The command is declared C<no_vault>, so the repository is
+opened without its vault: asking which Genesis is installed never dials it.
+Where it was opened with the vault and the vault could not be reached, the
+floor was left off the line without a word.
 
 B<Returns:> Does not return; always calls C<exit 0>.
 
