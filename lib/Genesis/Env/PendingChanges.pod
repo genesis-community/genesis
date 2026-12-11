@@ -603,7 +603,11 @@ B<Examples:>
 
 One artifact of a deployment record, parsed as YAML.
 
-B<Returns:> the data, or undef where the record or artifact is missing.
+B<Returns:> the data, or undef where the record or artifact is missing.  It
+is one value in any context, so it can be read inside an argument list:
+C<load_yaml> answers a list with spruce's exit code and error beside the
+data, which put three values where the BOSH variables comparison expected
+one.
 
 B<Errors:> C<load_yaml>'s, for an artifact that is not YAML.
 

@@ -748,7 +748,7 @@ sub _yaml_artifact {
 	my ($record, $type) = @_;
 	return undef unless $record && eval {$record->has_artifact($type)};
 	my $text = eval {$record->artifact($type)};
-	return defined $text && $text =~ /\S/ ? load_yaml($text) : undef;
+	return defined $text && $text =~ /\S/ ? scalar(load_yaml($text)) : undef;
 }
 
 # }}}
