@@ -432,37 +432,55 @@ B<Examples:>
 
 =head2 get_authorized_user
 
-  my $login = $gh->get_authorized_user();
+  my ($login, $why) = $gh->get_authorized_user();
 
 Returns the GitHub login name for the credential currently in use. Calls
 the C</user> GitHub API endpoint and extracts the C<login> field from the
 JSON response.
 
-Returns C<undef> when no credentials are configured (i.e., unauthenticated
-mode). Returns an empty string C<''> when credentials are present but do
-not match the HTTP Basic or Bearer pattern (which should not occur in normal
-operation).
+It reports and never decides (D229). A lookup that fails returns C<undef>
+and a message saying why, and never bails: what a missing login means is the
+caller's to judge. A caller that carries on logs the omission at debug level;
+a user-facing command may decide it is worth a warning. A host that does not
+answer as GitHub comes back as the why in the form of its
+C<Service::Github::Host::Refusal>, which reads as its message, so a caller
+that refuses on it can still test it with L<Service::Github::Host/refused>.
 
-B<Returns:> The GitHub login string (e.g. C<'octocat'>), an empty string,
-or C<undef>.
+Returns C<undef>, with no why, when no credentials are configured (i.e.,
+unauthenticated mode). Returns an empty string C<''> when credentials are
+present but do not match the HTTP Basic or Bearer pattern (which should not
+occur in normal operation).
 
-B<Errors:>
+B<Returns:> In list context, the login (e.g. C<'octocat'>), C<''> or
+C<undef>, then the why where the lookup failed. In scalar context, the login,
+C<''> or C<undef> alone, never the why.
 
-Dies with C<"Failed to retrieve user information from Github: %s"> when the
-API returns a non-200 status. C<%s> is the HTTP status code.
+B<Errors:> None.  Each failure is returned as the why:
 
-Dies with C<"Failed to read user information from Github: %s"> when the
-response body cannot be parsed as JSON. C<%s> is the parse error.
+=over 4
+
+=item * C<"GitHub answered %s for %s/user"> for any answer but 200, naming
+the status and the URL.
+
+=item * C<"GitHub's answer for %s/user could not be read as JSON: %s"> for a
+body that is not a JSON object.
+
+=item * the refusal of a host that does not answer as GitHub, or the error a
+request that could not be made at all raised.
+
+=back
 
 B<Examples:>
 
-  my $login = $gh->get_authorized_user();
+  my ($login, $why) = $gh->get_authorized_user();
   if (defined $login) {
     print "Authenticated as: $login\n";
+  } elsif (defined $why) {
+    debug("No GitHub user: %s", $why);   # the caller decides how much this matters
   } else {
     print "Unauthenticated\n";
   }
-  # Returns: 'octocat' when authenticated
+  # Returns: ('octocat') when authenticated
 
 =head2 repos
 

@@ -379,6 +379,18 @@ sub _shell_user {
 }
 
 # }}}
+# _repo_user - the GitHub user the kit provider's token belongs to, for the audit's user.repo (D229) {{{
+#
+# The record only notes it, so a lookup that fails leaves it out and says why
+# at debug level.
+sub _repo_user {
+	my ($self) = @_;
+	my ($login, $why) = $self->env->top->kit_provider->remote->get_authorized_user;
+	debug("The deployment record names no GitHub user: %s", $why) if defined $why;
+	return $login;
+}
+
+# }}}
 # _base_deployment_content - generates base deployment audit content {{{
 sub _base_deployment_content {
 	my ($self, $action, $result) = @_;
@@ -412,7 +424,7 @@ sub _base_deployment_content {
 
 		$base->{user} = {
 			shell         => _shell_user(),
-			repo          => scalar($env->top->kit_provider->remote->get_authorized_user), # FIXME: only works for git-based kit providers
+			repo          => $self->_repo_user, # FIXME: only works for git-based kit providers
 			vault         => scalar($env->vault->user),
 			concourse     => $ENV{CONCOURSE_USERNAME} || undef,
 			bosh          => $ENV{BOSH_USERNAME} || $ENV{BOSH_USER} || $ENV{BOSH_CLIENT} || undef,

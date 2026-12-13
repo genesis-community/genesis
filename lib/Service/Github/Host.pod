@@ -252,9 +252,9 @@ B<Errors:> None.
 
 B<Examples:>
 
-  my $who = eval {$github->get_authorized_user};
-  if (Service::Github::Host::refused($@)) {
-    $refuse->({exitcode => $@->{exitcode}}, '%s', $@->{message});
+  my ($who, $why) = $github->get_authorized_user;   # returns the refusal as its why
+  if (Service::Github::Host::refused($why)) {
+    $refuse->({exitcode => $why->{exitcode}}, '%s', $why->{message});
   }
 
 =head2 refuse

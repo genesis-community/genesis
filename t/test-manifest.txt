@@ -339,6 +339,7 @@ unit-tests/genesis_env_deployment-core.t                  # Deployment core
 unit-tests/genesis_env_deployment-derived_manifest.t      # a record with no pruned manifest answers for one, pruned from its unpruned one
 unit-tests/genesis_env_deploymentmanager-core.t           # DeploymentManager core
 unit-tests/genesis_env_deploymentmanager-shell_user.t     # the audit's user.shell where a pipeline task has no login and no USER
+unit-tests/genesis_env_deploymentmanager-repo_user.t      # the audit's user.repo: a failed GitHub lookup leaves it null, logged at debug
 unit-tests/genesis_env-hook_callback_bin.t                 # a hook calls back into the extracted runtime, never a working tree; the process's value stays for embed
 unit-tests/genesis_env_deploymentmanager-git_context.t    # the exodus record's git block
 unit-tests/genesis_env_manifest-core.t                    # Env::Manifest core

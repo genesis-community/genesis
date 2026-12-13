@@ -70,22 +70,23 @@ sub cli_token {
 # get_authorized_user - returns the authorized user for the PAT {{{
 sub get_authorized_user {
 	my ($self) = @_;
+	my $list = wantarray;
+	my $missed = sub {return $list ? (undef, $_[0]) : undef};
 	return unless $self->{creds};
-	if ($self->{creds} =~ /^Bearer (.+)$/ || $self->{creds} =~ /^([^:]+):(.+)$/) {
-		my ($code,$msg,$data) = $self->_api(
-			"GET", $self->base_url . "/user",
-			undef, undef, 0, $self->{creds}
-		);
-		bail("Failed to retrieve user information from Github: %s", $code)
-			unless $code == 200;
-		my $user_info = undef;
-		eval {
-			$user_info = load_json($data); 1
-		} or bail("Failed to read user information from Github: %s", $@);
-		return $user_info->{login};
-	} else {
-		return '';
-	}
+	return '' unless $self->{creds} =~ /^Bearer (.+)$/ || $self->{creds} =~ /^([^:]+):(.+)$/;
+
+	my $url = $self->base_url . "/user";
+	my ($code, $msg, $data);
+	# A host that does not answer as GitHub dies with its refusal, which goes
+	# back as the why still a refusal.
+	eval {($code, $msg, $data) = $self->_api("GET", $url, undef, undef, 0, $self->{creds}); 1}
+		or return $missed->($@ || "the request to $url failed");
+	return $missed->(sprintf("GitHub answered %s for %s", $msg || $code // 'nothing', $url))
+		unless ($code // 0) == 200;
+	my $user_info = eval {load_json($data)};
+	return $missed->(sprintf("GitHub's answer for %s could not be read as JSON%s",
+		$url, $@ ? ": $@" : '')) unless ref($user_info) eq 'HASH';
+	return $user_info->{login};
 }
 
 # }}}

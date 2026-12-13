@@ -548,6 +548,28 @@ B<Examples:>
 
   _shell_user();  # 'alice (10.0.0.5)' at a login, 'root (pipeline task)' in a task
 
+=head2 _repo_user
+
+  my $login = $mgr->_repo_user;
+
+The GitHub user the kit provider's token belongs to, for the audit's
+C<user.repo>. The record only notes it, so this caller treats a miss as
+non-fatal (D229): where L<Service::Github/get_authorized_user> returns no
+login and a why, it logs the omission at debug level, warns of nothing, and
+returns C<undef>, and the record is written with C<user.repo> null. GitHub out
+of reach, or a token expired, used to stop a deploy or terminate that had
+succeeded with its record unwritten.
+
+B<Returns:> the login, or C<undef>, for no credentials or a failed lookup.
+
+B<Errors:> none of its own. It reaches the lookup through
+C<kit_provider-E<gt>remote>, which only a git-based kit provider has, as the
+C<FIXME> beside its call says.
+
+B<Examples:>
+
+  $mgr->_repo_user;   # 'octocat'; undef, logged at debug, with GitHub down
+
 =head2 _base_deployment_content
 
   my $hashref = $mgr->_base_deployment_content($action, $result);

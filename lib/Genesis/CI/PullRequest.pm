@@ -917,12 +917,12 @@ sub client_for_run {
 	# A host that answered twice and neither time as GitHub is refused at its
 	# own code, through the same closure, because a reader below would refuse
 	# it at UNAVAILABLE as an API that went quiet (D119, noted 2026-10-13).
-	my $who = eval {$github->get_authorized_user};
-	if (Service::Github::Host::refused($@)) {
-		_refuse_foreign_host($@, %opts);
+	my ($who, $why) = $github->get_authorized_user;
+	if (Service::Github::Host::refused($why)) {
+		_refuse_foreign_host($why, %opts);
 		return undef;
 	}
-	unless ($@ || $who) {
+	unless ($why || $who) {
 		($opts{refuse} || \&bail)->(
 			{exitcode => Genesis::Exit::CONFIG},
 			"GitHub answered for #C{GITHUB_AUTH_TOKEN} without naming the ".

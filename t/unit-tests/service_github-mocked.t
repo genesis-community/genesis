@@ -256,26 +256,65 @@ subtest 'get_authorized_user() method' => sub {
 		is($curl_calls[0][5], 'alice:secret123', 'passes user:token credentials');
 	};
 
-	subtest 'dies on non-200 API response' => sub {
+	# The lookup reports and never decides (D229): a miss is undef and a
+	# message saying why, and what that means is the caller's to judge.  It
+	# bailed, so every deploy and terminate record, which only notes the
+	# login, failed whenever GitHub would not answer.
+	subtest 'a non-200 answer is undef and why, not a death' => sub {
 		reset_mocks();
 		local $ENV{GITHUB_AUTH_TOKEN} = 'bad_token';
 		local $ENV{GITHUB_USER};
 		my $gh = Service::Github->new();
 		queue_curl_response(401, '401 Unauthorized', '{"message":"Bad credentials"}', '');
-		throws_ok {
-			$gh->get_authorized_user();
-		} qr/Failed to retrieve user information from Github/, 'dies on non-200';
+		my ($login, $why);
+		lives_ok {($login, $why) = $gh->get_authorized_user()} 'does not die on a 401';
+		is($login, undef, 'no login');
+		like($why, qr/401/, 'and the why names what GitHub answered');
+
+		queue_curl_response(401, '401 Unauthorized', '{"message":"Bad credentials"}', '');
+		my $scalar = $gh->get_authorized_user();
+		is($scalar, undef, 'in scalar context, undef alone, never the why');
 	};
 
-	subtest 'dies on invalid JSON response body' => sub {
+	subtest 'an answer that is not JSON is undef and why' => sub {
 		reset_mocks();
 		local $ENV{GITHUB_AUTH_TOKEN} = 'tok';
 		local $ENV{GITHUB_USER};
 		my $gh = Service::Github->new();
 		queue_curl_response(200, '200 OK', 'not-json-at-all{{{', '');
-		throws_ok {
-			$gh->get_authorized_user();
-		} qr/Failed to read user information from Github/, 'dies on JSON parse error';
+		my ($login, $why);
+		lives_ok {($login, $why) = $gh->get_authorized_user()} 'does not die on a body it cannot read';
+		is($login, undef, 'no login');
+		like($why, qr/JSON|read/i, 'and the why says the answer could not be read');
+	};
+
+	subtest 'GitHub out of reach is undef and why' => sub {
+		reset_mocks();
+		local $ENV{GITHUB_AUTH_TOKEN} = 'tok';
+		local $ENV{GITHUB_USER};
+		my $gh = Service::Github->new();
+		queue_curl_response(599, '599 Network error', '', 'could not resolve host');
+		my ($login, $why);
+		lives_ok {($login, $why) = $gh->get_authorized_user()} 'does not die without a network';
+		is($login, undef, 'no login');
+		ok(defined $why && length $why, 'and says why') or diag explain $why;
+	};
+
+	subtest 'a host that is not GitHub comes back as the why, still a refusal' => sub {
+		reset_mocks();
+		local $ENV{GITHUB_AUTH_TOKEN} = 'tok';
+		local $ENV{GITHUB_USER};
+		my $gh = Service::Github->new();
+		no warnings 'redefine';
+		local *Service::Github::_api = sub {
+			die bless({exitcode => 78, message => 'forge.example does not answer as GitHub', host => 'forge.example'},
+				'Service::Github::Host::Refusal');
+		};
+		my ($login, $why);
+		lives_ok {($login, $why) = $gh->get_authorized_user()} 'does not die on the refusal';
+		is($login, undef, 'no login');
+		ok(Service::Github::Host::refused($why), 'the why is the refusal, for a caller that refuses on it');
+		like("$why", qr/does not answer as GitHub/, 'and reads as its message');
 	};
 
 	subtest 'returns empty string for unrecognized credential format' => sub {

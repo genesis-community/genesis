@@ -140,9 +140,11 @@ subtest 'a token GitHub names no owner for leaves the column unread' => sub {
 	package Foreign::Github;
 	sub new { return bless {}, shift }
 	sub base_url { return 'https://forge.example/api/v3' }
+	# As the lookup reports it (D229): no login, and the refusal as the why.
 	sub get_authorized_user {
-		Service::Github::Host::refuse('forge.example',
-			'https://forge.example/api/v3/user', '404 Not Found');
+		my $why = eval {Service::Github::Host::refuse('forge.example',
+			'https://forge.example/api/v3/user', '404 Not Found')} || $@;
+		return (undef, $why);
 	}
 }
 
