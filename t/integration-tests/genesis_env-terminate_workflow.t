@@ -152,7 +152,7 @@ sub reset_secrets {
 }
 
 subtest 'terminate workflow' => sub {
-	plan tests => 8;
+	plan tests => 9;
 
 	my $vault_target = vault_ok;
 	Service::Vault->clear_all();
@@ -505,6 +505,42 @@ EOF
 			}),
 			'timestamp' => $latest->{completed} =~ s/ \+\d{4}//r =~ s/[^\d]//gr,
 		}), "deployment audit entry was added correctly");
+	};
+
+	# ------------------------------------------------------------------
+	# A director terminate leaves no files in the deploy cache: nothing on
+	# the terminate path writes a log, and a director environment has no
+	# state file.  The rows above seed both, so this one seeds neither.
+	# ------------------------------------------------------------------
+	subtest "terminating a director environment that left no files" => sub {
+		plan tests => 6;
+
+		reset_exodus_data($env);
+		my $filemap = $env->deployment_cache_setup();
+		unlink grep {-f $_} values %$filemap;
+		ok(!(grep {-f $_} values %$filemap), "the deploy cache holds no files");
+
+		quietly {
+			lives_ok {
+				$env->terminate(
+					force    => 1,
+					noprompt => 1,
+					reason   => 'unseeded termination',
+					flags    => '--force --yes',
+					resources    => 0,
+					secrets      => 0,
+					user_secrets => 0,
+					credhub      => 0,
+					networking   => 0,
+				);
+			} "terminate succeeds with nothing to archive";
+		};
+
+		is(scalar(deployment_lookup($env)), 2, "a terminate record was written");
+		my ($record) = $env->deployments->all;
+		is($record->action, 'terminate', "the newest record is the terminate");
+		cmp_deeply([$record->artifact_types], [], "the terminate record archives nothing");
+		is($env->deployment_state, 'terminated', "deployment status is now 'terminated'");
 	};
 
 	# ------------------------------------------------------------------

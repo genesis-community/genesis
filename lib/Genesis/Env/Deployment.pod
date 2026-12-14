@@ -681,6 +681,10 @@ Saves the deployment audit to the environment's vault under the full exodus
 path. The deployment data is flattened and written as key-value pairs. If
 artifacts are present, they are packaged as a base64-encoded gzip tarball
 and stored across one or more vault keys via vault's C<key@file> notation.
+A terminate whose listed files are all missing is stored with no
+C<artifacts> keys, because a terminate writes no log and a director
+environment has no state file. A deploy whose files are all missing still
+raises, from L</_build_artifacts_file>.
 
 B<Chunked artifact storage:> the encoded tarball is split into chunks
 sized to fit within Vault's per-JSON-string limit, then written as
@@ -1174,7 +1178,10 @@ C<_collect_secrets_from_paths()> and stored as C<secrets.json> in the archive.
 The artifact map (C<_artifact_map.json>) is also included in the archive, from
 L</_stored_artifact_map>, so it names only the files the archive holds.
 
-B<Returns:> 1 on success.
+B<Returns:> 1 on success. Returns 0, and writes nothing, for a terminate
+record whose listed files are all missing, because a terminate writes no log
+and a director environment has no state file, so the record is committed
+without an archive.
 
 B<Errors:>
 
@@ -1183,7 +1190,8 @@ B<Errors:>
 =item C<"No artifacts to archive - all artifact files were missing or empty">
 
 Thrown via C<bail()> if no files were added to the tar archive (all
-artifact paths were missing or empty on disk).
+artifact paths were missing or empty on disk) for any action but a
+terminate.
 
 =item C<"Failed to compress manifest artifacts">
 

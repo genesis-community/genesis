@@ -559,7 +559,7 @@ sub commit {
 			$blob = $artifacts->{data};
 		} elsif ($artifacts->{format} eq 'local-file-hash') {
 			my $tmp = $self->env->workpath("artifacts-$deployment_time.tgz.b64");
-			eval {
+			my $built = eval {
 				$self->_build_artifacts_file($tmp, %{$artifacts->{data}});
 			};
 			if ($@) {
@@ -567,12 +567,15 @@ sub commit {
 				die $@;  # Re-throw after cleanup
 			}
 			# Read back the encoded contents for chunking, then drop
-			# the intermediate file.
-			open my $fh, '<', $tmp or bail("Could not read %s: %s", $tmp, $!);
-			local $/;
-			$blob = <$fh>;
-			close $fh;
-			unlink $tmp;
+			# the intermediate file.  A terminate that left no files has
+			# nothing to read back, and its record carries no artifacts.
+			if ($built) {
+				open my $fh, '<', $tmp or bail("Could not read %s: %s", $tmp, $!);
+				local $/;
+				$blob = <$fh>;
+				close $fh;
+				unlink $tmp;
+			}
 		}
 
 		# 2. Chunk the blob into per-key files.  Each chunk lands as a
@@ -865,9 +868,14 @@ sub _build_artifacts_file {
 		$self->_collect_secrets_from_paths(@$secrets)
 	)	if (defined $secrets && ref($secrets) eq 'ARRAY');
 
-	# Bail if no artifacts were added to the archive
-	bail("No artifacts to archive -- all artifact files were missing or empty")
-		unless scalar $tar->list_files();
+	# A terminate writes no log, and a director environment has no state
+	# file, so a terminate may have nothing to archive, and its record is
+	# written without an archive.  A deploy always leaves files, so one that
+	# archives nothing is an error.
+	unless (scalar $tar->list_files()) {
+		return 0 if ($self->action // '') eq 'terminate';
+		bail("No artifacts to archive -- all artifact files were missing or empty");
+	}
 
 	# Compress and base64 encode the artifacts into a tarball
 	my $compressed_data;

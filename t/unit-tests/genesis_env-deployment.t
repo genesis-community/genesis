@@ -314,6 +314,71 @@ subtest '_build_artifacts_file rejects empty tar' => sub {
 
 
 # ===========================================================================
+# commit() writes a terminate record that archives nothing
+# ===========================================================================
+# A terminate writes no log, and a director environment has no state file,
+# so every file a terminate lists can be missing.  The record is still
+# written, with no artifacts, while a deploy whose files are all missing
+# still refuses.
+subtest 'commit() writes a terminate record that archives nothing' => sub {
+
+	my $commit_with_missing_files = sub {
+		my ($action) = @_;
+		my $tmpdir = tempdir(CLEANUP => 1);
+		my %written;
+		my $vault = Mock->new(
+			has          => sub { return 0 },
+			authenticate => sub { return $_[0] },
+			max_json_string_value_length => sub { 1024 * 1024 },
+			set_with_files => sub {
+				my (undef, $path, $pairs, $files) = @_;
+				%written = (path => $path, pairs => $pairs, files => $files);
+				return 1;
+			},
+		);
+		my $d = make_deployment(
+			vault     => $vault,
+			artifacts => {
+				format => 'local-file-hash',
+				data   => {
+					log   => "$tmpdir/missing-output.log",
+					state => "$tmpdir/missing-state.json",
+				},
+			},
+		);
+		$d->{data}{action} = $action;
+		$d->{env}->{workpath} = sub { return "$tmpdir/$_[1]" };
+		my $ok = eval { $d->commit() };
+		return ($ok, $@, \%written, $tmpdir);
+	};
+
+	subtest 'a terminate with no files left is recorded' => sub {
+		my ($ok, $err, $written, $tmpdir) = $commit_with_missing_files->('terminate');
+		ok($ok, "commit succeeds") or diag $err;
+		is($written->{path}, '/secret/exodus/test-env/deployments/20240115143000',
+			"the record is written to its timestamped path");
+		is($written->{pairs}{action}, 'terminate', "the record names the terminate");
+		cmp_deeply($written->{files}, {}, "the record carries no artifacts");
+		opendir(my $dh, $tmpdir);
+		my @left = grep {!/^\.\.?$/} readdir($dh);
+		closedir($dh);
+		cmp_deeply(\@left, [], "no temporary artifact files are left behind");
+		done_testing;
+	};
+
+	subtest 'a deploy with no files left still refuses' => sub {
+		my ($ok, $err, $written) = $commit_with_missing_files->('deploy');
+		ok(!$ok, "commit fails");
+		like($err, qr/No artifacts to archive/, "the error says nothing was archived");
+		ok(!exists $written->{path}, "no record is written");
+		done_testing;
+	};
+
+	done_testing;
+};
+
+
+# ===========================================================================
 # commit() cleans up temp files on failure
 # ===========================================================================
 subtest 'commit() cleans up temp files on failure' => sub {
