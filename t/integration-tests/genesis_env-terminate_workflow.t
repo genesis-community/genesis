@@ -152,7 +152,7 @@ sub reset_secrets {
 }
 
 subtest 'terminate workflow' => sub {
-	plan tests => 9;
+	plan tests => 10;
 
 	my $vault_target = vault_ok;
 	Service::Vault->clear_all();
@@ -541,6 +541,77 @@ EOF
 		is($record->action, 'terminate', "the newest record is the terminate");
 		cmp_deeply([$record->artifact_types], [], "the terminate record archives nothing");
 		is($env->deployment_state, 'terminated', "deployment status is now 'terminated'");
+	};
+
+	# ------------------------------------------------------------------
+	# Once the deployment is deleted, its kit may no longer evaluate: a
+	# blueprint that reads another deployment's exodus data fails when that
+	# deployment was terminated first.  Only the secrets need the kit, so
+	# the config is still removed and the termination recorded, and the
+	# secrets are kept and the terminate says so.
+	# ------------------------------------------------------------------
+	subtest "terminating after the kit stops evaluating" => sub {
+		plan tests => 9;
+
+		reset_exodus_data($env);
+		reset_secrets($env);
+		$env->{__secrets_plan} = undef;
+		my @before = sort map {$_->path} grep {$_->exists} $env->secrets_plan->secrets;
+
+		my $config_name = sprintf('%s.%s', $env->name, $env->type);
+		my @deleted;
+		my $out;
+		{
+			no warnings 'redefine';
+			local *Service::BOSH::Director::has_config = sub {
+				my (undef, $type, $name) = @_;
+				return ($type eq 'cloud' && $name eq $config_name) ? 1 : 0;
+			};
+			local *Service::BOSH::Director::delete_config = sub {
+				my (undef, $type, $name) = @_;
+				push @deleted, "$type/$name";
+				return ('', 0, '');
+			};
+			local *Genesis::Kit::source_yaml_files = sub {
+				bail("Feature 'needs-cf' needs the exodus record of the termination-test-cf deployment");
+			};
+			# Forget what the rows above worked out, so the cleanup asks the kit.
+			delete $env->{$_} for qw/__kit_files __is_vaultified __secrets_plan/;
+
+			$out = combined_from {
+				throws_ok {
+					local $ENV{GENESIS_NO_UTF8} = 1;
+					$env->terminate(
+						force    => 1,
+						noprompt => 1,
+						reason   => 'kit no longer evaluates',
+						flags    => '--force --yes',
+						resources    => 0,
+						secrets      => 1,
+						user_secrets => 0,
+						credhub      => 0,
+						networking   => 1,
+					);
+				} qr/termination-test was terminated, but its secrets were kept/,
+					"terminate stops, saying the secrets were kept";
+			};
+		}
+
+		like($out, qr/needs the exodus record of the termination-test-cf deployment/,
+			"the kit's error is shown");
+		is_deeply(\@deleted, ["cloud/$config_name"], "the cloud config was removed");
+
+		my $_ex = scalar($env->exodus_lookup());
+		ok(!defined($_ex) || !keys(%$_ex), "exodus entry was cleared");
+		is($env->deployment_state, 'terminated', "deployment status is now 'terminated'");
+		my $latest = deployment_lookup($env, 'latest');
+		is($latest->{action}, 'terminate', "the newest record is the terminate");
+		is($latest->{result}, 'post-failed', "the record says the cleanup did not finish");
+		like($latest->{error} // '', qr/needs the exodus record/, "the record keeps the kit's error");
+
+		$env->{__secrets_plan} = undef;
+		my @after = sort map {$_->path} grep {$_->exists} $env->secrets_plan->secrets;
+		is_deeply(\@after, \@before, "every secret was kept");
 	};
 
 	# ------------------------------------------------------------------

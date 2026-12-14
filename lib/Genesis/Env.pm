@@ -6973,12 +6973,29 @@ sub terminate {
 	);
 	my (@kept_secrets, @removed_secrets) = ();
 	$self->manifest_provider->{suppress_notification} = 1; # Suppress notifications
-	my @all_secrets = $self->secrets_plan(silent => 1)->secrets;
-	my @generated_secrets = grep {$_->exists} grep {$_->type ne 'userprovided'} @all_secrets;
-	my @user_secrets = grep {$_->exists} grep {$_->type eq 'userprovided'} @all_secrets;
-	push(@{$clean_up{secrets} ? \@removed_secrets : \@kept_secrets}, @generated_secrets);
-	push(@{$clean_up{user_secrets} ? \@removed_secrets : \@kept_secrets}, @user_secrets);
-	$self->secrets_plan->verbose(1);
+
+	# Listing the secrets is the only step of the cleanup that evaluates the
+	# kit, and the deployment is already gone.  A kit that reads another
+	# deployment's exodus data can fail now, when that deployment was
+	# terminated first.  A failure to list them keeps every secret, and the
+	# configs, the network claims and the record are still seen to.
+	my $secrets_error;
+	eval {
+		my @all_secrets = $self->secrets_plan(silent => 1)->secrets;
+		my @generated_secrets = grep {$_->exists} grep {$_->type ne 'userprovided'} @all_secrets;
+		my @user_secrets = grep {$_->exists} grep {$_->type eq 'userprovided'} @all_secrets;
+		push(@{$clean_up{secrets} ? \@removed_secrets : \@kept_secrets}, @generated_secrets);
+		push(@{$clean_up{user_secrets} ? \@removed_secrets : \@kept_secrets}, @user_secrets);
+		$self->secrets_plan->verbose(1);
+		1;
+	} or do {
+		my $err = $@;
+		$secrets_error = Genesis::raised($err) ? $err->msg : "$err";
+		$secrets_error =~ s/\s+\z//;
+		@kept_secrets = @removed_secrets = ();
+	};
+	# Only a cleanup that removes secrets needs to know what they are.
+	undef $secrets_error unless $clean_up{secrets} || $clean_up{user_secrets};
 
 	my $claims = {};
 	my $configs = {};
@@ -7010,6 +7027,10 @@ sub terminate {
 		}
 	}
 	info(" #G{done}".pretty_duration(gettimeofday() - $start_cleanup));
+	warning(
+		"\nThe secrets of #C{%s} could not be listed, so they will all be kept:\n\n%s",
+		$self->name, $secrets_error
+	) if $secrets_error;
 
 	# Dry-run output
 	if ($dryrun) {
@@ -7128,6 +7149,7 @@ sub terminate {
 		# deployment audit data to indicate the deployment has been terminated
 		# Set exodus data to indicate the deployment has been terminated
 		$self->vault->authenticate;
+		$ok = 2 if $secrets_error;
 		my $result = [
 			Genesis::Env::Deployment::action_failed,
 			Genesis::Env::Deployment::action_succeeded,
@@ -7139,6 +7161,7 @@ sub terminate {
 			flags   => $term_flags,
 			started => Time::Piece->new(int($start))->strftime(EXODUS_TIME_FORMAT),
 			quiet   => 1,
+			($secrets_error ? (error => "Secrets were kept, because they could not be listed: $secrets_error") : ()),
 		);
 	} else {
 		# No exodus deployment audit data to update, so just remove the base exodus data
@@ -7155,6 +7178,15 @@ sub terminate {
 			$self->path(".genesis/manifests/".$self->name."-store.yml")
 		);
 	}
+
+	# The deployment is gone and recorded as such, but secrets that were to be
+	# removed are still in the vault, so the terminate does not end as a
+	# success.
+	bail(
+		"#C{%s} was terminated, but its secrets were kept, because they could not ".
+		"be listed (see above).  They remain under #C{%s} in the vault #C{%s}.",
+		$self->name, $self->secrets_base, $self->vault->url
+	) if $secrets_error;
 	return 1;
 }
 
