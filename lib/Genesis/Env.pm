@@ -4786,6 +4786,59 @@ sub prunable_keys {
 	})};
 }
 # }}}
+# last_deploy - where the last successful deploy's files are, by exodus's base data (D231) {{{
+sub last_deploy {
+	my ($self) = @_;
+	my $list   = wantarray;
+	my $dated  = $self->exodus_lookup('dated');
+	return $list ? (undef, sprintf("exodus records no dated deploy for %s", $self->name)) : undef
+		unless $dated;
+
+	my @looked;
+	my $when = eval {Time::Piece->strptime($dated, EXODUS_TIME_FORMAT)->epoch};
+	my ($record) = grep {
+		my $started = $_->started;
+		ref($started) eq 'Time::Piece' && defined $when
+			? $started->epoch == $when
+			: ($started // '') eq $dated;
+	} $self->deployments->find(action => 'deploy');
+	return {source => 'record', record => $record, dated => $dated} if $record;
+	push @looked, "no deployment record started at $dated";
+
+	# Only a repository- or hybrid-store deploy names the copy it left.
+	if (my $sha1 = $self->exodus_lookup('manifest_sha1')) {
+		my $dir = $self->path('.genesis/manifests');
+		my $name = $self->name;
+		if (-f "$dir/$name.yml") {
+			my %copies;
+			for (
+				[manifest => "$name.yml"], [vars => "$name.vars"], [store => "$name-store.yml"],
+				[state => "$name-state.yml"], [state => "$name-state.json"],
+			) {
+				$copies{$_->[0]} = slurp("$dir/$_->[1]") if -f "$dir/$_->[1]";
+			}
+			return {source => 'repository', where => 'the working tree', copies => \%copies, dated => $dated}
+				if sha1_hex($copies{manifest}) eq $sha1;
+			push @looked, "the working tree's .genesis/manifests/$name.yml is not the last deploy's";
+		}
+		my ($copies, $why) = $self->top->control_manifest_copies($name);
+		if ($copies) {
+			my ($commit, $ref) = map {delete $copies->{$_}} qw/commit ref/;
+			my $where = sprintf("%s at %s", $ref, substr($commit, 0, 10));
+			return {source => 'repository', where => $where, copies => $copies, dated => $dated}
+				if sha1_hex($copies->{manifest}) eq $sha1;
+			push @looked, "$where holds a .genesis/manifests/$name.yml that is not the last deploy's";
+		} else {
+			push @looked, $why;
+		}
+	}
+
+	return {source => 'exodus', dated => $dated} if $self->exodus_lookup('manifest');
+	push @looked, "exodus holds no manifest of its own";
+	return {source => 'none', dated => $dated, looked => \@looked};
+}
+
+# }}}
 # last_deployed_manifest - get the details of last deployed manifest {{{
 sub last_deployed_manifest {
 	my ($self, %opts) = @_;
