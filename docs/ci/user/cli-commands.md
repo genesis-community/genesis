@@ -32,7 +32,7 @@ genesis <env> pipeline <subcommand> [options and arguments]
 | | `hold` | `genesis pipeline-hold` |
 | | `release` | `genesis pipeline-release` |
 
-`genesis pipeline -h` lists them with a line on each, and `genesis pipeline <subcommand> -h`, or `genesis help pipeline <subcommand>`, shows a subcommand's own help. `genesis help` has one line for `pipeline` and none for the hyphenated `pipeline-*` names, which `genesis help --all` still lists; `embed`, `propagate` and `pending-changes` keep their own lines there as well.
+`genesis pipeline -h` lists them with a line on each, and `genesis pipeline <subcommand> -h`, or `genesis help pipeline <subcommand>`, shows a subcommand's own help. `genesis help` has one line for `pipeline` and none for the hyphenated `pipeline-*` names, which `genesis help --all` still lists; `embed`, `propagate` and `pending-changes` keep their own lines there as well, beside `pipeline` under Pipeline Management. Like the other pipeline commands, `pending-changes` is refused in a repository that still carries a legacy `ci.yml`, since it reads the deployment branches only a v3 pipeline makes.
 
 `p` is short for `pipeline`: `genesis p apply --dry-run`, `genesis prod p hold "reason"`, and `genesis p` alone for the status.
 

@@ -147,6 +147,29 @@ subtest 'the list of all commands leaves no markup behind where it wraps' => sub
 # lists them under their headings, and each still answers to the name it
 # always had.  Run as a command line, since the subcommand is put in the
 # command's own name before anything else reads the arguments.
+# D230: pending-changes reads deployment branches and propagated commits, so
+# it is listed with the pipeline commands; env-shell is outdated, so it is
+# listed only with the development tools, under --all.
+subtest 'pending-changes with the pipeline commands, env-shell with the development tools' => sub {
+	# Each group's block, from its heading to the next.
+	my $block = sub {
+		my ($text, $heading) = @_;
+		return $text =~ /^\Q$heading\E\s*\n(.*?)(?:\n\s*\n|\z)/ms ? $1 : '';
+	};
+	my ($text, $exit) = said('help');
+	is($exit, 0, 'help exits 0');
+	like($block->($text, 'Pipeline Management'), qr/\bpending-changes\b/,
+		'pending-changes is under Pipeline Management') or diag($text);
+	unlike($block->($text, 'Environment Management'), qr/\bpending-changes\b/,
+		'and no longer under Environment Management');
+	unlike($text, qr/\benv-shell\b/, 'env-shell is left out of the help');
+
+	($text, $exit) = said('help', '--all');
+	like($block->($text, 'Development'), qr/\benv-shell\b/,
+		'and --all lists it under Development, with hack') or diag($text);
+	like($block->($text, 'Development'), qr/\bhack\b/, 'where hack is');
+};
+
 subtest 'the pipeline subcommands' => sub {
 	# Help is headed by the name the command was called by, which for the
 	# hyphenated alias is the alias.

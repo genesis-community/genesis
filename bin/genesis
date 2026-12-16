@@ -470,7 +470,7 @@ define_command("pending-changes", {
 		"only as changed or unchanged unless #y{--no-redact} is given.  It ".
 		"closes with the summary's verdict, and exits 0 whether or not anything is ".
 		"pending, and non-zero only when it cannot tell.",
-	function_group => Genesis::Commands::ENVIRONMENT,
+	function_group => Genesis::Commands::PIPELINE,
 	scope => 'env',
 	# It reads what the branch would deploy, so it stands on the branch's tip,
 	# and as a read it moves no ref.
@@ -488,7 +488,7 @@ define_command("pending-changes", {
 			"Also write the report's summary, as plain paragraphs, to this file.  ".
 			"The pipeline's notify job sends it as its Slack message.",
 	]
-});
+}, "Genesis::Commands::Env::pending_changes");
 
 # }}}
 # genesis deploy - Pull in Cloud Config, Generate a manifest, deploy {{{
@@ -2889,7 +2889,7 @@ define_command("env-shell", {
 	summary => "Provide a shell with the environment variables and helper scripts for the genesis environment",
 	usage => "<env> env-shell [<options...>]",
 	alias => 'sh',
-	function_group => Genesis::Commands::ENVIRONMENT,
+	function_group => Genesis::Commands::DEV,
 	scope => 'env',
 	option_group => Genesis::Commands::ENV_OPTIONS,
 	options => [
@@ -2905,7 +2905,7 @@ define_command("env-shell", {
 		'hook|H=s' =>
 			"Pretend to be the specified hook for generating script environment",
 	],
-});
+}, "Genesis::Commands::Env::env_shell");
 
 # }}}
 # genesis dev-pipeline-compile - render one CI compiler stage from a stored AST {{{

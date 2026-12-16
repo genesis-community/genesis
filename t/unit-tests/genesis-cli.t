@@ -115,6 +115,9 @@ subtest 'the flag-carrying pipeline surface' => sub {
 			class   => Genesis::Commands::DEPLOYED_STATE,
 			options => [qw/redact!/],
 			absent  => [qw/dry-run|n yes|y force/],
+			# A pipeline command (D230), so the legacy ci.yml gate, which
+			# keys on the group, refuses it as it does the others.
+			group   => Genesis::Commands::PIPELINE,
 		},
 		'info' => {
 			class   => Genesis::Commands::DEPLOYED_STATE,
@@ -307,6 +310,23 @@ subtest 'the flag-carrying pipeline surface' => sub {
 	ok(!has_command('pipeline-prepare')
 		|| command_properties('pipeline-prepare')->{retired},
 		'the retired seeding command is absent from the flag-carrying set');
+};
+
+# D230: pending-changes is listed with the pipeline commands and env-shell
+# with the development tools.  A command's group also names the module its
+# handler is found in, so a move that left the handler to the group would
+# send each to a module that has no such function.
+subtest 'pending-changes and env-shell keep their handlers in their new groups' => sub {
+	is(command_properties('env-shell')->{function_group}, Genesis::Commands::DEV,
+		'env-shell is in the development group, with hack');
+	is(command_properties('pending-changes')->{function_group}, Genesis::Commands::PIPELINE,
+		'pending-changes is in the pipeline group');
+	for my $cmd (qw/pending-changes env-shell/) {
+		(my $fn = $cmd) =~ s/-/_/g;
+		my $vars = closed_over($Genesis::Commands::RUN{$cmd});
+		is(${$vars->{'$fn'}}, "Genesis::Commands::Env::$fn", "$cmd still runs Genesis::Commands::Env::$fn");
+		ok(Genesis::Commands::Env->can($fn), 'which exists') if require Genesis::Commands::Env;
+	}
 };
 
 # `genesis pipeline <subcommand>` is the pipeline family under one name.  The
