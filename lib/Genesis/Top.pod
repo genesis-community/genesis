@@ -2253,6 +2253,45 @@ B<Examples:>
     $top->read_shape_from_worktree;
     $top->pipeline_topology;    # the working tree's topology
 
+=head2 control_manifest_copies($name)
+
+    my ($copies, $why) = $top->control_manifest_copies('lab');
+
+The copies a repository- or hybrid-store deploy of environment C<$name>
+left in C<.genesis/manifests>, as control holds them (D231). They are read
+from control's commit, at the deployment root's prefix, in one
+C<git cat-file>, because deployment branches never carry them and a
+pipeline commits nothing back. The tree in front of the command is not
+consulted, and nothing on disk changes.
+
+The state is C<< <name>-state.json >>, or the older C<< <name>-state.yml >>
+where only that is committed.
+
+B<Parameters:> C<$name>, the environment's name.
+
+B<Returns:> A hash ref holding C<manifest>, and whichever of C<vars>,
+C<state> and C<store> are committed, each as the file's text, with
+C<commit>, the control commit read, and C<ref>, the copy of control it was
+(such as C<origin/control>). Where there is no control to read, or control
+holds no C<< <name>.yml >>, C<undef>, and in list context a second value
+saying why; a caller decides what that means to it.
+
+B<Errors:> None of its own. A control commit git cannot read as a tree
+bails from L<Service::Git/read_blobs>.
+
+B<Examples:>
+
+    my ($copies, $why) = $top->control_manifest_copies('lab');
+    if ($copies) {
+        # $copies->{manifest}, $copies->{state}, $copies->{commit}
+    } else {
+        debug("No repository copies for lab: %s", $why);
+    }
+
+B<Limitations:> It reads control only. Whether a copy belongs to the last
+deploy is the caller's to judge, by its SHA-1 against exodus's
+C<manifest_sha1>.
+
 =head2 worktree_gaps
 
     my $gaps = $top->worktree_gaps();

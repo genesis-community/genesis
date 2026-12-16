@@ -1683,6 +1683,41 @@ sub _control_refs {
 }
 
 # }}}
+# control_manifest_copies - an environment's .genesis/manifests copies, as control holds them (D231) {{{
+sub control_manifest_copies {
+	my ($self, $name) = @_;
+	my $list   = wantarray;
+	my $missed = sub {return $list ? (undef, $_[0]) : undef};
+
+	my $sha = $self->_control_commit
+		or return $missed->(sprintf("there is no control branch (%s) to read in %s",
+			$self->control_branch // 'unnamed', $self->path));
+	my $ref = $self->{__control_ref} // $self->control_branch;
+
+	my $git    = $self->git;
+	my $prefix = ($git->prefixed(''))[0] // '';
+	my %path   = (
+		manifest   => "$name.yml",
+		vars       => "$name.vars",
+		state      => "$name-state.json",
+		state_yml  => "$name-state.yml",
+		store      => "$name-store.yml",
+	);
+	my $blobs = $git->read_blobs($sha, map {"$prefix.genesis/manifests/$_"} values %path);
+	my %copies;
+	for my $kind (keys %path) {
+		my $blob = $blobs->{"$prefix.genesis/manifests/$path{$kind}"} or next;
+		$copies{$kind} = $blob->{content};
+	}
+	my $older_state = delete $copies{state_yml};
+	$copies{state} //= $older_state if defined $older_state;
+
+	return $missed->(sprintf("%s at %s holds no .genesis/manifests/%s",
+		$ref, substr($sha, 0, 10), $path{manifest})) unless defined $copies{manifest};
+	return {%copies, commit => $sha, ref => $ref};
+}
+
+# }}}
 # _resolve_remote - the remote this clone's pipeline lives on (D118) {{{
 #
 # A remote is found by the repository it points at, not by its name, since
