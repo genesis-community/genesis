@@ -202,6 +202,15 @@ subtest 'a job resumed while the pipeline is paused' => sub {
 	is($exit, 0, 'where fly will not say, the resume still succeeds') or diag($said);
 	is_deeply($told, ['unpause deploy-qa'], 'with the job resumed');
 	unlike($said, $warned, 'and nothing is claimed of the pipeline');
+	like($said, qr/Could not tell whether the pipeline bosh is paused: .*not authorized/s,
+		'but it says the state is unknown, with fly\'s reason (D232)') or diag($said);
+	like($said, qr/may not run/, 'and what that means for the job resumed');
+
+	my $unknown = qr/Could not tell whether/;
+	(undef, $said) = told('pipeline-pause', 'qa');
+	unlike($said, $unknown, 'a pause has nothing to say of it');
+	(undef, $said) = told('pipeline-resume');
+	unlike($said, $unknown, 'nor has a resume of the pipeline itself');
 };
 
 subtest 'what cannot be paused is refused, and fly told nothing' => sub {

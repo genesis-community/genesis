@@ -1568,10 +1568,18 @@ sub status {
 	eval { $jobs = JSON::PP->new->decode($json_out) };
 	bail("Failed to parse fly jobs output: %s", $@) if $@;
 
-	output "#G{Pipeline}: #C{%s}  (#Yi{target}: %s)", $name, $target;
-	# A paused pipeline runs none of its jobs, whatever each one's state.
+	# The pipeline's own state is always said (D232): paused, it runs none of
+	# its jobs whatever each one's state, and silence would read as unpaused
+	# where fly could not say.
+	my ($state, $why) = _pipeline_pause_state($result->{provider}, $target, $name);
+	output "#G{Pipeline}: #C{%s}  (#Yi{target}: %s, %s)", $name, $target,
+		  $state eq 'paused'   ? '#Y{paused}'
+		: $state eq 'unpaused' ? '#G{unpaused}'
+		:                        '#Y{pause state unknown}';
 	output "#Y{The pipeline is paused}, so none of its jobs run.  #G{genesis pipeline-resume} resumes it."
-		if _pipeline_paused($result->{provider}, $target, $name);
+		if $state eq 'paused';
+	output "#Y{Could not tell whether the pipeline is paused}: %s", $why
+		if $state eq 'unknown';
 	output "";
 
 	my %job_by_name = map { $_->{name} => $_ } @$jobs;
@@ -1711,21 +1719,32 @@ sub _set_paused {
 			onfailure => "Could not $verb job '$job' in pipeline '$name'");
 		info("%s job #C{%s} in pipeline #C{%s}", $done, $job, $name);
 	}
-	_caution(
-		"The pipeline #C{%s} is itself paused, so its jobs do not run.  ".
-		"#G{genesis pipeline-resume}, with nothing named, resumes it.", $name
-	) if !$paused && _pipeline_paused($provider, $target, $name);
+	unless ($paused) {
+		my ($state, $why) = _pipeline_pause_state($provider, $target, $name);
+		_caution(
+			"The pipeline #C{%s} is itself paused, so its jobs do not run.  ".
+			"#G{genesis pipeline-resume}, with nothing named, resumes it.", $name
+		) if $state eq 'paused';
+		_caution(
+			"Could not tell whether the pipeline #C{%s} is paused: %s\n".
+			"If it is, the jobs resumed may not run until ".
+			"#G{genesis pipeline-resume}, with nothing named, resumes it.", $name, $why
+		) if $state eq 'unknown';
+	}
 	exit 0;
 }
 
 # }}}
-# _pipeline_paused - whether fly holds the pipeline paused, false where it will not say {{{
-sub _pipeline_paused {
+# _pipeline_pause_state - paused, unpaused or unknown, and why where unknown (D232) {{{
+sub _pipeline_pause_state {
 	my ($provider, $target, $name) = @_;
 	my ($state, $why) = $provider->pause_state({target => $target}, $name);
-	debug("Could not read whether pipeline #C{%s} is paused: %s", $name, $why)
-		unless defined $state;
-	return ($state // '') eq 'paused';
+	return ($state) if defined $state && $state =~ /^(?:paused|unpaused)$/;
+	$why = defined $state
+		? sprintf("fly lists no pipeline %s on target %s", $name, $target)
+		: ($why // 'fly gave no reason') =~ s/\s+$//r;
+	debug("Could not read whether pipeline #C{%s} is paused: %s", $name, $why);
+	return ('unknown', $why);
 }
 
 # }}}

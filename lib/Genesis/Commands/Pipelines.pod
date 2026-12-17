@@ -1454,9 +1454,13 @@ the build in flight and then the last one, as in C<build running, last build
 errored>.
 
 A pipeline is paused apart from its jobs, and while it is none of them runs,
-whatever each one's status says. Where it is, the listing says so above the
-table and names what resumes it (L</_pipeline_paused($provider, $target,
-$name)>). Where C<fly> will not say, the listing does not either.
+whatever each one's status says. So the listing always says which it is
+(D232), from L</_pipeline_pause_state($provider, $target, $name)>: the header
+names the state beside the target, C<paused>, C<unpaused> or C<pause state
+unknown>. A paused pipeline is also said so above the table, with what resumes
+it. Where C<fly> will not say, or lists no such pipeline, a line above the
+table gives the reason; the jobs are still listed and the exit code is
+unchanged, because the listing itself is good.
 
 An environment's jobs are named for it and for what they do,
 C<deploy-E<lt>envE<gt>> and so on, so an environment's name is not a job's.
@@ -1597,8 +1601,10 @@ same arguments and the same options.
 
 Resuming a job starts nothing while the pipeline around it is paused, so a
 resume of jobs ends with a warning where it is, naming what resumes the
-pipeline.  It leaves the pipeline as it found it: resuming it would start
-every other job too.
+pipeline.  Where the pipeline's state could not be told, it says that too,
+with C<fly>'s reason, since the jobs just resumed may not run (D232).  It
+leaves the pipeline as it found it: resuming it would start every other job
+too.
 
 B<Parameters:>
 
@@ -1684,12 +1690,12 @@ B<Examples:>
   # fly pause-job -j my-bosh/deploy-sandbox
   # fly pause-job -j my-bosh/redeploy-sandbox
 
-=head2 _pipeline_paused($provider, $target, $name)
+=head2 _pipeline_pause_state($provider, $target, $name)
 
-    if (_pipeline_paused($provider, $target, $name)) { ... }
+    my ($state, $why) = _pipeline_pause_state($provider, $target, $name);
 
 Whether C<fly> holds the pipeline paused, for L</status([$env])> and
-L</resume([$env])> to say so.
+L</resume([$env])> to say so in every case (D232).
 
 B<Parameters:>
 
@@ -1709,16 +1715,18 @@ The pipeline's name.
 
 =back
 
-B<Returns:> true where the pipeline is paused, and false where it is not,
-where C<fly> holds no such pipeline, and where C<fly> will not say.  The
-reason for the last goes to the debug log: neither caller's own answer
-depends on it, so neither fails for want of it.
+B<Returns:> C<paused> or C<unpaused>; or C<unknown> and, as a second value,
+the reason: C<fly>'s own where it would not say, or that it lists no such
+pipeline on the target.  The reason also goes to the debug log.  The caller
+decides what to tell the operator; neither caller fails for want of it.
 
 B<Errors:> none.
 
 B<Examples:>
 
-  output "The pipeline is paused" if _pipeline_paused($provider, 'lab', 'bosh');
+  my ($state, $why) = _pipeline_pause_state($provider, 'lab', 'bosh');
+  output "Could not tell whether the pipeline is paused: %s", $why
+      if $state eq 'unknown';
 
 =head2 _env_jobs($result)
 

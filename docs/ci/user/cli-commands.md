@@ -322,7 +322,7 @@ The status is what the job is doing now:
 
 The note is what the status leaves unsaid. A job that is running or queued notes how its last build ended, or `first build` where it has had none. A paused job notes the build it has in flight, if any, and then its last one. Pass an environment name to list that environment's jobs alone; a name the pipeline does not have is refused, naming the ones it has.
 
-A pipeline is paused apart from its jobs, and while it is, none of them runs, whatever status each one shows. The listing says so above the table: `The pipeline is paused, so none of its jobs run.`
+A pipeline is paused apart from its jobs, and while it is, none of them runs, whatever status each one shows. So the listing always says which it is: the header names the pipeline's state beside the target, `paused`, `unpaused` or `pause state unknown`. A paused pipeline is also said so above the table: `The pipeline is paused, so none of its jobs run.` Where `fly` can't say, a line above the table gives its reason, and the jobs are still listed.
 
 The listing is narrowed by kind of job, with the words `pipeline-pause` and `pipeline-resume` also take:
 
@@ -351,7 +351,7 @@ Where `fly` holds none of the jobs asked for, the listing says so. That is the p
 
 Given together, each kind named is paused. An environment the pipeline does not have, or a kind it has no job of, is refused, and nothing is paused. So is `--propagate` with an environment named, since there is one propagate job for all of them: `genesis pipeline-hold` stops propagation to one.
 
-`genesis pipeline-resume [<env>] [--deploy] [--redeploy] [--notify] [--propagate]` takes the same forms and resumes through `fly unpause-job`. Resuming an environment's jobs leaves the pipeline as it is, and a job of a paused pipeline does not run, so where the pipeline is itself paused the command warns of it. `genesis pipeline-resume` with nothing named resumes the pipeline.
+`genesis pipeline-resume [<env>] [--deploy] [--redeploy] [--notify] [--propagate]` takes the same forms and resumes through `fly unpause-job`. Resuming an environment's jobs leaves the pipeline as it is, and a job of a paused pipeline does not run, so where the pipeline is itself paused the command warns of it, and where it can't tell, it says so with `fly`'s reason. `genesis pipeline-resume` with nothing named resumes the pipeline.
 
 These three are about the provider's jobs and not about propagation. To stop delivering to an environment, use `genesis pipeline-hold`, which is the one that `genesis propagate` and `genesis pipeline-status` both read.
 
