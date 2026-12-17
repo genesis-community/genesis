@@ -163,6 +163,9 @@ subtest '_recovered_create_env_state extracts the state of a failed attempt' => 
 	no warnings qw/redefine once/;
 	local *Genesis::Env::deployments = sub {$mgr};
 	local *Genesis::Env::manifest_store = sub {'hybrid'};
+	# Exodus names no dated deploy here, so no attempt is too old to recover;
+	# that bound has its own rows in genesis_env-last_deployed_manifest_source.t.
+	local *Genesis::Env::exodus_lookup = sub {undef};
 
 	my $recovered = $env->_recovered_create_env_state();
 	ok($recovered->{state}, 'a state file came back');

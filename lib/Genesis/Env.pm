@@ -4839,6 +4839,23 @@ sub last_deploy {
 }
 
 # }}}
+# _write_last_deploy_copies - control's copies, written where the lookup reads them {{{
+sub _write_last_deploy_copies {
+	my ($self, $copies) = @_;
+	my $dir  = $self->workpath('last-deploy-copies');
+	my $name = $self->name;
+	mkdir_or_fail($dir) unless -d $dir;
+	my %file = (
+		manifest => "$name.yml", vars => "$name.vars",
+		state => "$name-state.json", store => "$name-store.yml",
+	);
+	for my $kind (grep {defined $copies->{$_}} keys %file) {
+		mkfile_or_fail("$dir/$file{$kind}", 0600, $copies->{$kind});
+	}
+	return $dir;
+}
+
+# }}}
 # last_deployed_manifest - get the details of last deployed manifest {{{
 sub last_deployed_manifest {
 	my ($self, %opts) = @_;
@@ -4862,16 +4879,36 @@ sub last_deployed_manifest {
 	my $results = undef;
 	my $start = gettimeofday;
 	my @errors;
+	# Where .genesis/manifests copies are read: control's, written out, when
+	# the last deploy's were found there, else the working tree's.
+	my $copies_dir;
 	while (1) {
 		if ($self->manifest_store ne 'repository') {
 			my $deploy_date = $self->exodus_lookup('dated');
 			info({pending => 1},
 				"  - looking for cached manifest..."
 			);
-			my $deployment = $self->deployments->latest;
+			# Exodus's base data names the last deploy (D231); with no dated
+			# deploy there, the newest record stands in, as it always has.
+			my $last = $self->last_deploy;
+			my $deployment = !$last ? $self->deployments->latest
+				: $last->{source} eq 'record' ? $last->{record} : undef;
 			info("#G{done}" . pretty_duration(gettimeofday - $start));
 			$start = gettimeofday;
-			if ($deployment && $deployment->action eq 'deploy') {
+			if ($last && $last->{source} eq 'none') {
+				$results = $just_return
+					? [undef, undef, undef, undef]
+					: {not_found => 1, unmatched => $last->{looked}};
+				push(@errors, "The last deploy's files were not found:\n"
+					.join("\n", map {"  - $_"} @{$last->{looked}}));
+				last;
+			}
+			if ($last && $last->{source} eq 'repository') {
+				# Read by the .genesis/manifests reader below.
+				info("  - the last deploy's files are the .genesis/manifests copies in %s", $last->{where});
+				$copies_dir = $self->_write_last_deploy_copies($last->{copies})
+					unless $last->{where} eq 'the working tree';
+			} elsif ($deployment && $deployment->action eq 'deploy') {
 				info({pending => 1},
 					"  - found manifest in exodus/deployments - retrieving..."
 				);
@@ -5053,7 +5090,8 @@ sub last_deployed_manifest {
 		# Check for legacy manifest file
 		my $type = $self->exodus_lookup('manifest_type');
 		my $sha1 = $self->exodus_lookup('manifest_sha1');
-		my $mpath = $self->path(".genesis/manifests/".$self->name.".yml");
+		$copies_dir //= $self->path('.genesis/manifests');
+		my $mpath = "$copies_dir/".$self->name.".yml";
 
 		if (-f $mpath) {
 			info({pending => 1},
@@ -5087,9 +5125,9 @@ sub last_deployed_manifest {
 			};
 			my %files = (
 				manifest => $mpath,
-				state =>    $self->path(".genesis/manifests/".$self->name."-state.yml"),
-				store =>    $self->path(".genesis/manifests/".$self->name."-store.yml"),
-				vars =>     $self->path(".genesis/manifests/".$self->name.".vars"),
+				state =>    "$copies_dir/".$self->name."-state.yml",
+				store =>    "$copies_dir/".$self->name."-store.yml",
+				vars =>     "$copies_dir/".$self->name.".vars",
 			);
 			;
 			for (grep {-f $files{$_}} keys %files) {
@@ -5110,11 +5148,12 @@ sub last_deployed_manifest {
 	}
 
 	# Check if we have to try harder to find a state file
-	if ($self->use_create_env && ref($results) eq 'HASH' && !exists($results->{state})) {
+	if ($self->use_create_env && ref($results) eq 'HASH' && !exists($results->{state}) && !$results->{unmatched}) {
 		# No state file found in the exodus-deployments data, so check
 		# repository for it.
-		my $local_path = $self->path(".genesis/manifests/".$self->name."-state.json");
-		$local_path = $self->path(".genesis/manifests/".$self->name."-state.yml") if (! -f $local_path);
+		$copies_dir //= $self->path('.genesis/manifests');
+		my $local_path = "$copies_dir/".$self->name."-state.json";
+		$local_path = "$copies_dir/".$self->name."-state.yml" if (! -f $local_path);
 		if (-f $local_path) {
 			$results->{state} = {
 				source => 'repository',
@@ -5693,6 +5732,16 @@ sub _deploy_create_env {
 
 	my $recovered = $self->_recovered_create_env_state();
 
+	# Exodus names a deploy whose files are nowhere to be found (D231).  With
+	# no state, `bosh create-env` would build a second director.
+	$self->_cleanup_and_bail(
+		"Cannot find the last deploy's state, so cannot proceed with create-env: ".
+		"deploying without it would create a second director.\n\n%s\n\n".
+		"Commit that deploy's .genesis/manifests copies to control, or give its ".
+		"state file with #C{--STATE-FILE-PATH}.",
+		join("\n", map {"  - $_"} @{$last_manifest->{unmatched}})
+	) if $last_manifest->{unmatched} && !$alternative_state_file && !$recovered->{state};
+
 	# Validate manifest consistency
 	if (my $issue = $self->_last_manifest_integrity_issue($last_manifest)) {
 		$issue .= "  #R{This may mean your state file is also out of date!}";
@@ -5817,6 +5866,14 @@ sub _recovered_create_env_state {
 		action => 'deploy', artifacts => ['state']
 	);
 	return {} unless $deployment && !$deployment->succeeded;
+
+	# An attempt before the deploy exodus names is older than that deploy's
+	# state, wherever that state is kept (D231).
+	if (my $dated = $self->exodus_lookup('dated')) {
+		my $when = eval {Time::Piece->strptime($dated, EXODUS_TIME_FORMAT)->epoch};
+		my $started = $deployment->started;
+		return {} if defined $when && ref($started) eq 'Time::Piece' && $started->epoch < $when;
+	}
 
 	my $recovery_path = $self->workpath('recovered-state');
 	mkdir_or_fail($recovery_path) unless -d $recovery_path;

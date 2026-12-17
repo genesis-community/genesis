@@ -130,6 +130,7 @@ unit-tests/genesis_env-deployment.t
 unit-tests/genesis_env-deploy_to_bosh.t  # bosh deploy flags; a dry run adds -n
 unit-tests/genesis_env-create_env_state_recovery.t  # create-env state recovered from a failed deploy
 unit-tests/genesis_env-last_deploy.t  # which deploy was last, by exodus's dated and manifest_sha1 (D231)
+unit-tests/genesis_env-last_deployed_manifest_source.t  # a create-env deploy's previous files from the last deploy, and its refusal (D231)
 unit-tests/genesis_env-last_manifest_integrity.t  # create-env manifest checked against the exodus sha1
 unit-tests/genesis_env-manifest_helpers.t
 # Genesis::Env method coverage
