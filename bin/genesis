@@ -588,11 +588,12 @@ define_command("deploy", {
 			"Override the default number of maximum VMs in flight per instance group.",
 
 		'STATE-FILE-PATH=s' =>
-			"Normally the state file is fetched from the exodus deployment audit ".
-			"logs (or .genesis/manifests if not using exodus).  Genesis takes it ".
-			"from the most recent create-env attempt that wrote one, including an ".
-			"attempt that failed, because `bosh create-env` updates the state file ".
-			"as it works.\n\n".
+			"Normally the state file is the last deploy's, found where exodus says ".
+			"that deploy left it: its deployment record, or the .genesis/manifests ".
+			"copies of a repository-store deploy, in the working tree or on ".
+			"control.  A create-env attempt since then that wrote one, including ".
+			"an attempt that failed, takes precedence, because `bosh create-env` ".
+			"updates the state file as it works.\n\n".
 			"This option lets you deploy from a state file of your own instead, ".
 			"which is what you want when the archived one has to be repaired by ".
 			"hand.  You can use the `info` command to retrieve the state file",
