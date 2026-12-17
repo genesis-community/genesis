@@ -35,6 +35,7 @@ sub record {
 			action  => $opts{action} // 'deploy',
 			result  => $opts{result} // 'success',
 			started => Time::Piece->strptime($opts{started}, EXODUS_TIME_FORMAT),
+			($opts{type} ? (manifest => {type => $opts{type}}) : ()),
 		},
 	}, 'Genesis::Env::Deployment';
 }
@@ -68,7 +69,11 @@ sub last_deploy_with {
 	local *Genesis::Env::path          = sub {$_[1] ? "$repo/$_[1]" : $repo};
 	local *Genesis::Env::top           = sub {$top};
 	my ($found, $why) = $env->last_deploy;
-	return ($found, $why, $top);
+	# The type asks last_deploy again; the rows count control's reads of the first.
+	my $asked = $top->{asked};
+	my $type  = $env->last_deployed_manifest_type;
+	$top->{asked} = $asked;
+	return ($found, $why, $top, $type);
 }
 
 subtest 'exodus naming no deploy says nothing about which was last' => sub {
@@ -165,6 +170,33 @@ subtest 'an exodus-store deploy names no copy, so copies are not considered' => 
 	);
 	is($found->{source}, 'none', 'a copy on disk is not taken for the last deploy');
 	is($top->{asked}, 0, 'and control is not read');
+};
+
+subtest "the last deployed manifest's type is its record's, and unknown otherwise (D233)" => sub {
+	plan tests => 5;
+	my $type = sub {(last_deploy_with(@_))[3]};
+	is($type->(
+		exodus  => {dated => $DATED},
+		records => [
+			record(timestamp => '20260405060000', started => '2026-04-05 06:00:00 +0000', result => 'failed', type => 'unredacted'),
+			record(timestamp => '20260304050607', started => $DATED, type => 'entombed'),
+		],
+	), 'entombed', "the type the last deploy's record holds, not a newer failure's");
+	is($type->(
+		exodus  => {dated => $DATED, manifest_sha1 => sha1_hex($MANIFEST), manifest_type => 'entombed'},
+		tree    => {'lab.yml' => $MANIFEST},
+	), undef, "a deploy known from the repository's copies has no record to say");
+	is($type->(
+		exodus  => {dated => $DATED},
+		records => [record(timestamp => '20260201100000', started => '2026-02-01 10:00:00 +0000', type => 'entombed')],
+	), undef, "an older record's type is not the last deploy's");
+	is($type->(records => [record(timestamp => '20260304050607', started => $DATED, type => 'entombed')]),
+		undef, 'exodus naming no deploy, none is known');
+
+	my $env = bless {name => 'lab'}, 'Genesis::Env';
+	no warnings qw/redefine once/;
+	local *Genesis::Env::last_deploy = sub {die "Could not read the history from vault\n"};
+	is($env->last_deployed_manifest_type, undef, 'a history that cannot be read is a type not known');
 };
 
 done_testing;

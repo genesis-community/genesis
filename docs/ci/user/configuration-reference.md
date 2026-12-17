@@ -341,15 +341,18 @@ A redeploy runs `genesis <env> deploy --redeploy` against what the environment l
 BOSH prints a diff of the manifest before it deploys, and a pipeline's build log is read by more people than the operator who would see it at a terminal. A deploy the pipeline runs has BOSH redact that diff when all three of these hold:
 
 1. It runs in a pipeline's task.
-2. The manifest it deploys is not entombed.
+2. The manifest it deploys, or the one last deployed, is not entombed.
 3. `pipeline.unredacted` is not true.
 
-Entombment, `genesis.entomb` in the environment file and on by default, puts the secrets a manifest reads from the vault into the director's CredHub and leaves references in their place. The diff of an entombed manifest shows none of their values, so it is printed as it is. `genesis.vaultify` on its own does not do this: a manifest that is vaultified and not entombed is redacted.
+Entombment, `genesis.entomb` in the environment file and on by default, puts the secrets a manifest reads from the vault into the director's CredHub and leaves references in their place. The diff of two entombed manifests shows none of their values, so it is printed as it is. `genesis.vaultify` on its own does not do this: a manifest that is vaultified and not entombed is redacted.
 
-| The environment | `unredacted: false` | `unredacted: true` |
-|---|---|---|
-| Entombed (`genesis.entomb: true`, the default) | shown | shown |
-| Not entombed (`genesis.entomb: false`) | redacted | shown, secret values included |
+The diff shows the manifest last deployed beside the new one, so both have to be entombed. The deploy on which entombment is turned on, or off, is redacted, and so is one whose last deploy Genesis has no record of, a first deploy among them. The deploy after it is shown again.
+
+| The last deploy | This deploy | `unredacted: false` | `unredacted: true` |
+|---|---|---|---|
+| Entombed | Entombed (`genesis.entomb: true`, the default) | shown | shown |
+| Not entombed, or not known | Entombed | redacted | shown, secret values included |
+| Either | Not entombed (`genesis.entomb: false`) | redacted | shown, secret values included |
 
 Setting `unredacted` also shows the values in the report of pending changes that the notify job makes.
 

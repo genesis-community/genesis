@@ -1605,7 +1605,13 @@ sub deploy_redacts {
 		# operator's: it redacts unless the manifest is entombed, which is not
 		# known until the environment is loaded.
 		return undef unless defined $known{manifest};
-		return $known{manifest} =~ /^(entombed|vaultified_entombed)$/ ? 0 : 1;
+		my $entombed = qr/^(?:entombed|vaultified_entombed)$/;
+		return 1 unless $known{manifest} =~ $entombed;
+		# bosh's diff shows the deployed manifest too, so that one has to be
+		# entombed as well, and one of unknown type is taken to hold values
+		# (D233).  Asked for last: it costs a read of the deployment history.
+		my $was = ref($known{deployed}) eq 'CODE' ? $known{deployed}->() : $known{deployed};
+		return ($was // '') =~ $entombed ? 0 : 1;
 	}
 	return ($known{terminal} // -t STDOUT) ? 0 : 1;
 }
@@ -2138,7 +2144,10 @@ sub deploy {
 	# session's own last-resort net, which aborts rather than finishes, and
 	# the net prints its notice to stderr because the status the dry run
 	# left behind is zero.
-	$options{redact} //= deploy_redacts(manifest => $env->deployment_manifest_type);
+	$options{redact} //= deploy_redacts(
+		manifest => $env->deployment_manifest_type,
+		deployed => sub {$env->last_deployed_manifest_type},
+	);
 	$ok = $env->deploy(%options, network_map => $network_map, reason => $reason,
 		session => $preflight && $preflight->{session});
 

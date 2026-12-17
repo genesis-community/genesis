@@ -4839,6 +4839,22 @@ sub last_deploy {
 }
 
 # }}}
+# last_deployed_manifest_type - the type of the last deployed manifest, where its record says (D233) {{{
+sub last_deployed_manifest_type {
+	my ($self) = @_;
+	# A history that cannot be read is a type that is not known, which the
+	# caller takes for a manifest holding values.
+	my ($last, $why) = eval {$self->last_deploy};
+	$why = $@ if $@;
+	unless ($last && $last->{source} eq 'record') {
+		debug("The last deployed manifest's type is not known: %s",
+			$why // ($last ? "its last deploy left no record ($last->{source})" : 'no last deploy'));
+		return undef;
+	}
+	return scalar($last->{record}->lookup(['manifest.type', 'manifest_type']));
+}
+
+# }}}
 # _write_last_deploy_copies - control's copies, written where the lookup reads them {{{
 sub _write_last_deploy_copies {
 	my ($self, $copies) = @_;
