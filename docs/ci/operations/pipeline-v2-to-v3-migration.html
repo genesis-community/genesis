@@ -275,6 +275,18 @@ pipeline.vault.auth.role_id              &lt;path&gt;:approle_id</code></pre>
       <li><code>--use-embed-branch &lt;branch&gt;|none</code> and <code>--use-config-branch &lt;branch&gt;</code>, ahead of the command, choose another branch's Genesis or configuration for one run. <code>--disable-pipeline</code> has one run act as though the repository had no pipeline; a deploy made with it is not tracked, and undoes the redeploy for that environment until its next pipeline deploy.</li>
     </ul>
     The note <em>Pipeline Branches and Commands</em> covers all of this, with diagrams.</li>
+  <li><strong>Hooks and reaction scripts that read a v2 task variable.</strong> A v2 task ran a <code>ci-*</code> command, which was told what to do through the task's variables, and anything the deploy ran inherited them. A v3 task runs the command you would type, <code>genesis &lt;env&gt; deploy</code>, with the environment as its argument, so the variables that only carried that are gone. A script that reads one finds it empty.
+<table>
+  <tr><th>v2 task variable</th><th>In a v3 task</th><th>Use instead</th></tr>
+  <tr><td><code>CURRENT_ENV</code></td><td>not set</td><td><code>GENESIS_ENVIRONMENT</code>, which Genesis gives every hook, addon and reaction, in a pipeline and at a terminal.</td></tr>
+  <tr><td><code>PREVIOUS_ENV</code></td><td>not set</td><td>Nothing in the task. The environment before this one is its <code>genesis.pipeline.prior_env</code>.</td></tr>
+  <tr><td><code>GIT_BRANCH</code></td><td>not set</td><td>Nothing. A task works on the branch it was given: the environment's deployment branch, or <code>control</code> for <code>propagate</code>.</td></tr>
+  <tr><td><code>WORKING_DIR</code>, <code>OUT_DIR</code>, <code>CACHE_DIR</code></td><td>not set</td><td><code>GENESIS_ROOT</code> for the deployment root. There is no output directory: a deploy writes nothing back to git.</td></tr>
+  <tr><td><code>GENESIS_HONOR_ENV</code></td><td>not set</td><td><code>GENESIS_PIPELINE_TASK</code>, which every v3 task sets to <code>1</code>, is how a script, and Genesis, knows it runs in a pipeline.</td></tr>
+  <tr><td><code>BOSH_NON_INTERACTIVE</code></td><td>not a task variable</td><td>No change needed. Genesis sets it itself for a deploy run with <code>-y</code>, as the pipeline's deploys are.</td></tr>
+  <tr><td><code>ERRAND_NAME</code></td><td>no errand task yet</td><td>Section 10.</td></tr>
+</table>
+    <code>CI_NO_REDACT</code>, <code>GIT_AUTHOR_NAME</code>, <code>GIT_AUTHOR_EMAIL</code>, <code>DEBUG</code> and the <code>VAULT_*</code> variables are set as before. The <code>BOSH_*</code> variables a script sees, <code>BOSH_DEPLOYMENT</code> among them, never came from the task: Genesis sets them for what it runs, and still does.</li>
   <li><strong>Scripts that read an exit status.</strong> A Genesis command that fails no longer exits 1 for everything. Section 9 lists the codes; a wrapper that tests for exactly 1 needs changing.</li>
   <li><strong>An older Genesis against the same director.</strong> Don't run one while 3.2 deploys there; section 9 says why, under the network claims lock. That includes one you did not choose: a deploy by hand is run by the Genesis embedded on the deployment branch, so read the "Running this with" line, and give <code>--use-embed-branch control</code> or <code>--use-embed-branch none</code> where that copy is too old.</li>
 </ul>
@@ -384,7 +396,7 @@ pipeline.vault.auth.role_id              &lt;path&gt;:approle_id</code></pre>
   <li><code>control</code> pushed.</li>
   <li><code>genesis pipeline-apply --paused</code> run, with admin on the repository held by the automation account's token or by a <code>GITHUB_AUTH_TOKEN</code> in your shell, and its exit status checked.</li>
   <li>The new pipeline reviewed and unpaused, and its first runs as <em>Expected First Runs</em> describes.</li>
-  <li>Tools outside the pipeline updated (section 8).</li>
+  <li>Tools outside the pipeline updated, and hooks and reaction scripts checked for v2 task variables such as <code>CURRENT_ENV</code> (section 8).</li>
   <li>When every environment has deployed through v3: the v2 pipeline destroyed and its webhook removed, by hand.</li>
 </ol>
 
