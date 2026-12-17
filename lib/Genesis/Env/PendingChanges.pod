@@ -261,7 +261,9 @@ B<Examples:>
 The manifest section, kept for printing: the branch against the director and
 exodus, drift, the BOSH variables, and the secrets line from the provider's
 C<entombment_results>. It notes a first deploy, a manifest change and drift
-for the summary.
+for the summary.  The deployed side is L</_deployed()>'s; where exodus names a
+deploy whose files were not found, it says so and where it looked, and does
+not call it a first deploy (D231).
 
 B<Errors:> the render's.
 
@@ -364,10 +366,15 @@ B<Examples:>
 
 =head2 _record()
 
-The newest successful deployment record, read once.
+The last deploy's record, read once.  Which deploy was last is
+L<Genesis::Env/last_deploy>'s answer, from exodus's base data (D231): the
+record that started at exodus's C<dated>, or none where that deploy kept no
+record.  Only where exodus names no dated deploy is the newest successful
+record taken, as before.  The answer is kept as C<< $self->{last} >> for
+L</_deployed()> and the summary.
 
-B<Returns:> the C<Genesis::Env::Deployment>, or undef when the environment
-has no successful deployment on record.
+B<Returns:> the C<Genesis::Env::Deployment>, or undef when the last deploy
+kept no record or the environment has no successful deployment on record.
 
 B<Errors:> raises what the deployment history's read raises, C<"Could not
 read ... from vault at ...">, when the vault refuses the read or does not
@@ -448,16 +455,63 @@ B<Examples:>
     my ($diff, $why) = $self->_diff($exodus, $director, 'exodus', 'director',
         old => $deployed_red, new => $deployed_red);
 
+=head2 _deployed()
+
+The last deploy's manifest and BOSH variables, each with its redacted copy
+for C<_diff>, read once from where L</_record()> found the last deploy (D231):
+
+=over 4
+
+=item * its record's C<manifest> and C<vars>, with L</_deployed_redacted($record, $artifact)>;
+
+=item * the C<.genesis/manifests> copies, pruned as the branch side is, each
+its own redacted copy (C<'itself'>), since a copy is the deploy's redacted
+manifest;
+
+=item * exodus's own base C<manifest>, decoded and pruned, its own redacted
+copy where C<manifest_type> says it was redacted, C<'entombed'> where
+entombed, and none otherwise;
+
+=item * nothing, where the last deploy's files were not found.
+
+=back
+
+B<Returns:> a hash ref of C<manifest>, C<redacted>, C<vars>,
+C<vars_redacted> and C<label>, the words the report compares against.
+
+B<Errors:> C<load_yaml>'s, for a copy that is not YAML.
+
+B<Examples:>
+
+    my $d = $self->_deployed;
+    $self->_compare($d->{label}, $d->{manifest}, $current, 'exodus', 'branch',
+        'no deployed manifest is recorded in exodus', $d->{redacted}, $branch_red);
+
+=head2 _pruned($manifest)
+
+A copy of a manifest without the top-level keys a deploy prunes,
+C<prunable_keys>, so a deployed copy kept unpruned compares with the
+branch's pruned manifest.
+
+B<Returns:> the copy, or undef for anything not a hash.
+
+B<Errors:> none.
+
+B<Examples:>
+
+    my $m = $self->_pruned({genesis => {}, name => 'lab'});   # {name => 'lab'}
+
 =head2 _deployed_redacted($record, $artifact)
 
-The deployed side's redacted copy for C<_diff>: C<{}> where there is no
-record, so an empty manifest has nothing to mask; C<'entombed'> where the
+The deployed side's redacted copy for C<_diff>: C<undef> where there is no
+record, so C<_diff> masks every value that changes and says why, rather than
+counting every value a vault value; C<'entombed'> where the
 record's C<manifest.type> says the manifest was entombed; else the record's
 C<$artifact>, C<redacted> or C<redacted_vars>, parsed, or C<undef> where the
 deploy kept none, as one before it was kept, or one of a manifest that was
 not entombed and wrote no variables file, did not.
 
-B<Returns:> a document, C<'entombed'>, C<{}> or C<undef>.
+B<Returns:> a document, C<'entombed'> or C<undef>.
 
 B<Errors:> none.
 
@@ -470,10 +524,13 @@ B<Examples:>
 The paths of a document's vault values: where it and its redacted copy
 differ.  spruce writes C<REDACTED> in each vault value's place, and a value
 made from one, such as its base64, comes out different too, which spruce
-does not mark.  A path the copy lacks is counted.
+does not mark.  A path the copy lacks is counted.  Given C<'itself'>, the
+document is its own redacted copy, a deploy's C<.genesis/manifests> copy or
+exodus's own redacted manifest, and its vault values are where it says
+C<REDACTED>.
 
 B<Returns:> an arrayref of paths, each an arrayref of keys and indices; C<[]>
-for C<'entombed'>; C<undef> where C<$red> is C<undef>, which is no copy at
+for C<'entombed'>; the C<REDACTED> paths for C<'itself'>; C<undef> where C<$red> is C<undef>, which is no copy at
 all.
 
 B<Errors:> none.
@@ -614,6 +671,19 @@ B<Errors:> C<load_yaml>'s, for an artifact that is not YAML.
 B<Examples:>
 
     my $exodus = _yaml_artifact($record, 'manifest');
+
+=head2 _yaml_text($text)
+
+YAML text, parsed.
+
+B<Returns:> the data, or undef for text that is undefined or blank.  One
+value in any context, as L</_yaml_artifact($record, $type)> is.
+
+B<Errors:> C<load_yaml>'s, for text that is not YAML.
+
+B<Examples:>
+
+    my $vars = _yaml_text("---\nport: 1\n");   # {port => 1}
 
 =head2 _json($bosh, $path)
 

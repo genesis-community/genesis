@@ -2958,6 +2958,9 @@ sub certify {
 		'artifacts'          => $self->_artifact_blob($opts{artifacts}),
 		'action'             => 'deploy',
 		'result'             => $opts{result} // 'success',
+		# A deploy writes exodus's dated from its started, which is how the
+		# last deploy's record is known (D231).
+		'started'            => $at,
 		'completed'          => $at,
 		'genesis_version'    => '3.2.0',
 		'reason'             => 'the harness certified it',

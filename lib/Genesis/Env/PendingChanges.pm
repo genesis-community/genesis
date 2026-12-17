@@ -244,14 +244,23 @@ sub _manifest {
 	my $branch_red = eval {$provider->redacted(subset => 'pruned')->data};
 	my @secrets    = _redacted_paths($branch_red);
 
-	my $record   = $self->_record;
-	my $exodus   = _yaml_artifact($record, 'manifest');
+	my $deployed = $self->_deployed;
+	my $exodus   = $deployed->{manifest};
 	my $director = $env->use_create_env ? undef : $self->_director_manifest;
-	my $deployed_red = $self->_deployed_redacted($record, 'redacted');
+	my $deployed_red = $deployed->{redacted};
+	# The director holds real values, so where the deployed side is its own
+	# redacted copy, that copy is the director's redacted copy too.
+	my $director_red = (defined $deployed_red && !ref $deployed_red && $deployed_red eq 'itself')
+		? $exodus : $deployed_red;
+	my $last = $self->{last};
 
-	# A first deploy: nothing anywhere to compare with, so the whole manifest
-	# is the change, shown as additions against an empty one.
-	unless ($director || $exodus) {
+	if (!$director && !$exodus && $last && $last->{source} eq 'none') {
+		# Exodus names a deploy whose files are nowhere (D231): not a first deploy.
+		$self->_say("[[  >>#Y{the last deploy's files were not found}, so there is nothing to compare with:\n%s",
+			join("\n", map {"[[    - >>$_"} @{$last->{looked}}));
+	} elsif (!$director && !$exodus) {
+		# A first deploy: nothing anywhere to compare with, so the whole
+		# manifest is the change, shown as additions against an empty one.
 		$self->{facts}{first} = 1;
 		$self->_compare('nothing deployed, a first deploy', {}, $current,
 			'nothing', 'branch', '', {}, $branch_red);
@@ -261,15 +270,15 @@ sub _manifest {
 		} else {
 			$self->_compare('the director\'s live manifest', $director, $current,
 				'director', 'branch', 'the director holds no manifest for '.$env->deployment_name,
-				$deployed_red, $branch_red);
+				$director_red, $branch_red);
 		}
-		$self->_compare('the last manifest Genesis deployed (exodus)', $exodus, $current,
+		$self->_compare($deployed->{label}, $exodus, $current,
 			'exodus', 'branch', 'no deployed manifest is recorded in exodus',
 			$deployed_red, $branch_red);
 
 		if ($director && $exodus) {
 			my ($diff, $why) = $self->_diff($exodus, $director, 'exodus', 'director',
-				old => $deployed_red, new => $deployed_red);
+				old => $deployed_red, new => $director_red);
 			if ($diff) {
 				$self->{facts}{drift} = 1;
 				$self->_say("[[  >>#R{drift:} the director's manifest differs from the last one Genesis ".
@@ -280,9 +289,9 @@ sub _manifest {
 
 		my $vars = eval {$provider->deployment(subset => 'bosh_vars')->data};
 		if ($vars && %$vars) {
-			$self->_compare('the last deployed BOSH variables', _yaml_artifact($record, 'vars'),
+			$self->_compare('the last deployed BOSH variables', $deployed->{vars},
 				$vars, 'exodus', 'branch', 'no deployed BOSH variables are recorded',
-				$self->_deployed_redacted($record, 'redacted_vars'),
+				$deployed->{vars_redacted},
 				scalar(eval {$provider->redacted(subset => 'bosh_vars')->data}));
 		}
 	}
@@ -405,7 +414,13 @@ sub _summary {
 	my $record = $self->_record;
 	my $when = $record ? sprintf('%s, by %s', strfuzzytime($record->completed),
 		$record->lookup('user.shell') // 'unknown') : undef;
-	if (!$record) {
+	my $last = $self->{last};
+	if (!$record && $last && $last->{source} eq 'none') {
+		push @p, sprintf('Its last deploy, at %s, left no files Genesis can find.', $last->{dated});
+	} elsif (!$record && $last) {
+		push @p, sprintf('Its last deploy, at %s, kept no deployment record; its manifest was read from %s.',
+			$last->{dated}, $last->{source} eq 'repository' ? ".genesis/manifests in $last->{where}" : 'exodus');
+	} elsif (!$record) {
 		push @p, sprintf('%s has never been deployed.', $env->name);
 	} elsif ($c->{off_branch} || !$c->{deployed}) {
 		push @p, sprintf('It has never deployed from %s: its last deploy (%s) ran from '.
@@ -506,14 +521,63 @@ sub _say {
 }
 
 # }}}
-# _record - the newest successful deployment record, or undef when there is none {{{
+# _record - the last deploy's record, or undef when it kept none {{{
 sub _record {
 	my ($self) = @_;
+	return $self->{record} if exists $self->{record};
 	# A history that cannot be read raises.  Taken as no record, it would
 	# report an environment nobody could look at as never deployed.
-	$self->{record} = $self->{env}->with_vault->deployments->latest_successful
-		unless exists $self->{record};
-	return $self->{record};
+	my $env  = $self->{env}->with_vault;
+	my $last = $self->{last} = scalar($env->last_deploy);
+	# Exodus names the last deploy (D231); with no dated deploy there, the
+	# newest successful record stands in, as it always has.
+	return $self->{record} = !$last ? $env->deployments->latest_successful
+		: $last->{source} eq 'record' ? $last->{record} : undef;
+}
+
+# }}}
+# _deployed - the last deploy's manifest and vars, each with its redacted copy (D231) {{{
+sub _deployed {
+	my ($self) = @_;
+	return $self->{deployed} if $self->{deployed};
+	my $env    = $self->{env};
+	my $record = $self->_record;
+	my $last   = $self->{last} // {};
+	my %d = (label => 'the last manifest Genesis deployed (exodus)');
+	if ($record) {
+		@d{qw/manifest redacted vars vars_redacted/} = (
+			_yaml_artifact($record, 'manifest'), $self->_deployed_redacted($record, 'redacted'),
+			_yaml_artifact($record, 'vars'),     $self->_deployed_redacted($record, 'redacted_vars'),
+		);
+	} elsif (($last->{source} // '') eq 'repository') {
+		# A copy is the deploy's redacted manifest, so it is its own redacted copy.
+		my $copies = $last->{copies};
+		$d{manifest}      = $self->_pruned(_yaml_text($copies->{manifest}));
+		$d{redacted}      = 'itself';
+		$d{vars}          = _yaml_text($copies->{vars});
+		$d{vars_redacted} = 'itself';
+		$d{label}         = "the last manifest Genesis deployed (.genesis/manifests in $last->{where})";
+	} elsif (($last->{source} // '') eq 'exodus') {
+		require MIME::Base64;
+		require IO::Uncompress::Gunzip;
+		my $gz = MIME::Base64::decode_base64($env->exodus_lookup('manifest') // '');
+		my $text;
+		IO::Uncompress::Gunzip::gunzip(\$gz => \$text) if length $gz;
+		my $type = $env->exodus_lookup('manifest_type') // '';
+		$d{manifest} = $self->_pruned(_yaml_text($text));
+		$d{redacted} = $type =~ /entombed/ ? 'entombed' : $type eq 'redacted' ? 'itself' : undef;
+	}
+	return $self->{deployed} = \%d;
+}
+
+# }}}
+# _pruned - a copy of a manifest without the keys a deploy prunes {{{
+sub _pruned {
+	my ($self, $manifest) = @_;
+	return undef unless ref $manifest eq 'HASH';
+	my %pruned = %$manifest;
+	delete @pruned{$self->{env}->prunable_keys};
+	return \%pruned;
 }
 
 # }}}
@@ -576,7 +640,7 @@ sub _diff {
 # and holds none; the copy the deploy kept; or undef where it kept none.
 sub _deployed_redacted {
 	my ($self, $record, $artifact) = @_;
-	return {} unless $record;
+	return undef unless $record;
 	return 'entombed' if (scalar($record->lookup(['manifest.type', 'manifest_type'])) // '') =~ /entombed/;
 	return _yaml_artifact($record, $artifact);
 }
@@ -587,10 +651,12 @@ sub _deployed_redacted {
 # A vault value is where the document and its redacted copy differ: spruce
 # writes REDACTED in each one's place, and a value made from one, such as its
 # base64, comes out different too.  A path the copy lacks is counted.  An
-# entombed document has none, and undef is no copy at all.
+# entombed document has none, a document that is itself a redacted copy has
+# its REDACTED values, and undef is no copy at all.
 sub _secret_paths {
 	my ($real, $red, @at) = @_;
 	return [] if defined $red && !ref $red && $red eq 'entombed';
+	return [_redacted_paths($real)] if defined $red && !ref $red && $red eq 'itself';
 	return undef if !@at && !defined $red;
 	if (ref $real eq 'HASH') {
 		return [map {@{_secret_paths($real->{$_}, (ref $red eq 'HASH' ? $red->{$_} : undef), @at, $_) || []}} sort keys %$real];
@@ -748,6 +814,13 @@ sub _yaml_artifact {
 	my ($record, $type) = @_;
 	return undef unless $record && eval {$record->has_artifact($type)};
 	my $text = eval {$record->artifact($type)};
+	return _yaml_text($text);
+}
+
+# }}}
+# _yaml_text - YAML text, parsed, or undef {{{
+sub _yaml_text {
+	my ($text) = @_;
 	return defined $text && $text =~ /\S/ ? scalar(load_yaml($text)) : undef;
 }
 
