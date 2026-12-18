@@ -110,6 +110,7 @@ unit-tests/genesis_top-set_vault_object.t   # set_vault refuses a non-remote vau
 unit-tests/genesis_commands_env-create_vault.t # genesis new picks and records its vault
 # Kit module tests (POD-driven)
 unit-tests/genesis_kit-core.t            # Genesis::Kit base class
+unit-tests/genesis_kit-services_by_feature.t  # a kit's services, by name and by feature, as the environment answers (D234)
 unit-tests/genesis_kit_compiled-core.t   # Genesis::Kit::Compiled
 unit-tests/genesis_kit_dev-core.t        # Genesis::Kit::Dev
 unit-tests/genesis_kit_compiler-core.t   # Genesis::Kit::Compiler (POD-driven)

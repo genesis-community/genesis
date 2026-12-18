@@ -1181,36 +1181,63 @@ B<Examples:>
   my $scale = $kit->requires_scale($env);
   # Returns: 'production' or undef
 
-=head2 services
+=head2 services(@features)
 
-  my @services = $kit->services();
+  my @always  = $kit->services();
+  my @with    = $kit->services('openbao');
 
-Returns the list of services this kit provides, as declared in its
-C<kit.yml> metadata under the C<services> key.
+Returns the services this kit provides, as declared in its C<kit.yml>
+metadata under the C<services> key, with the given features on (D234).
+
+An entry of C<services> is a name, which is provided always, or a map from a
+feature to a service or a list of services, which are provided where that
+feature is among C<@features>:
+
+  services:
+  - director
+  - {openbao: vault}
+  - {something_else: [service1, service2]}
+
+B<Parameters:> C<@features>, the features that are on. With none, only the
+services declared by name are returned. A single code reference in their
+place is called for the features, and only where an entry turns on one, so a
+kit that declares names alone never has them resolved.
 
 B<Returns:>
 
-A list of service name strings. When the C<services> field is an arrayref,
-its contents are returned as a flat list. When it is a scalar string, a
-single-element list is returned. Returns an empty list if the field is
-absent.
+A list of service names, in the order declared, each once. A C<services>
+that is a single name and not a list is read as that one name. Returns an
+empty list if the field is absent.
+
+B<Errors:> None. An entry of a shape it cannot read provides nothing; the
+kit compiler refuses such a kit (L<Genesis::Kit::Compiler>).
 
 B<Examples:>
 
-  my @services = $kit->services();
-  # Returns: ('vault') or ('director') or ()
+  my @services = $kit->services();            # ('director')
+  my @services = $kit->services('openbao');   # ('director', 'vault')
 
-=head2 provides_service
+=head2 provides_service($service, $features)
 
   my $bool = $kit->provides_service($service);
+  my $bool = $kit->provides_service($service, \@features);
+  my $bool = $kit->provides_service($service, sub {$env->features});
 
 Returns a true value if this kit provides the named service.
 
-First checks explicit declarations in the C<services> field of C<kit.yml>.
-If no explicit declarations exist, falls back to backward-compatible
+A kit that declares C<services> in its C<kit.yml> is taken at its word. A
+service declared by name is answered at once. One declared only under a
+feature is provided where that feature is on, and the features are asked for
+only then, so a kit that declares names alone never has them resolved (D234).
+
+If the kit declares no services, it falls back to backward-compatible
 heuristics: for C<'vault'>, checks whether the kit name equals C<'vault'>;
 for C<'director'>, checks whether the kit id starts with C<'bosh/'> or the
-C<is_bosh_director> metadata flag is set.
+C<is_bosh_director> metadata flag is set. A kit that declares services is
+not judged this way, even where none of them is on.
+
+Callers with an environment should ask it, through
+L<Genesis::Env/provides_service($service)>, which supplies its features.
 
 B<Parameters:>
 
@@ -1220,16 +1247,25 @@ B<Parameters:>
 
 The service name to check (e.g., C<'vault'>, C<'director'>).
 
+=item C<$features>
+
+Optional. The features that are on, as an array reference, or a code
+reference that returns them, called at most once and only where the answer
+turns on a feature. Without it, a service declared under a feature is not
+provided.
+
 =back
 
 B<Returns:>
 
-A true value (count of matching declarations, or C<1>) if the kit provides
-the service, or C<0> if it does not.
+C<1> if the kit provides the service, or C<0> if it does not.
+
+B<Errors:> None of its own; a code reference given for the features may
+raise.
 
 B<Examples:>
 
-  if ($kit->provides_service('vault')) {
+  if ($kit->provides_service('vault', ['openbao'])) {
       print "Kit provides a Vault service\n";
   }
   # Returns: 1 or 0
@@ -1311,6 +1347,23 @@ so that the extraction is performed only once.
 
 These methods are internal to the implementation. They may change without
 notice and should not be called directly.
+
+=head2 _declared_services
+
+  my @entries = $kit->_declared_services;
+
+The entries of C<kit.yml>'s C<services>, as written: names and maps, not
+resolved against any feature. A single name in place of a list is returned
+as one entry.
+
+B<Returns:> the list of entries, empty where the kit declares none.
+
+B<Errors:> None.
+
+B<Examples:>
+
+  my @entries = $kit->_declared_services;
+  # ('director', {openbao => 'vault'})
 
 =head2 _xtrace_hook_file
 

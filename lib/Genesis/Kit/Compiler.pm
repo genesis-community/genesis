@@ -92,6 +92,27 @@ sub validate {
 			if (exists $meta->{services}) {
 				if (ref($meta->{services}) ne 'ARRAY') {
 					push @yml_errors, "expects 'services' to be an array";
+				} else {
+					# An entry is a name, or a map of a feature to the service
+					# or services it provides (D234).
+					my $name = sub {defined($_[0]) && !ref($_[0]) && length($_[0])};
+					my $n = 0;
+					for my $entry (@{$meta->{services}}) {
+						$n++;
+						next if $name->($entry);
+						if (ref($entry) ne 'HASH' || !%$entry) {
+							push @yml_errors, "expects 'services' entry $n to be a service name, ".
+								"or a map of a feature to the services it provides";
+							next;
+						}
+						for my $feature (sort keys %$entry) {
+							my $provided = $entry->{$feature};
+							my @names = ref($provided) eq 'ARRAY' ? @$provided : ($provided);
+							push @yml_errors, "expects 'services' entry $n: feature '$feature' ".
+								"to name a service or a list of services"
+								unless @names && !grep {!$name->($_)} @names;
+						}
+					}
 				}
 			}
 
