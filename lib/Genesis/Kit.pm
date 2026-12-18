@@ -1043,22 +1043,55 @@ sub requires_scale {
 # }}}
 # services - what services does this kit provide? {{{
 sub services {
+	my ($self, @features) = @_;
+	my @declared = $self->_declared_services;
+	# Features given as code are resolved only where an entry turns on one.
+	if (@features == 1 && ref($features[0]) eq 'CODE') {
+		@features = (grep {ref($_) eq 'HASH'} @declared) ? $features[0]->() : ();
+	}
+	my %on = map {($_ => 1)} @features;
+	my (@provided, %seen);
+	for my $entry (@declared) {
+		# A name is provided always, and a map of feature to service, or to
+		# a list of them, where that feature is on (D234).
+		my @names = ref($entry) eq 'HASH'
+			? map {ref($entry->{$_}) eq 'ARRAY' ? @{$entry->{$_}} : $entry->{$_}}
+			  grep {$on{$_}} sort keys %$entry
+			: $entry;
+		push @provided, grep {defined && !ref && !$seen{$_}++} @names;
+	}
+	return @provided;
+}
+
+# }}}
+# _declared_services - the entries of kit.yml's services, as written {{{
+sub _declared_services {
 	my ($self) = @_;
 	my $services = $self->metadata->{services};
-	return () unless $services;
-	return @{$services} if ref($services) eq 'ARRAY';
-	return ($services);
+	return () unless defined $services;
+	return ref($services) eq 'ARRAY' ? @$services : ($services);
 }
 
 # }}}
 # provides_service - does this kit provide the named service? {{{
 sub provides_service {
-	my ($self, $service) = @_;
+	my ($self, $service, $features) = @_;
 
-	# Check explicit services declaration first
-	my @declared = $self->services;
-	if (@declared) {
-		return scalar grep { $_ eq $service } @declared;
+	# A kit that declares services is taken at its word.  One declared by
+	# name is answered first, so the features are resolved only where the
+	# answer turns on them (D234).
+	if (my @declared = $self->_declared_services) {
+		return 1 if grep {$_ eq $service} $self->services;
+		my $by_feature = grep {
+			my $entry = $_;
+			ref($entry) eq 'HASH' && grep {
+				grep {defined && !ref && $_ eq $service}
+					ref($entry->{$_}) eq 'ARRAY' ? @{$entry->{$_}} : $entry->{$_}
+			} keys %$entry
+		} @declared;
+		return 0 unless $by_feature;
+		my @on = ref($features) eq 'CODE' ? $features->() : @{$features // []};
+		return scalar(grep {$_ eq $service} $self->services(@on)) ? 1 : 0;
 	}
 
 	# Backward compatibility: infer from kit name and metadata

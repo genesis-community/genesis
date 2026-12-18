@@ -211,7 +211,8 @@ certificates: ...
 credentials: ...
 ```
 
-All other top-level keys are reserved for future use.
+Other top-level keys, `services` among them, are described in the
+sections below.  The rest are reserved for future use.
 
 Note that the `params:` and `subkits:` top-level keys have been
 deprecated, and should not be used.
@@ -294,6 +295,39 @@ params:
 
 Data in `certificates` is **NOT CURRENTLY** rotated automatically, but will be
 in the future.
+
+#### Declaring Services in `kit.yml`
+
+A kit can say what it provides to Genesis with the `services`
+top-level key.  Genesis knows two services today:
+
+  - `director`: the deployment is a BOSH director.
+  - `vault`: the deployment is a Vault or OpenBao that Genesis may be
+    using for its own secrets.  Where it is, a deploy that restarts it
+    unseals it again afterwards.
+
+An entry of the list is a service's name, which the kit provides
+always, or a map from a feature to the service, or list of services,
+it provides while that feature is on:
+
+```
+services:
+- director
+- {openbao: vault}
+- {something_else: [service1, service2]}
+```
+
+Here the kit is always a director, and provides `vault` only for an
+environment with the `openbao` feature.  A feature counts when it is in
+the environment's list of features, the ones a `features` hook adds
+included.
+
+A kit that declares `services` is taken at its word.  One that declares
+none is judged by its name: a kit named `vault` provides `vault`, and a
+`bosh` kit is a director.
+
+The map form needs Genesis 3.2.0.  An earlier Genesis passes over a map
+entry without a word, so the service is simply not provided there.
 
 #### Defining Credentials in `kit.yml`
 

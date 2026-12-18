@@ -1072,7 +1072,14 @@ sub deployment_state {
 # is_bosh_director - returns true if the environment represents a BOSH director deployment {{{
 sub is_bosh_director {
 	my $self = shift;
-	$self->kit->provides_service('director');
+	$self->provides_service('director');
+}
+
+# }}}
+# provides_service - does this environment's kit provide a service, with its features on (D234) {{{
+sub provides_service {
+	my ($self, $service) = @_;
+	return $self->kit->provides_service($service, sub {$self->features});
 }
 
 # }}}
@@ -5496,7 +5503,7 @@ sub _deployment_may_affect_secrets_vault {
 	return 0 unless $self->vault->initialized;
 
 	# Check if deploying a vault kit
-	if ($self->kit->provides_service('vault')) {
+	if ($self->provides_service('vault')) {
 		debug("Vault service kit detected - deployment may affect secrets vault");
 
 		# Check for static IPs in the vault kit.  Addresses are compared in
@@ -6293,7 +6300,7 @@ sub _unseal_secrets_vault_cluster {
 # targeted node unsealed.
 sub _secrets_vault_cluster_nodes {
 	my $self = shift;
-	return () unless $self->kit->provides_service('vault');
+	return () unless $self->provides_service('vault');
 	my %vault_port = $self->_secrets_vault_addresses;
 
 	my (@nodes, %seen);
@@ -8683,7 +8690,7 @@ exodus:
   is_director:    ${\($self->is_bosh_director ? 'true' : 'false')}
   use_create_env: ${\($self->use_create_env ? 'true' : 'false')}
   features:       (( join "," kit.features ))
-  services:       ${\(join(",", $self->kit->services) || '~')}
+  services:       ${\(join(",", $self->kit->services(sub {$self->features})) || '~')}
 EOF
 }
 

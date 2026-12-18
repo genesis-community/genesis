@@ -720,6 +720,58 @@ EOF
         "validate() reports required_connectivity as invalid without the minimum version");
 };
 
+subtest 'validate() - services by name and by feature are accepted (D234)' => sub {
+    my ($kitdir, $cc) = init_kit_repo();
+    put_file("$kitdir/kit.yml", <<'EOF');
+name:        test
+version:     1.2.3
+author:      jhunt
+code:        https://www.genesisproject.io
+services:
+- director
+- {openbao: vault}
+- {something_else: [service1, service2]}
+EOF
+    commit_kit_changes($kitdir);
+
+    my $out = combined_from {
+        ok($cc->validate('test', '1.2.3'),
+            "validate() returns 1 for services declared by name and by feature");
+    };
+    eq_or_diff($out, '', "validate() produces no output for them");
+};
+
+subtest 'validate() - a services entry of another shape is rejected (D234)' => sub {
+    my ($kitdir, $cc) = init_kit_repo();
+    put_file("$kitdir/kit.yml", <<'EOF');
+name:        test
+version:     1.2.3
+author:      jhunt
+code:        https://www.genesisproject.io
+services:
+- director
+- [vault]
+- {openbao: {vault: true}}
+- {ha: [vault, [consul]]}
+- ''
+EOF
+    commit_kit_changes($kitdir);
+
+    my $out = combined_from {
+        ok(!$cc->validate('test', '1.2.3'),
+            "validate() returns 0 for services entries it cannot read");
+    };
+    like($out, qr/'services' entry 2 to be a service name, or a map of a feature to the services it provides/,
+        "validate() names a list given as an entry");
+    like($out, qr/'services' entry 3: feature 'openbao' to name a service or a list of services/,
+        "validate() names a feature whose value is a map");
+    like($out, qr/'services' entry 4: feature 'ha' to name a service or a list of services/,
+        "validate() names a feature whose list holds a list");
+    like($out, qr/'services' entry 5 to be a service name/,
+        "validate() names an empty entry");
+    unlike($out, qr/'services' entry 1\b/, "validate() leaves a good entry alone");
+};
+
 subtest 'validate() - unknown top-level keys are rejected' => sub {
     my ($kitdir, $cc) = init_kit_repo();
     put_file("$kitdir/kit.yml", <<'EOF');
