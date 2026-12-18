@@ -5510,8 +5510,7 @@ sub _deployment_may_affect_secrets_vault {
 		# canonical form, ranges are expanded, and a hostname or IPv6 target
 		# is matched as readily as an IPv4 one.
 		my @kit_ips =
-			map {_expand_static_ips($_)}
-			map {@{$_->{static_ips} // []}}
+			map {$self->_static_ips_of($_)}
 			grep {CORE::ref($_) eq 'HASH'} map {@{$_->{networks} // []}}
 			grep {CORE::ref($_) eq 'HASH'} @{scalar($self->manifest_lookup('instance_groups', [])) // []};
 		debug("Vault kit has static IPs: ".join(", ", @kit_ips)) if (@kit_ips);
@@ -6307,7 +6306,7 @@ sub _secrets_vault_cluster_nodes {
 	my @groups = grep {ref($_) eq 'HASH'} @{scalar($self->manifest_lookup('instance_groups', [])) // []};
 	for my $group (@groups) {
 		for my $network (grep {ref($_) eq 'HASH'} @{$group->{networks} // []}) {
-			my @ips = map {_expand_static_ips($_)} @{$network->{static_ips} // []};
+			my @ips = $self->_static_ips_of($network);
 			my ($match) = grep {exists($vault_port{$_})} @ips;
 			next unless defined($match);
 
@@ -6413,6 +6412,34 @@ sub _expand_static_ips {
 
 # }}}
 
+# _static_ips_of - a network's static IPs, each address of them, BOSH variables filled in (D235) {{{
+sub _static_ips_of {
+	my ($self, $network) = @_;
+	return map {_expand_static_ips($self->_with_bosh_variables($_))} @{$network->{static_ips} // []};
+}
+
+# }}}
+# _with_bosh_variables - a manifest value with the environment's BOSH variables filled in {{{
+#
+# A kit may write a value as ((name)) and give it under bosh-variables, as
+# the bosh kit writes its director's static IP.  bosh fills these in when it
+# deploys, so what Genesis compares has to be filled in the same way.  A
+# variable that is not defined, or holds anything but a plain value, is left
+# as it is written.
+sub _with_bosh_variables {
+	my ($self, $value) = @_;
+	return $value unless defined($value) && !CORE::ref($value);
+	# A variable may hold another, and one that leads back to itself ends here.
+	for (1 .. 10) {
+		my ($name) = $value =~ /\(\(\s*([^()\s]+)\s*\)\)/ or last;
+		my $held = $self->manifest_lookup("bosh-variables.$name", undef);
+		last unless defined($held) && !CORE::ref($held);
+		$value =~ s/\(\(\s*\Q$name\E\s*\)\)/$held/g;
+	}
+	return $value;
+}
+
+# }}}
 #	 extract_manifest_exodus - get the populated exodus data generated in the manifest {{{
 sub extract_manifest_exodus {
 	my ($self) = @_;
