@@ -318,7 +318,7 @@ subtest 'the control-branch refusal names an unborn control' => sub {
 # ---------------------------------------------------------------------------
 
 subtest 'execute phase' => sub {
-	plan tests => 46;
+	plan tests => 55;
 
 	require Genesis::Commands::Repo;
 	local $Genesis::VERSION = '3.2.0-rc2';
@@ -360,6 +360,55 @@ subtest 'execute phase' => sub {
 		'subdir: execute reports staged files banner');
 	like($eerr, qr/Committed\s+\S+\s+--\s+Initial Genesis repo for bosh/,
 		'subdir: execute reports initial commit with sha and message');
+	popd;
+
+	# ----- Subdir mode stages the new directory, and nothing else -----
+	#
+	# The staging was `git add .` run at the enclosing repository's root, so
+	# every untracked file of that repository was staged with the new
+	# directory, and left staged after the commit of the directory alone.
+
+	my $beside = workdir('execute-subdir-beside');
+	pushd($beside);
+	run('git init 2>/dev/null');
+	put_file("$beside/notes.txt", "not Genesis's to stage\n");
+	mkdir_or_fail("$beside/other");
+	put_file("$beside/other/draft.yml", "---\nalso: not\n");
+	prepare_command('repo-init', '-l', $devkit, '--skip-vault', 'bosh');
+	build_command_environment;
+	run_validate();
+	my ($rbeside) = run_execute();
+	my ($status) = run({output => 'reveal'}, 'git', '-C', $beside, 'status', '--porcelain', '--untracked-files=all');
+	ok($rbeside->{submodule}, 'beside: created in the enclosing repository');
+	like($status, qr/^\?\? notes\.txt$/m, "beside: the enclosing repository's untracked file is still untracked");
+	like($status, qr/^\?\? other\/draft\.yml$/m, 'beside: and so is one in another directory');
+	unlike($status, qr/^A /m, 'beside: nothing is left staged');
+	my ($committed) = run({output => 'reveal'}, 'git', '-C', $beside, 'show', '--stat', '--format=', 'HEAD');
+	unlike($committed, qr/notes\.txt|draft\.yml/, "beside: and the initial commit holds the new directory's files alone");
+	popd;
+
+	# ----- A directory the enclosing repository ignores is its own -----
+	#
+	# A directory the enclosing repository ignores cannot be part of it, so
+	# the new repository gets a .git of its own there, and says why.
+
+	my $ignoring = workdir('execute-subdir-ignored');
+	pushd($ignoring);
+	run('git init 2>/dev/null');
+	put_file("$ignoring/.gitignore", "scratch/\n");
+	run('git add .gitignore && git commit -q -m ignore 2>/dev/null');
+	mkdir_or_fail("$ignoring/scratch");
+	pushd("$ignoring/scratch");
+	prepare_command('repo-init', '-l', $devkit, '--skip-vault', 'bosh');
+	build_command_environment;
+	my (undef, undef, $verr) = run_validate();
+	my ($rignored) = run_execute();
+	ok(-d "$ignoring/scratch/bosh/.git", 'ignored: the new repository has a .git of its own');
+	ok(!$rignored->{submodule}, 'ignored: and is not taken for part of the enclosing one');
+	like($verr, qr/own git repository.*ignores/s, 'ignored: the plan says so, and why');
+	my ($ignoring_status) = run({output => 'reveal'}, 'git', '-C', $ignoring, 'status', '--porcelain');
+	is($ignoring_status // '', '', "ignored: the enclosing repository's index is untouched");
+	popd;
 	popd;
 
 	# ----- Auto-detect standalone mode: outside any git repo -----

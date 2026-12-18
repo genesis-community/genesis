@@ -135,6 +135,12 @@ Genesis detects whether the target sits inside an existing Genesis
 repository, and creates a subdirectory repo -- sharing the enclosing C<.git>
 rather than nesting one -- when it does.
 
+In that mode only the new directory is staged and committed. The enclosing
+repository's other files, untracked ones included, are left as they were
+(D236). Where the enclosing repository ignores the target directory, nothing
+in it could be staged there, so the new repository is created with a C<.git>
+of its own, and the plan says so.
+
 B<Returns:>
 
 Does not return to the caller -- calls C<exit 0> on success.
