@@ -3295,6 +3295,35 @@ B<Examples:>
   my $bool = $git->in_repo;
   # returns 1
 
+=head2 is_ignored($path)
+
+  my $bool = Service::Git->is_ignored($path);
+
+Whether the git repository enclosing a path ignores it, as a directory. A
+class method, like L</is_inside_work_tree>, for a caller deciding what to do
+with a directory before it makes one: the path need not exist yet, and is
+asked of the nearest directory above it that does.
+
+B<Parameters:>
+
+=over 4
+
+=item C<$path>
+
+The directory to test, absolute or relative to the current directory.
+
+=back
+
+B<Returns:> 1 when the enclosing repository ignores it; 0 when it does not,
+when the path is under no git repository, and when git cannot say.
+
+B<Errors:> None.
+
+B<Examples:>
+
+  my $bool = Service::Git->is_ignored("$parent/scratch/bosh");
+  # true where the enclosing repository's .gitignore holds scratch/
+
 =head2 is_inside_work_tree
 
   my $bool = Service::Git->is_inside_work_tree;

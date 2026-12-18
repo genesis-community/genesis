@@ -2293,6 +2293,21 @@ sub is_inside_work_tree {
 }
 
 # }}}
+# is_ignored - check if a path is one its enclosing git repository ignores {{{
+sub is_ignored {
+	my ($class, $path) = @_;
+	# Asked of the nearest directory that exists, since the path may not yet.
+	# The trailing slash has git judge it as a directory, which a pattern
+	# such as `scratch/` requires.
+	require File::Basename;
+	my $dir = $path;
+	$dir = File::Basename::dirname($dir) until -d $dir || $dir eq File::Basename::dirname($dir);
+	$path =~ s{/*$}{/};
+	return run({ passfail => 1, stderr => 0 },
+		'git', '-C', $dir, 'check-ignore', '-q', '--', $path) ? 1 : 0;
+}
+
+# }}}
 # }}}
 
 1;

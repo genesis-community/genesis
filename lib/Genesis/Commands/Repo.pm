@@ -177,6 +177,11 @@ sub _repo_init_validate {
 	# unexpected enclosure.
 	my $use_subdir = Service::Git->is_inside_work_tree('.');
 
+	# A directory the enclosing repository ignores cannot be part of it:
+	# nothing in it could be staged there.  The new repository is its own.
+	my $ignored_by_enclosing = $use_subdir && Service::Git->is_ignored($target_path);
+	$use_subdir = 0 if $ignored_by_enclosing;
+
 	# In subdir mode, require the enclosing repo to have no staged or
 	# unstaged changes to tracked files.  Untracked files are fine.
 	# This means that if execution fails and we need to roll back the
@@ -345,6 +350,7 @@ sub _repo_init_validate {
 	push @plan, "vault: #Yi{deferred}" unless $vault_target;
 	push @plan, "ci: #C{enabled} (manual provider)" if $with_ci;
 	push @plan, "subdirectory of enclosing git repo: #C{yes} (no separate .git, auto-detected)" if $use_subdir;
+	push @plan, "own git repository: #C{yes} (the enclosing git repo ignores this directory)" if $ignored_by_enclosing;
 	info "\nCreating #C{%s} deployment repository in #M{%s/}:", $name, $dir;
 	info "  %s", $_ for @plan;
 	info "";
@@ -464,7 +470,15 @@ sub _repo_init_execute {
 		} else {
 			$repo_git = Service::Git->new('.');
 		}
-		$repo_git->add('.');
+		# The new directory alone.  In subdir mode the handle's root is the
+		# enclosing repository's, where a bare '.' is the whole of it, so the
+		# add is run from here, as the diff and the commit below are.
+		if ($use_subdir) {
+			run({ output => 'reveal', onfailure => "Failed to stage the initial repository in $human_root/" },
+				'git', 'add', '--', '.');
+		} else {
+			$repo_git->add('.');
+		}
 
 		# Check if the only staged changes are metadata-only (the
 		# "Last updated" comment and/or updater/creator_version in
