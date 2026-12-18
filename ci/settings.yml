@@ -22,7 +22,7 @@ meta:
     token:        ((vault.token))
 
   github:
-    owner:        RubidiumStudios
+    owner:        genesis-community
     repo:         genesis
     branch:       v3.2.x-dev
     main-branch:  main
