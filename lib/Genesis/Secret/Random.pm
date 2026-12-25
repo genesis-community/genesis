@@ -167,7 +167,7 @@ sub _validate_value {
 		$results{valid_chars} = [
 			$valid_chars_ok ? 'ok' : 'warn',
 			sprintf("Only uses characters '%s'%s", $valid_chars,
-				$valid_chars_ok ? '' : " (found invalid characters in '$value')"
+				$valid_chars_ok ? '' : " (found invalid characters)"
 			)
 		];
 	}

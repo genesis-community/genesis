@@ -264,7 +264,8 @@ subtest '_validate_value - valid_chars check' => sub {
 	$secret->set_value('abcX', in_sync => 1);
 	($results) = $secret->_validate_value;
 	is($results->{valid_chars}[0], 'warn', "invalid chars warns");
-	like($results->{valid_chars}[1], qr/abcX/, "message shows value with invalid chars");
+	like($results->{valid_chars}[1], qr/found invalid characters/, "message says what rule was broken");
+	unlike($results->{valid_chars}[1], qr/abcX/, "message leaves the value out");
 };
 
 subtest '_validate_value - valid_chars with caret' => sub {
