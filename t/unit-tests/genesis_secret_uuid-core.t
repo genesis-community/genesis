@@ -319,6 +319,7 @@ subtest '_validate_value - invalid UUID string' => sub {
 	my ($results) = $secret->_validate_value;
 	is($results->{valid}[0], 'error', "invalid UUID string fails");
 	like($results->{valid}[1], qr/expecting/, "error message explains expected format");
+	unlike($results->{valid}[1], qr/not-a-valid-uuid/, "error message leaves the value out");
 };
 
 subtest '_validate_value - v5 hash verification' => sub {
@@ -342,7 +343,9 @@ subtest '_validate_value - v5 hash verification' => sub {
 	$secret->set_value('550e8400-e29b-41d4-a716-446655440000', in_sync => 1);
 	($results) = $secret->_validate_value;
 	ok(!$results->{hash}[0], "wrong hash for name+namespace fails");
-	like($results->{hash}[1], qr/expected/, "error shows expected vs got");
+	like($results->{hash}[1], qr/does not match/, "error says the value does not match");
+	unlike($results->{hash}[1], qr/550e8400/, "error leaves the stored UUID out");
+	unlike($results->{hash}[1], qr/\Q$correct_uuid\E/, "error leaves the expected UUID out");
 };
 
 # ------------------------------------------------------------------------------

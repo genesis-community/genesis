@@ -90,12 +90,12 @@ sub _validate_value {
 			my $uuid = UUID::Tiny::create_uuid_as_string($v, $ns, $self->get('name'));
 			$results{hash} = [
 				$uuid eq $value,
-				"Correct for given name and namespace".($uuid eq $value ? '' : ": expected $uuid, got $value")
+				"Correct for given name and namespace".($uuid eq $value ? '' : ": the stored value does not match")
 			];
 			push @validations, 'hash';
 		}
 	} else {
-		$results{valid} = ['error', "invalid UUID: expecting xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxx, got ".$value];
+		$results{valid} = ['error', "invalid UUID: expecting xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx"];
 	}
 	return (\%results, @validations);
 }
