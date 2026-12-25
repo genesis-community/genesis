@@ -482,7 +482,7 @@ sub _import_from_credhub {
 	my ($self,$value) = @_;
 	# TODO: Do we need to check if the ca cert is the ca cert associated?
 	#
-	return ('error', 'expecting a hash, got a '.(ref($value)//'null'||('string "'.$value//''.'"')))
+	return ('error', 'expecting a hash, got a '.(ref($value) || (defined($value) ? 'string' : 'null')))
 		if ref($value) ne 'HASH';
 	my @missing = grep {!exists($value->{$_})} qw/certificate private_key/;
 	return ('error', "missing keys in credhub secret: ".join(", ", @missing))

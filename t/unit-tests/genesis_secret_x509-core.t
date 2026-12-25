@@ -674,4 +674,21 @@ subtest 'initialization of processing flags' => sub {
 	is($secret->{ordered}, 0, "ordered flag initialized to 0");
 };
 
+# ------------------------------------------------------------------------------
+# _import_from_credhub() refuses a value that is not a hash, naming only the
+# type it got, since a plain string may be the private key itself.
+# ------------------------------------------------------------------------------
+
+subtest '_import_from_credhub - a value that is not a hash' => sub {
+	local $ENV{GENESIS_SKIP_SECRET_DEFINITION_VALIDATION} = 1;
+
+	my $secret = Genesis::Secret::X509->new('certs/server', names => ['server.example']);
+	for (['a string', 'not-a-hash', 'string'], ['an array', [], 'ARRAY'], ['nothing', undef, 'null']) {
+		my ($what, $value, $type) = @$_;
+		my ($status, $msg) = $secret->_import_from_credhub($value);
+		is($status, 'error', "$what is refused");
+		is($msg, "expecting a hash, got a $type", "$what is named by its type alone");
+	}
+};
+
 done_testing;
