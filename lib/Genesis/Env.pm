@@ -3218,7 +3218,13 @@ sub secrets_plan {
 }
 
 # }}}
-# secret_fixes - what -F would do to the secrets, and what it cannot (D129) {{{
+# _vault_reference - a vault path as one spelling: rooted, no repeated slashes {{{
+sub _vault_reference {
+	return ('/'.$_[0]) =~ s{/{2,}}{/}gr;
+}
+
+# }}}
+# secret_fixes - what -F would do to the secrets, and what it cannot (D129, D237) {{{
 #
 # Read-only and quiet: the same validation the deploy's check runs, sorted by
 # what fixing it takes.  A user-provided secret has no value to generate, so
@@ -3227,33 +3233,32 @@ sub secret_fixes {
 	my ($self) = @_;
 	$self->manifest_provider->kit_files(); # the blueprint decides the secrets
 	my $plan = $self->secrets_plan(silent => 1);
-	my %fixes = (generate => [], rotate => [], provide => []);
+	my %fixes = (generate => [], rotate => [], provide => [], unknown => []);
 
-	# A path the manifest references that no kit secret defines has no
-	# definition to generate from, so it is the operator's, vaultified or
-	# not; only its absence is asked, since nothing says what valid is.
-	#
-	# A kit secret defines each key it writes: a formatted password its
-	# formatted key as well, and a certificate, ssh, rsa or dhparams secret
-	# the keys its type writes under its bare path, which a manifest reads
-	# it by.  Any other key under a kit secret's path, such as a misspelling,
-	# has nothing to generate it, so it is the operator's too.  A bare path
-	# stays defined, for a reference that names no key.
-	my %defined = map {
-		my $s = $_;
-		map {('/'.(($s->base_path.$_) =~ s{^/}{}r) => 1)} ($s->all_paths, $s->written_paths)
-	} $plan->secrets;
-	my $base = $self->secrets_base;
+	# A secret is known by each key it writes, and by its bare path for a
+	# reference that names no key (D237).  A missing reference to anything
+	# else has nothing to generate it and no one to ask for it.
+	my (%known, %known_path);
+	for my $secret ($plan->secrets) {
+		for ($secret->all_paths, $secret->written_paths) {
+			my $full = _vault_reference($secret->base_path.$_);
+			$known{$full} = 1;
+			$known_path{$full =~ s/:.*//r} = 1;
+		}
+	}
+	my $base = _vault_reference($self->secrets_base);
 	for my $ref (sort keys %{$self->manifest_provider->vault_paths(notify => 0) || {}}) {
-		my $full = '/'.($ref =~ s{^/}{}r);
+		my $full = _vault_reference($ref);
 		my ($path, $key) = split /:/, $full, 2;
-		next if $defined{$full};
+		next if $known{$full};
 		next if $self->vault->has($path, $key);
-		push @{$fixes{provide}}, {
+		my $invalid = $known_path{$path};
+		push @{$fixes{unknown}}, {
 			path => ($full =~ s{^\Q$base\E}{}r), full_path => $full, label => 'Manifest',
-			why => 'missing', prompt => $defined{$path}
-				? 'referenced by the manifest; the kit secret at its path writes no such key'
-				: 'referenced by the manifest; no kit defines it',
+			why => 'missing', kind => $invalid ? 'invalid' : 'unknown',
+			prompt => $invalid
+				? 'the kit secret at its path writes no such key'
+				: 'no known secret has this path',
 		};
 	}
 

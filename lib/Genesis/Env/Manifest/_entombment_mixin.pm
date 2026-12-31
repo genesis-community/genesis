@@ -145,7 +145,7 @@ sub _entomb_secrets {
 				# the read-only render as a placeholder its reader names.
 				if (!$writes && !(defined($value) && length($value))) {
 					$local_vault->set($secret, $key,
-						($self->builder->{secret_placeholders} || {})->{"$secret:$key"} // '<missing>');
+						($self->builder->{secret_placeholders} || {})->{"$secret:$key" =~ s{/{2,}}{/}gr} // '<missing>');
 					$results{missing}++;
 					++$idx;
 					next;

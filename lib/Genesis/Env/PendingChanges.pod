@@ -62,8 +62,9 @@ count between, all of them listed under C<verbose>.
 =item The rule, then Secrets, Manifest, BOSH configs and Uploads
 
 A labelled rule, "What the deploy would change on the director", then the
-secrets the deploy's C<-F> would generate or rotate and those an operator must
-provide first, from C<Genesis::Env::secret_fixes> (D129); then the
+secrets the deploy's C<-F> would generate or rotate, those an operator must
+provide first, and the unknown and invalid paths the manifest references,
+from C<Genesis::Env::secret_fixes> (D129, D237); then the
 branch's manifest spruce-diffed against the director's live manifest and the
 exodus copy, a difference between those two reported as drift, the BOSH
 variables against exodus's, and the referenced secrets in one line; the
@@ -76,15 +77,16 @@ deploy shows the whole manifest as additions.
 =item The verdict
 
 The summary's verdict again, in the header's style, so the end of a long log
-reads like its start. A secret to be provided makes it blocked, in red, and
-C<report>'s caller exits C<Genesis::Exit::CONFIG> on C<blocked>.
+reads like its start. A secret to be provided, or an unknown or invalid path
+the vault lacks, makes it blocked, in red, and C<report>'s caller exits
+C<Genesis::Exit::CONFIG> on C<blocked>.
 
 =back
 
 A secret the vault lacks does not stop the render: the entombed render's
-local vault holds C<< <generated on deploy> >> or C<< <must be provided> >>
-in its place, which redaction leaves readable, so the manifest is shown
-whole.
+local vault holds C<< <generated on deploy> >>, C<< <must be provided> >>,
+C<< <unknown path> >> or C<< <invalid path> >> in its place, which redaction
+leaves readable, so the manifest is shown whole.
 
 The branch's manifest is the deployable type, rendered through a provider set
 C<without_credhub_writes>, so an entombed environment's vault values appear as
@@ -164,10 +166,12 @@ B<Examples:>
 
 =head2 blocked()
 
-Whether the deploy needs a secret only an operator can provide, after
-C<report> has read the secrets.
+Whether the deploy cannot go ahead for its secrets, after C<report> has read
+them: it needs a secret only an operator can provide, or the manifest
+references an unknown or invalid path that the vault does not hold (D237).
 
-B<Returns:> the number of such secrets, so false where there are none.
+B<Returns:> the number of such secrets and paths together, so false where
+there are none.
 
 B<Errors:> none.
 
@@ -180,8 +184,10 @@ B<Examples:>
 =head2 _secrets()
 
 The Secrets section, kept for printing: each secret the deploy would
-generate or rotate, and each it cannot because an operator must provide it,
-with its prompt. It names a placeholder for each missing one on the
+generate or rotate, each it cannot because an operator must provide it,
+with its prompt, and each unknown or invalid path the manifest references
+that the vault lacks, named as which. It names a placeholder for each
+missing one on the
 provider, C<secret_placeholders>, keyed C</path:key>, which the entombed
 render reads in its place. A kit secret's placeholder stands at each path
 and key in its C<written_paths>, so a certificate, a key pair, dhparams, or
