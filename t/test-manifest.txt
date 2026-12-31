@@ -380,6 +380,9 @@ unit-tests/genesis_commands_env-redeploy_wanted.t  # the three arms of the one r
 unit-tests/genesis_commands_env-deploy_redacts.t   # off a terminal the deploy redacts, unless CI_NO_REDACT says not
 unit-tests/genesis_commands_env-child_stdin.t  # what the /dev/null redirect does to the publish confirmation
 unit-tests/genesis_commands_env-check_stemcells.t  # deploy stemcell gate: fix, advise, or stop
+unit-tests/genesis_env_pendingchanges-masking.t           # each side of a manifest diff masked from its own redacted copy; every changed value where a side has none
+unit-tests/genesis_env_pendingchanges-last_deploy.t       # the deployed side from the last deploy exodus names, wherever its files are (D231)
+unit-tests/genesis_env_pendingchanges-artifact_context.t  # a record's YAML artifact is one value in list context; the BOSH variables comparison runs
 unit-tests/genesis_commands_repo-init.t        # repo-init CLI (registration + option parsing; validate + execute in integration-tests/)
 unit-tests/genesis_commands_check-embedded-genesis_version.t  # embedded version read from packed $VERSION line; legacy form still accepted
 unit-tests/genesis_top-same_genesis.t                         # whether an embedded Genesis is the one running: label, commit and stamp, else SHA-1 (D206)
@@ -714,9 +717,6 @@ integration-tests/genesis_commands_env-fix_or_block.t  # -F generates what Genes
 integration-tests/genesis_commands_env-pending_changes_layout.t  # pending-changes reads top to bottom: framed summary and verdicts, files and commits since the deployed commit or the seed, like runs folded, the rule, the summary file
 integration-tests/genesis_commands_env-redeploy_on_branch.t  # the two flags stand only on a recorded commit on the deployment branch; no record, or a commit off it held or not, is refused
 integration-tests/genesis_commands_env-pending_changes.t  # pending-changes says what a deploy of the branch would change, and changes nothing (D123)
-unit-tests/genesis_env_pendingchanges-masking.t           # each side of a manifest diff masked from its own redacted copy; every changed value where a side has none
-unit-tests/genesis_env_pendingchanges-last_deploy.t       # the deployed side from the last deploy exodus names, wherever its files are (D231)
-unit-tests/genesis_env_pendingchanges-artifact_context.t  # a record's YAML artifact is one value in list context; the BOSH variables comparison runs
 integration-tests/genesis_commands_env-secrets_certified.t  # a rotation against the tip says the version it served is not the certified one
 integration-tests/genesis_commands_repo-init.t   # repo-init validate + execute against real workdirs (fs, git, tarball, symlink)
 #integration-tests/genesis_env-terminate.t   # Replaced by genesis_env-terminate_workflow.t
