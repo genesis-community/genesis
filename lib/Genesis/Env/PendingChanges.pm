@@ -78,7 +78,8 @@ sub report {
 # }}}
 # blocked - whether the deploy needs a secret only an operator can provide {{{
 sub blocked {
-	return scalar @{(($_[0]->{fixes} || {})->{provide}) || []};
+	my $f = $_[0]->{fixes} || {};
+	return scalar(@{$f->{provide} || []}) + scalar(@{$f->{unknown} || []});
 }
 
 # }}}
@@ -216,6 +217,7 @@ sub _secrets {
 			$placeholder{'/'.($_ =~ s{^/}{}r)} = $text for @{$e->{written_paths} // [$e->{full_path}]};
 		}
 	}
+	$placeholder{$_->{full_path}} = "<$_->{kind} path>" for @{$f->{unknown}};
 	$self->_provider->{secret_placeholders} = \%placeholder;
 
 	my $said = 0;
@@ -230,6 +232,10 @@ sub _secrets {
 	for my $e (@{$f->{provide}}) {
 		$said++; $self->{pending}++;
 		$self->_say("[[  - >>#R{must be provided} #C{%s} (%s): %s", $e->{path}, $e->{why}, $e->{prompt} // '');
+	}
+	for my $e (@{$f->{unknown}}) {
+		$said++; $self->{pending}++;
+		$self->_say("[[  - >>#R{%s path} #C{%s} (%s): %s", $e->{kind}, $e->{path}, $e->{why}, $e->{prompt});
 	}
 	$self->_say("[[  >>#G{none}") unless $said;
 }
@@ -460,9 +466,14 @@ sub _summary {
 	}
 	push @p, "The director's manifest differs from the last one Genesis deployed, so ".
 		'something was deployed outside Genesis.' if $f->{drift};
-	if (my $n = $self->blocked) {
-		push @p, sprintf('Deploying it is blocked: %s must be set first.',
-			_count($n, 'user-provided secret'));
+	if ($self->blocked) {
+		my $provide = @{$self->{fixes}{provide} || []};
+		my $unknown = @{$self->{fixes}{unknown} || []};
+		push @p, 'Deploying it is blocked: '.join(', and ',
+			$provide ? _count($provide, 'user-provided secret').' must be set first' : (),
+			$unknown ? _count($unknown, 'secret path').' the manifest references '.
+				($unknown == 1 ? 'is' : 'are').' unknown or invalid' : (),
+		).'.';
 	}
 	return @p;
 }
@@ -722,7 +733,7 @@ sub _masked {
 	$old = JSON::PP->new->decode(JSON::PP->new->encode($old));
 	$new = JSON::PP->new->decode(JSON::PP->new->encode($new));
 	# A reference, or the placeholder for a secret the vault lacks (D129).
-	my $ref = qr/^(?:\(\(.*\)\)|<(?:generated on deploy|must be provided|missing)>)$/;
+	my $ref = qr/^(?:\(\(.*\)\)|<(?:generated on deploy|must be provided|unknown path|invalid path|missing)>)$/;
 	my $json = JSON::PP->new->canonical->allow_nonref;
 	# Each side by its own paths, so a deployed value is masked wherever it
 	# now is, gone or turned into a reference.  A branch value is said to

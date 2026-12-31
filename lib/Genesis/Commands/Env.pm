@@ -1654,6 +1654,45 @@ sub pending_changes {
 }
 
 # }}}
+# _refuse_unfixable_secrets - stop a deploy before it writes a secret it cannot complete {{{
+#
+# Fixing generates and rotates, so what it cannot supply is refused first
+# rather than at the render, after the others are written (D129).  A missing
+# reference no known secret writes has no one to ask for it, at a terminal
+# or off one (D237); a user-provided secret is asked for at a terminal.
+sub _refuse_unfixable_secrets {
+	my ($env) = @_;
+	my $fixes = $env->secret_fixes;
+
+	my @unknown = @{$fixes->{unknown} || []};
+	my $one = @unknown == 1;
+	bail(
+		{exitcode => Genesis::Exit::CONFIG},
+		"Refusing to deploy #C{%s}: the manifest references %s that no known secret ".
+		"writes, and the vault holds no value for %s.\n\n%s\n\n".
+		"Correct %s, or set %s in the vault, then deploy again.  Nothing was changed.",
+		$env->name, count_nouns(scalar(@unknown), 'secret path'), $one ? 'it' : 'them',
+		join("\n", map {sprintf("[[  - >>#C{%s}: #R{%s path}: %s", $_->{path}, $_->{kind}, $_->{prompt})} @unknown),
+		$one ? 'the reference' : 'the references', $one ? 'its value' : 'their values'
+	) if @unknown;
+
+	return if in_controlling_terminal;
+	my @provide = @{$fixes->{provide} || []};
+	$one = @provide == 1;
+	bail(
+		{exitcode => Genesis::Exit::CONFIG},
+		"Refusing to deploy #C{%s}: %s, and only an operator can set %s.\n\n%s\n\n".
+		"Set %s with #C{genesis %s add-secrets} at a terminal, then deploy again.  ".
+		"Nothing was changed.",
+		$env->name, count_nouns(scalar(@provide), 'user-provided secret').' '.($one ? 'is' : 'are').' missing or invalid',
+		$one ? 'it' : 'them',
+		join("\n", map {sprintf("[[  - >>#C{%s} (%s): %s", $_->{path}, $_->{why}, $_->{prompt} // '')} @provide),
+		$one ? 'it' : 'them', $env->name
+	) if @provide;
+	return;
+}
+
+# }}}
 sub deploy {
 	option_defaults(
 		redact   => deploy_redacts(),
@@ -2040,23 +2079,8 @@ sub deploy {
 	# Check or fix secrets for required items
 	my $fix_secrets = delete($options{'fix-secrets'}) || $Genesis::RC->get('fix_on_deploy') ne 'never';
 
-	# A user-provided secret has no value to generate, and off a terminal
-	# there is no one to ask, so it refuses before any secret is written
-	# rather than failing at the render after the others are (D129).
-	if ($fix_secrets && !$dryrun && !in_controlling_terminal) {
-		my @provide = @{$env->secret_fixes->{provide}};
-		bail(
-			{exitcode => Genesis::Exit::CONFIG},
-			"Refusing to deploy #C{%s}: %s, and only an operator can set %s.\n\n%s\n\n".
-			"Set %s with #C{genesis %s add-secrets} at a terminal, then deploy again.  ".
-			"Nothing was changed.",
-			$env->name, count_nouns(scalar(@provide), 'user-provided secret').' '.(@provide == 1 ? 'is' : 'are').' missing or invalid',
-			@provide == 1 ? 'it' : 'them',
-			join("\n", map {sprintf("[[  - >>#C{%s} (%s): %s", $_->{path}, $_->{why}, $_->{prompt} // '')} @provide),
-			@provide == 1 ? 'it' : 'them', $env->name
-		) if @provide;
-	}
 	if ($fix_secrets && !$dryrun) {
+		_refuse_unfixable_secrets($env);
 		my $secret_fixes = $env->_fix_secrets(noprompt => $noprompt);
 		bail(
 			"Failed to fix secrets: %s",
