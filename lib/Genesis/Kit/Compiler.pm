@@ -65,7 +65,7 @@ sub validate {
 			}
 
 			# check for errant top-level keys - params, subkits and features have been discontinued.
-			my @valid_keys = qw/name version description code docs author authors genesis_version_min secrets_store required_configs exclude_paths supports services/;
+			my @valid_keys = qw/name version description code docs author authors genesis_version_min secrets_store required_configs exclude_paths supports services lexicon/;
 			if (!defined($meta->{secrets_store}) || $meta->{secrets_store} eq 'vault' || new_enough($min_version, "3.1.0")) {
 				# v3.1.0 allows a mix of vault and credhub secrets
 				push @valid_keys, "credentials", "certificates", "provided";
@@ -87,6 +87,17 @@ sub validate {
 			# scale requirements in v3.1.0.
 			push @valid_keys, "required_connectivity" if new_enough($min_version, "2.7.11");
 			push @valid_keys, "requires_iaas", "requires_scale" if new_enough($min_version, "3.1.0");
+
+			# The articles of the kit's own words are checked here and
+			# registered when the kit is loaded.
+			if (exists $meta->{lexicon}) {
+				if (ref($meta->{lexicon}) ne 'HASH') {
+					push @yml_errors, "expects 'lexicon' to be a map of a, an, none and letters to lists of words";
+				} else {
+					push @yml_errors, "expects 'lexicon' to hold single words: $_"
+						for register_articles({check => 1}, %{$meta->{lexicon}});
+				}
+			}
 
 			# Validate services field
 			if (exists $meta->{services}) {

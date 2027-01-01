@@ -113,7 +113,10 @@ Both together, or neither, are errors.
 =item 5. Structural field types
 
 C<authors> must be an array. C<exclude_paths> must be an array when
-present. C<services> must be an array when present.
+present. C<services> must be an array when present. C<lexicon> must be a
+map when present, of C<a>, C<an>, C<none> and C<letters> to a word or a
+list of single words, as L<Genesis/register_articles> takes them; each
+entry it would refuse is reported.
 
 =item 6. Minimum Genesis version
 

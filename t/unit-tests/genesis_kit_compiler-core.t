@@ -636,7 +636,8 @@ EOF
         Kit Metadata file kit.yml:
         - contains invalid top-level key: genesis_min_version;
           valid keys are: name, version, description, code, docs, author, authors, genesis_version_min, secrets_store,
-                          required_configs, exclude_paths, supports, services, credentials, certificates, provided
+                          required_configs, exclude_paths, supports, services, lexicon, credentials, certificates,
+                          provided
 
 EOF
 };
@@ -772,6 +773,63 @@ EOF
     unlike($out, qr/'services' entry 1\b/, "validate() leaves a good entry alone");
 };
 
+subtest 'validate() - a lexicon of articles is accepted' => sub {
+    my ($kitdir, $cc) = init_kit_repo();
+    put_file("$kitdir/kit.yml", <<'EOF');
+name:        test
+version:     1.2.3
+author:      jhunt
+code:        https://www.genesisproject.io
+lexicon:
+  a:       [compilerword]
+  an:      herbword
+  none:    [netword0]
+  letters: [xcw]
+EOF
+    commit_kit_changes($kitdir);
+
+    my $out = combined_from {
+        ok($cc->validate('test', '1.2.3'), "validate() returns 1 for a lexicon of the four kinds");
+    };
+    eq_or_diff($out, '', "validate() produces no output for it");
+};
+
+subtest 'validate() - a lexicon entry of another shape is rejected' => sub {
+    my ($kitdir, $cc) = init_kit_repo();
+    put_file("$kitdir/kit.yml", <<'EOF');
+name:        test
+version:     1.2.3
+author:      jhunt
+code:        https://www.genesisproject.io
+lexicon:
+  a:   [fineword, two words]
+  the: [word]
+  an:  [{nested: map}]
+EOF
+    commit_kit_changes($kitdir);
+
+    my $out = combined_from {
+        ok(!$cc->validate('test', '1.2.3'), "validate() returns 0 for lexicon entries it cannot read");
+    };
+    like($out, qr/'lexicon'.*'two words' is not a single word/, "validate() names an entry of two words");
+    like($out, qr/'lexicon'.*unknown kind 'the'/, "validate() names a kind it does not know");
+    like($out, qr/'lexicon'.*a hash is not a single word/, "validate() names an entry that is not a word");
+    unlike($out, qr/fineword/, "validate() leaves a good entry alone");
+
+    put_file("$kitdir/kit.yml", <<'EOF');
+name:        test
+version:     1.2.3
+author:      jhunt
+code:        https://www.genesisproject.io
+lexicon:     [a, list]
+EOF
+    commit_kit_changes($kitdir);
+    $out = combined_from {
+        ok(!$cc->validate('test', '1.2.3'), "validate() returns 0 for a lexicon that is not a map");
+    };
+    like($out, qr/expects 'lexicon' to be a map/, "validate() says what it expects");
+};
+
 subtest 'validate() - unknown top-level keys are rejected' => sub {
     my ($kitdir, $cc) = init_kit_repo();
     put_file("$kitdir/kit.yml", <<'EOF');
@@ -887,7 +945,7 @@ EOF
         Kit Metadata file kit.yml:
         - contains invalid top-level keys: certificates, credentials;
           valid keys are: name, version, description, code, docs, author, authors, genesis_version_min, secrets_store,
-                          required_configs, exclude_paths, supports, services
+                          required_configs, exclude_paths, supports, services, lexicon
 
 EOF
 };
