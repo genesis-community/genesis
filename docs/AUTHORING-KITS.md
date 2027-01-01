@@ -211,7 +211,7 @@ certificates: ...
 credentials: ...
 ```
 
-Other top-level keys, `services` among them, are described in the
+Other top-level keys, `services` and `lexicon` among them, are described in the
 sections below.  The rest are reserved for future use.
 
 Note that the `params:` and `subkits:` top-level keys have been
@@ -328,6 +328,35 @@ none is judged by its name: a kit named `vault` provides `vault`, and a
 
 The map form needs Genesis 3.2.0.  An earlier Genesis passes over a map
 entry without a word, so the service is simply not provided there.
+
+#### Teaching Genesis Your Kit's Words in `kit.yml`
+
+When Genesis builds a message around a name, it puts "a" or "an" in
+front by the sound of the name's first word: "an array", "a user", "an
+RSA key".  It knows the common words whose first letter misleads, but
+not the ones that belong to your kit.  The `lexicon` top-level key
+tells it:
+
+```
+lexicon:
+  a:       [oneview]    # takes "a", whatever its first letter
+  an:      [herb]       # takes "an"
+  none:    [net0]       # takes no article at all
+  letters: [xds]        # read letter by letter, though in lower case
+```
+
+Each entry is a single word of letters and digits, and matches without
+regard to case wherever it is the first word of a name, so `oneview`
+covers "a Oneview appliance".  A word in capitals is already read
+letter by letter, "an SSH key" and "a TLS listener"; list one under `a`
+or `an` where it is said as a word, as `nats` is.  `letters` is for a
+lower-case word that is read the same way.
+
+`genesis compile-kit` refuses an entry it cannot take.  A kit already
+in use is never stopped for one: the entry is left out.
+
+The key needs Genesis 3.2.0.  An earlier Genesis passes over it, and
+its messages keep the article the first letter gives.
 
 #### Defining Credentials in `kit.yml`
 

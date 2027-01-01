@@ -25,6 +25,7 @@ unit-tests/genesis-core.t        # Error/logging/env utilities
 unit-tests/genesis-curl_trace.t  # curl's trace hides credentials, Authorization headers and data
 unit-tests/genesis-run_stream.t  # streamed run output stays in memory; signals reach the command
 unit-tests/genesis-string.t      # String utilities (ordify, count_nouns, sentence_join)
+unit-tests/genesis-with_article.t  # "a", "an" or no article by first sound: lexicon, letter words, vowel rule; register_articles; type_name
 unit-tests/genesis-semver.t      # Semantic versioning (semver, by_semver, new_enough)
 unit-tests/genesis-struct.t      # Data structures (struct_*, flatten, deep_merge)
 unit-tests/genesis-time.t        # Time formatting (strfuzzytime, pretty_duration)
@@ -111,6 +112,7 @@ unit-tests/genesis_commands_env-create_vault.t # genesis new picks and records i
 # Kit module tests (POD-driven)
 unit-tests/genesis_kit-core.t            # Genesis::Kit base class
 unit-tests/genesis_kit-services_by_feature.t  # a kit's services, by name and by feature, as the environment answers (D234)
+unit-tests/genesis_kit-lexicon.t  # a kit's lexicon key registers the articles of its own words; a bad entry is left out and said at debug
 unit-tests/genesis_kit_compiled-core.t   # Genesis::Kit::Compiled
 unit-tests/genesis_kit_dev-core.t        # Genesis::Kit::Dev
 unit-tests/genesis_kit_compiler-core.t   # Genesis::Kit::Compiler (POD-driven)

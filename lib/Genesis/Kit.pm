@@ -806,6 +806,8 @@ sub metadata {
 			$self->{__metadata}{use_create_env} = 'allow';
 		}
 		# Legacy kits (pre-2.8.0) should not have use_create_env set
+
+		$self->_register_lexicon($self->{__metadata}{lexicon});
 	}
 	return $self->{__metadata} unless @keys;
 	return $self->{__metadata}->{$keys[0]} if @keys == 1;
@@ -1040,6 +1042,21 @@ sub requires_scale {
 	my ($self, $env) = @_;
 	return $self->metadata->{requires_scale};
 }
+# }}}
+# _register_lexicon - teach Genesis the articles of the kit's own words {{{
+#
+# A kit in use is never stopped for an entry that cannot be taken; compile-kit
+# is what refuses one.
+sub _register_lexicon {
+	my ($self, $lexicon) = @_;
+	return () unless defined $lexicon;
+	my @rejected = ref($lexicon) eq 'HASH'
+		? register_articles(%$lexicon)
+		: ("expecting the lexicon to be a map of a, an, none and letters to lists of words");
+	debug("Kit %s: lexicon entry left out: %s", $self->name, $_) for @rejected;
+	return @rejected;
+}
+
 # }}}
 # services - what services does this kit provide? {{{
 sub services {

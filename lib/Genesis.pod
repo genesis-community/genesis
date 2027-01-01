@@ -4475,6 +4475,186 @@ B<Examples:>
     count_nouns(2, 'church');  # Returns: '2 churches'
     count_nouns(0, 'match', suppress_count => 1);  # Returns: 'matches'
 
+=head2 with_article
+
+    my $phrase = with_article($noun);
+
+Returns C<$noun> with C<a> or C<an> before it, or as it is where it takes no
+article, so that a message built from a value reads as a sentence: C<"got an
+array">, C<"got a string">, C<"got nothing">.
+
+The article goes by the first sound of the noun's first word, which its first
+letter only usually gives. The first word is what comes before the first
+character that is not a letter or digit, so C<user-provided secret> is judged
+by C<user>. It is decided by the first of these that applies:
+
+=over 4
+
+=item 1.
+
+B<The lexicon>, which holds a word by its lower-case spelling as taking
+C<a>, C<an>, or no article. It is seeded with the words the first letter
+misleads for: a vowel said as a consonant (C<union>, C<unit>, C<user>,
+C<one>, C<European>), a silent C<h> (C<hour>, C<honour>, C<heir>), capitals
+that are said as a word (C<NATS>, C<SQL>, C<NIC>, C<MAC>, C<SAML>, C<SAN>,
+C<SHA>), and the words for the absence of a thing, which take none
+(C<nothing>, C<null>, C<none>, C<undef>).
+
+=item 2.
+
+B<A word read letter by letter>, which goes by the name of its first letter:
+C<an RSA key> and C<an X509 certificate>, but C<a TLS listener> and C<a
+UUID>. A word all in capitals is read this way. A word in lower case is read
+this way only where it is listed as one, C<rsa>, C<ssh>, C<x509>, C<http>
+and C<s3> among the ones seeded, so that C<rest> stays a word.
+
+=item 3.
+
+B<The first letter>: C<an> before a vowel, C<a> otherwise.
+
+=back
+
+A noun that begins with a digit is returned as it is, since a number speaks
+for itself (C<3 nodes>). A word with a digit later in it keeps its article
+(C<a net0>) unless the lexicon lists it as taking none.
+
+A noun that is quoted takes no article and is returned as it is, whatever
+the quote: C<'net0'>, C<"staging">, C<`kit.yml`>. Quoting a word makes it a
+name or a literal value, which is said as it stands, where the bare word is
+a kind of thing: C<got 'net0'>, but C<got a net0>. So a caller that means
+the name quotes it. The same holds for any noun that begins with something
+other than a letter or digit: one in brackets (C<< <missing> >>,
+C<(unknown)>), a path, or one in colour markup (C<#C{array}>). A caller
+that wants an article before a coloured word adds the colour afterwards.
+
+L</register_articles> adds to the lexicon and to the words read letter by
+letter, and a kit does so with the C<lexicon> key of its F<kit.yml>
+(L<Genesis::Kit/_register_lexicon($lexicon)>), so a word Genesis does not
+know needs no new Genesis.
+
+B<Parameters:>
+
+=over 4
+
+=item C<$noun>
+
+The noun, or a phrase that begins with it.
+
+=back
+
+B<Returns:> the phrase, or the empty string for an undefined or empty noun.
+
+B<Errors:> none.
+
+B<Limitations:> it goes by spelling, so a word it has never been told of is
+judged by its first letter, right or wrong. A lexicon entry is one word and
+matches wherever that word comes first, so two phrases that begin with the
+same word cannot be told apart.
+
+B<Examples:>
+
+    with_article('array');                # Returns: 'an array'
+    with_article('user-provided secret'); # Returns: 'a user-provided secret'
+    with_article('RSA key');              # Returns: 'an RSA key'
+    with_article('NATS bus');             # Returns: 'a NATS bus'
+    with_article('nothing');              # Returns: 'nothing'
+    with_article("'net0'");               # Returns: "'net0'"
+    with_article(type_name([]));          # Returns: 'an array'
+
+=head2 register_articles
+
+    my @rejected = register_articles(a => \@words, an => \@words, none => \@words, letters => \@words);
+    my @rejected = register_articles({check => 1}, %entries);
+
+Adds words to what L</with_article> knows. Each key names a kind, and its
+value is a word or an arrayref of words:
+
+=over 4
+
+=item C<a>, C<an>
+
+The word takes that article, whatever its first letter.
+
+=item C<none>
+
+The word takes no article.
+
+=item C<letters>
+
+The word is read letter by letter though it is in lower case, and takes the
+article its first letter's name calls for.
+
+=back
+
+A word is matched without regard to case, and an entry replaces an earlier
+one for the same word, a seeded one included. An entry under C<a>, C<an> or
+C<none> overrides C<letters>.
+
+B<Parameters:>
+
+=over 4
+
+=item C<\%opts> (optional, leading)
+
+C<check>: when true, the entries are checked and none is added, which is
+how C<compile-kit> validates a kit's C<lexicon>.
+
+=item C<%entries>
+
+The kinds and their words.
+
+=back
+
+B<Returns:> a list of what was not taken, each a sentence naming the kind
+and the entry: a kind that is not one of the four, or an entry that is not
+a single word of letters and digits. It is empty where every entry was
+taken. The entries beside a refused one are still added.
+
+B<Errors:> none. It reports and the caller decides: a kit in use logs a
+refused entry at debug, and C<compile-kit> refuses the kit.
+
+B<Examples:>
+
+    register_articles(a => ['oneview'], none => ['net0'], letters => ['xds']);
+    with_article('Oneview appliance'); # Returns: 'a Oneview appliance'
+    with_article('net0');              # Returns: 'net0'
+    with_article('xds server');        # Returns: 'an xds server'
+
+    my @rejected = register_articles({check => 1}, an => ['two words']);
+    # Returns: ("an: 'two words' is not a single word of letters and digits")
+
+=head2 type_name
+
+    my $kind = type_name($value);
+
+Names the kind of thing C<$value> is, in the words a message would use, so
+that a complaint about a value can say what it got without showing it.
+
+B<Parameters:>
+
+=over 4
+
+=item C<$value>
+
+Any value.
+
+=back
+
+B<Returns:> C<nothing> for an undefined value, C<string> for any plain
+value, a number included, and for a reference what it refers to, in lower
+case: C<array>, C<hash>, C<code>, C<scalar>. An object is named by what it
+is made of, followed by C<object>, and never by its class: C<hash object>.
+
+B<Errors:> none.
+
+B<Examples:>
+
+    type_name(undef);            # Returns: 'nothing'
+    type_name('text');           # Returns: 'string'
+    type_name([]);               # Returns: 'array'
+    type_name($env);             # Returns: 'hash object'
+    'expecting a hash, got '.with_article(type_name($value));
+
 =head2 parse_fixed_width_table
 
     my @rows = parse_fixed_width_table($header, @rows);

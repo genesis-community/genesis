@@ -123,6 +123,7 @@ our @EXPORT = qw/
 	pretty_duration
 	ordify
 	count_nouns
+	with_article register_articles type_name
 	bail_text
 
 	spruce_diff changed_paths
@@ -3095,6 +3096,75 @@ sub count_nouns {
 	return "$value${noun}$1es" if $noun =~ /[aeiou]([sz])$/;
 	return "$value${1}ies" if $noun =~ /^(.*[^aeiou])y$/;
 	return "$value${noun}s";
+}
+
+# The article goes by a word's first sound, which its first letter only
+# usually gives.  The lexicon holds the words it misleads for, by their first
+# word in lower case: 'a', 'an', or '' for a word that takes none.
+my %article_lexicon = (
+	(map {$_ => 'a'} qw/
+		union unit unique uniform universal unicode
+		user usage use usual utility
+		one once european
+		nats sql nic mac saml san sha fips socks
+	/),
+	(map {$_ => 'an'} qw/hour honour honor honest heir/),
+	(map {$_ => ''}   qw/nothing null none undef/),
+);
+# Lower-case words that are read letter by letter, as a word in capitals is.
+my %article_letter_words = map {$_ => 1} qw/
+	rsa ssh ssl sdn sni s3 x509 http https hsm ha lb ldap mfa mtls nfs fqdn
+	tls dns vm cpi az ca crl csr uuid url uri uaa
+/;
+sub with_article {
+	my ($noun) = @_;
+	return '' unless defined($noun) && length($noun);
+	my ($first) = $noun =~ /^([A-Za-z0-9]+)/;
+	return $noun if !defined($first) || $first =~ /^[0-9]/;
+
+	my $word = lc($first);
+	my $article =
+		  exists $article_lexicon{$word} ? $article_lexicon{$word}
+		: ($article_letter_words{$word} || $first =~ /^[A-Z][A-Z0-9]+$/)
+			? ($word =~ /^[aefhilmnorsx]/ ? 'an' : 'a') # by the letter's own name
+		: $word =~ /^[aeiou]/ ? 'an' : 'a';
+	return length($article) ? "$article $noun" : $noun;
+}
+
+sub register_articles {
+	my %opts;
+	%opts = (%opts, %{shift(@_)}) while ref($_[0]) eq 'HASH';
+	my (%entries) = @_;
+	my %takes = (a => 'a', an => 'an', none => '');
+	my @rejected;
+	for my $kind (sort keys %entries) {
+		unless (exists $takes{$kind} || $kind eq 'letters') {
+			push @rejected, "unknown kind '$kind': expecting a, an, none or letters";
+			next;
+		}
+		my $words = $entries{$kind};
+		for my $entry (ref($words) eq 'ARRAY' ? @$words : ($words)) {
+			unless (defined($entry) && !ref($entry) && $entry =~ /^[A-Za-z0-9]+$/) {
+				push @rejected, sprintf("%s: %s is not a single word of letters and digits",
+					$kind, defined($entry) && !ref($entry) ? "'$entry'" : with_article(type_name($entry)));
+				next;
+			}
+			next if $opts{check};
+			if ($kind eq 'letters') {
+				$article_letter_words{lc $entry} = 1;
+			} else {
+				$article_lexicon{lc $entry} = $takes{$kind};
+			}
+		}
+	}
+	return @rejected;
+}
+
+sub type_name {
+	my ($value) = @_;
+	return 'nothing' unless defined $value;
+	return 'string' unless ref($value);
+	return lc(Scalar::Util::reftype($value)).(defined(Scalar::Util::blessed($value)) ? ' object' : '');
 }
 
 sub parse_fixed_width_table {

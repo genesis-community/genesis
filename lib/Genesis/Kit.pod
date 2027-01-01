@@ -1365,6 +1365,53 @@ B<Examples:>
   my @entries = $kit->_declared_services;
   # ('director', {openbao => 'vault'})
 
+=head2 _register_lexicon($lexicon)
+
+  my @rejected = $kit->_register_lexicon($kit->metadata->{lexicon});
+
+Teaches Genesis the articles of the kit's own words, from the C<lexicon>
+key of its F<kit.yml>, so a message that names one reads C<a NATS bus> or
+C<an xds server> without a new Genesis. L</metadata> calls it once, when
+the kit's metadata is first read.
+
+  lexicon:
+    a:       [oneview]   # takes "a", whatever its first letter
+    an:      [herb]      # takes "an"
+    none:    [net0]      # takes no article
+    letters: [xds]       # read letter by letter, though in lower case
+
+The words go to L<Genesis/register_articles>, which holds them for the rest
+of the run, for every message and not this kit's alone.
+
+B<Parameters:>
+
+=over 4
+
+=item C<$lexicon>
+
+The value of the kit's C<lexicon> key: a map of the four kinds to a word or
+a list of words, or C<undef> for a kit that has none.
+
+=back
+
+B<Returns:> a list of what was not taken, empty where all of it was.
+
+B<Errors:> none. A lexicon that is not a map, a kind that is not one of the
+four, and an entry that is not a single word are each left out and logged
+at debug with the kit's name. A kit already in use is not stopped for one:
+C<genesis compile-kit> is what refuses it
+(L<Genesis::Kit::Compiler/validate>).
+
+B<Limitations:> an earlier Genesis does not know the key and passes over
+it, so its messages keep the article the first letter gives.
+
+B<Examples:>
+
+  $kit->_register_lexicon({a => ['oneview'], none => ['net0']});
+  # returns ()
+  $kit->_register_lexicon({an => ['two words']});
+  # returns ("an: 'two words' is not a single word of letters and digits")
+
 =head2 _xtrace_hook_file
 
   my $traced = Genesis::Kit::_xtrace_hook_file($hook_file, $plan);
