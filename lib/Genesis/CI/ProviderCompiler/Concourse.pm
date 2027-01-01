@@ -99,7 +99,7 @@ sub provider_options_defaults {
 sub describe_provider {
 	my ($self) = @_;
 
-	# Reported, never refused: a describe says what is missing (D86).
+	# Reported, never refused: a describe says what is missing.
 	my $found     = $self->provider->target_found;
 	my $target    = defined $found->{target}
 		? "$found->{target} ($found->{how})"
@@ -240,7 +240,7 @@ sub deploy {
 
 	# --- Resolve options from three tiers ---
 
-	# A target only where the caller names one; the provider's fly finds it otherwise (D86).
+	# A target only where the caller names one; the provider's fly finds it otherwise.
 	my $target = $opts{target};
 
 	# The provider answers its default where the configuration names none.
@@ -261,7 +261,7 @@ sub deploy {
 	my $dry_run  = $opts{'dry-run'};
 	my $yes      = $opts{yes};
 
-	# The pause state to end in: this run's flag, else the key (D184).
+	# The pause state to end in: this run's flag, else the key.
 	my $state = $opts{pipeline_state}
 		// $self->provider_option('pipeline_state_after_apply');
 	my $state_why = defined $opts{pipeline_state} ? "--$state" : STATE_AFTER_APPLY_KEY;
@@ -291,7 +291,7 @@ sub deploy {
 
 	# The apply asks its own question before the pipeline is touched, because
 	# fly answers a declined confirmation with exit 0 and its prompt writes to
-	# the terminal, so its answer cannot be read back (T440).  Concourse is
+	# the terminal, so its answer cannot be read back.  Concourse is
 	# asked whether it would take the pipeline, then what setting it would
 	# change.
 	$provider->validate_pipeline(\%at, "$dir/pipeline.yml");

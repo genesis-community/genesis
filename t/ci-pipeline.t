@@ -112,7 +112,7 @@ subtest 'Commands::Pipelines module loads correctly' => sub {
 	can_ok 'Genesis::Commands::Pipelines', 'status';
 	can_ok 'Genesis::Commands::Pipelines', 'pause';
 	can_ok 'Genesis::Commands::Pipelines', 'resume';
-	# graph and describe are retired stubs in bin/genesis (D151), with no sub.
+	# graph and describe are retired stubs in bin/genesis, with no sub.
 };
 
 # The removed .genesis/ci/ layout's _compile_pipeline row went with that

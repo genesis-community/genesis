@@ -56,7 +56,7 @@ sub apply {
 	_refuse_disabled_pipeline();
 
 	my $top = _get_top($opts);
-	$top->read_shape_from_worktree if $opts->{'dry-run'}; # a preview (D112)
+	$top->read_shape_from_worktree if $opts->{'dry-run'}; # a preview
 
 	my $platform = $top->pipeline_provider_type // 'manual';
 
@@ -98,7 +98,7 @@ sub apply {
 	) unless $git->branch_exists($top->control_branch);
 
 	# Every task runs the Genesis embedded at control, so it has to be the
-	# one compiling the pipeline here (D189).  A manual provider has no task.
+	# one compiling the pipeline here.  A manual provider has no task.
 	_check_embedded_genesis($top,
 		dry_run     => $dry_run,
 		mismatch_ok => $opts->{'embed-mismatch-ok'},
@@ -106,7 +106,7 @@ sub apply {
 
 	# The token the apply acts on GitHub with: the one the configuration
 	# names in the provider's store, which is known to be this repository's,
-	# else the shell's, which may be there for another reason (D177).  The
+	# else the shell's, which may be there for another reason.  The
 	# store's stands in for the shell's from here to the end of the apply.
 	my $shell_value = $ENV{GITHUB_AUTH_TOKEN};
 	my $shell_token = $shell_value ? 1 : 0;
@@ -114,7 +114,7 @@ sub apply {
 	my $no_token    = $named->{why};
 	local $ENV{GITHUB_AUTH_TOKEN} = $named->{token} if defined $named->{token};
 
-	# The host is asked about the repository before anything is cut (D118).
+	# The host is asked about the repository before anything is cut.
 	Genesis::CI::Preflight::refuse_once(
 		problems => [Genesis::CI::Preflight::host_repository_problems($top, $top->github_client,
 			token => _token_called($named))],
@@ -122,7 +122,7 @@ sub apply {
 		outcome  => 'No branch was created and no pipeline was set.',
 	) if $ENV{GITHUB_AUTH_TOKEN} && !$dry_run;
 
-	# And the fly target, which is each operator's own (D86), with the fly
+	# And the fly target, which is each operator's own, with the fly
 	# that will be run there: found, recent enough and logged in.  All of it
 	# ahead of the compile, which is long, and of everything the apply writes
 	# before it tells fly to set the pipeline.
@@ -149,11 +149,11 @@ sub apply {
 		}
 	}
 
-	# Compiled before anything is written (T384).
+	# Compiled before anything is written.
 	my $result = $platform eq 'manual' ? undef : _compile_pipeline($top, $platform);
 
 	# The webhook token the pipeline references, ahead of the check that
-	# would otherwise find it missing (D145).
+	# would otherwise find it missing.
 	# Neither says anything of its own: the secret check below reports what
 	# each did, on the lines of the secrets it did it to.
 	my ($webhook_token, %written, @directors);
@@ -165,7 +165,7 @@ sub apply {
 		);
 		$written{_webhook_reference()} = $did if $did;
 
-		# The credentials each director's config checks read (D149).
+		# The credentials each director's config checks read.
 		@directors = _apply_director_credentials($top, $result->{ast},
 			dry_run    => $dry_run,
 			skip_vault => $opts->{'skip-vault'},
@@ -173,7 +173,7 @@ sub apply {
 	}
 
 	# Every secret it references, where Concourse will read it, before
-	# anything is set (D142).
+	# anything is set.
 	_check_pipeline_secrets($top, $result->{output}{'pipeline.yml'},
 		dry_run    => $dry_run,
 		skip_vault => $opts->{'skip-vault'},
@@ -195,7 +195,7 @@ sub apply {
 		_say_github_token($named, $shell_token);
 		my $owner_repo = $top->source_control_repository;
 		# Whether control names code owners, whose review every branch that
-		# requires a pull request then requires (D218).
+		# requires a pull request then requires.
 		my ($owners) = $top->codeowners_at($top->git, $top->git->sha($top->control_branch));
 		info("  #C{%s} names the code owners, so a code owner's review is ".
 			"required on every branch that requires a pull request", $owners
@@ -218,7 +218,7 @@ sub apply {
 			};
 		}
 		# The rulesets and the hook need admin on the repository, so with
-		# two tokens to hand they are made by one that has it (D191).
+		# two tokens to hand they are made by one that has it.
 		my $admin_gh = _admin_github_client($top, $owner_repo, $named, $shell_value,
 			hook => $platform eq 'concourse');
 		_apply_branch_protection(
@@ -237,7 +237,7 @@ sub apply {
 			no_token => $no_token) if $platform eq 'concourse';
 	}
 
-	# What the pipeline left for environments whose files are gone (D153).
+	# What the pipeline left for environments whose files are gone.
 	# A report with a gap in it is the apply's to answer for when it ends,
 	# with the code the report answers: 0 where it read everything.
 	my $ending = _apply_orphans($top, $git,
@@ -292,8 +292,8 @@ sub apply {
 			exit $ending;
 		}
 
-		# A target only where the operator names one; fly resolves it otherwise (D86).
-		# A flag says the pause state for this run; the key does otherwise (D184).
+		# A target only where the operator names one; fly resolves it otherwise.
+		# A flag says the pause state for this run; the key does otherwise.
 		my %deploy_opts = (
 			  $opts->{paused}   ? (pipeline_state => 'paused')
 			: $opts->{unpaused} ? (pipeline_state => 'unpaused')
@@ -337,8 +337,7 @@ sub pipeline_status {
 	# A propagate in this clone stands on a deployment branch while it
 	# delivers, and that branch holds no .genesis/config, so there is nothing
 	# here for a status to open.  Where the lock file names such a run, the
-	# status says so rather than that this is no repository at all (D115,
-	# noted 2026-10-12).
+	# status says so rather than that this is no repository at all.
 	unless (Genesis::Top->is_repo('.')) {
 		require Service::Git::Session;
 		my $holder = eval {Service::Git::Session->lock_holder(Service::Git->new('.'))};
@@ -396,7 +395,7 @@ sub pipeline_status {
 # body is written once.
 #
 # A pipeline that is not enabled is refused, because a hold only stops a
-# propagation and such a pipeline has none to stop (D64, noted 2026-10-13).
+# propagation and such a pipeline has none to stop.
 # The disowned pipeline, disabled with an applied record, is asked first and
 # keeps its own refusal.
 sub pipeline_hold {
@@ -490,7 +489,7 @@ sub pipeline_hold {
 #
 # A pipeline that is not enabled is refused as the hold refuses it, for
 # consistency, so a record left from when it was enabled is cleared by enabling
-# it again (D64, noted 2026-10-13).  The disowned pipeline is asked first.
+# it again.  The disowned pipeline is asked first.
 sub pipeline_release {
 	my @args = @_;
 	my $opts = get_options();
@@ -542,7 +541,7 @@ sub pipeline_release {
 }
 
 # }}}
-# pipeline_commit - send a change to control for review (D214, D215, D216) {{{
+# pipeline_commit - send a change to control for review {{{
 sub pipeline_commit {
 	command_usage(1) if @_;
 	require Genesis::UI;
@@ -592,7 +591,7 @@ sub pipeline_commit {
 	$top->pipeline_topology; # refuses in its own words where the files disagree
 
 	# With the operator's token they are the author, and cannot approve
-	# their own change, so it is theirs or none: never the pipeline's (D215).
+	# their own change, so it is theirs or none: never the pipeline's.
 	local $ENV{GITHUB_AUTH_TOKEN} = $ENV{GITHUB_AUTH_TOKEN};
 	my $by = _commit_token($top);
 	my ($github, $owner_repo, $heads);
@@ -734,7 +733,7 @@ sub _commit_kind {
 }
 
 # }}}
-# _commit_token - the token a pull request is opened with, which is the operator's own (D215) {{{
+# _commit_token - the token a pull request is opened with, which is the operator's own {{{
 #
 # Assigns GITHUB_AUTH_TOKEN, which the caller has localised.
 sub _commit_token {
@@ -763,7 +762,7 @@ sub _commit_token {
 }
 
 # }}}
-# _commit_open_request - an open pull request whose change this branch still carries (D216) {{{
+# _commit_open_request - an open pull request whose change this branch still carries {{{
 sub _commit_open_request {
 	my ($top, $github, $owner_repo, $tip, $heads) = @_;
 	my $git     = $top->git;
@@ -896,7 +895,7 @@ sub propagate {
 	my $opts    = get_options;
 	my $dry_run = $opts->{'dry-run'};
 
-	# Empty before anything can refuse, so no run resends the last one's (D132).
+	# Empty before anything can refuse, so no run resends the last one's.
 	_write_pr_summary($opts->{'summary-file'}, []) if $opts->{'summary-file'};
 
 	my $top     = Genesis::Top->new('.');
@@ -904,11 +903,11 @@ sub propagate {
 	my $control = $top->control_branch;
 
 	# The first stage takes the token the configuration names, once it has
-	# the shape to read it from, and it is this run's alone (D178).
+	# the shape to read it from, and it is this run's alone.
 	local $ENV{GITHUB_AUTH_TOKEN} = $ENV{GITHUB_AUTH_TOKEN};
 	delete $ENV{GITHUB_AUTH_TOKEN} unless defined $ENV{GITHUB_AUTH_TOKEN};
 
-	# Every question first, against a snapshot of R, and one refusal (D115).
+	# Every question first, against a snapshot of R, and one refusal.
 	my $checked = _propagate_check_first($top, $git, $opts);
 	my %pr_branch_of = %{$checked->{pr_branch_of} || {}};
 	my $pr_tips      = $checked->{pr_tips};
@@ -921,7 +920,7 @@ sub propagate {
 		preview      => $dry_run ? 1 : 0,
 		permit_ahead => $dry_run ? 1 : 0);
 
-	# A preview reads control's trees, so it opens no session (D112).
+	# A preview reads control's trees, so it opens no session.
 	my $session = $dry_run
 		? $git->session(control => $top->control_branch)
 		: open_control_session($top, $git);
@@ -948,7 +947,8 @@ sub propagate {
 		dry_run   => $dry_run);
 	info("  #Gi{%s}", $_) for @{$initial->{events}};
 
-	# Everything I11 lets the run read, read once; the banner's sha comes from it.
+	# Everything the run is allowed to read, read once; the banner's sha comes
+	# from it.
 	my $state = Genesis::CI::Walk::read_durable_state(
 		top       => $top,
 		git       => $git,
@@ -1025,7 +1025,7 @@ sub propagate {
 			if ($topo->{nodes}{$env_name}{require_pr}) {
 				my @pending = @{$env_record->{pending}};
 
-				# Asked even with nothing due: a stale proposal is its to clear (D111).
+				# Asked even with nothing due: a stale proposal is its to clear.
 				my $env = $env_of{$env_name} ||= $load_env->($env_name);
 				Genesis::CI::Walk::walk_one(
 					session => $session,
@@ -1071,7 +1071,7 @@ sub propagate {
 				record  => $env_record,
 				writes  => $dry_run ? 0 : 1,
 				deliver => sub {
-					# A preview never checks out: that would create a branch the clone lacks (D44).
+					# A preview never checks out: that would create a branch the clone lacks.
 					$session->switch($branch) unless $dry_run;
 					Genesis::CI::Walk::deliver_pending(
 						session => $session,
@@ -1122,7 +1122,7 @@ sub propagate {
 			$record->{published} = $publish->{published} || []; # what _write_trailer_holds reads
 
 			# Concourse checks each deployment branch now, not at its next
-			# poll; a pull request branch has no resource (D144).
+			# poll; a pull request branch has no resource.
 			my %env_of_branch = map {($top->branch_for($_->{env}) => $_->{env})} @publish_specs;
 			require Genesis::CI::Provider::Concourse;
 			require Genesis::CI::Compiler::PipelineDescriptor;
@@ -1147,7 +1147,7 @@ sub propagate {
 	};
 	my $failure = $@;
 
-	# Whatever the run synced, before anything below can end it (D132).
+	# Whatever the run synced, before anything below can end it.
 	_write_pr_summary($opts->{'summary-file'}, $record->{environments})
 		if $opts->{'summary-file'} && $record;
 
@@ -1174,7 +1174,7 @@ sub propagate {
 		$control, $control_state, $initial, \@dag_order) if $dry_run && $record;
 
 	# A run that reached the publish has shown every delivered file in the
-	# confirmation, so its report gives outcomes without them (T436).
+	# confirmation, so its report gives outcomes without them.
 	$dry_run
 		? Genesis::CI::Report::render_preview($record, git => $git)
 		: Genesis::CI::Report::render_run($record, git => $git,
@@ -1352,7 +1352,7 @@ sub run_status {
 	my %partial = map {$_ => 1}
 		('failed', 'not attempted', 'publish rejected');
 
-	# The run exits the worst of its partial environments' causes (D163).
+	# The run exits the worst of its partial environments' causes.
 	# One whose error names no code, or a code the rank does not hold, is
 	# worth TEMPFAIL.
 	my @partial = grep {$partial{$_->{outcome} // 'idempotent'}}
@@ -1466,7 +1466,7 @@ sub diff {
 	mkfile_or_fail("$dir/compiled.yml", $compiled);
 
 	# Concourse is asked first whether it would take the pipeline at all, so
-	# one it would refuse is never reported as a difference (T439).
+	# one it would refuse is never reported as a difference.
 	my %at = (target => $target);
 	$result->{provider}->validate_pipeline(\%at, "$dir/compiled.yml");
 
@@ -1481,7 +1481,7 @@ sub diff {
 	mkfile_or_fail("$dir/live.yml", $live);
 
 	# Concourse's own comparison, which knows its normalisation of what it
-	# stores; spruce over the raw YAML reads that as differences (T439).
+	# stores; spruce over the raw YAML reads that as differences.
 	# undef where this fly has no dry run to ask.
 	my $dry = $result->{provider}->pipeline_diff(\%at, $name, "$dir/compiled.yml");
 	if (defined($dry)) {
@@ -1568,7 +1568,7 @@ sub status {
 	eval { $jobs = JSON::PP->new->decode($json_out) };
 	bail("Failed to parse fly jobs output: %s", $@) if $@;
 
-	# The pipeline's own state is always said (D232): paused, it runs none of
+	# The pipeline's own state is always said: paused, it runs none of
 	# its jobs whatever each one's state, and silence would read as unpaused
 	# where fly could not say.
 	my ($state, $why) = _pipeline_pause_state($result->{provider}, $target, $name);
@@ -1735,7 +1735,7 @@ sub _set_paused {
 }
 
 # }}}
-# _pipeline_pause_state - paused, unpaused or unknown, and why where unknown (D232) {{{
+# _pipeline_pause_state - paused, unpaused or unknown, and why where unknown {{{
 sub _pipeline_pause_state {
 	my ($provider, $target, $name) = @_;
 	my ($state, $why) = $provider->pause_state({target => $target}, $name);
@@ -1780,15 +1780,15 @@ sub _propagate_check_first {
 	my $dry_run = $opts->{'dry-run'} ? 1 : 0;
 	my $control = $top->control_branch;
 
-	# A task's control trails R by Concourse's check, not by anyone's intent (D30).
+	# A task's control trails R by Concourse's check, not by anyone's intent.
 	my $in_task = $ENV{GENESIS_PIPELINE_TASK} && !$dry_run ? 1 : 0;
 	my $given   = $git->sha('HEAD');
 
 	# A task's record of R may already be a tip its Genesis cannot read, so
-	# it judges control once it has refreshed and looked at who should (D210).
+	# it judges control once it has refreshed and looked at who should.
 	$top->assert_control_readable unless $in_task;
 
-	# No pipeline section on the local control: nothing to ask R about (D64).
+	# No pipeline section on the local control: nothing to ask R about.
 	if ($git->branch_exists("refs/heads/$control")) {
 		# The deployment root's own config, which sits under the root's prefix
 		# where the root is not the repository's top, as _topology_at reads it.
@@ -1812,7 +1812,7 @@ sub _propagate_check_first {
 	my (@problems, $not_checked, $github);
 	my ($topology, $pr_branch_of) = ({nodes => {}, order => []}, {});
 
-	# A preview switches nothing, so only its own root's commits matter (D112).
+	# A preview switches nothing, so only its own root's commits matter.
 	push @problems, $dry_run
 		? ($git->preflight_problems,
 		   Genesis::CI::Preflight::root_committed_problems($git, preview => 1))
@@ -1869,7 +1869,7 @@ sub _propagate_check_first {
 		_hand_to_newer_genesis($top, $git, $session, $ns, $given,
 			$git->snapshot_refs(namespace => $ns)->{$control}) if $in_task;
 
-		# A preview with control ahead assumes it pushed, reading the local shape (D30).
+		# A preview with control ahead assumes it pushed, reading the local shape.
 		my $ahead = $dry_run && ((
 			$git->resolve_branch($control, tracking => $ns) // {})->{state} // ''
 		) eq 'ahead';
@@ -1878,7 +1878,7 @@ sub _propagate_check_first {
 			$control, $remote, $control)
 			if $dry_run && !$git->branch_exists("refs/heads/$control");
 
-		# Not enabled ends the questions about it, the applied record's among them (D64).
+		# Not enabled ends the questions about it, the applied record's among them.
 		if (my @off = Genesis::CI::Preflight::pipeline_problems($top, $applied)) {
 			push @problems, @off, grep {$_->{code} != CONFIG} @unapplied;
 			$not_checked = {
@@ -1903,7 +1903,7 @@ sub _propagate_check_first {
 			push @problems, @prefix, @initial;
 
 			# By hand, the token the configuration names stands in for the
-			# shell's wherever a pull request is read or written (D178).
+			# shell's wherever a pull request is read or written.
 			my $named = (grep {$topology->{nodes}{$_}{require_pr}} @{$topology->{order}})
 				? _take_named_github_token($top) : {};
 
@@ -1955,7 +1955,7 @@ sub _propagate_check_first {
 		names => \@branches);
 
 	# Each pull request branch as R held it at this read, which is what its
-	# rebuild leases against; a task's clone tracks none of them (T462).
+	# rebuild leases against; a task's clone tracks none of them.
 	my %pr_tips = map {($_ => $held->{$_})} values %$pr_branch_of;
 
 	# Never the branch the tree stands on, and none for a preview.
@@ -2084,7 +2084,7 @@ sub _write_pr_summary {
 #
 # The session comes from the handle rather than being built here, because
 # the handle memoises one session per working tree, and that is what makes
-# the one-session-per-run claim of I9 checkable rather than asserted.
+# the one-session-per-run claim checkable rather than asserted.
 sub open_control_session {
 	my ($top, $git) = @_;
 
@@ -2100,7 +2100,7 @@ sub open_control_session {
 ### Deprecated Commands {{{
 
 # repipe, graph and describe, the v2 commands outside the pipeline- family,
-# are retired in 3.2 (D151), and ci_pipeline_deploy, ci_show_changes,
+# are retired in 3.2, and ci_pipeline_deploy, ci_show_changes,
 # ci_generate_cache, and
 # ci_pipeline_run_errand, which were the legacy pipeline task entry points,
 # have been retired.  Their commands remain registered in bin/genesis with
@@ -2112,17 +2112,17 @@ sub open_control_session {
 # }}}
 ### Internal Compiler Helpers {{{
 
-# _caution - a warning as a paragraph of its own, apart from the report's lines (D186) {{{
+# _caution - a warning as a paragraph of its own, apart from the report's lines {{{
 sub _caution {
 	return warning({paragraph => 1, offset => 1}, @_);
 }
 
 # }}}
-# _check_embedded_genesis - refuse a control whose embedded Genesis is not the one applying (D189) {{{
+# _check_embedded_genesis - refuse a control whose embedded Genesis is not the one applying {{{
 sub _check_embedded_genesis {
 	my ($top, %opts) = @_;
 
-	# A dry run reads the tree in front of it, as it reads the shape (D112).
+	# A dry run reads the tree in front of it, as it reads the shape.
 	my $found = $top->embedded_genesis(commit => $opts{dry_run} ? undef : $top->shape_commit);
 	return 1 if $found->{is} eq 'same';
 
@@ -2163,7 +2163,7 @@ sub _check_embedded_genesis {
 }
 
 # }}}
-# _take_named_github_token - act with the token the configuration names, for the caller's scope (D178) {{{
+# _take_named_github_token - act with the token the configuration names, for the caller's scope {{{
 #
 # Assigns GITHUB_AUTH_TOKEN, which the caller has localised.
 sub _take_named_github_token {
@@ -2185,7 +2185,7 @@ sub _token_called {
 }
 
 # }}}
-# _say_github_token - which token the command acts on GitHub with, where the store was asked (D177, D178) {{{
+# _say_github_token - which token the command acts on GitHub with, where the store was asked {{{
 sub _say_github_token {
 	my ($named, $shell_token) = @_;
 	if (defined $named->{at}) {
@@ -2203,7 +2203,7 @@ sub _say_github_token {
 }
 
 # }}}
-# _admin_github_client - the client that makes the apply's admin calls (D191) {{{
+# _admin_github_client - the client that makes the apply's admin calls {{{
 #
 # With the store's token and the shell's both to hand, each is asked about
 # once, by the repository's own answer for it, and the shell's makes the
@@ -2243,7 +2243,7 @@ sub _admin_github_client {
 }
 
 # }}}
-# _check_pipeline_secrets - every reference, where Concourse will read it (D142) {{{
+# _check_pipeline_secrets - every reference, where Concourse will read it {{{
 sub _check_pipeline_secrets {
 	my ($top, $yaml, %opts) = @_;
 	my $store = $top->pipeline_secrets_store or return;
@@ -2330,7 +2330,7 @@ sub _check_pipeline_secrets {
 }
 
 # }}}
-# _webhook_reference, _webhook_store_path, _webhook_url_base - where the webhook lives (D145) {{{
+# _webhook_reference, _webhook_store_path, _webhook_url_base - where the webhook lives {{{
 sub _webhook_reference {
 	require Genesis::CI::Compiler::PipelineDescriptor;
 	return Genesis::CI::Compiler::PipelineDescriptor::WEBHOOK_TOKEN_REF() =~ s/:/./r;
@@ -2353,7 +2353,7 @@ sub _webhook_url_base {
 }
 
 # }}}
-# _apply_webhook_token - the pipeline's webhook token in the store, kept or made (D145) {{{
+# _apply_webhook_token - the pipeline's webhook token in the store, kept or made {{{
 sub _apply_webhook_token {
 	my ($top, %opts) = @_;
 	return () unless $top->pipeline_webhooks;
@@ -2379,7 +2379,7 @@ sub _apply_webhook_token {
 }
 
 # }}}
-# _apply_director_credentials - each tracked director's credentials, from its exodus record (D149) {{{
+# _apply_director_credentials - each tracked director's credentials, from its exodus record {{{
 #
 # Each pair is the key the check reads and the exodus key it is copied from.
 my @DIRECTOR_KEYS = (
@@ -2452,10 +2452,10 @@ sub _director_record {
 }
 
 # }}}
-# _apply_orphans - environments whose files left control, reported, and cleaned up on request (D153) {{{
+# _apply_orphans - environments whose files left control, reported, and cleaned up on request {{{
 sub _apply_orphans {
 	my ($top, $git, %opts) = @_;
-	# A dry run without a remote (D118) has no branches to find orphans by.
+	# A dry run without a remote has no branches to find orphans by.
 	return 0 if $opts{dry_run} && defined $top->source_control_problem;
 	my @orphans = _find_orphans($top, $git, %opts) or return 0;
 
@@ -2480,7 +2480,7 @@ sub _apply_orphans {
 			$o->{env}, $o->{exodus}, $o->{branch}, $o->{env}) if $o->{deployed};
 	}
 	# A gap the operator did not ask for is the report's own failure, and is
-	# worth the worst of the causes the reads failed for (D163).  One that
+	# worth the worst of the causes the reads failed for.  One that
 	# names no code, such as a vault that is not up, is worth UNAVAILABLE.
 	my @unread   = grep {$_->{unread}} @orphans;
 	my @failures = grep {!$_->{unread}{skipped}} @unread;
@@ -2530,7 +2530,7 @@ sub _apply_orphans {
 }
 
 # }}}
-# _find_orphans - each orphaned environment, with its traces (D153) {{{
+# _find_orphans - each orphaned environment, with its traces {{{
 sub _find_orphans {
 	my ($top, $git, %opts) = @_;
 	my $type    = $top->type;
@@ -2587,7 +2587,7 @@ sub _find_orphans {
 			}) {
 				@o{qw/records deployed vault/} = (\@records, $deployed, $vault);
 			} else {
-				# The reason, and the code its cause earns beside it (D163).
+				# The reason, and the code its cause earns beside it.
 				my $failure = $@;
 				require Genesis::CI::Walk;
 				$o{unread} = {
@@ -2604,7 +2604,7 @@ sub _find_orphans {
 }
 
 # }}}
-# _cleanup_orphan - remove one orphan's traces, reporting what could not go (D153) {{{
+# _cleanup_orphan - remove one orphan's traces, reporting what could not go {{{
 sub _cleanup_orphan {
 	my ($git, $o, %opts) = @_;
 	my ($gh, $repo) = @opts{qw/gh owner_repo/};
@@ -2653,7 +2653,7 @@ sub _random_token {
 }
 
 # }}}
-# _apply_webhook_hook - the GitHub push hook that calls control-branch's check (D145) {{{
+# _apply_webhook_hook - the GitHub push hook that calls control-branch's check {{{
 sub _apply_webhook_hook {
 	my ($top, $gh, $owner_repo, %opts) = @_;
 	my $base = _webhook_url_base($top) or return;
@@ -2803,7 +2803,7 @@ sub _manual_pipeline_notice {
 # _refuse_branch_collisions - refuse where a branch name blocks a deployment branch {{{
 #
 # A branch named for the environment alone, from before deployments had
-# branches of their own (D66), blocks <env>/<type>: git cannot hold both.
+# branches of their own, blocks <env>/<type>: git cannot hold both.
 # It may carry several deployment types' commits, so retiring it leads.
 sub _refuse_branch_collisions {
 	my ($git, $remote, @branches) = @_;
@@ -2867,7 +2867,7 @@ sub _refuse_branch_collisions {
 sub _apply_init_branches {
 	my ($top, $git, %opts) = @_;
 
-	# A dry run without a remote (D118) reads the clone alone: nothing stands
+	# A dry run without a remote reads the clone alone: nothing stands
 	# on a remote it has not got.
 	my $remote = !($opts{dry_run} && defined $top->source_control_problem);
 
@@ -2918,7 +2918,7 @@ sub _apply_init_branches {
 
 		# A branch that requires pull requests starts with the code owners
 		# control holds, so its first delivery is theirs to approve; this
-		# push is the last one made to it directly (D217).
+		# push is the last one made to it directly.
 		my %owners = $top->pipeline_topology->{nodes}{$name}{require_pr}
 			? $top->codeowners_at($git, $git->sha($top->control_branch)) : ();
 		my $with = %owners ? sprintf(', starting with #C{%s}', (keys %owners)[0]) : '';
@@ -2975,7 +2975,7 @@ sub _protection_rules_for {
 	);
 
 	# GitHub refuses a pull_request rule missing any of these.  An approval
-	# survives the rebuild a later run pushes (D52), and the rest are
+	# survives the rebuild a later run pushes, and the rest are
 	# GitHub's own defaults, which Genesis takes no view on.
 	my %pr = (
 		required_approving_review_count   => 1,
@@ -3051,7 +3051,7 @@ sub _apply_branch_protection {
 	}
 
 	# After the branches that were protected, and what to do with the lists
-	# said once, under the last of them (D186).
+	# said once, under the last of them.
 	for my $i (0..$#refused) {
 		my ($branch, $reason) = @{$refused[$i]};
 		_caution(
@@ -3282,7 +3282,7 @@ sub _apply_records {
 # operator's behalf is the wrong shape, so this refuses rather than
 # writing the key itself.
 sub _refuse_disabled_pipeline {
-	# Asked for off for the run (D207), the file's own value is not the reason.
+	# Asked for off for the run, the file's own value is not the reason.
 	bail(
 		{exitcode => CONFIG},
 		"Refusing to apply.  This run was asked to go without a pipeline, by ".
@@ -3315,8 +3315,8 @@ sub _refuse_disabled_pipeline {
 # pipeline_topology answers every field empty where no environment file
 # declares one, so an empty order is the one state worth a sentence, since a
 # command that silently held nothing would read as success.  A disabled
-# pipeline empties it too, but both callers refuse that first in its own words
-# (D64, noted 2026-10-13), so the sentence names the one cause left.
+# pipeline empties it too, but both callers refuse that first in its own words,
+#so the sentence names the one cause left.
 sub _root_environments {
 	my ($top) = @_;
 
@@ -3594,7 +3594,7 @@ sub _describe_topology {
 	output "\n#G{Pipeline}: #C{%s}", $name;
 	output "  #Yi{Provider}: %s", $provider_type;
 	if ($provider_type eq 'concourse') {
-		# Reported, never refused: a describe says what is missing (D86).
+		# Reported, never refused: a describe says what is missing.
 		my $found = $top->pipeline_provider->target_found;
 		output "  #Yi{Target}: %s", defined $found->{target}
 			? "#C{$found->{target}} ($found->{how})"
@@ -3628,7 +3628,7 @@ sub _describe_topology {
 		my $node = $nodes->{$env};
 		my @flags;
 		# Under an automated provider an environment waits for a person unless
-		# its file says manual: false (contract c1, D176).  Under the manual
+		# its file says manual: false.  Under the manual
 		# provider nothing deploys on its own and the key is refused, so
 		# there is nothing to say of it.
 		push @flags, $node->{manual} ? '#Y{manual}' : '#G{automatic}'

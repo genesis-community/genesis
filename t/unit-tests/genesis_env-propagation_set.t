@@ -1,7 +1,7 @@
 #!/usr/bin/env perl
-# Proves T53, the propagation set gaining its eighth kind, T54, the
-# triggering split with its two control-only exclusions, and T313, a
-# tracked extra path landing in the set in one form.
+# Proves the propagation set gaining its eighth kind, the triggering split
+# with its two control-only exclusions, and a tracked extra path landing in
+# the set in one form.
 use strict;
 use warnings;
 use utf8;

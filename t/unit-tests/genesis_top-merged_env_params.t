@@ -1,5 +1,5 @@
 #!perl
-# Proves T353: configuration load validates what a deploy would merge.  The
+# Configuration load validates what a deploy would merge.  The
 # merged read is Genesis::Env's own vaultless_environment manifest, spruce's
 # adaptive merge with vault unreachable, so spruce's merge operators apply
 # across the hierarchy exactly as they do at deploy time, what the files
@@ -64,7 +64,7 @@ subtest 'what the files resolve is resolved, and vault comes back as text' => su
 	plan tests => 2;
 
 	# Keys outside the shape, because a shape key still holding (( is
-	# refused at load (T352).
+	# refused at load.
 	commit_on_control($h, message => 'a grab and a vault in the leaf', files => {
 		'us-west.yml' => "---\ngenesis:\n  env: us-west\nmeta:\n  director: us-west-bosh\n"
 			. "params:\n  director: (( grab meta.director ))\n"

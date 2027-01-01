@@ -1,6 +1,6 @@
 #!/usr/bin/env perl
-# Proves T44, the three pipeline accessors answering three questions, and
-# T45, the old guards being gone with no call site open-coding the check.
+# Proves the three pipeline accessors answering three questions, and the
+# old guards being gone with no call site open-coding the check.
 use strict;
 use warnings;
 use utf8;
@@ -222,16 +222,15 @@ subtest 'no call site pairs a provider read with a separate guard' => sub {
 		'lib/Genesis/Top.pm _automated_provider_configured',
 
 		# The capability gates validate the configuration in front of them,
-		# and the accessor answers control's type under D112, which on a
-		# branch or a clone behind R is not the file being checked.
+		# and the accessor answers control's type, read from control, which
+		# on a branch or a clone behind R is not the file being checked.
 		'lib/Genesis/Top.pm _validate_capability_gates',
 
 		# The environment's provider block is validated against the provider
-		# of the configuration in front of it, for the reason the gates are
-		# (D139).
+		# of the configuration in front of it, for the reason the gates are.
 		'lib/Genesis/Top.pm _provider_env_options_schema',
 
-		# The override check (T389) judges the files of the configuration in
+		# The override check judges the files of the configuration in
 		# front of it, for the same reason, and the load reads nothing of control.
 		'lib/Genesis/Top.pm _validate_override_files',
 	);

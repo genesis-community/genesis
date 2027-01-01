@@ -1,7 +1,7 @@
 #!/usr/bin/env perl
-# Proves the raise half of T493: what bail dies with inside an eval keeps the
+# What bail dies with inside an eval keeps the
 # exit code it was given, and a caller that raises the error again with
-# context exits the code the first raise set (D163, D168).
+# context exits the code the first raise set.
 #
 # Outside an eval bail exits with its code and always has.  Inside one it
 # died with a string, so the code stopped at the eval: a reader that named

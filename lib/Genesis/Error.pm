@@ -1,7 +1,7 @@
 package Genesis::Error;
 # What bail dies with inside an eval: its message, and with it the kind of
 # failure and the exit code that earns, so a caller that catches the error
-# can keep both (D163).
+# can keep both.
 #
 # It holds the message as written and nothing rendered from it.  As a string
 # it is that message as a plain sentence, and the block an operator is shown,
@@ -9,7 +9,7 @@ package Genesis::Error;
 #
 # The names are the ones plans/genesis-result-module.md proposes for
 # Genesis::Result, which is to replace this class, so a caller written
-# against it needs no change when it does (D168).
+# against it needs no change when it does.
 use strict;
 use warnings;
 

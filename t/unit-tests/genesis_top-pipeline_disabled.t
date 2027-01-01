@@ -1,6 +1,6 @@
 #!perl
-# --disable-pipeline has one run act as though the repository had no pipeline
-# (D207).  It travels as GENESIS_DISABLE_PIPELINE, which is what the load
+# --disable-pipeline has one run act as though the repository had no pipeline.
+#It travels as GENESIS_DISABLE_PIPELINE, which is what the load
 # reads, so a hook's callback and any child Genesis act the same way.
 #
 #   - pipeline.enabled is false for the run, for every reader of it

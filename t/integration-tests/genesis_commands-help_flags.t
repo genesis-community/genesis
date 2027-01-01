@@ -1,5 +1,5 @@
 #!/usr/bin/env perl
-# Proves T514 (D180): the help flags.  -h is counted, so -hh shows a command's
+# The help flags.  -h is counted, so -hh shows a command's
 # help with the global options beside it, and --help-globals shows the global
 # options alone.  --globals is gone, so the name is free for a command to use,
 # and one given it is told so as it is for any option it does not take.
@@ -100,7 +100,7 @@ subtest '--globals is no longer taken from a command' => sub {
 	}
 
 	# config is the command that now carries the name, for the user-level
-	# configuration (D181).
+	# configuration.
 	my ($text, $exit) = said('config', '--globals');
 	is($exit, 0, 'config --globals is the command\'s own option');
 	like($text, qr/^output_style:/m, 'and prints the user-level configuration');
@@ -147,7 +147,7 @@ subtest 'the list of all commands leaves no markup behind where it wraps' => sub
 # lists them under their headings, and each still answers to the name it
 # always had.  Run as a command line, since the subcommand is put in the
 # command's own name before anything else reads the arguments.
-# D230: pending-changes reads deployment branches and propagated commits, so
+# Pending-changes reads deployment branches and propagated commits, so
 # it is listed with the pipeline commands; env-shell is outdated, so it is
 # listed only with the development tools, under --all.
 subtest 'pending-changes with the pipeline commands, env-shell with the development tools' => sub {

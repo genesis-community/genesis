@@ -1,5 +1,5 @@
 #!perl
-# Proves T364 for the writers on Genesis::Top: what set_vault and
+# Proves, for the writers on Genesis::Top, that what set_vault and
 # set_kit_provider save is judged by the load's own checks, on the result,
 # just before the save, and a result the load would refuse is refused and
 # writes nothing.
@@ -118,7 +118,7 @@ subtest 'set_kit_provider refuses a result the load would refuse' => sub {
 subtest 'a writer judges the repository it would save by its rule' => sub {
 	plan tests => 3;
 
-	# The repository's syntax is the schema's own rule for the key (T365), so
+	# The repository's syntax is the schema's own rule for the key, so
 	# a writer that has changed it since the load is judged on the new value.
 	# Whether a remote points at it is not the writer's to ask.
 	my $dir = writer_repo('writer-source-control');
@@ -134,7 +134,7 @@ subtest 'a writer judges the repository it would save by its rule' => sub {
 	is(slurp("$dir/.genesis/config"), $before, 'and nothing is written');
 };
 
-# T505 (D174): a repository with a pipeline names its vault, so the writer
+# A repository with a pipeline names its vault, so the writer
 # that would take the name away is refused as any writer's result is.
 subtest 'clearing the vault is refused under a pipeline' => sub {
 	plan tests => 3;
@@ -150,7 +150,7 @@ subtest 'clearing the vault is refused under a pipeline' => sub {
 	is(slurp("$dir/.genesis/config"), $before, 'and nothing is written');
 };
 
-# T509: every writer records the Genesis that wrote, through the one save
+# Every writer records the Genesis that wrote, through the one save
 # they share.  Clearing the vault never did, the stamp having sat in the
 # branch that sets one.
 subtest 'a writer records the Genesis that wrote' => sub {
@@ -158,7 +158,7 @@ subtest 'a writer records the Genesis that wrote' => sub {
 
 	local $Genesis::VERSION = '3.2.9';
 
-	# No pipeline, so the vault may be cleared (D174), and last written by
+	# No pipeline, so the vault may be cleared, and last written by
 	# an older Genesis.
 	my $repo = sub {
 		scrub_git_env();
@@ -194,7 +194,7 @@ EOF
 	is($stamp->($kits), '3.2.9', 'and so does setting the kit provider');
 };
 
-# T506: genesis secrets-provider changes the secrets_provider block and the
+# Genesis secrets-provider changes the secrets_provider block and the
 # updater's version, and nothing else the file holds.  The file is read back
 # from disk, since what the next command loads is what matters.
 subtest 'a re-point leaves every key outside the block as it was' => sub {
@@ -282,7 +282,7 @@ EOF
 # A new repository's configuration as Genesis::Top->create leaves it, before
 # genesis init --with-ci writes the pipeline section, in a clone that has no
 # remote yet, which is how init leaves it.  It names its vault, as init
-# leaves one that was given a vault, and --with-ci is given no other (D174).
+# leaves one that was given a vault, and --with-ci is given no other.
 sub scaffold_repo {
 	my ($name) = @_;
 	scrub_git_env();
@@ -326,7 +326,7 @@ subtest "init's manual scaffold saves, with no remote to judge" => sub {
 	plan tests => 2;
 
 	# What init itself writes, judged as any writer's result is.  The clone
-	# has no remote, and the judgement no longer asks it for one (T365).
+	# has no remote, and the judgement no longer asks it for one.
 	require Genesis::Commands::Repo;
 	my $dir = scaffold_repo('writer-scaffold-manual');
 	my $top = Genesis::Top->new($dir, no_vault => 1);

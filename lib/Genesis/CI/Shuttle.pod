@@ -18,8 +18,8 @@ Genesis::CI::Shuttle - the object store behind the pipeline's queue and event
 Every environment's request queue and its C<_ran> event live in one
 object store, and never in a directory, because a directory on one worker
 cannot trigger a run in another pipeline. One backend carries that store,
-S3, because the shuttle resource the pipeline runs is S3 only (D23, noted
-2026-10-18); a GCS backend was declared once for an image that never
+S3, because the shuttle resource the pipeline runs is S3 only;
+ a GCS backend was declared once for an image that never
 existed, and is gone.
 
 The block is still declared on its backend rather than flat, as a

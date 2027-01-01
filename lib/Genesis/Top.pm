@@ -117,7 +117,7 @@ sub new {
 	my %opts = @_;
 
 	# Validate that this is a proper Genesis repository, saying where the
-	# roots are where that can be said (D120).
+	# roots are where that can be said.
 	unless ($class->is_repo($root)) {
 		my $better = -d $root ? $class->no_root_refusal($root) : undef;
 		bail('%s', $better) if $better;
@@ -725,8 +725,7 @@ sub is_repo {
 # no_root_refusal - what to say where a command finds no deployment root {{{
 #
 # Undefined where nothing better than the old words can be said: outside a
-# git work tree, or with neither a root on this branch nor a control (D120,
-# noted 2026-11-02).
+# git work tree, or with neither a root on this branch nor a control.
 sub no_root_refusal {
 	my ($class, $path) = @_;
 	my $git = sub {
@@ -1062,7 +1061,7 @@ sub embed {
 }
 
 # }}}
-# embedded_genesis - how the Genesis embedded here compares with the one running (D189) {{{
+# embedded_genesis - how the Genesis embedded here compares with the one running {{{
 #
 # At a commit, or in the working tree where none is named.  What is running
 # is the file embed would write.
@@ -1117,7 +1116,7 @@ sub packed_genesis_version {
 }
 
 # }}}
-# genesis_file_identity - what a Genesis file says it is, with its SHA-1 (D206) {{{
+# genesis_file_identity - what a Genesis file says it is, with its SHA-1 {{{
 sub genesis_file_identity {
 	my ($path) = @_;
 	return undef unless defined $path && -f $path;
@@ -1159,7 +1158,7 @@ sub embedded_label {
 }
 
 # }}}
-# same_genesis - whether two identities are one Genesis (D206) {{{
+# same_genesis - whether two identities are one Genesis {{{
 sub same_genesis {
 	my ($one, $other) = @_;
 	return 0 unless $one && $other;
@@ -1237,7 +1236,7 @@ sub config_unjudged {
 }
 
 # }}}
-# _config_from_branch - another branch's .genesis/config written out, where one is named (D206) {{{
+# _config_from_branch - another branch's .genesis/config written out, where one is named {{{
 sub _config_from_branch {
 	my ($self) = @_;
 	my $branch = $ENV{GENESIS_USE_CONFIG_BRANCH};
@@ -1328,7 +1327,7 @@ sub pr_branch_for {
 # }}}
 # pr_branch_problems - the join, with every collision answered as a problem {{{
 #
-# D115 collects every collision with every other problem a run finds, so the
+# The preflight collects every collision with every other problem a run finds, so the
 # branch comes back beside each collision's refusal as a CONFIG problem.
 sub pr_branch_problems {
 	my ($self, $env_name, %opts) = @_;
@@ -1382,13 +1381,13 @@ sub pipeline_enabled {
 }
 
 # }}}
-# pipeline_disabled_by_request - whether this run was asked to act as though there were no pipeline (D207) {{{
+# pipeline_disabled_by_request - whether this run was asked to act as though there were no pipeline {{{
 sub pipeline_disabled_by_request {
 	return envset('GENESIS_DISABLE_PIPELINE') ? 1 : 0;
 }
 
 # }}}
-# _schema_as_judged - a schema with the pipeline section left unread where the run asked for that (D207) {{{
+# _schema_as_judged - a schema with the pipeline section left unread where the run asked for that {{{
 sub _schema_as_judged {
 	my ($self, $schema) = @_;
 	return $schema unless $self->pipeline_disabled_by_request;
@@ -1470,7 +1469,7 @@ sub assert_control_readable {
 sub control_config_problems {
 	my ($self) = @_;
 	return () if $self->{__materialised_tree};
-	return () if $self->pipeline_disabled_by_request; # control is not read (D207)
+	return () if $self->pipeline_disabled_by_request; # control is not read
 	my $at = $self->_control_shape;
 	return () if !$at || $at == $self;
 	return @{$at->{__config_problems} || []};
@@ -1480,7 +1479,7 @@ sub control_config_problems {
 # worktree_config_problems - what the working tree's own configuration fails, without refusing {{{
 sub worktree_config_problems {
 	my ($self) = @_;
-	return () if $self->pipeline_disabled_by_request; # the section is not judged (D207)
+	return () if $self->pipeline_disabled_by_request; # the section is not judged
 	return $self->_config_problems;
 }
 
@@ -1500,7 +1499,7 @@ sub shape_commit {
 # }}}
 # read_shape_from - read the pipeline's shape at a ref other than control {{{
 #
-# The one exception to control's shape (D112): the two describing commands
+# The one exception to control's shape: the two describing commands
 # preview a change to the shape before it is merged.  The ref's tree is read
 # the way control's is, so it is validated as control's would be, and every
 # shape read on this Top answers from it from here on.
@@ -1646,7 +1645,7 @@ sub _control_commit {
 	my ($self) = @_;
 	my $control = $self->control_branch;
 	my %sha = $self->_control_refs($control) or do {
-		# A pipeline task's single-branch clone holds no control (D121), so
+		# A pipeline task's single-branch clone holds no control, so
 		# control is fetched from the remote rather than read off this tree.
 		# An operator's clone without it is told so, by the pre-flight.
 		return undef unless $ENV{GENESIS_PIPELINE_TASK};
@@ -1683,7 +1682,7 @@ sub _control_refs {
 }
 
 # }}}
-# control_manifest_copies - an environment's .genesis/manifests copies, as control holds them (D231) {{{
+# control_manifest_copies - an environment's .genesis/manifests copies, as control holds them {{{
 sub control_manifest_copies {
 	my ($self, $name) = @_;
 	my $list   = wantarray;
@@ -1718,7 +1717,7 @@ sub control_manifest_copies {
 }
 
 # }}}
-# _resolve_remote - the remote this clone's pipeline lives on (D118) {{{
+# _resolve_remote - the remote this clone's pipeline lives on {{{
 #
 # A remote is found by the repository it points at, not by its name, since
 # the name and the protocol are each cloner's own.  The clone's own pin,
@@ -2029,7 +2028,7 @@ sub pr_prefix {
 }
 
 # }}}
-# codeowners_at - the repository's CODEOWNERS file at a commit, where GitHub would read it (D217) {{{
+# codeowners_at - the repository's CODEOWNERS file at a commit, where GitHub would read it {{{
 sub codeowners_at {
 	my ($self, $git, $commit) = @_;
 	my $held = $git->read_blobs($commit, CODEOWNERS_PATHS);
@@ -2040,7 +2039,7 @@ sub codeowners_at {
 }
 
 # }}}
-# control_pr_branch_for - the branch a change to control is sent for review on (D214) {{{
+# control_pr_branch_for - the branch a change to control is sent for review on {{{
 sub control_pr_branch_for {
 	my ($self, $name) = @_;
 	bug("#R{control_pr_branch_for} was handed no name for the branch")
@@ -2077,7 +2076,7 @@ sub pipeline_effective_name {
 sub pipeline_secrets_store {
 	my ($self) = @_;
 	# Concourse always resolves through a credential manager, so under it the
-	# store exists whether the block is written or not (D141, noted 2026-11-05).
+	# store exists whether the block is written or not.
 	return undef unless ($self->pipeline_provider_type // '') eq 'concourse';
 	my $config = $self->_shape->config;
 	my $store  = $config->get('pipeline.provider.secrets_store');
@@ -2087,7 +2086,7 @@ sub pipeline_secrets_store {
 		%$store,
 		path_prefix => $prefix,
 		# "shared" unless the store says otherwise; an empty value says
-		# Concourse has no shared path (D170).
+		# Concourse has no shared path.
 		shared_path => $store->{shared_path} // 'shared',
 		team        => $config->get('pipeline.provider.team'),
 		pipeline    => $self->pipeline_name // $self->type,
@@ -2095,7 +2094,7 @@ sub pipeline_secrets_store {
 }
 
 # }}}
-# pipeline_webhooks - whether the pipeline's git resources take webhooks (D143) {{{
+# pipeline_webhooks - whether the pipeline's git resources take webhooks {{{
 sub pipeline_webhooks {
 	my ($self) = @_;
 	return 0 unless ($self->pipeline_provider_type // '') eq 'concourse';
@@ -2103,7 +2102,7 @@ sub pipeline_webhooks {
 }
 
 # }}}
-# pipeline_secrets_vault - the vault the secrets store is in, or undef (D141) {{{
+# pipeline_secrets_vault - the vault the secrets store is in, or undef {{{
 sub pipeline_secrets_vault {
 	my ($self) = @_;
 	my $store = $self->pipeline_secrets_store or return undef;
@@ -2149,7 +2148,7 @@ sub secret_reference_parts {
 }
 
 # }}}
-# pipeline_github_token - the GitHub token the configuration names, from the store (D177, D178) {{{
+# pipeline_github_token - the GitHub token the configuration names, from the store {{{
 sub pipeline_github_token {
 	my ($self, %opts) = @_;
 	return $self->_memoize(sub {
@@ -2199,7 +2198,7 @@ sub pipeline_github_token {
 }
 
 # }}}
-# pipeline_identity - the name and email a pipeline task commits under (D172) {{{
+# pipeline_identity - the name and email a pipeline task commits under {{{
 sub pipeline_identity {
 	my ($self) = @_;
 	my $written = $self->_shape->config->get('pipeline.source_control.identity');
@@ -2212,7 +2211,7 @@ sub pipeline_identity {
 }
 
 # }}}
-# pipeline_vault - the vault a pipeline task writes exodus through, or undef (D169) {{{
+# pipeline_vault - the vault a pipeline task writes exodus through, or undef {{{
 sub pipeline_vault {
 	my ($self) = @_;
 	my $config = $self->_shape->config;
@@ -2221,7 +2220,7 @@ sub pipeline_vault {
 
 	# The block says how a task logs in.  Where the vault is, is the
 	# repository's to say, since a task and an operator reach one endpoint,
-	# and a repository with a pipeline names it (D174).
+	# and a repository with a pipeline names it.
 	my $repository = $config->get('secrets_provider');
 	$repository = {} unless ref($repository) eq 'HASH';
 	my %at = (
@@ -2280,8 +2279,8 @@ sub pipeline_env {
 # The full load a run makes, kit and all, from the tree control was read
 # from rather than the tree in front of the command, for a reader that must
 # not read the working tree at all: pipeline-status, which a propagate in the
-# same clone may be switching between branches (D112; D115, noted
-# 2026-10-07).  The shape's scratch tree holds only what the topology reads,
+# same clone may be switching between branches.
+#   The shape's scratch tree holds only what the topology reads,
 # so the deployment root at the shape's commit is written out over it whole
 # the first time one is asked for.
 sub control_env {
@@ -2374,7 +2373,7 @@ sub _source_control_identified {
 # github_client - a GitHub client for the host the repository is on {{{
 #
 # Built for the identity's host, so a GitHub Enterprise repository is called
-# at its own /api/v3 and its answers say whether it is GitHub at all (D119).
+# at its own /api/v3 and its answers say whether it is GitHub at all.
 sub github_client {
 	my ($self) = @_;
 	require Service::Github;
@@ -2430,7 +2429,7 @@ sub source_control_resolved {
 # }}}
 # _pipeline_exodus_mount - the one exodus mount the pipeline shares {{{
 #
-# pipeline.exodus_mount, the pipeline's own key under D116, normalised to one
+# pipeline.exodus_mount, the pipeline's own key, normalised to one
 # leading and one trailing slash the way an environment's exodus_mount is.
 # No environment is loaded to learn it, so a command standing on a
 # deployment branch, which carries only its own environment's file, can
@@ -2671,7 +2670,7 @@ sub _topology_at {
 		$_ eq $config || $_ eq $dev_kit || m{^\Q$prefix\E[^/]+\.ya?ml$}
 	} sort keys %tree;
 
-	# One git process, each path with the deployment root's prefix taken off (D117).
+	# One git process, each path with the deployment root's prefix taken off.
 	require File::Temp;
 	my $scratch = File::Temp->newdir();
 	my $root    = "$scratch";
@@ -3078,7 +3077,7 @@ sub _validate_config {
 
 	if (($is_integer && $config_version == 1) || $is_semver) {
 
-		# The upgrade rewrites the file, and a preview writes nothing (T408).
+		# The upgrade rewrites the file, and a preview writes nothing.
 		$self->_refuse_config_text(
 			"This repository's configuration is version 1, and a preview writes ".
 			"nothing, so it is not upgraded here.  Upgrade it with any command ".
@@ -3101,7 +3100,7 @@ sub _validate_config {
 	delete $self->{__has_legacy_ci_yml};
 
 	# Asked for off, the section's one key answers false from a layer that is
-	# never saved, and nothing else in the section is read (D207).
+	# never saved, and nothing else in the section is read.
 	my $unread = $self->pipeline_disabled_by_request;
 	$self->config->_update_source('env', 'pipeline.enabled', Genesis::Config::FALSE)
 		if $unread;
@@ -3216,7 +3215,7 @@ sub _save_config {
 # _refuse_config - a load check's problems, refused against what is being judged {{{
 sub _refuse_config {
 	my ($self, @problems) = @_;
-	return push @{$self->{__problems}}, @problems if $self->{__problems}; # one refusal (T411)
+	return push @{$self->{__problems}}, @problems if $self->{__problems}; # one refusal
 	bail({exitcode => CONFIG}, "Configuration validation failed for %s:%s",
 		$self->{__config_to_save} // sprintf('#C{%s}', humanize_path($self->path('.genesis/config'))),
 		join('', map {"\n[[".Genesis::Term::bullet('', inline => 1, indent => 0).">>$_"} @problems));
@@ -3270,7 +3269,7 @@ sub _upgrade_config_to_v2 {
 		$new_config->set('allow_oversized_secrets', $self->config->get('allow_oversized_secrets'));
 	}
 
-	# Judged before anything is shown, asked or saved (D28).
+	# Judged before anything is shown, asked or saved.
 	if (my @problems = $new_config->problems($self->_repo_config_schema_v2)) {
 		bail({exitcode => CONFIG},
 			"Cannot upgrade Genesis deployment repo v1 configuration to v2.  ".
@@ -3421,7 +3420,7 @@ sub _repo_config_schema {
 			description    => 'Configuration schema version'
 		},
 		pipeline => $self->_pipeline_config_schema(),
-		# What an rc build wrote, refused naming what replaced it (T404).
+		# What an rc build wrote, refused naming what replaced it.
 		ci => _retired_key("the pipeline is configured under #C{pipeline} in this file; ".
 			"set its keys there, then remove this block with #C{genesis config --unset ci}"),
 	};
@@ -3467,7 +3466,7 @@ sub _pipeline_config_schema {
 				description => "The pipeline's name in its provider (defaults to deployment_type)"
 			},
 
-			# Every pipeline record lives under it, the applied record included (D116).
+			# Every pipeline record lives under it, the applied record included.
 			exodus_mount => {
 				type        => 'string',
 				default     => DEFAULT_PIPELINE_EXODUS_MOUNT,
@@ -3483,7 +3482,7 @@ sub _pipeline_config_schema {
 				description => 'Which runs pass --recreate to the BOSH deploy'
 			},
 
-			# Reaches the deploy as CI_NO_REDACT (contract f9).
+			# Reaches the deploy as CI_NO_REDACT.
 			unredacted => {
 				type        => 'boolean',
 				default     => Genesis::Config::FALSE,
@@ -3492,7 +3491,7 @@ sub _pipeline_config_schema {
 
 			source_control => {
 				type        => 'hash',
-				required    => \&_automated_provider_configured, # its auth and identity are (T385)
+				required    => \&_automated_provider_configured, # its auth and identity are
 				description => 'What the pipeline needs to know about the repository',
 				schema => {
 					# Derived from git, with an explicit override.
@@ -3511,9 +3510,9 @@ sub _pipeline_config_schema {
 						required => \&_automated_provider_configured,
 					},
 					# The token propagate opens pull requests with, where the
-					# clone's own credential is not one (contract f8).
+					# clone's own credential is not one.
 					api_token => {type => 'string', description => 'Vault reference, as <path>:<key> or ((path.key)), to the GitHub token propagate opens pull requests with, and pipeline-apply, propagate and pipeline-status act with by hand, ahead of GITHUB_AUTH_TOKEN'},
-					# Optional; pipeline_identity answers what is left unsaid (D172).
+					# Optional; pipeline_identity answers what is left unsaid.
 					identity => {
 						type        => 'hash',
 						description => 'The name and email a pipeline task commits under',
@@ -3525,7 +3524,7 @@ sub _pipeline_config_schema {
 				}
 			},
 
-			# The registry every image the compiler names is pulled through (D137).
+			# The registry every image the compiler names is pulled through.
 			registry => {
 				type        => 'hash',
 				description => 'The image registry the pipeline pulls through',
@@ -3535,7 +3534,7 @@ sub _pipeline_config_schema {
 				},
 			},
 
-			# Shaped by its backend; s3 is the one the shuttle resource has (D23).
+			# Shaped by its backend; s3 is the one the shuttle resource has.
 			shuttle => {
 				type          => 'custom_struct',
 				discriminator => 'backend',
@@ -3549,13 +3548,13 @@ sub _pipeline_config_schema {
 			},
 
 			# How a pipeline task logs in to the vault it writes exodus
-			# through.  Where that vault is comes from secrets_provider (D169).
+			# through.  Where that vault is comes from secrets_provider.
 			vault => {
 				type        => 'hash',
 				required    => \&_automated_provider_configured,
 				description => 'How a pipeline task logs in to the vault it writes exodus through',
 				schema => {
-					# The one thing the block says (D173).
+					# The one thing the block says.
 					auth      => {
 						%{_credential_schema(vault => 'The task credential, as a type and its vault paths')},
 						required => \&_automated_provider_configured,
@@ -3573,12 +3572,12 @@ sub _pipeline_config_schema {
 					username             => {type => 'string',  description => 'Locker username'},
 					password             => {type => 'string',  description => 'Locker password, written into the pipeline as given; name a secret as ((path.key))'},
 					ca_cert              => {type => 'string',  description => 'CA certificate for the locker'},
-					# v2's default, until the locker has a certificate for a name a pipeline reaches it by (D183).
+					# v2's default, until the locker has a certificate for a name a pipeline reaches it by.
 					skip_ssl_validation  => {type => 'boolean', default => Genesis::Config::TRUE, description => 'Skip TLS verification of the locker; true unless set false'},
 				}
 			},
 
-			# The pipeline's redeploy jobs, repository-wide (D136).
+			# The pipeline's redeploy jobs, repository-wide.
 			redeploy => {
 				type        => 'hash',
 				description => 'Whether the pipeline has redeploy jobs, and where they sit',
@@ -3679,7 +3678,7 @@ sub _pipeline_env_keys_schema {
 			require_pr => {type => 'boolean', description => 'Propagate through a pull request rather than directly'},
 			manual     => {type => 'boolean', description => "The deploy job waits for a human trigger, which it does unless this is false"},
 
-			# What the configured provider lets an environment set (D139).
+			# What the configured provider lets an environment set.
 			provider => {
 				type        => 'hash',
 				description => "The environment's settings for the configured provider",
@@ -3716,7 +3715,7 @@ sub _pipeline_env_keys_schema {
 				type        => 'any',
 				description => "The director's BOSH config types a Classic environment watches, notifying on a change"
 			},
-			# No notifications: they are the pipeline's, never an environment's (D152).
+			# No notifications: they are the pipeline's, never an environment's.
 		}
 	};
 }
@@ -3817,7 +3816,7 @@ sub _source_control_found {
 	my $config  = $self->config;
 	my $written = $config->get('pipeline.source_control.repository');
 
-	# pr_prefix off this file, not control's (D112): see the POD.
+	# pr_prefix off this file, not control's: see the POD.
 	my %sc = (
 		control_branch => $self->control_branch,
 		pr_prefix      => $config->get('pipeline.source_control.pr_prefix', DEFAULT_PR_PREFIX),
@@ -3903,7 +3902,7 @@ sub _pipeline_name_rule {
 # repository_identity - host, owner and repo, however the repository is written {{{
 #
 # A repository is one identity whether it is written owner/repo, as an https
-# URL, or in either ssh form (D118), so a clone's remotes can be matched to it
+# URL, or in either ssh form, so a clone's remotes can be matched to it
 # under any protocol.  owner/repo alone means github.com.
 #
 # Any host parses the same way, because a GitHub-compatible host need not
@@ -3953,7 +3952,7 @@ sub _ref_component_errors {
 }
 
 # }}}
-# _validate_repository_vault - a repository with a pipeline names its vault (D174) {{{
+# _validate_repository_vault - a repository with a pipeline names its vault {{{
 sub _validate_repository_vault {
 	my ($self) = @_;
 
@@ -4055,7 +4054,7 @@ sub _validate_pipeline_config {
 # _validate_shape_values - the keys that shape the pipeline resolve from the files {{{
 #
 # The shape is read through a merge of each environment's own files with
-# vault unreachable (D117), so a shape key whose value still contains (( is
+# vault unreachable, so a shape key whose value still contains (( is
 # a credhub variable, a vault value directly or by reference, or a reference
 # that resolves nowhere in those files.  Each is refused on the environment
 # that inherits it, naming the nearest file that sets the key, which is found
@@ -4499,7 +4498,7 @@ sub _validate_env_pipeline_block {
 }
 
 # }}}
-# _ocfp_tracks_bosh_configs - the refusal of BOSH-config tracking where the deploy uploads them (D147) {{{
+# _ocfp_tracks_bosh_configs - the refusal of BOSH-config tracking where the deploy uploads them {{{
 sub _ocfp_tracks_bosh_configs {
 	my ($self, $env_name, $track) = @_;
 	my $off = sub {my ($v) = @_; !$v || $v =~ /^(?:false|no|off|0)$/i};

@@ -1,5 +1,5 @@
 #!/usr/bin/env perl
-# Proves T58, the session restores working state on a clean run, and T62,
+# Proves that the session restores working state on a clean run, and that
 # a session refuses to start over uncommitted work.
 use strict;
 use warnings;
@@ -156,8 +156,9 @@ subtest 'a discard names the paths it is about to throw away' => sub {
 subtest 'begin reaches the pre-flight through the shared helper' => sub {
 	plan tests => 3;
 
-	# The other half of T72: begin and genesis new run the same code, so
-	# H20 closes in the session for every command that switches.
+	# The other half of the pre-flight row: begin and genesis new run the
+	# same code, so a generic git error gives way to its named cause in the
+	# session for every command that switches.
 	my $module = get_file('lib/Service/Git/Session.pm');
 	like($module, qr/->preflight\b/,
 		'begin calls the helper rather than classifying its own failures');

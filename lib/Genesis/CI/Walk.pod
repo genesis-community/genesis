@@ -185,8 +185,8 @@ Optional.  True for a reader that reads control as R holds it, which is
 C<pipeline-status>: the walk routes from the commit the shape was read at
 rather than the local control branch, through L</read_durable_state>, and
 loads every environment from control's tree with
-L<Genesis::Top/control_env>, never from the working tree (D112; D115, noted
-2026-10-07).  A run stands on control and routes from it, so it leaves this
+L<Genesis::Top/control_env>, never from the working tree.
+  A run stands on control and routes from it, so it leaves this
 out.
 
 =item C<state>
@@ -251,8 +251,8 @@ C<branch>, C<prior_env>, C<depth>, C<reading>, C<merged>, C<deployed>,
 C<certified>, C<pending>, C<held>, C<proposed>, C<hold>, C<drifted>,
 C<pr>, C<manual>,
 C<divergence>, C<discovery>, C<error>, C<exit_code>, C<outcome>, and C<outcome_detail>.
-C<exit_code> stands beside C<error>: the exit code the error's cause earns
-(D163), such as C<NOPERM> for a record the vault refused, and null where
+C<exit_code> stands beside C<error>: the exit code the error's cause earns,
+such as C<NOPERM> for a record the vault refused, and null where
 there is no error or the error names no code.
 C<pr> is a hashref carrying the pull request branch under C<branch> for an
 environment whose policy asks for a pull request, and C<undef> for every
@@ -377,9 +377,10 @@ B<Examples:>
     my $state = Genesis::CI::Walk::read_durable_state(top => $top,
                                                       git => $git);
 
-Reads everything I11 allows the run to read, in one place.  The single reader
-is what makes the rule checkable: a caller that wanted to guess a value would
-have to add a reader of its own, and there is only one.
+Reads everything the run is allowed to read, in one place.  The run reads
+these inputs and no others, and refuses rather than guesses when one cannot be
+read.  The single reader is what makes that checkable: a caller that wanted to
+guess a value would have to add a reader of its own, and there is only one.
 
 Control is read off the local ref, and that is control on R.  The refresh
 brings R into T before anything is read, and the pre-flight then refuses every
@@ -437,7 +438,7 @@ write, so C<pipeline-status> hands in its own.
 
 Optional.  True where the control commit is the one the shape was read at,
 L<Genesis::Top/shape_commit>, rather than the local control branch's, so an
-unpushed commit is in effect for nobody (D112).  L</plan> passes it through.
+unpushed commit is in effect for nobody.  L</plan> passes it through.
 
 =back
 
@@ -459,7 +460,7 @@ Refuses where the vault answers an error for
 the applied record, naming C<< $top->applied_record_path >>, because the
 record is a whole-run input and a run that guessed at it would decide every
 environment off a value nobody wrote.  The reader's error goes into the
-refusal whole, so the exit is the one its cause earns (D163):
+refusal whole, so the exit is the one its cause earns:
 C<Genesis::Exit::NOPERM> for a refusal, C<Genesis::Exit::UNAVAILABLE> for an
 outage, C<Genesis::Exit::DATAERR> for a record that is not an applied
 record, and C<Genesis::Exit::UNAVAILABLE> for a failure that names no code.
@@ -513,7 +514,7 @@ certified commit is answered as it stands, with none of the three read at
 all, because the environment has already ended.  Where one of the three
 cannot be read the answer is C<state> as C<unreadable>, C<error> as the
 first paragraph of what the reader raised, which names the path and what the
-vault said, and C<exit_code> as the code that failure's cause earns (D163):
+vault said, and C<exit_code> as the code that failure's cause earns:
 C<NOPERM> for a refusal, C<UNAVAILABLE> for an outage, C<DATAERR> for a
 record its owner judged invalid, and null where the failure names none.
 
@@ -786,7 +787,7 @@ environment certified past the commit under consideration, which contains
 it, has nothing undeployed for it. A tree comparison, C<certified..upto>,
 would list every file that differs between the two, so an ancestor that had
 deployed past two commits changing one file would hold the first for as long
-as it kept deploying ahead (T461; a proof of concept's lab, 2026-11-01).
+as it kept deploying ahead.
 
 An environment that has never certified a commit is holding everything below
 it, so with no certified commit the answer is the whole set rather than the
@@ -1233,7 +1234,7 @@ passes one that asks the environment's ancestors through L</hold_for>.
 
 Optional.  True for a branch that carries no marker, which L</plan> passes
 where neither the branch nor the squash recovery names one.  The first
-delivery is then one squash at the newest due commit (D125, T432): no set is
+delivery is then one squash at the newest due commit: no set is
 read but that commit's, the whole of it routes, every path triggering since
 the branch holds none, and the entry carries C<squashed>, the number of due
 commits it stands for.  The gate and C<hold_check> are asked of it as of any
@@ -1241,7 +1242,7 @@ commit.
 
 Where what holds that commit is an ancestor's undeployed files, the first
 delivery is made behind it, at the commit that ancestor has deployed, found by
-L</_first_delivery_behind> (D125 as amended 2026-12-09).  The record then
+L</_first_delivery_behind>.  The record then
 carries a pending entry for that commit, with C<squashed> counting the due
 commits up to it, and a held entry for the newest due commit, as a branch with
 a marker would have.  The commits between the two are not walked in this run:
@@ -1259,7 +1260,7 @@ takes the whole gate hashref, and there the key says only that the gate ahead
 was written in the hold form rather than that the entry set a hold.  The one
 entry a hold is written from is the gate's own, and it is a pending entry.
 
-A commit split from its fix is never a blocker (D61, noted 2026-10-28, T431).
+A commit split from its fix is never a blocker.
 A due commit whose set cannot be read, because its environment names a kit
 the commit does not yet carry or for any other reason
 L</route_commit> raises, is not routed on its own: it is kept, with the
@@ -1352,7 +1353,7 @@ because the writer commits where it finds itself.
 A preview commits nothing, so from its second delivery on it hands the writer
 the control commit the delivery before would have marked, as C<left>, and the
 writer judges a hand edit against that rather than against a marker the
-previewed tree does not carry (T434).
+previewed tree does not carry.
 
 B<Parameters:>
 
@@ -1566,10 +1567,10 @@ C<Genesis::CI::RunFailure::abort_fields> decides: one the run had reached
 records C<not published> with C<run aborted> beside it, and one it never
 reached records C<not attempted>.  C<Genesis::CI::Report::render_run> then
 prints the environment axis alone, so a run that ended early still says what
-became of every environment it had in scope, which is I8 over the axis this
-stage owns.  Only that axis is printed, because nothing was published and a
-pending commit named as delivered would name a delivery the abort has just
-undone.
+became of every environment it had in scope, and the report leaves nothing
+out on the axis this stage owns.  Only that axis is printed, because nothing
+was published and a pending commit named as delivered would name a delivery
+the abort has just undone.
 
 A walk that died before it produced a record leaves the names alone to go on,
 and a record is stood up over them so the report is rendered the same way
@@ -1830,10 +1831,10 @@ B<Examples:>
 A short reason from a load that raised.
 
 The record carries one line per environment, because the report prints it
-beside the environment's name, and a riding commit's reason (D61, noted
-2026-10-28) is printed the same way.  The raised text has usually been
+beside the environment's name, and a riding commit's reason
+ is printed the same way.  The raised text has usually been
 through C<bail>, which labels it C<[FATAL]> and wraps it to the terminal, so
-its first line can end mid-sentence (T433).  The reason is therefore the
+its first line can end mid-sentence.  The reason is therefore the
 first paragraph, up to the first blank line, joined back to one line, with
 the label, any colour, and any stack trace a plain C<die> carried (lines
 naming C<called at FILE line N>, and a trailing C<at FILE line N.>) taken
@@ -1869,7 +1870,7 @@ B<Examples:>
 
 The exit code a caught error's cause earns, which the record carries as
 C<exit_code> beside the reason L</_load_error> makes of the same error.
-The run and C<pipeline-status> exit the worst of these codes (D163), and
+The run and C<pipeline-status> exit the worst of these codes, and
 the deploy's pre-flight stops with the one its environment carries.
 
 B<Parameters:>

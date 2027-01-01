@@ -1,5 +1,5 @@
 #!/usr/bin/env perl
-# Proves T73, a session can stand on a commit, and T74, a commit the
+# Proves that a session can stand on a commit, and that a commit the
 # refresh cannot reach is refused by name at DATAERR.
 use strict;
 use warnings;

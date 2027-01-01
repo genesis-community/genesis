@@ -1,5 +1,5 @@
 #!/usr/bin/env perl
-# Proves T485: a deploy stops on a pre-flight read it cannot make (D156).
+# A deploy stops on a pre-flight read it cannot make.
 #
 # Before it deploys, a deploy reads five records: the applied record, the
 # hold standing on the environment, its predecessor's deployment history, its
@@ -64,7 +64,7 @@ for my $read (@READS) {
 			'qa', 'deploy', '--no-propagate', '-y', 'r');
 		my $said = unfolded($err);
 
-		# The harness's broken read is a refusal, which exits NOPERM (D163).
+		# The harness's broken read is a refusal, which exits NOPERM.
 		is($exit, Genesis::Exit::NOPERM, 'the deploy stops, as on a refusal')
 			or diag("what the deploy said:\n$err");
 		# A reader that exports names the path without its leading slash.

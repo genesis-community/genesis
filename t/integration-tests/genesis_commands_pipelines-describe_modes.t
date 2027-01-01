@@ -1,8 +1,8 @@
 #!/usr/bin/env perl
-# Proves T417's second half: under an automated provider the progression
+# Under an automated provider the progression
 # labels every environment automatic or manual, as its merged
-# genesis.pipeline.manual makes it (contract c1).  The manual provider, where
-# nothing deploys by itself, refuses that key (D101), and labels none.
+# genesis.pipeline.manual makes it.  The manual provider, where
+# nothing deploys by itself, refuses that key, and labels none.
 use strict;
 use warnings;
 use utf8;
@@ -23,7 +23,7 @@ sub progression {
 	unless ($provider eq 'manual') {
 		compilable_pipeline($h);
 		# qa says it need not wait.  prod, as the chained harness seeded
-		# it, says nothing of it, which is manual (D176).
+		# it, says nothing of it, which is manual.
 		write_env_file($h, 'qa', pipeline => {manual => 'false'});
 	}
 	my ($out, $err, $exit) = run_genesis($h, 'pipeline-describe');

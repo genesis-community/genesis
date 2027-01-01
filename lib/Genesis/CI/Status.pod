@@ -24,8 +24,8 @@ The read of R it makes by default creates nothing.  It reads R once into a
 namespace of its own, takes the pipeline's shape from R's control there, and
 brings control and the deployment branches that shape names into the
 remote-tracking refs in one step; no local branch is created, and a pull
-request branch's tracking ref is left where the last publish put it (D115,
-noted 2026-10-11).  Where a live propagate holds the switch lock, it leaves
+request branch's tracking ref is left where the last publish put it.
+  Where a live propagate holds the switch lock, it leaves
 the tracking refs to that run, reads them as it left them, and raises an event
 saying the run is in progress.  C<refresh> set false reads the refs as they
 stand and asks R nothing.
@@ -76,7 +76,7 @@ C<Genesis::CI::PullRequest::client_for_run>, and only where there is a token,
 because a client asked for without one refuses, as
 a writing run must, and this command writes nothing. The token is the one the
 repository's configuration names, read from the provider's store
-(L<Genesis::Top/pipeline_github_token>, D178), else C<GITHUB_AUTH_TOKEN>. What the read answers is carried onto the walk's own records by
+(L<Genesis::Top/pipeline_github_token>), else C<GITHUB_AUTH_TOKEN>. What the read answers is carried onto the walk's own records by
 C<Genesis::CI::PullRequest::carry_state>, and an environment whose pull
 request a reviewer has approved is frozen by
 C<Genesis::CI::PullRequest::freeze>, so the report and the propagation run
@@ -90,7 +90,7 @@ L<Genesis::Top/shape_commit>, and the local control branch's standing against
 it, C<local>, which is the divergence the control check read: its C<state>,
 its C<ahead> and C<behind> counts, and whether it is C<unverifiable>. So an
 operator standing on a change to the shape that is not yet on the remote
-reads that it is not in effect (D112).
+reads that it is not in effect.
 
 An API that will not answer is reported rather than refused. The read is asked
 for through refusal closures that record what happened and return, so the run
@@ -228,7 +228,7 @@ B<Errors:>
 C<"Refusing to run genesis pipeline-status.  The pipeline is disabled ...">
 - exits C<CONFIG> through C<Genesis::CI::Preflight::assert_not_disowned>,
 where an applied record stands while the shape, read from R's control once
-the command has read R, says the pipeline is not enabled (D64, T287).
+the command has read R, says the pipeline is not enabled.
 
 =item *
 
@@ -585,7 +585,7 @@ could not be read, so its exit is the only thing that tells a reader who
 looks at nothing else that it did not read everything.
 
 A row whose record could not be read carries the code its cause earns in
-C<exit_code> (D163): C<NOPERM> for a refusal, C<UNAVAILABLE> for an outage,
+C<exit_code>: C<NOPERM> for a refusal, C<UNAVAILABLE> for an outage,
 C<DATAERR> for a record its owner judged invalid.  The exit is the highest
 ranked of them, by C<Genesis::CI::Preflight/worst_code(@codes)>.
 
@@ -609,7 +609,7 @@ B<Errors:> None.
 
 B<Limitations:> A failure that names no code is not counted, such as a
 repository with no vault at all.  Whether a row that failed to load should
-make the exit non-zero is open (Q63).
+make the exit non-zero is open.
 
 B<Examples:>
 
@@ -640,12 +640,12 @@ here is the environments in scope that would deliver into a pull request, and
 no others.
 
 It asks for a client only where there is a token. A client asked
-for without one refuses, as a writing run must (D55, noted 2026-10-13), and a
+for without one refuses, as a writing run must, and a
 missing token is the fallback the pull request column is built for rather than
 something to refuse a report on.
 
 The token is the one the repository's configuration names, where the
-provider's store gives it (L<Genesis::Top/pipeline_github_token>, D178), and
+provider's store gives it (L<Genesis::Top/pipeline_github_token>), and
 it stands in for C<GITHUB_AUTH_TOKEN> while the client is built, which is
 when a client takes its token. It is asked for here, after the refresh, and
 only where an environment in scope would deliver into a pull request. Where
@@ -661,7 +661,7 @@ this command never meets, because C<Genesis::Top> refuses such a repository at
 C<Genesis::Exit/CONFIG> before the column is read at all. The closure answers
 it anyway, so a later change to that order reads as a sentence rather than as
 a report with no reason on it. The fourth is a repository whose host answered,
-but not as GitHub (D119, noted 2026-10-13): it arrives at C<CONFIG> as the
+but not as GitHub: it arrives at C<CONFIG> as the
 token's does, carrying the host beside the code, and the sentence names the
 host rather than the token. The run then says once, on
 standard error, which of the four it met and what the column is reading
@@ -733,7 +733,7 @@ B<Examples:>
 
   my $refreshed = _read_remote($top, $git, on_events => $cb);
 
-The status's one read of R (D115, noted 2026-10-11). Where the switch lock
+The status's one read of R. Where the switch lock
 names a live holder, it touches nothing and calls C<on_events> with a line
 naming the propagate in progress and saying local branches may be
 mid-delivery. Otherwise it reads R into

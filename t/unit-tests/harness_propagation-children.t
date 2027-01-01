@@ -1,5 +1,5 @@
 #!/usr/bin/env perl
-# Proves the setup of T119, T242, T248, and T164: a spawned child is
+# A spawned child is
 # recorded with its arguments and what the lock was doing around it, the
 # lock probe answers about a free and a held lock in this process and from
 # a child of its own, the shuttle spy tells no request from no backend and

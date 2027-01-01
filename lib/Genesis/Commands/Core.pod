@@ -151,13 +151,13 @@ F<.genesis/config>.  With no argument, prints the whole configuration as
 YAML; with a key, prints just that key's value.
 
 B<C<--globals>, or C<-G>, reads the user-level configuration,
-F<~/.genesis/config>, in place of the repository's> (D181).  It is the
+F<~/.genesis/config>, in place of the repository's>.  It is the
 object C<Genesis::Init> loaded and validated, so the values printed are the
 ones in effect: the file's, the default for each key the file leaves
 unsaid, and any an environment variable overrides.  It needs no repository,
 which the command's scope says to the dispatcher: C<any> with the flag and
 C<repo> without it.  The name was the help's until C<--help-globals> took
-its place (D180).
+its place.
 
 B<It writes that file without replacing it.>  The file is its owner's,
 kept by hand and often commented, and L<Genesis::Config/save> replaces a
@@ -174,8 +174,8 @@ manually" line, which says the file is the user's to edit.
 
 =item A file that is there
 
-It is changed where it stands, through L<Genesis::Config/save_in_place>
-(D182): a C<--set> replaces the value on the key's line or adds the key,
+It is changed where it stands, through L<Genesis::Config/save_in_place>:
+a C<--set> replaces the value on the key's line or adds the key,
 an C<--unset> removes its line, and every other line, comment and blank is
 left as it was.  What was written is checked by parsing it.
 
@@ -282,7 +282,7 @@ A boolean prints as C<true> or C<false>, as the file writes it.  It is
 held as a C<JSON::PP::Boolean> object, which is a reference, so it is
 tested for before the reference test: the YAML conversion refuses a
 document that is not a map, and a boolean sent there on its own fails to
-read (T368).
+read.
 
 B<Values go to standard output and everything else to standard error>,
 so the command composes in a pipeline.  This falls out of C<output()>
@@ -348,7 +348,7 @@ do not overlap and are allowed together.
 
 Raised as a usage error, before any other check, when a key given to
 C<--set> holds C<=>: the C<key=value> form is not accepted, and it would
-otherwise take the next argument as its value (T391).  The sentence spells
+otherwise take the next argument as its value.  The sentence spells
 the two-argument form of the first such key.  A value may hold C<=>.
 
 =item C<"Reading and writing cannot be combined in one run">

@@ -1,5 +1,5 @@
 #!/usr/bin/env perl
-# Proves T97 and T98: a local deployment branch the remote lacks, and one
+# A local deployment branch the remote lacks, and one
 # that shares no ancestor with the remote's, each refuse the whole run
 # before any write, naming the branch and the remedy in order.
 #

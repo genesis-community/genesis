@@ -1,5 +1,5 @@
 #!/usr/bin/env perl
-# Proves T430: a deployed commit that is not on the environment's deployment
+# A deployed commit that is not on the environment's deployment
 # branch, the last deploy having run before the pipeline from a branch of
 # its own, is never checked out.  A run that takes the deployed commit by
 # default reads the branch as it stands and says why; a run that asked for

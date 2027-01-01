@@ -1,6 +1,6 @@
 #!/usr/bin/env perl
-# Proves T489: in a run over many environments, a record the vault will not
-# let the run read fails its own environment and no other (D159).
+# In a run over many environments, a record the vault will not
+# let the run read fails its own environment and no other.
 #
 # The walk makes four reads of its own for each environment: the hold, the
 # deployment history its certified commit comes from, the proposed record,
@@ -9,7 +9,7 @@
 # things off the run: that environment ends failed, naming the path and what
 # the vault said; the one below it is held as behind an ancestor that could
 # not be read; and the one above it, which the failure has nothing to do
-# with, is delivered.  The run exits NOPERM, the code a refusal earns (D163).
+# with, is delivered.  The run exits NOPERM, the code a refusal earns.
 #
 # A reader that took the refusal for nothing stored would answer no hold, a
 # never-certified environment, no proposal, or an environment the pipeline
@@ -74,7 +74,7 @@ for my $what (sort keys %READS) {
 		my $said = unfolded($err);
 
 		# The harness's broken read is a refusal, and the run exits the worst
-		# of its failed environments' causes (D163).
+		# of its failed environments' causes.
 		is($exit, Genesis::Exit::NOPERM, 'the run exits NOPERM, as on a refusal');
 		like($err, qr/^\s*qa: failed/m, 'qa, whose record it was, ends failed')
 			or diag $err;

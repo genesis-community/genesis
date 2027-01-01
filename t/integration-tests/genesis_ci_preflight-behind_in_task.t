@@ -1,18 +1,19 @@
 #!/usr/bin/env perl
-# Proves T455 and T456 (D30, noted 2026-10-30): in a pipeline task, a control
-# that is only behind its remote is the version Concourse had found when it
-# made the build, so the run fast-forwards its clone's control to the remote's
-# tip and delivers that, naming both commits; where the tip embeds a newer
-# Genesis than the commit the build was given, the run replaces itself with
-# it, once, and before it reads the tip's configuration (D210).
-# Ahead still refuses there, and behind still refuses for an operator.
+# In a pipeline task, a control that is only behind its remote is the version
+# Concourse had found when it made the build, so the run fast-forwards its
+# clone's control to the remote's tip and delivers that, naming both commits;
+# where the tip embeds a newer Genesis than the commit the build was given,
+# the run replaces itself with it, once, and before it reads the tip's
+# configuration.  Ahead still refuses there, and behind still refuses for an
+# operator.
 #
-# What the rows catch: a build red for nothing but timing, which is what the
-# a live propagate showed after two quick pushes and after a prior
+# What the rows catch: a build red for nothing but timing, which is what a
+# live propagate showed after two quick pushes and after a prior
 # environment's deploy started it before Concourse had found a push; an
 # older Genesis reading a tip that embeds a newer one; and a pass that waved
-# through an unpublished control, or an operator's stale clone, which D30
-# refuses.
+# through an unpublished control, or an operator's stale clone, both of which
+# are refused because control must be in sync with its remote before it is
+# propagated.
 use strict;
 use warnings;
 

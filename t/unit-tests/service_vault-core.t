@@ -761,7 +761,7 @@ subtest 'has() returns true when path exists' => sub {
 	local *Service::Vault::query = sub {
 		my ($self, @args) = @_;
 		@query_args = @args;
-		# has() reads the secret through the strict reader (D155), so
+		# has() reads the secret through the strict reader, so
 		# query() answers as safe get does for a path that holds one.
 		return ("password: hunter2\n", 0, '');
 	};

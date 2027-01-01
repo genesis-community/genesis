@@ -1,5 +1,5 @@
 #!/usr/bin/env perl
-# Proves T89: the divergence query answers with the six states, both counts,
+# The divergence query answers with the six states, both counts,
 # and the unverifiable flag, and the retired forced refspec has not come back.
 use strict;
 use warnings;

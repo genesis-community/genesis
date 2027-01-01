@@ -7,7 +7,7 @@
 # none of their stdout or stderr is traced verbatim.  Each leaves a byte
 # count, and a read-only listing adds what its parsed output measures, but
 # any shell command that chains more onto a listing is not a listing.  A
-# call that declares nothing is revealed and never refused (D205), which
+# call that declares nothing is revealed and never refused, which
 # the last row holds.  bosh's own debug logging writes whole
 # director responses, so it is turned off for every command Genesis runs.
 # An interactive command's transcript is read from script(1)'s stdout, in

@@ -919,7 +919,7 @@ subtest 'update_director_network_config - a failed strict read after a good depl
 	$err = $@ =~ s/\s+/ /gr;
 	like($err, qr/while storing the director network details in exodus/, 'it names the step');
 	# The read comes after the upload, so "not updated" is true of the
-	# record alone (D156, T486)
+	# record alone
 	like($err, qr/its own cloud config lab-ocf\.bosh\.director was uploaded, but its network record in exodus was not updated/,
 		'it says the cloud config was uploaded and the network record was not updated');
 	unlike($err, qr/were not updated/, 'and does not say the cloud config was not updated');

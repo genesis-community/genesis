@@ -597,7 +597,7 @@ sub exists {
 # ancestral hierarchy through lookup, with no kit loaded and nothing
 # connected, so every genesis.pipeline.* read is the merged read rather
 # than the leaf file alone.  A leaf-only read finds an inherited key
-# absent, silently, and answers wrongly with no error, which is H35.
+# absent, silently, and answers wrongly with no error.
 #
 # The name is bare and not shallow, because shallow would read as
 # skipping the hierarchy, which is the one thing it must not do.
@@ -1076,7 +1076,7 @@ sub is_bosh_director {
 }
 
 # }}}
-# provides_service - does this environment's kit provide a service, with its features on (D234) {{{
+# provides_service - does this environment's kit provide a service, with its features on {{{
 sub provides_service {
 	my ($self, $service) = @_;
 	return $self->kit->provides_service($service, sub {$self->features});
@@ -1607,8 +1607,8 @@ sub _propagation_file_kinds {
 	$out{$_} = 1 for $self->track_additional_files;
 
 	# The repository's code owners, where deliveries arrive as pull requests,
-	# since GitHub reads them from the branch a pull request is against
-	# (D217).  Git-root-relative already, and non-triggering.
+	# since GitHub reads them from the branch a pull request is against.
+	#Git-root-relative already, and non-triggering.
 	if ($self->requires_pull_request) {
 		require Genesis::Top;
 		my ($path) = grep {-f $git->root."/$_"} Genesis::Top::CODEOWNERS_PATHS();
@@ -1693,7 +1693,7 @@ sub propagation_files_at {
 # A commit's tree never changes, so each environment's set at each commit is
 # read once in the process and answered from memory after, which is what lets
 # a delivery made once its branch is checked out use the set the walk read
-# standing on control (T453).  The walk and the delivery hold different
+# standing on control.  The walk and the delivery hold different
 # objects for one environment, so the memory is the process's, keyed on the
 # environment's name, the clone and the commit.
 my %KINDS_AT;
@@ -1888,7 +1888,7 @@ sub _read_propagation_file_kinds_at {
 	}
 
 	# The repository's code owners as the commit holds them, where deliveries
-	# arrive as pull requests (D217).  Outside the deployment root, so it
+	# arrive as pull requests.  Outside the deployment root, so it
 	# takes no prefix, and non-triggering.
 	if ($env->requires_pull_request) {
 		my ($owners) = Genesis::Top->codeowners_at($git, $commit);
@@ -3224,7 +3224,7 @@ sub _vault_reference {
 }
 
 # }}}
-# secret_fixes - what -F would do to the secrets, and what it cannot (D129, D237) {{{
+# secret_fixes - what -F would do to the secrets, and what it cannot {{{
 #
 # Read-only and quiet: the same validation the deploy's check runs, sorted by
 # what fixing it takes.  A user-provided secret has no value to generate, so
@@ -3236,7 +3236,7 @@ sub secret_fixes {
 	my %fixes = (generate => [], rotate => [], provide => [], unknown => []);
 
 	# A secret is known by each key it writes, and by its bare path for a
-	# reference that names no key (D237).  A missing reference to anything
+	# reference that names no key.  A missing reference to anything
 	# else has nothing to generate it and no one to ask for it.
 	my (%known, %known_path);
 	for my $secret ($plan->secrets) {
@@ -3282,7 +3282,7 @@ sub secret_fixes {
 # }}}
 
 # Environment Variables
-# hook_callback_bin - the Genesis a hook calls back into (T454) {{{
+# hook_callback_bin - the Genesis a hook calls back into {{{
 #
 # A packed binary runs the runtime it extracted to $GENESIS_HOME/.genesis,
 # while the process's GENESIS_CALLBACK_BIN names the packed file, which in a
@@ -3314,7 +3314,7 @@ sub get_environment_variables {
 		$env{GENESIS_ROOT}        = $self->path;
 		$env{GENESIS_ENVIRONMENT} = $self->name;
 		# A hook calls back into the Genesis running it, not into whatever a
-		# working tree holds at the packed binary's path (T454).
+		# working tree holds at the packed binary's path.
 		my $callback = hook_callback_bin();
 		$env{GENESIS_CALLBACK_BIN} = $callback if defined $callback;
 		$env{GENESIS_TYPE}        = $self->type;
@@ -4033,9 +4033,9 @@ sub uncertified_secrets_target {
 # }}}
 # warn_uncertified_secrets_target - say which version the secrets served {{{
 #
-# H36: one vault holds the secrets for both the version running and the
-# version coming, so a rotation against the tip can hand the running version a
-# value it cannot consume the next time it is redeployed.  The closure is a
+# One vault holds the secrets for both the version running and the version
+# coming, so a rotation against the tip can hand the running version a value
+# it cannot consume the next time it is redeployed.  The lasting fix is a
 # hold, which comes after the MVP, so until then we say what happened and name
 # the risk.  This blocks nothing.
 #
@@ -4127,7 +4127,7 @@ sub ci_mount {
 }
 
 # }}}
-# ci_pipeline_base - the pipeline scope under ci_mount, for what one root alone uses (D141) {{{
+# ci_pipeline_base - the pipeline scope under ci_mount, for what one root alone uses {{{
 sub ci_pipeline_base {
 	my $store = $_[0]->top->pipeline_secrets_store;
 	return $_[0]->ci_mount . ($store ? $store->{pipeline} : $_[0]->type) . '/';
@@ -4144,7 +4144,7 @@ sub ci_base {
 }
 
 # }}}
-# ci_vault - the store the CI paths live in: the pipeline's secrets store, else this environment's vault (D141) {{{
+# ci_vault - the store the CI paths live in: the pipeline's secrets store, else this environment's vault {{{
 sub ci_vault {
 	$_[0]->_memoize(sub {
 		my ($self) = @_;
@@ -4811,7 +4811,7 @@ sub prunable_keys {
 	})};
 }
 # }}}
-# last_deploy - where the last successful deploy's files are, by exodus's base data (D231) {{{
+# last_deploy - where the last successful deploy's files are, by exodus's base data {{{
 sub last_deploy {
 	my ($self) = @_;
 	my $list   = wantarray;
@@ -4864,7 +4864,7 @@ sub last_deploy {
 }
 
 # }}}
-# last_deployed_manifest_type - the type of the last deployed manifest, where its record says (D233) {{{
+# last_deployed_manifest_type - the type of the last deployed manifest, where its record says {{{
 sub last_deployed_manifest_type {
 	my ($self) = @_;
 	# A history that cannot be read is a type that is not known, which the
@@ -4929,7 +4929,7 @@ sub last_deployed_manifest {
 			info({pending => 1},
 				"  - looking for cached manifest..."
 			);
-			# Exodus's base data names the last deploy (D231); with no dated
+			# Exodus's base data names the last deploy; with no dated
 			# deploy there, the newest record stands in, as it always has.
 			my $last = $self->last_deploy;
 			my $deployment = !$last ? $self->deployments->latest
@@ -5772,7 +5772,7 @@ sub _deploy_create_env {
 
 	my $recovered = $self->_recovered_create_env_state();
 
-	# Exodus names a deploy whose files are nowhere to be found (D231).  With
+	# Exodus names a deploy whose files are nowhere to be found.  With
 	# no state, `bosh create-env` would build a second director.
 	$self->_cleanup_and_bail(
 		"Cannot find the last deploy's state, so cannot proceed with create-env: ".
@@ -5908,7 +5908,7 @@ sub _recovered_create_env_state {
 	return {} unless $deployment && !$deployment->succeeded;
 
 	# An attempt before the deploy exodus names is older than that deploy's
-	# state, wherever that state is kept (D231).
+	# state, wherever that state is kept.
 	if (my $dated = $self->exodus_lookup('dated')) {
 		my $when = eval {Time::Piece->strptime($dated, EXODUS_TIME_FORMAT)->epoch};
 		my $started = $deployment->started;
@@ -6430,7 +6430,7 @@ sub _expand_static_ips {
 
 # }}}
 
-# _static_ips_of - a network's static IPs, each address of them, BOSH variables filled in (D235) {{{
+# _static_ips_of - a network's static IPs, each address of them, BOSH variables filled in {{{
 sub _static_ips_of {
 	my ($self, $network) = @_;
 	return map {_expand_static_ips($self->_with_bosh_variables($_))} @{$network->{static_ips} // []};
@@ -6717,7 +6717,7 @@ sub update_deployment_exodus {
 		# BOSH has already deployed by the time we get here, so a vault that
 		# has gone away leaves an environment that is running and a record
 		# that does not say so, and the operator needs both facts in one
-		# message.  That is H37, and UNAVAILABLE is what it costs.
+		# message, and UNAVAILABLE is what it costs.
 		bail({exitcode => UNAVAILABLE}, Genesis::carried_detail($failed),
 			"#C{%s} %s, but its deployment record was not written:%s\n\n".
 			"The environment is running.  Restore write access to #C{%s} at ".

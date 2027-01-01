@@ -1,5 +1,5 @@
 #!/usr/bin/env perl
-# Proves T147: the withdrawn flags are refused at exit 2, and --dry-run
+# The withdrawn flags are refused at exit 2, and --dry-run
 # names, per environment and per control commit, the files that would land
 # and whether each commit would be delivered or held and why.
 use strict;
@@ -97,7 +97,7 @@ subtest 'the preview names each commit, its files, and its verdict' => sub {
 	like($err, qr/^\s*qa:\s*would propagate/m,
 		'an environment with commits due reads would propagate');
 	# Under would propagate, a commit it would deliver prints no word of its
-	# own (D126).
+	# own.
 	like($err, qr/^\s*control\@\Q@{[substr($first, 0, 7)]}\E "[^"]*"\s*$/m,
 		'the first commit is listed as one it would deliver');
 	like($err, qr/\Q@{[substr($first, 0, 7)]}\E[\s\S]*?\Qqa.yml\E/,

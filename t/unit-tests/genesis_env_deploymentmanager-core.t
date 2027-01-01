@@ -1656,7 +1656,7 @@ subtest 'the deprecated-record note is emitted once, not per record' => sub {
 
 # A record in an older shape is read and filled, because it is a deployment
 # that happened.  An entry that is not a record at all is a different thing:
-# the manager owns the history (D161), cannot tell which deployment the entry
+# the manager owns the history, cannot tell which deployment the entry
 # stands where, and so says what it found rather than fall over on it or
 # pass it by.  A value set on the history's own path reads as such an entry.
 subtest 'an entry that is not a deployment record is named, not tripped over' => sub {
@@ -1682,7 +1682,7 @@ subtest 'an entry that is not a deployment record is named, not tripped over' =>
 	$err = ($raw // '') =~ s/\s+/ /gr;
 	my $raised = Genesis::raised($raw);
 
-	is($raised && $raised->state, 'invalid', 'it raises as an invalid record (D163)');
+	is($raised && $raised->state, 'invalid', 'it raises as an invalid record');
 	is($raised && $raised->exitcode, Genesis::Exit::DATAERR, 'which exits DATAERR');
 	like($err, qr{deployment history of test-env, at /secret/exodus/test-env/deployments, holds an entry that is not a deployment record},
 		'it raises, naming the environment and the history');

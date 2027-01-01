@@ -1,5 +1,5 @@
 #!/usr/bin/env perl
-# Proves T429 (D124): the apply says of every write whether it was new,
+# The apply says of every write whether it was new,
 # changed, or already in place, and makes no write where nothing changes.
 use strict;
 use warnings;

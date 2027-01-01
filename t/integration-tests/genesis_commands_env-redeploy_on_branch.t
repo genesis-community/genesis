@@ -1,6 +1,6 @@
 #!/usr/bin/env perl
-# Proves T444: a redeploy stands only on a recorded deployed commit that is
-# on the environment's deployment branch (D128).  Four repositories, one per
+# A redeploy stands only on a recorded deployed commit that is
+# on the environment's deployment branch.  Four repositories, one per
 # state a flagged run is refused in: no record at all, a record naming no
 # commit, a commit this clone holds on another branch only, and a commit this
 # clone does not hold, which is what a pipeline task's single-branch clone

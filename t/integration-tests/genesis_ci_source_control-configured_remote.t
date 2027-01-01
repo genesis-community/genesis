@@ -1,9 +1,9 @@
 #!/usr/bin/env perl
-# Proves T57's "never the first entry of git remote" for the commands that
+# Proves "never the first entry of git remote" for the commands that
 # use the remote, not only for the value describe reports: with a second
 # remote that git lists ahead of origin, propagate refreshes from, checks
 # control against, and publishes to the remote the clone pins, and
-# pipeline-status reads the same one (D29, D118).
+# pipeline-status reads the same one.
 use strict;
 use warnings;
 use utf8;
@@ -24,7 +24,7 @@ $ENV{NOCOLOR} = 1;
 # mirror sorts ahead of origin, as dev does, and stays empty: a command that
 # took the first remote git lists would find no control there.  Both remotes
 # are paths, which name no repository, so the clone's own pin is what names
-# origin, as the committed remote key did before D118 retired it.
+# origin, as the committed remote key did before it was retired.
 sub two_remotes {
 	my $h = ready_harness(delivered => ['qa'], certified => ['lab', 'qa'],
 		kit => 'omega-v2.7.0');
@@ -57,9 +57,9 @@ subtest 'propagate uses the configured remote throughout' => sub {
 		'and nothing was pushed to the remote git lists first');
 };
 
-# Proves T355's run: with a fork beside the canonical repository, a real
+# With a fork beside the canonical repository, a real
 # propagate refreshes from, checks against and publishes to the canonical one
-# though control tracks the fork (D118).  The canonical remote is named by its
+# though control tracks the fork.  The canonical remote is named by its
 # GitHub URL, which identifies it, and an insteadOf rewrite sends its traffic
 # to the harness's bare repository; the fork's URL reaches nothing, so a run
 # that touched it would fail.
@@ -99,10 +99,10 @@ subtest 'a fork beside the canonical repository is never used' => sub {
 		'and nothing was fetched from or pushed to the fork');
 };
 
-# Proves T357's commands: a clone whose only remote mirrors the repository on
+# A clone whose only remote mirrors the repository on
 # another host is refused by every command that uses the remote, not by
 # pipeline-apply alone; a pin set only globally leaves the refusal standing and says why;
-# and the clone's own pin runs the commands against the mirror (D118).  The
+# and the clone's own pin runs the commands against the mirror.  The
 # mirror's URL names a host no identity can match, and an insteadOf rewrite
 # sends its traffic to the harness's bare repository.
 subtest 'a mirror is refused until this clone pins it' => sub {

@@ -1,9 +1,8 @@
 #!/usr/bin/env perl
-# Proves T345's status half and T350's status clause: pipeline-status reports
-# control's shape wherever the operator stands, names the control commit that
-# shape was read at, and says where the local control branch stands against
-# it, so an operator standing on an unpublished change to the shape sees that
-# it is not in effect (D112).
+# Proves that pipeline-status reports control's shape wherever the operator
+# stands, names the control commit that shape was read at, and says where the
+# local control branch stands against it, so an operator standing on an
+# unpublished change to the shape sees that it is not in effect.
 use strict;
 use warnings;
 use utf8;

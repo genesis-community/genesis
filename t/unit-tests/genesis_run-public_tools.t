@@ -99,7 +99,7 @@ subtest 'what fly prints reaches the trace where its method declares it' => sub 
 	is($out, $marker, 'the caller of get-pipeline gets the pipeline');
 	unlike($log, qr/\Q$marker\E/, 'which stays out of the trace');
 
-	# D205: nothing refuses a call that declares nothing, and it is revealed.
+	# Nothing refuses a call that declares nothing, and it is revealed.
 	($log) = capture_trace { $provider->fly({stderr => 0}, 'pipelines') };
 	like($log, qr/\Q$marker\E/, 'and a call that declares nothing is revealed, as run reveals it');
 };

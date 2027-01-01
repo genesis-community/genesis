@@ -56,7 +56,7 @@ subtest 'a query declared reveal is traced' => sub {
 	received();
 };
 
-# D205: a query that declares nothing is never refused, and is revealed, as
+# A query that declares nothing is never refused, and is revealed, as
 # every query was before there was a declaration to make.  A command given
 # whole, as one string, is the exception: its arguments cannot be told
 # apart, so everything about it is kept out.

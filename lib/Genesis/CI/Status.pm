@@ -82,9 +82,9 @@ sub status_records {
 	# An applied record standing while pipeline.enabled is false means the
 	# configuration disowns a pipeline that is still live, still watching its
 	# branches, and still deploying, and every pipeline command refuses it,
-	# this one included (D64, T287).  Whether it is enabled is the shape's to
+	# this one included.  Whether it is enabled is the shape's to
 	# say, so it is asked here, once the read above has pointed the shape at
-	# R's control, and not of a T the clone may not have refreshed (D112).
+	# R's control, and not of a T the clone may not have refreshed.
 	Genesis::CI::Preflight::assert_not_disowned($top,
 		command => 'pipeline-status');
 
@@ -143,7 +143,7 @@ sub status_records {
 		refreshed => $refresh ? 1 : 0,
 		# One control for everything this report reads, the one the shape
 		# was read at, and every environment loaded from its tree rather
-		# than the working tree (D112; D115, noted 2026-10-07).
+		# than the working tree.
 		from_control => 1,
 		# The walk makes the squash recovery for itself out of these two.
 		# A deployment branch whose pull request went in as a squash carries
@@ -169,7 +169,7 @@ sub status_records {
 
 	# The control commit the topology was read at, and where the local control
 	# branch stands against it, so an operator standing on an unpublished
-	# change to the shape reads that it is not in effect (D112).  The standing
+	# change to the shape reads that it is not in effect.  The standing
 	# is the divergence the control check above already read.
 	$record->{control}{shape_commit} = $top->shape_commit // $record->{control}{commit};
 	$record->{control}{local}        = $control->{divergence};
@@ -286,7 +286,7 @@ sub status_records {
 # The status reads R into a namespace of its own, takes the shape from R's
 # control there, and brings control and the deployment branches into T in one
 # step, which removes the namespace; it creates no local branch and takes no
-# lock (D115, noted 2026-10-11).  Where a live propagate holds the lock, it
+# lock.  Where a live propagate holds the lock, it
 # leaves T to that run and says so.  A remote it cannot reach is refused at
 # TEMPFAIL, naming --no-refresh as the way to report from what T holds.
 sub _read_remote {
@@ -346,8 +346,8 @@ sub _read_remote {
 # exit_code - what the command exits with for this report: the worst cause among its rows, or 0 {{{
 sub exit_code {
 	my ($record) = @_;
-	# A row whose record could not be read carries the code its cause earns
-	# (D163).  A row that failed to load carries none, since that is the
+	# A row whose record could not be read carries the code its cause earns.
+	#A row that failed to load carries none, since that is the
 	# repository's fault and not the vault's, and adds nothing here.
 	return Genesis::CI::Preflight::worst_code(
 		map {$_->{exit_code}} @{($record || {})->{environments} || []}
@@ -424,11 +424,11 @@ sub drift_for {
 }
 
 # }}}
-# unfetchable_markers - the H30 breach report {{{
+# unfetchable_markers - markers a rewritten control left orphaned {{{
 #
 # A marker is a bare sha with no ancestry link to the branch, because
 # propagation copies files and never commits, so it means something only while
-# a ref still reaches the commit.  The branch protection closes that hazard;
+# a ref still reaches the commit.  The branch protection prevents the rewrite;
 # a rewrite that got past it is reported here by name, because nothing else
 # in the command would notice.
 sub unfetchable_markers {
@@ -680,7 +680,7 @@ sub render_tree {
 # is one nothing was read about.
 #
 # The client is asked for only where a token exists to build it with.  Asked
-# without one it refuses, as a writing run must (D55, noted 2026-10-13), and a
+# without one it refuses, as a writing run must, and a
 # missing token is the fallback the pull request column is built for rather
 # than something to refuse a report on.
 #
@@ -703,7 +703,7 @@ sub _pull_request_state {
 	return (undef, {}) unless @wanted;
 
 	# The token the configuration names, where the store gives it; the
-	# client built below takes it as it is made (D178).
+	# client built below takes it as it is made.
 	my $named = $top->pipeline_github_token;
 	local $ENV{GITHUB_AUTH_TOKEN} = $named->{token} if defined $named->{token};
 	unless ($ENV{GITHUB_AUTH_TOKEN}) {
@@ -729,8 +729,8 @@ sub _pull_request_state {
 	# anything else is read as the configuration case rather than taken
 	# apart as a hashref and died on.
 	#
-	# A fourth is a host that answered, but not as GitHub (D119, noted
-	# 2026-10-13).  It is CONFIG like the token's, and the host it carries
+	# A fourth is a host that answered, but not as GitHub.
+	#   It is CONFIG like the token's, and the host it carries
 	# beside the code is what tells the two apart.  A fifth raised at CONFIG
 	# with no host would be read as the token case, because the pair
 	# resolves by the time this command runs, Genesis::Top having refused a
@@ -963,7 +963,8 @@ sub compose_phrase {
 		# that clears it, and hold_detail is where that sentence is composed
 		# for the run's report and for the deploy as well.  It is read
 		# rather than spelled here, because three commands spelling one
-		# sentence is three spellings that drift apart, which is H23.
+		# sentence is three spellings that drift apart, until the status
+		# describes a hold differently from the run it reports on.
 		#
 		# It is answered only for a hold somebody set, which is what
 		# hold_detail returns undef for the absence of, so a row held by an

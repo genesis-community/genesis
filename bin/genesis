@@ -2019,8 +2019,8 @@ my @PIPELINE_APPLY_OPTIONS = (
 		"Write intermediate compiler artifacts to this directory.",
 );
 
-# The v2 pipeline commands outside the pipeline- family, retired in 3.2
-# (D151).  Each stays registered, so dispatch refuses it by name whatever it is
+# The v2 pipeline commands outside the pipeline- family, retired in 3.2.
+#Each stays registered, so dispatch refuses it by name whatever it is
 # given and its help says what replaced it.
 my $V2_COMMAND_RETIRED = sub {
 	my ($replacement, $what) = @_;
@@ -2314,7 +2314,7 @@ define_command("pipeline-graph", {
 		"Compiles the pipeline and prints a Mermaid flowchart, or writes it to ".
 		"the file --output names.  Replaces `genesis graph`.",
 	function_group => Genesis::Commands::PIPELINE,
-	# describe's other reading, so the same branches and no refresh (T392)
+	# describe's other reading, so the same branches and no refresh
 	branch_class   => Genesis::Commands::PRE_DEPLOY,
 	refresh        => 'never',
 	preview        => 1,
@@ -3073,7 +3073,7 @@ sub main {
 						command_help("Unrecognized command, path or file '$arg'",2);
 					}
 				} else {
-					# <env> <command> outside a root: say where the roots are (D120).
+					# <env> <command> outside a root: say where the roots are.
 					require Genesis::Top;
 					if (@_ && has_command($_[0]) && !Genesis::Top->is_repo('.')) {
 						my $better = Genesis::Top->no_root_refusal('.');

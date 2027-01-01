@@ -286,7 +286,7 @@ sub assert_pre_deploy {
 	}
 
 	if ($class eq 'control') {
-		# In step with the remote, so the recorded commit is fetchable (D113, D30).
+		# In step with the remote, so the recorded commit is fetchable.
 		if ($opts{control_only} && ($opts{network} // 1)) {
 			require Genesis::CI::Preflight;
 			Genesis::CI::Preflight::refuse_once(

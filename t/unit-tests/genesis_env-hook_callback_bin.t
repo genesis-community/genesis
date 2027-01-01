@@ -1,5 +1,5 @@
 #!/usr/bin/env perl
-# Proves T454: a hook calls back into the Genesis running it, never into a
+# A hook calls back into the Genesis running it, never into a
 # working tree.  A packed binary extracts its runtime to
 # $GENESIS_HOME/.genesis and runs it from there, while the process's
 # GENESIS_CALLBACK_BIN names the packed file, which in a pipeline task is the

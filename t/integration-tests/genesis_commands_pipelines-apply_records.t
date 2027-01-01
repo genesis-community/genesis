@@ -1,5 +1,5 @@
 #!/usr/bin/env perl
-# Proves T132 and T127: a successful apply writes the pipeline's own facts to
+# A successful apply writes the pipeline's own facts to
 # <exodus mount>_pipelines/<type> through Genesis::Top's own accessors, and the
 # record's `at` is an EXODUS_TIME_FORMAT value rather than an ISO form.
 use strict;

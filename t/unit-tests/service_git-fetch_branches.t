@@ -372,7 +372,7 @@ subtest 'fetch_branches - unknown failure classified' => sub {
 	is $result->{kind}, 'unknown', 'unmatched err lands in unknown bucket';
 };
 
-# Which remote is the source-control block's answer (D29), so a caller that
+# Which remote is the source-control block's answer, so a caller that
 # names none is a defect, and the refresh refuses rather than guessing.
 subtest 'fetch_branches - a caller that names no remote is refused' => sub {
 	plan tests => 2;

@@ -1,8 +1,8 @@
 #!perl
-# Proves T366: the host is asked about the repository before anything is
-# written, by the runs that already call it (D118, noted 2026-10-15).  A
+# The host is asked about the repository before anything is
+# written, by the runs that already call it.  A
 # repository that does not exist, or that the token cannot push to, is a
-# pre-flight problem collected with the others (D115), and a run that never
+# pre-flight problem collected with the others, and a run that never
 # calls the host makes no call to ask.
 use strict;
 use warnings;

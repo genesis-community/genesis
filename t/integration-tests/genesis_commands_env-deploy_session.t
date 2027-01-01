@@ -1,9 +1,8 @@
 #!/usr/bin/env perl
-# Proves T229, the success path restoring all of working state; T230, the bail
-# path after a BOSH failure restoring the same; T236, the H16 shape in which a
-# process-lifetime object restores a branch it did not set; and T237, the H10
-# shape in which the root the deploy read was rebuilt out of whatever its own
-# checkout had left behind.
+# Proves the success path restoring all of working state; the bail path after
+# a BOSH failure restoring the same; the shape in which a process-lifetime
+# object restores a branch it did not set; and the shape in which the root the
+# deploy read was rebuilt out of whatever its own checkout had left behind.
 #
 # The fifth row is the cleanliness precondition on the path that opens no
 # session, which is the one the deploy asserts for itself and the session
@@ -87,7 +86,7 @@ subtest 'the process-lifetime handle restores nothing it did not set' => sub {
 	run({dir => $h->a}, 'git', 'checkout', '-b', 'wip/a-change');
 	stand_on($h, 'wip/a-change');
 
-	# The H16 shape: one caller switches, a second caller runs, and the
+	# The two-caller shape: one caller switches, a second caller runs, and the
 	# first caller's remembered branch is what the process exits on.
 	# --no-propagate for the reason the first row gives.
 	my ($out, $err, $exit) = run_genesis($h, {restore => 0},
@@ -109,7 +108,7 @@ subtest 'the process-lifetime handle restores nothing it did not set' => sub {
 subtest 'the deploy reads the branch it switched to, not the one it left' => sub {
 	plan tests => 4;
 
-	# The H10 shape, as far as the command line can still reach it.  The
+	# The stale-root shape, as far as the command line can still reach it.  The
 	# deploy checked its own branch out and then rebuilt its root from '.',
 	# and a root built after a checkout is a root built out of whatever the
 	# checkout left behind, which is how a deploy the checkout had moved out
@@ -119,7 +118,7 @@ subtest 'the deploy reads the branch it switched to, not the one it left' => sub
 	# control and the deployment branch disagree about it, and the blueprint
 	# prints whichever of the two the deploy is reading.
 	#
-	# The subdirectory half of H10 is no longer reachable through the
+	# The subdirectory half of that shape is no longer reachable through the
 	# command line.  Genesis resolves <env> against the directory the command
 	# was run in and stands the process in the deployment root holding that
 	# file, and a deployment branch always carries its own root, so there is

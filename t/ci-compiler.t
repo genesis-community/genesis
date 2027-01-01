@@ -333,7 +333,7 @@ subtest 'ASTBuilder - legacy format' => sub {
 	ok $ast->provider_config->{concourse}{_legacy_pipeline_raw}, "legacy raw data preserved in provider_config";
 };
 
-# D137 takes an image the operator names as written; a legacy ci.yml named
+# An image the operator names is taken as written; a legacy ci.yml named
 # its task image relative to the registry, so the legacy build keeps that.
 subtest 'ASTBuilder - legacy format prefixes a named task image with the registry' => sub {
 	my $build = sub {
@@ -585,11 +585,11 @@ subtest 'ASTBuilder - build_from_env_files: entrypoint with no pipeline block is
 	is $edges->[0]{from}, 'lab',    "edge from: lab";
 	is $edges->[0]{to},   'nonprod', "edge to: nonprod";
 	is $nodes->{lab}{require_pr}, 0, "lab require_pr defaults to 0";
-	is $nodes->{lab}{manual},     1, "lab manual defaults to 1, the safe default (D176)";
+	is $nodes->{lab}{manual},     1, "lab manual defaults to 1, the safe default";
 };
 
 subtest 'ASTBuilder - build_from_env_files: no locks key turns the director lock off' => sub {
-	# T387: both deploy locks are mandatory (D22) and the load refuses
+	# Both deploy locks are mandatory and the load refuses
 	# genesis.pipeline.locks, so a compile never sees one.  The row writes
 	# one without committing it, past the load, to pin that it is not read.
 	my $h = make_harness(envs => [qw/bosh-lab cf-lab/], pipeline => 0, vault => 0);
@@ -686,7 +686,7 @@ subtest 'ASTBuilder + PipelineDescriptor - end-to-end env-file mermaid gates' =>
 	# The build loads each environment with its kit for its lock pools.
 	my $h = make_harness(envs => [qw/lab prod/], pipeline => 0, vault => 0, kit => 't/src/ops-blueprint');
 	# lab says it carries no gate at all, a manual one included, since an
-	# environment that says nothing of manual is manual (D176).
+	# environment that says nothing of manual is manual.
 	$h->write_env_file('lab',  pipeline => {require_pr => 'false', manual => 'false'});
 	$h->write_env_file('prod', pipeline => {prior_env  => 'lab',
 	                                        require_pr => 'true',
@@ -1010,9 +1010,9 @@ subtest 'ProviderCompiler - git_uri' => sub {
 		'https://custom.git/repo.git', "custom URI is returned as-is";
 };
 
-# Proves T358's second half: under a v3 source-control block the clone URL
+# Under a v3 source-control block the clone URL
 # is composed from the repository and the credential type, so it never has
-# to be kept in step with the repository by hand (D118).
+# to be kept in step with the repository by hand.
 subtest 'ProviderCompiler - git_uri composes the clone URL from the repository' => sub {
 	plan tests => 6;
 	my $provider = Genesis::CI::ProviderCompiler::Concourse->new(
@@ -1174,7 +1174,7 @@ subtest 'Concourse - native generation from modern AST' => sub {
 	like $output, qr/test-pipeline/, "pipeline name appears in output";
 
 	# The control-wide git resource is pruned: the notify job, its last
-	# reader, takes its environment's branch (D122, contract c13).
+	# reader, takes its environment's branch.
 	unlike $output, qr/name: git$/m, "no git resource";
 	like $output, qr{git\@github\.com:myorg/cf-deployments\.git}, "github URI constructed";
 
@@ -1190,7 +1190,7 @@ subtest 'Concourse - native generation from modern AST' => sub {
 
 	# Verify BOSH config resources.  They are emitted only where
 	# track_bosh_configs asks for them, which the configuration above does,
-	# one per director and type (D146); an environment naming no director
+	# one per director and type; an environment naming no director
 	# is its own.
 	like $output, qr/name: us-west-sandbox-bosh-cloud-config$/m, "sandbox's cloud-config check present";
 	like $output, qr/name: us-west-sandbox-bosh-runtime-config$/m, "sandbox's runtime-config check present";
@@ -1878,8 +1878,8 @@ subtest 'Concourse - an OCFP check names no config' => sub {
 	_debug_write('concourse-ocfp.yml', $output // '');
 
 	# The check is the director's and covers every named config with
-	# all: true, so it names none (D146); refusing the key on an OCFP
-	# environment is the load's (D147).
+	# all: true, so it names none; refusing the key on an OCFP
+	# environment is the load's.
 	like $output, qr/name: us-west-1-sandbox-bosh-cloud-config$/m, "cloud-config check present";
 	like $output, qr/name: us-west-1-sandbox-bosh-runtime-config$/m, "runtime-config check present";
 	unlike $output, qr/^\s+name: us-west-1-sandbox$/m, "no config name in its source";
@@ -2071,7 +2071,7 @@ subtest 'PipelineDescriptor - _locker_resources' => sub {
 	);
 
 	# The pools the builder names: each environment's own, and its director's
-	# unless it is create-env (contract a10, a11).
+	# unless it is create-env.
 	my $wf_data = {
 		deployment_name => {sandbox => 'sandbox-cf',   proto => 'proto-bosh'},
 		director_pool   => {sandbox => 'sandbox-bosh', proto => ''},
@@ -2291,10 +2291,10 @@ subtest 'Validator - multi-file without pipeline.yml passes validation' => sub {
 	sub config { $_[0]->{config} }
 	# The section as control holds it, which for this stand-in is its own.
 	sub pipeline_section { $_[0]->{config}->get('pipeline') }
-	# The vault block as its owner resolves it (D169).  This stand-in has
+	# The vault block as its owner resolves it.  This stand-in has
 	# no secrets_provider to read into it, so it is the block as written.
 	sub pipeline_vault { ($_[0]->pipeline_section || {})->{vault} }
-	# The identity as its owner resolves it (D172), which for this stand-in
+	# The identity as its owner resolves it, which for this stand-in
 	# is the one written.
 	sub pipeline_identity { (($_[0]->pipeline_section || {})->{source_control} || {})->{identity} }
 	sub pipeline_unredacted { (($_[0]->pipeline_section || {})->{unredacted}) ? 1 : 0 }
@@ -2390,7 +2390,7 @@ subtest 'Parser - genesis-config: produces correct normalized structure' => sub 
 	is $parsed->{_source_format}, 'genesis-config', "_source_format is 'genesis-config'";
 	like $parsed->{_source_path}, qr{\.genesis/config$}, "_source_path ends with .genesis/config";
 
-	# Only keys the schema declares are read (D27, noted 2026-10-16; T380), so
+	# Only keys the schema declares are read, so
 	# the superseded layout's targets, workflows and nested integrations the
 	# fixture carries are not, and the topology comes from the env files.
 	is_deeply $parsed->{targets}, {}, "targets are not read from the section";
@@ -2439,7 +2439,7 @@ subtest 'Parser - genesis-config: sets env_dir when no pipeline section' => sub 
 	is $parsed->{env_dir}, '/myrepo', "env_dir is top->path()";
 	# The parse settles pipeline.name here, falling back to the
 	# deployment type, the repository-wide keys a task reads, whether its
-	# jobs are public (D138), and whether it has an all group (D179), so the
+	# jobs are public, and whether it has an all group, so the
 	# block carries those and nothing else.
 	is_deeply $parsed->{pipeline},
 		{metadata => {name => 'cf'},
@@ -2522,9 +2522,9 @@ subtest 'Top - register_config_section stores handler' => sub {
 ### Phase E Provider Options System Tests
 ### ============================================================ ###
 
-subtest 'the --ci-* flags and their help are gone (T406)' => sub {
+subtest 'the --ci-* flags and their help are gone' => sub {
 	# They were registered on no command, so the help was shown nowhere and
-	# the compile's read of them always found nothing (runbook finding 38).
+	# the compile's read of them always found nothing.
 	for my $class (qw/Genesis::CI::ProviderCompiler Genesis::CI::ProviderCompiler::Concourse/) {
 		for my $sub (qw/cli_opts cli_opts_help parse_cli_opts cli_opt_keys all_cli_opts_help/) {
 			no strict 'refs';
@@ -2542,13 +2542,13 @@ subtest 'Concourse - provider_options_schema has correct structure' => sub {
 	my $schema = Genesis::CI::Provider::Concourse->provider_options_schema();
 	ok ref($schema) eq 'HASH',            "schema is a hash";
 	ok !exists $schema->{type},           "'type' is the generic block's key, not this one's";
-	ok !exists $schema->{target},         "'target' is no key of the block (D86, D185)";
+	ok !exists $schema->{target},         "'target' is no key of the block";
 	ok exists $schema->{team},            "'team' key present";
 	ok exists $schema->{public},          "'public' key present";
 	is_deeply $schema->{pipeline_state_after_apply}{values}, [qw/paused unpaused unchanged/],
-		"'pipeline_state_after_apply' is one of three states (D184)";
+		"'pipeline_state_after_apply' is one of three states";
 	ok !exists $schema->{pause_after_set}, "and the boolean it replaced is gone";
-	ok !exists $schema->{team}{default},  "team declares no default (D86)";
+	ok !exists $schema->{team}{default},  "team declares no default";
 	ok $schema->{team}{required},         "and is required while the pipeline is on";
 };
 
@@ -2566,10 +2566,10 @@ sub concourse_compiler {
 subtest 'Concourse - provider_options_defaults returns expected defaults' => sub {
 	my $defaults = concourse_compiler()->provider_options_defaults();
 	ok ref($defaults) eq 'HASH',          "defaults is a hash";
-	ok !exists $defaults->{team},            "team has no default, being required (D86)";
+	ok !exists $defaults->{team},            "team has no default, being required";
 	is $defaults->{public},          0,      "public default is false";
 	is $defaults->{pipeline_state_after_apply}, 'unchanged',
-		"pipeline_state_after_apply defaults to unchanged (D184)";
+		"pipeline_state_after_apply defaults to unchanged";
 };
 
 subtest 'Concourse - provider_config omits default values' => sub {
@@ -2607,7 +2607,7 @@ subtest 'Concourse - provider_config includes non-default values' => sub {
 subtest 'Concourse - provider_option applies defaults when not set' => sub {
 	my $provider = concourse_compiler();
 
-	is $provider->provider_option('team'),   undef,  "team has no option default (D86)";
+	is $provider->provider_option('team'),   undef,  "team has no option default";
 	is $provider->provider_option('public'),  0,     "public defaults to 0";
 	is $provider->provider_option('target'), undef,  "target has no default";
 };
@@ -2625,7 +2625,7 @@ subtest 'Concourse - provider_option takes the default for a null value' => sub 
 	# rather than choosing nothing, so the fragment's default still
 	# answers.  Reading on presence rather than on definedness made a
 	# bare "team:" resolve to nothing at all.
-	# public, because team declares no default any more (D86).
+	# public, because team declares no default any more.
 	my $provider = concourse_compiler(provider_opts => {public => undef});
 	is $provider->provider_option('public'), 0,
 		"a null public resolves to the fragment's default";
@@ -2647,7 +2647,7 @@ subtest 'Concourse - describe_provider returns structured hash' => sub {
 	ok grep { $_ eq 'Target' } @{$info{extras}}, "Target in extras";
 	ok grep { $_ eq 'Team'   } @{$info{extras}}, "Team in extras";
 	# The provider's own target and how it was found, which concourse_compiler
-	# flags as test (D86); a compile builds both from one set of options.
+	# flags as test; a compile builds both from one set of options.
 	is $info{Target}, 'test (flagged)', "Target value names the target and how it was found";
 	is $info{Team},   'genesis',        "Team value correct";
 };
@@ -2704,8 +2704,8 @@ subtest 'Concourse - describe_provider includes Insecure field' => sub {
 ### Concourse normalize_provider_opts
 ### ============================================================ ###
 
-# Concourse remaps nothing of its own since D184 took ci-pause and the
-# boolean it stood for away: the base's conversion is all there is.
+# Concourse remaps nothing of its own now that ci-pause and the boolean it
+# stood for are gone: the base's conversion is all there is.
 subtest 'Concourse - normalize_provider_opts handles full CLI key set' => sub {
 	my $normalized = Genesis::CI::ProviderCompiler::Concourse->normalize_provider_opts({
 		'ci-target'        => 'myci',
@@ -2782,7 +2782,7 @@ subtest 'Parser - genesis-config: flat vault/source_control lifted into integrat
 	is $sc->{default_branch}, 'control', "the control branch is the one the git resources track";
 	is_deeply $sc->{commit_author}, {name => 'Bot', email => 'bot@example.com'},
 		"and the identity is the one tasks commit under";
-	ok !exists $sc->{provider}, "an undeclared provider key is not read (T380)";
+	ok !exists $sc->{provider}, "an undeclared provider key is not read";
 };
 
 subtest 'Parser - genesis-config: a nested integrations block is not read' => sub {
@@ -2800,7 +2800,7 @@ subtest 'Parser - genesis-config: a nested integrations block is not read' => su
 	my $parser = Genesis::CI::Compiler::Parser->new(top => $top);
 	my $parsed = eval { $parser->parse() };
 	ok !$@, "mixed flat+nested parses without error" or diag $@;
-	# Only keys the schema declares are read (D27, noted 2026-10-16; T380).
+	# Only keys the schema declares are read.
 	is $parsed->{integrations}{vault}{url}, 'https://flat-vault.example.com',
 		"the declared vault block is read, and the nested one is not";
 };

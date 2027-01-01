@@ -1,5 +1,5 @@
 #!/usr/bin/env perl
-# Proves D217 and D218: a deployment branch that requires a pull request
+# A deployment branch that requires a pull request
 # carries the repository's CODEOWNERS file, which GitHub reads from a pull
 # request's base branch, and the apply requires a code owner's review where
 # control holds one.  Each row reads the branch on the remote, or the rules
@@ -72,7 +72,7 @@ subtest 'a gated environment\'s delivery carries the file, and the file alone de
 	($out, $err, $exit) = run_genesis($h, 'propagate', '-y');
 	is($exit, 0, 'the next delivery exits 0') or diag("$out\n$err");
 	is(holds($h, $pr), $OWNERS,
-		'and its pull request branch holds the file, at the path it has on control (D217)');
+		'and its pull request branch holds the file, at the path it has on control');
 };
 
 subtest 'an environment that takes direct pushes does not get it' => sub {
@@ -139,12 +139,12 @@ subtest 'the apply starts a new gated branch with the file, and requires its own
 	like(unfolded($out, $err), qr{created prod/bosh, starting with \Q$AT\E},
 		'the apply says the gated branch starts with the file');
 
-	is(holds($h, 'prod/bosh'), $OWNERS, 'the gated branch\'s first commit holds the file (D217)');
+	is(holds($h, 'prod/bosh'), $OWNERS, 'the gated branch\'s first commit holds the file');
 	is(holds($h, 'qa/bosh'), undef, 'and the direct one\'s does not');
 
 	my $rule = review_rule($gh, 'prod/bosh');
 	ok($rule && $rule->{parameters}{require_code_owner_review},
-		'the gated branch\'s ruleset requires a code owner\'s review (D218)');
+		'the gated branch\'s ruleset requires a code owner\'s review');
 	$rule = review_rule($gh, $h->control);
 	ok($rule && $rule->{parameters}{require_code_owner_review},
 		'and so does control\'s, where control requires a pull request');

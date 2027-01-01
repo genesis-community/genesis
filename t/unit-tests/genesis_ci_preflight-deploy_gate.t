@@ -1,6 +1,6 @@
 #!/usr/bin/env perl
-# Proves T223 and the rest of T239: the acknowledgement --yes cannot suppress,
-# what it says, and the ABORTED decline.  These are here rather than beside
+# Proves the acknowledgement --yes cannot suppress, what it says, and the
+# ABORTED decline.  These are here rather than beside
 # the spawned rows in
 # t/integration-tests/genesis_commands_env-deploy_provider_gate.t because
 # helper::set_stdin gives a spawned command a pipe, so no spawned run ever

@@ -1,15 +1,15 @@
 #!/usr/bin/env perl
-# Proves T243: each of the four commands takes the target its registration
+# Each of the four commands takes the target its registration
 # declares, which is the deployed commit for info and the bosh subcommands,
 # the branch tip for deploy, and the deployed commit for the secrets family
 # only where --as-deployed opts it in.
 #
-# Proves T244: both flags refuse at Genesis::Exit::CONFIG when the pipeline is
+# Both flags refuse at Genesis::Exit::CONFIG when the pipeline is
 # not enabled, each naming the recorded deployed commit and the session that
 # opens only under a pipeline, and each writes nothing.
 #
-# Proves T245: a record naming a commit the repository can no longer reach is
-# refused by name at Genesis::Exit::CONFIG (D128; it was DATAERR), naming the
+# A record naming a commit the repository can no longer reach is
+# refused by name at Genesis::Exit::CONFIG (it was DATAERR), naming the
 # record and the branch as well as the commit, with nothing deployed and the
 # working tree left as it was.
 #
@@ -82,7 +82,7 @@ subtest 'both flags refuse where the pipeline is not enabled' => sub {
 	init_branch($g, 'qa');
 	my $gd = deliver($g, 'qa', control => $gc);
 	# Deployed from the branch, since a flag with no such record is refused
-	# at CONFIG too (D128), for a reason that is not the one under test.
+	# at CONFIG too, for a reason that is not the one under test.
 	certify($g, 'qa', commit => $gd, control_commit => $gc);
 	refresh($g, 'a');
 	stand_on($g, $g->control);
@@ -265,9 +265,9 @@ YAML
 		'the secrets family stays pre-deploy without the flag');
 };
 
-# Proves T245: a record naming a commit a rewritten branch no longer reaches
-# refuses by name at Genesis::Exit::CONFIG, with nothing deployed.  D128 moved
-# the refusal from the session's DATAERR to the flag's ancestry check, which
+# A record naming a commit a rewritten branch no longer reaches
+# refuses by name at Genesis::Exit::CONFIG, with nothing deployed.  The
+# refusal moved from the session's DATAERR to the flag's ancestry check, which
 # asks whether the commit is on the branch rather than whether it is held.
 #
 # What the rows catch: an implementation that switched first and discovered
@@ -353,8 +353,9 @@ subtest 'an unreachable deployed commit refuses by name' => sub {
 	like($gerr, qr{\Qqa/bosh\E\b(?!/)}, 'and the branch');
 };
 
-# Proves T243's remaining half, which is that the branch the operator is
-# standing on does not decide the question once a target has been resolved.
+# Proves the remaining half of the targeting, which is that the branch the
+# operator is standing on does not decide the question once a target has been
+# resolved.
 # A command that named a flag, or whose registration declares the deployed
 # commit, stands on that commit even from the deployment branch itself, and
 # the arm that switches nothing is for the runs that mean the tip.

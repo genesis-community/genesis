@@ -1,5 +1,5 @@
 #!perl
-# Proves T20, T21, T24, T26, T29, and T32: the per-environment keys are
+# The per-environment keys are
 # declared and read from the merged environment, the manual gate and the
 # redeploy cron take their settled forms, the tracked-files key is renamed
 # with its path semantics unchanged, the dependency source is a list with
@@ -55,7 +55,7 @@ subtest 'the manual gate is a declared boolean' => sub {
 		'an absent key is read as absent, with no default written into the block';
 };
 
-# T508 (D176): the safe default.  An environment waits for a person unless
+# The safe default.  An environment waits for a person unless
 # its file says it need not, so one added with nothing said of it does not
 # deploy the moment its branch moves.
 subtest 'an environment is manual unless its file says it is not' => sub {
@@ -93,7 +93,7 @@ subtest 'the redeploy keys are declared in their settled form' => sub {
 	for my $gone (qw/redeploy redeploy_cron_start redeploy_cron_stop/) {
 		throws_ok {load_env_with({$gone => '0 3 * * *'})}
 			qr/genesis\.pipeline\.$gone: unknown configuration key.*redeploy_cron/s,
-			"$gone is refused by name, with redeploy_cron among the keys offered (T404, D185)";
+			"$gone is refused by name, with redeploy_cron among the keys offered";
 	}
 };
 
@@ -102,7 +102,7 @@ subtest 'the tracked-files key is renamed and behaves as before' => sub {
 
 	throws_ok {load_env_with({required_files => ['ops/<env>.yml']})}
 		qr/genesis\.pipeline\.required_files: unknown configuration key.*track_additional_files/s,
-		'the old name is refused by name, with the new one among the keys offered (T404, D185)';
+		'the old name is refused by name, with the new one among the keys offered';
 	lives_ok {load_env_with({track_additional_files => ['ops/<env>.yml']})}
 		'the new name is declared in its place';
 
@@ -124,14 +124,14 @@ subtest 'the tracked-files key is renamed and behaves as before' => sub {
 		'a parent-relative path is still refused';
 };
 
-# T480 (D152): notifications are the repository's settings, so the key that
+# Notifications are the repository's settings, so the key that
 # loaded and did nothing in an environment file is refused.
 subtest 'the per-environment notifications key is refused' => sub {
 	plan tests => 4;
 
 	throws_ok {load_env_with({notifications => {style => 'grouped'}})}
 		qr/genesis\.pipeline\.notifications: unknown configuration key/,
-		'by name, as a key an environment does not have (D185)';
+		'by name, as a key an environment does not have';
 	lives_ok {load_env_with({manual => 'true'})} 'the same file without it loads';
 
 	my $g = make_harness(envs => [], pipeline => 1, vault => 0);
@@ -150,7 +150,7 @@ subtest 'the per-environment notifications key is refused' => sub {
 # A key the schema itself refuses was refused on the environment but never
 # named the file that set it when that was a shared one, which the custom
 # checks above always did.  Green for an own-file key.  The key is one an
-# rc build wrote, refused as unknown since D185.
+# rc build wrote, refused as unknown now.
 subtest 'an inherited key the schema refuses names the file that sets it' => sub {
 	plan tests => 2;
 
@@ -243,7 +243,7 @@ subtest 'a mapping written where a list belongs is refused' => sub {
 			'    track_dependencies:', '      cf: prod', '')});
 		Genesis::Top->new($h->a, no_vault => 1)->config;
 	} qr/genesis\.pipeline\.track_dependencies in qa: expected a list of strings/,
-		'the mapping is refused by name rather than stringified, in its environment (T411)';
+		'the mapping is refused by name rather than stringified, in its environment';
 	commit_on_control($h, files => {'qa.yml' => $env_file});
 };
 
@@ -299,14 +299,14 @@ subtest 'the read is merged and never leaf-only' => sub {
 	unlike $refusal, qr/genesis\.pipeline\.manual in us:/,
 		'and the refusal never names the site file as an environment';
 	like $refusal, qr/genesis\.pipeline\.manual in us-east\s+\(set\s+in\s+us\.yml\)/,
-		'but names it as the file that sets the key (T405)';
+		'but names it as the file that sets the key';
 };
 
-subtest "a shape key resolves from the environment's own files, or is refused (T352)" => sub {
+subtest "a shape key resolves from the environment's own files, or is refused" => sub {
 	plan tests => 9;
 
 	# The shape is read through a merge of the environment's files with vault
-	# unreachable (D117), so what those files resolve is resolved, and a
+	# unreachable, so what those files resolve is resolved, and a
 	# shape key still holding (( afterwards is refused at load, naming the
 	# environment, the key, the value, and the file that set it.
 	my $g = make_harness(envs => [], pipeline => 1, vault => 0);
@@ -348,7 +348,7 @@ subtest "a shape key resolves from the environment's own files, or is refused (T
 	unlike($tainted, qr/REDACTED/, 'and no vault was asked for it');
 };
 
-subtest 'every problem the load finds is refused at once (T411)' => sub {
+subtest 'every problem the load finds is refused at once' => sub {
 	plan tests => 5;
 
 	# Three classes the load checks one after another: the schema's, the
@@ -370,7 +370,7 @@ subtest 'every problem the load finds is refused at once (T411)' => sub {
 	unlike($refusal, qr/environment qa:/, 'under one heading, not one per check');
 };
 
-subtest 'an inherited bad key is refused naming the file that sets it (T405)' => sub {
+subtest 'an inherited bad key is refused naming the file that sets it' => sub {
 	plan tests => 3;
 
 	# The block is refused on the environment that inherits it, and the
@@ -389,14 +389,14 @@ subtest 'an inherited bad key is refused naming the file that sets it (T405)' =>
 	unlike($refusal, qr/set in us-east-qa\.yml/, 'not the environment\'s own file, which never wrote it');
 };
 
-subtest 'the prior_env graph is refused where the shape is read, if not well formed (T350)' => sub {
+subtest 'the prior_env graph is refused where the shape is read, if not well formed' => sub {
 	plan tests => 6;
 
 	# A cycle or a predecessor that is no environment is refused where the
 	# shape is built, on the shape's own tree, rather than left for the
 	# topology to drop the environments it cannot place.  The commit is
 	# published, because the shape is control as the remote holds it.  The
-	# dependency-cycle exception of D77 is another key.
+	# declared dependency cycle, accepted at load, is another key.
 	my $g = make_harness(envs => [], pipeline => 1, vault => 0);
 	my $load = sub {
 		my (%prior) = @_;

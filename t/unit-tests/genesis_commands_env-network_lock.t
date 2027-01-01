@@ -473,7 +473,7 @@ subtest 'the claims write says what changed, and says nothing when nothing did' 
 };
 
 # The claims are read after the cloud config is uploaded, so a read that
-# fails there cannot say "nothing was done" (D156, T486).  The vault's own
+# fails there cannot say "nothing was done".  The vault's own
 # refusal is raised by the code that words it, so the row reads what an
 # operator gets.
 sub unreadable_claims_env {

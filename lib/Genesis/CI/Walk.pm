@@ -6,9 +6,10 @@ package Genesis::CI::Walk;
 # writer.
 #
 # Every routing question is answered out of a commit's own tree rather than
-# out of the tree on disk, which is what makes I11 true.  The topology and
-# the environment files are the exception, and they are read off control,
-# which the run has stood itself on before it calls in here.
+# out of the tree on disk, which is what makes the run a function of durable
+# state alone.  The topology and the environment files are the exception, and
+# they are read off control, which the run has stood itself on before it calls
+# in here.
 use strict;
 use warnings;
 
@@ -47,8 +48,8 @@ use constant HOLD_REASONS => qw/
 
 # read_durable_state - everything the run is allowed to read, read once {{{
 #
-# I11 names the inputs exactly, and an input the run cannot read makes it
-# refuse rather than guess.  Reading them here, in one place, is what makes
+# The run reads these inputs and no others, and an input it cannot read makes
+# it refuse rather than guess.  Reading them here, in one place, is what makes
 # the rule checkable, because a caller that wanted to guess would have to
 # add a reader, and there is only one.
 #
@@ -83,7 +84,7 @@ sub read_durable_state {
 	# A caller that reads control as R holds it, which is pipeline-status,
 	# routes from the commit the shape was read at, so the walk and the
 	# topology describe one control and an unpushed commit is in effect for
-	# neither (D112).  A run stands on control and routes from it.
+	# neither.  A run stands on control and routes from it.
 	my $control_sha = $args{from_control}
 		? ($top->shape_commit // $git->sha($control))
 		: $git->sha($control);
@@ -106,7 +107,7 @@ sub read_durable_state {
 	# where they stopped.  "Nothing was written" says nothing to somebody who
 	# asked for a report and never expected a write.
 	# The reader's error goes in whole, so the refusal keeps the code its
-	# cause earns (D163); UNAVAILABLE is for a failure that names none.
+	# cause earns; UNAVAILABLE is for a failure that names none.
 	$refuse->(
 		{exitcode => UNAVAILABLE},
 		"Could not read the applied record at #C{%s}: %s\n\n".
@@ -139,11 +140,11 @@ sub read_durable_state {
 # }}}
 # env_state - one environment's durable state, or the error that ends its turn {{{
 #
-# Under I11 the run names the input it could not read and never guesses a
-# value in its place.  This is a per-environment read, so the failure reaches
-# exactly one environment, and it comes back as the unreadable state and not
-# as a raise: the environment's own turn ends it as failed on that state, and
-# an environment below it is held behind an ancestor that could not be read.
+# The run names the input it could not read and never guesses a value in its
+# place.  This is a per-environment read, so the failure reaches exactly one
+# environment, and it comes back as the unreadable state and not as a raise:
+# the environment's own turn ends it as failed on that state, and an
+# environment below it is held behind an ancestor that could not be read.
 # A raise would end the one below as failed too, carrying an error that is
 # not its own.
 #
@@ -371,8 +372,9 @@ sub route_commit {
 # between its certified commit and the commit under consideration.  An
 # ancestor that has never certified a commit holds everything below it, so
 # with no certified commit the undeployed set is the whole propagation set
-# rather than the empty set the baseline's fallback produces, which is H22.
-# Nothing here ever falls back to control's tip, which is H29's shape.
+# rather than an empty set that would withhold nothing from the environments
+# below it.  Nothing here ever falls back to control's tip, which would assert
+# a deploy that did not happen.
 sub undeployed_set {
 	my ($git, $env, $certified, $upto) = @_;
 
@@ -459,8 +461,7 @@ sub certified_from_record {
 # holds everything below it.
 #
 # Nothing here ever falls back to control's tip, because that asserts a deploy
-# that did not happen and empties the set that holds the descendants, which is
-# the shape H29 describes.
+# that did not happen and empties the set that holds the descendants.
 sub certified_for {
 	my ($env) = @_;
 
@@ -501,10 +502,10 @@ sub certified_for {
 #
 # An overlap with any ancestor's undeployed set holds the commit.  An ancestor
 # that has certified nothing holds everything below it, whether or not its own
-# branch already holds the files, which is the closure of H22.  Where an
-# overlap is what holds it, the reason also carries the ancestor's own state,
-# so the operator is not left to infer it from another row.  The ancestors are
-# asked nearest first, so the reason names the one closest to the environment.
+# branch already holds the files.  Where an overlap is what holds it, the
+# reason also carries the ancestor's own state, so the operator is not left to
+# infer it from another row.  The ancestors are asked nearest first, so the
+# reason names the one closest to the environment.
 sub hold_for {
 	my (%args) = @_;
 
@@ -715,8 +716,8 @@ sub _first_delivery_behind {
 # Each commit is routed on its own, in control order, and the first hold
 # ends the walk for this environment because a mirror at any later commit
 # would carry the held one.  Everything after the hold is recorded with
-# behind-held-commit so that I8's per-commit axis names every routed
-# commit rather than falling silent at the first hold.
+# behind-held-commit so that the report's per-commit axis names every
+# routed commit rather than falling silent at the first hold.
 sub walk_env {
 	my (%args) = @_;
 
@@ -736,8 +737,8 @@ sub walk_env {
 		my $files = $routed->{triggering};
 
 		# A commit whose set could not be read rides with this one, whose
-		# delivery mirrors a set that carries its change (D61, noted
-		# 2026-10-28), and whatever this commit meets, it meets too.
+		# delivery mirrors a set that carries its change,
+		#  and whatever this commit meets, it meets too.
 		my %rides = (%with, @unread ? (rides => [splice @unread]) : ());
 
 		if ($held_by) {
@@ -816,12 +817,12 @@ sub walk_env {
 	};
 
 	# A branch with no marker takes its first delivery as one squash at the
-	# tip (D125): no set is read but the tip's, and the whole of it triggers,
+	# tip: no set is read but the tip's, and the whole of it triggers,
 	# since the branch holds none of it.  The holds still ask of the tip.
 	#
 	# Where an ancestor's undeployed files hold the tip, the squash is made
 	# at the commit that ancestor has deployed, and the tip is held after it
-	# as it would be on a branch with a marker (D125 as amended 2026-12-09).
+	# as it would be on a branch with a marker.
 	# The commits between the two wait for the next run, which walks them
 	# from the marker: a first delivery stays alone in its run.
 	if ($args{squash} && @due) {
@@ -847,7 +848,7 @@ sub walk_env {
 		# The routing question is asked before the hold is, because a commit
 		# that routes nowhere records no outcome at all and being behind a
 		# hold does not give it one.  A commit whose set cannot be read is
-		# not a blocker while a later one can be (D61, noted 2026-10-28); a
+		# not a blocker while a later one can be; a
 		# run failure is not about the commit, and ends the run as before.
 		my $routed = eval {route_commit($git, $env, $commit->{sha})};
 		if (my $err = $@) {
@@ -885,9 +886,9 @@ sub walk_env {
 #
 # While the hold stands the run delivers nothing new and opens or updates
 # no pull request, in either mode, but the walk still computes what is due
-# so that --dry-run can show it.  The hold outranks idempotent, because I8
-# exists so nothing is silently omitted and idempotent reads as though the
-# environment were fine.
+# so that --dry-run can show it.  The hold outranks idempotent, because the
+# report exists so nothing is silently omitted and idempotent reads as though
+# the environment were fine.
 #
 # The pending entries move into the held list rather than being discarded,
 # which is what leaves the preview and the report something to list, and the
@@ -918,9 +919,8 @@ sub apply_hold {
 # An error confined to one environment ends that environment and nothing
 # else.  Its branch goes back to T so that nothing of a partial delivery
 # survives in L, it records failed with the error it raised, and the run
-# walks on.  This is the closure of H3, where the baseline's loop recorded
-# the first error and stopped, leaving every environment after it neither
-# attempted nor reported.
+# walks on.  A loop that recorded the first error and stopped would leave
+# every environment after it neither attempted nor reported.
 #
 # One sub stands around both halves of an environment's turn, because a
 # blueprint that raises while the run enumerates one environment's
@@ -996,7 +996,7 @@ sub walk_one {
 			&& $session->switched_to($record->{pr}{branch});
 	}
 	# A record that did not load was never read, so it carries its error and
-	# no reading, since error is not one of the four (D94).
+	# no reading, since error is not one of the four.
 	$record->{error}     = _load_error($error);
 	$record->{exit_code} = _error_code($error);
 	$record->{reading}   = undef;
@@ -1072,11 +1072,11 @@ sub abort_run {
 		$env_record->{outcome_detail} = $field->{detail};
 	}
 
-	# One line per environment, which is I8 over the axis this stage owns: a
-	# run that ended early still says what became of every environment it had
-	# in scope.  Only that axis is printed, because nothing was published and
-	# a pending commit listed as delivered would name a delivery that the
-	# abort has just undone.
+	# One line per environment, so the report leaves nothing out on the axis
+	# this stage owns: a run that ended early still says what became of every
+	# environment it had in scope.  Only that axis is printed, because
+	# nothing was published and a pending commit listed as delivered would
+	# name a delivery that the abort has just undone.
 	Genesis::CI::Report::render_run($record, outcomes_only => 1);
 
 	my $failure = Scalar::Util::blessed($error)
@@ -1103,7 +1103,7 @@ sub abort_run {
 # composed through branch_for and two roots sharing an environment name
 # never contend on one branch.  Genesis::Top already roots at the deployment
 # root the command stands in, so a run walks one root's environments and the
-# marker walk needs no pathspec, which closes H32 by construction.
+# marker walk needs no pathspec, and no two deployments ever share a branch.
 #
 # The type is read off the accessor rather than out of the configuration key
 # it reads, because one fact answered through two readers is how the two come
@@ -1193,10 +1193,10 @@ sub plan {
 			if defined $opts{scope};
 	}
 
-	# Everything I11 lets the run read, read once.  A caller that has already
-	# read it hands the answer in, because the command prints control's own
-	# sha above the walk and a second read there would be a second reader of
-	# the fact this sub exists to hold.
+	# Everything the run is allowed to read, read once.  A caller that has
+	# already read it hands the answer in, because the command prints
+	# control's own sha above the walk and a second read there would be a
+	# second reader of the fact this sub exists to hold.
 	#
 	# The two options that shape a read of its own are refused beside a state
 	# that was read already, because the state carries its own provider and
@@ -1240,7 +1240,7 @@ sub plan {
 	# reader below may ask long after the eval that raised it.
 	# A caller that has already read an environment's certified commit hands
 	# it in, and the walk takes it rather than reading the record a second
-	# time: the deploy reads its predecessor's once, before it loads (T326).
+	# time: the deploy reads its predecessor's once, before it loads.
 	my (%env_of, %load_error);
 	my %durable_of = %{$opts{certified} || {}};
 	my $env_for = sub {
@@ -1249,12 +1249,12 @@ sub plan {
 			# An environment whose file the tree in front of the command does
 			# not carry, such as an ancestor of the one a deploy stands on, is
 			# read from control's tree, which carries every environment of
-			# the pipeline (D112).
+			# the pipeline.
 			#
 			# A caller that reads control as R holds it loads every
 			# environment from control's tree, with the full load a run makes,
 			# and never from the working tree, which a propagate in the same
-			# clone may be switching (D112; D115, noted 2026-10-07).
+			# clone may be switching.
 			$env_of{$name} = $opts{from_control}
 				? eval {$top->control_env($name)}
 				: -f $top->path("$name.yml")
@@ -1364,7 +1364,7 @@ sub plan {
 
 			# Whether a person rather than a trigger starts this
 			# environment's deploy, the topology node's flag, read with every
-			# other shape key (D117).  It stays null for an environment this
+			# other shape key.  It stays null for an environment this
 			# walk never loaded, as the rest of the loaded fields do.
 			# The key is inert under the manual provider, where every deploy
 			# waits for a person anyway, and _automated is the one answer to
@@ -1619,8 +1619,8 @@ sub plan {
 # One control commit becomes one commit on the deployment branch, carrying
 # the marker and mirroring the set at that commit, and the writer asserts
 # the snapshot invariant on the index before each commit.  The assertion
-# therefore runs after every delivery and not once at the end, which is the
-# routing half of I7.
+# therefore runs after every delivery and not once at the end, so every
+# delivery the run reports has been verified.
 sub deliver_pending {
 	my (%args) = @_;
 
@@ -1739,7 +1739,7 @@ sub _before_introduction {
 # The record carries one line per environment, because the report prints it
 # beside the environment's name.  bail has already labelled and wrapped its
 # text, so the reason is its first paragraph joined back to one line, with
-# the label and any colour taken off (T433).
+# the label and any colour taken off.
 sub _load_error {
 	my ($err) = @_;
 	return 'unknown reason' unless defined($err) && length($err);

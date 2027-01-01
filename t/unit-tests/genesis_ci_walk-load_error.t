@@ -1,5 +1,5 @@
 #!/usr/bin/env perl
-# Proves T433: the one-line reason the walk gives for an error is the error's
+# The one-line reason the walk gives for an error is the error's
 # first paragraph, whole, joined to one line, with no [FATAL] label, even
 # where bail has wrapped it.
 use strict;

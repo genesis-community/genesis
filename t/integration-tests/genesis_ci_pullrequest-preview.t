@@ -1,6 +1,6 @@
 #!/usr/bin/env perl
-# Proves T334 and T335: --dry-run reports the marker title with its supersedes
-# list, makes read-only calls only, and pushes nothing, and with no token it
+# Proves that --dry-run reports the marker title with its supersedes list,
+# makes read-only calls only, and pushes nothing, and that with no token it
 # still runs, says the review state is unread, and marks its prediction
 # unverified rather than refusing.
 #
@@ -103,8 +103,8 @@ subtest 'a preview with no token says what it could not read' => sub {
 	is(scalar gh_calls($gh), 0, 'it made no call at all');
 };
 
-# What a preview with no token says a real run would do is T361's, in
+# What a preview with no token says a real run would do is proved in
 # t/integration-tests/genesis_ci_pullrequest-no_token.t, since a real run with
-# no token refuses (D55, noted 2026-10-13).
+# no token refuses.
 
 done_testing;

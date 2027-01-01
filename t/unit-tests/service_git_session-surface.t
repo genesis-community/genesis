@@ -1,5 +1,5 @@
 #!/usr/bin/env perl
-# Proves the consumed half of T58 and T64: a clean finish answers finished
+# A clean finish answers finished
 # true and finish_if_clean true, a tracked modification at finish answers
 # both false and names the paths, and a branch the caller says it committed
 # to is in the set the abort resets.

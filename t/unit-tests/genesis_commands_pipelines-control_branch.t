@@ -45,7 +45,7 @@ subtest 'propagate reads the configured name and comes back' => sub {
 	plan tests => 3;
 
 	# With no vault the run stops at its first questions, the applied record
-	# among them, before it switches anywhere (D115).  The switch to a
+	# among them, before it switches anywhere.  The switch to a
 	# configured name is proved where a run gets that far, in
 	# genesis_ci_walk-session.t.
 	my $w = snapshot_w($h);
@@ -95,7 +95,7 @@ subtest 'the bare run measures every read against the configured branch' => sub 
 
 	my $c = make_harness(envs => ['qa', 'prod'], control => 'trunk',
 		kit => 'omega-v2.7.0');
-	# A pipeline never applied refuses the run (D109), so this one stands applied.
+	# A pipeline never applied refuses the run, so this one stands applied.
 	fixture_applied($c, control => $c->git('a')->sha($c->control));
 	$c->write_env_file('prod', pipeline => {prior_env => 'qa'});
 

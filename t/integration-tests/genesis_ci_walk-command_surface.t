@@ -1,5 +1,5 @@
 #!/usr/bin/env perl
-# Proves T136: the propagate command takes no argument, declares --dry-run,
+# The propagate command takes no argument, declares --dry-run,
 # -y, and --force and nothing else, and refuses --all.
 use strict;
 use warnings;

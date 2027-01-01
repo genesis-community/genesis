@@ -1,8 +1,8 @@
 #!perl
-# Proves T370 through the commands an operator types: the fly target is
+# Proves through the commands an operator types that the fly target is
 # found where fly is needed, the apply asks for it before it writes anything,
 # pipeline-describe says how it was found, and no task in the emitted
-# pipeline runs fly (D86, noted 2026-10-15).
+# pipeline runs fly.
 use strict;
 use warnings;
 use utf8;

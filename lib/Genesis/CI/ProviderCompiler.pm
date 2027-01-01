@@ -257,8 +257,8 @@ sub dump_yaml {
 #
 # A version 3 source-control block names no provider, and its clone URL is
 # composed from the repository, on its own host, in the form auth.type
-# says, so it never has to be kept in step with the repository by hand
-# (D118).  A uri is the override for a host that cannot be composed.
+# says, so it never has to be kept in step with the repository by hand.
+#A uri is the override for a host that cannot be composed.
 sub git_uri {
 	my ($self, $source_control) = @_;
 	$source_control ||= (ref($self) && $self->{ast})

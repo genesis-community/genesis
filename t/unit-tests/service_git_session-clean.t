@@ -1,6 +1,6 @@
 #!/usr/bin/env perl
-# Proves T63, clean means no tracked modification and nothing staged with
-# untracked files ignored, and T64, a tracked modification at finish is a
+# Proves that clean means no tracked modification and nothing staged with
+# untracked files ignored, and that a tracked modification at finish is a
 # defect that takes the abort path.
 use strict;
 use warnings;

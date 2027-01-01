@@ -135,8 +135,8 @@ question no pre-deploy command asks, and fetching one is what let a
 branch-exists check read a ref that is now derived.
 
 The remote is L<Genesis::Top/source_control_remote>, which the
-configuration load has already found among the clone's remotes or refused
-(D118), so the clone always has it. A clone that has no local control branch
+configuration load has already found among the clone's remotes or refused,
+so the clone always has it. A clone that has no local control branch
 is left alone, by returning rather than by refusing, because materialising
 one is a repair, the pre-flight owns it, and the pre-flight reports the
 creation as it makes it. A fetch here would take that repair silently.
@@ -338,8 +338,8 @@ therefore says nothing about whether it refreshed.
 
 Its one option that decides that is C<refresh>, which the gate passes as
 false for a command whose registration declares a refresh mode: C<< refresh
-=E<gt> 'optional' >>, which is C<pipeline-status>, which reads R itself once
-(D115, noted 2026-10-11), and C<< refresh =E<gt> 'never' >>, which is
+=E<gt> 'optional' >>, which is C<pipeline-status>, which reads R itself once,
+and C<< refresh =E<gt> 'never' >>, which is
 C<pipeline-describe>. A second option, C<network>, says whether the gate may
 ask R anything at all, as the feature-branch check does where T lacks control;
 it is false for C<pipeline-status> under C<--no-refresh> and for
@@ -365,21 +365,21 @@ is the command that applies the protection this key derives, and a refusal
 that caught it would leave an operator no way to turn the protection on.
 
 A command that passes C<control_only =E<gt> 1>, which is C<pipeline-apply>
-alone (D113), runs on control and nowhere else. Every other branch is
+alone, runs on control and nowhere else. Every other branch is
 refused, a feature branch and a detached HEAD included, naming what the
 clone stands on and the checkout of control that fixes it. On control it
 must also be in step with the remote, through
 L<Genesis::CI::Preflight/control_problems($top, $git, %opts)>, which words C<ahead> as
-unpushed and C<behind> as stale in D30's words, because the commit the
+unpushed and C<behind> as stale, because the commit the
 apply records must be one every clone can fetch, and its deployment root
 must be committed, through
 L<Genesis::CI::Preflight/root_committed_problems($git)>, so that what it
-applies is the tree in front of the operator (D113, noted 2026-10-16).  Every
-one of these is a problem in one refusal (D115). A clone with no control
+applies is the tree in front of the operator.  Every
+one of these is a problem in one refusal. A clone with no control
 branch at all is let through, so the apply's own C<CONFIG> refusal names
 the missing branch. Where C<network> is false the in-step check is not asked,
 because it needs the remote; the gate passes that for a dry run in a clone
-that has no usable remote (D118, noted 2026-10-15), which reads control as
+that has no usable remote, which reads control as
 the clone holds it and records nothing.
 
 Otherwise a detached HEAD is allowed through, because it is neither control nor

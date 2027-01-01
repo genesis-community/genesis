@@ -136,8 +136,8 @@ repository, and creates a subdirectory repo -- sharing the enclosing C<.git>
 rather than nesting one -- when it does.
 
 In that mode only the new directory is staged and committed. The enclosing
-repository's other files, untracked ones included, are left as they were
-(D236). Where the enclosing repository ignores the target directory, nothing
+repository's other files, untracked ones included, are left as they were.
+Where the enclosing repository ignores the target directory, nothing
 in it could be staged there, so the new repository is created with a C<.git>
 of its own, and the plan says so.
 
@@ -186,7 +186,7 @@ The configuration is read in repair mode, as C<genesis config> reads it, so
 the provider is shown even for a file the load refuses, such as one still
 carrying the rc builds' C<ci> block. A change is judged on its result before
 it is saved, as every writer's is, so it is refused, naming what the load
-would refuse and writing nothing, until that is repaired (T407).
+would refuse and writing nothing, until that is repaired.
 
 B<Parameters:>
 
@@ -404,8 +404,8 @@ C<"Cannot specify both --vault and --skip-vault.">
 =item *
 
 C<"Cannot specify both --with-ci and --skip-vault: a repository with a pipeline has to name its vault."> --
-a pipeline's records and its tasks rest on a vault the repository names
-(D174), so a repository is not scaffolded with one and no vault.
+a pipeline's records and its tasks rest on a vault the repository names,
+so a repository is not scaffolded with one and no vault.
 
 =item *
 
@@ -502,7 +502,7 @@ The hashref from C<_repo_init_execute>.
 
 On success under C<--with-ci>, a clone with no remote is told that a remote
 comes next, with the C<git remote add> and the push of the control branch,
-because C<genesis new> refuses an enabled pipeline with no remote (T393). A
+because C<genesis new> refuses an enabled pipeline with no remote. A
 clone that has one, or a repository without a pipeline, is told nothing more.
 
 B<Returns:> Nothing on success; bails on a recorded error.
@@ -577,9 +577,9 @@ object's own C<config> when given one, so the same call works whether the
 provider was selected interactively or defaulted.
 
 The section is judged by L<Genesis::Top/_validate_config_to_save> before it
-is saved, as every writer's result is (D28, noted 2026-10-15). That needs no
-remote, since the clone is asked where the remote is first used (D118, noted
-2026-10-15), so the scaffold is judged before C<git init> has run and saved
+is saved, as every writer's result is. That needs no
+remote, since the clone is asked where the remote is first used,
+ so the scaffold is judged before C<git init> has run and saved
 in a repository with no remote at all. A provider type whose required keys
 the scaffold does not write is refused rather than saved.
 

@@ -1,5 +1,5 @@
 #!/usr/bin/env perl
-# Proves T261, T262, T263, and T275: the pull request's title is the aggregate
+# The pull request's title is the aggregate
 # commit's own subject and moves with the marker, a pull request opened after
 # every earlier attempt was closed without merging names those attempts and
 # carries what their reviewers said, an open pull request nobody has reviewed
@@ -143,7 +143,7 @@ subtest 'several open pull requests warn and the first decides' => sub {
 		'leaving the other one it never touched');
 };
 
-# Proves T262: a third pull request names the two closed attempts, carries
+# A third pull request names the two closed attempts, carries
 # their rejection text or a link, carries nothing from their branches, and
 # never names the merged one.
 #
@@ -201,7 +201,7 @@ subtest 'a new pull request supersedes the closed attempts' => sub {
 	# list.  They are here because this is the first row that reaches its
 	# supersedes branch at all: every earlier row runs against an empty
 	# superseded list, so take that branch out and nothing but these two
-	# notices.  That is T261's supersedes clause, and it is proved here.
+	# notices.  That is the title's supersedes clause, and it is proved here.
 	#
 	# The two closed attempts are named in whichever order the listing gave
 	# them, because which of them GitHub answers first is the API's business
@@ -240,7 +240,7 @@ subtest 'a new pull request supersedes the closed attempts' => sub {
 		'and never opens the way a body answering a reviewer opens');
 
 	# A guard rather than a row that starts red: the reset that drops what the
-	# branch carried landed with the arm itself, and T262 asks that a
+	# branch carried landed with the arm itself, and the row asks that a
 	# superseding pull request carry nothing from the attempts before it, so
 	# the clause is read here beside the rest of the row.
 	refresh($h, 'a', $pr);

@@ -1,5 +1,5 @@
 #!/usr/bin/env perl
-# Proves T481 and T482 (D153): an environment whose file has left control is
+# An environment whose file has left control is
 # an orphan.  pipeline-apply names each orphan with what the pipeline left for
 # it, its deployment branch, its pull request branch and open pull request,
 # its rulesets, and its pipeline records, warns where its exodus record says
@@ -63,7 +63,7 @@ sub in_vault {
 	return $rc ? 0 : 1;
 }
 
-subtest 'an orphan is reported and left (T481)' => sub {
+subtest 'an orphan is reported and left' => sub {
 	my ($h, $gh, $pr) = orphaned_prod();
 	my ($slug, $prb) = ($h->slug('prod'), $h->pr_branch('prod'));
 	my ($out, $err, $exit) = run_genesis($h, 'pipeline-apply', '-y');
@@ -95,7 +95,7 @@ subtest 'a dry run reports the same and removes nothing' => sub {
 	ok(on_remote($h, $h->slug('prod')), 'leaving its branch');
 };
 
-subtest '--cleanup-orphans removes the traces alone (T482)' => sub {
+subtest '--cleanup-orphans removes the traces alone' => sub {
 	my ($h, $gh, $pr) = orphaned_prod();
 	my ($slug, $prb) = ($h->slug('prod'), $h->pr_branch('prod'));
 	my ($out, $err, $exit) = run_genesis($h, 'pipeline-apply', '-y', '--cleanup-orphans');
@@ -129,8 +129,8 @@ subtest '--cleanup-orphans asks first, and a dry run removes nothing' => sub {
 
 # The records an orphan left in the vault are among its traces, and its
 # exodus record is what says it is still deployed.  A vault that will not
-# give them leaves the report with a gap it has to show (D160, T490), and a
-# cleanup with no way to know the full set of traces (D158, T488).
+# give them leaves the report with a gap it has to show, and a
+# cleanup with no way to know the full set of traces.
 subtest 'an orphan whose records cannot be read keeps its row, and the apply says so' => sub {
 	my ($h, $gh, $pr) = orphaned_prod();
 	my ($slug, $prb) = ($h->slug('prod'), $h->pr_branch('prod'));
@@ -138,7 +138,7 @@ subtest 'an orphan whose records cannot be read keeps its row, and the apply say
 	my ($out, $err, $exit) = run_genesis($h, 'pipeline-apply', '-y');
 	my $said = "$out\n$err";
 
-	# The harness's broken read is a refusal, which exits NOPERM (D163).
+	# The harness's broken read is a refusal, which exits NOPERM.
 	is($exit, Genesis::Exit::NOPERM, 'the apply exits NOPERM, as on a refusal') or diag($said);
 	like($said, qr/orphan\w*\b.*\bprod\b/i, 'prod is still named as an orphan');
 	like($said, qr/\Q$slug\E/, 'with its deployment branch');

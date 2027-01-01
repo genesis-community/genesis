@@ -1,6 +1,6 @@
 #!/usr/bin/env perl
-# Proves T490's first half: a read-only command about one environment never
-# shows a default for a record it could not read (D160).
+# A read-only command about one environment never
+# shows a default for a record it could not read.
 #
 # Each row has the vault refuse one record the command reads and reads the
 # same things off the run: the command fails, names the path and what the
@@ -48,7 +48,7 @@ subtest 'pending-changes: the deployment history cannot be read' => sub {
 		'qa', 'pending-changes', '--summary-file', $summary);
 	my $said = unfolded($out.$err);
 
-	# The harness's broken read is a refusal, which exits NOPERM (D163).
+	# The harness's broken read is a refusal, which exits NOPERM.
 	is($exit, Genesis::Exit::NOPERM, 'the command fails, as on a refusal')
 		or diag("what it said:\n$out$err");
 	# A reader that exports names the path without its leading slash.

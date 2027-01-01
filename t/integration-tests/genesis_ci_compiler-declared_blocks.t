@@ -1,9 +1,10 @@
 #!perl
-# Proves T382: every declared block the compiler uses reaches it (D27, noted
-# 2026-10-16; the converse of T380).  The inline parser hands the compiler the
-# pipeline section's locker and notifications as it hands it vault and
-# source_control, so a compile over an environment whose BOSH director the
-# pipeline manages does not refuse for want of a locker that is configured.
+# Every declared block the compiler uses reaches it, the converse of the
+# compiler reading nothing the schema does not declare.  The inline parser
+# hands the compiler the pipeline section's locker and notifications as it
+# hands it vault and source_control, so a compile over an environment whose
+# BOSH director the pipeline manages does not refuse for want of a locker
+# that is configured.
 use strict;
 use warnings;
 use utf8;

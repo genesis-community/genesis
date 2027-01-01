@@ -1,6 +1,6 @@
 #!perl
-# Proves T408: a preview writes nothing, so it does not run the version 1
-# upgrade, which rewrites .genesis/config as it loads (runbook finding 30).
+# A preview writes nothing, so it does not run the version 1
+# upgrade, which rewrites .genesis/config as it loads.
 # It refuses, naming a command that upgrades the file, and leaves it as it was.
 use strict;
 use warnings;

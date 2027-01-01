@@ -49,7 +49,7 @@ our @EXPORT_OK = qw/publish_run confirm_publish publish_delta/;
 #
 # The bare enum word goes into outcome and everything qualifying it into
 # outcome_detail, because the run's status and the report both match the whole
-# of that field against the seven words I8 fixes.
+# of that field against the seven outcome words.
 #
 # The delta every push would carry is shown before the first one goes out, and
 # an operator at a terminal is then asked.  A run that is declined pushes
@@ -231,7 +231,7 @@ sub confirm_publish {
 			$delta->{new_branch}
 				? ", on a branch #C{$remote} does not hold yet" : '';
 		# Each commit and its files, as the report names them, so what is
-		# about to be published is read before the ask (D83, T436).
+		# about to be published is read before the ask.
 		for my $entry (@{$delta->{entries} || []}) {
 			info "      %s", $entry->{label};
 			info "        %s %s",
@@ -241,13 +241,12 @@ sub confirm_publish {
 	}
 
 	return 1 if $opts{yes};
-	# A pipeline task has a pseudo-terminal and nobody at it (contract e5).
+	# A pipeline task has a pseudo-terminal and nobody at it.
 	return 1 if $ENV{GENESIS_PIPELINE_TASK};
 	return 1 unless in_controlling_terminal();
 
 	# The run holds the switch lock while it asks, so a confirmation nobody
-	# answers gives up and is a no, which puts back what the run wrote (D115,
-	# noted 2026-10-13).
+	# answers gives up and is a no, which puts back what the run wrote.
 	local $Genesis::UI::PROMPT_TIMEOUT = Genesis::UI::prompt_timeout();
 	my $yes = prompt_for_boolean("Publish these branches? [y|n]", 1);
 	unless (defined $yes) {
@@ -387,7 +386,7 @@ sub _delta_entries {
 # every delivery unreadable, and it is the one the pre-flight cannot settle for
 # good, because it asks before the walk and the walk takes time.  Control only
 # moving on leaves the commit on R, and the run pushes no control, so that
-# publishes (D30, noted 2026-10-30).
+# publishes.
 #
 # Genesis never moves control, so each refusal names the corrective step and
 # leaves control where the operator's teammate put it.  The sentence is
@@ -410,7 +409,7 @@ sub _recheck_control {
 	my $tracking = sprintf('%s/%s', $named, $control);
 	my $what     = $state ? $state->{state} : 'gone';
 
-	# The run pushes no control, and what it propagated is still on R's (D30).
+	# The run pushes no control, and what it propagated is still on R's.
 	if ($what eq 'behind') {
 		info("Control moved on to #C{%s@%s} on #C{%s} during this run; the next ".
 			"run delivers it.", $control,
@@ -483,8 +482,8 @@ sub _commits {
 # Both such runs come through here, which are the one a moved control refuses
 # and the one the operator declined, and the set is the session's own, which is
 # the set an abort resets, so those two and the abort put back exactly the same
-# work.  Control is not in it, because I2 keeps committed work on control
-# whole.
+# work.  Control is not in it, because committed work on control is never
+# discarded.
 sub _reset_publish_set {
 	my ($session) = @_;
 	return 0 unless $session;
@@ -520,7 +519,7 @@ sub _record_for {
 }
 
 # }}}
-# _mark_delivered - the commit axis of I8, for an environment that published {{{
+# _mark_delivered - the report's commit axis, for an environment that published {{{
 #
 # The report's per-commit word defaults to delivered, and the publish is what
 # the enum names as the writer of it, so the word is written here for every

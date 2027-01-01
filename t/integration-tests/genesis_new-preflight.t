@@ -1,5 +1,5 @@
 #!/usr/bin/env perl
-# Proves T203: genesis new runs the same pre-flight helper a session's
+# Genesis new runs the same pre-flight helper a session's
 # begin runs, so a broken repository fails in one place with one text
 # whether the command that met it opened a session or not.
 use strict;

@@ -1,6 +1,6 @@
 #!perl
-# Proves T501: Concourse's shared path defaults to "shared", under the
-# store's path prefix (D170).
+# Proves that Concourse's shared path defaults to "shared", under the
+# store's path prefix.
 #
 # pipeline.provider.secrets_store.shared_path had no default, so the secret
 # check looked at the pipeline scope and the team scope and stopped, and

@@ -1,5 +1,5 @@
 #!/usr/bin/env perl
-# Proves T184, T188, T189, and T192: every branch the run committed to is
+# Every branch the run committed to is
 # pushed on its own, a branch the remote refused records publish rejected as
 # that environment's one outcome with the moved ref read out of git's own
 # porcelain line, the refused branch is reset to T at once, and every other
@@ -113,11 +113,11 @@ subtest 'a rejected environment has one outcome and it is the rejection' => sub 
 
 	my ($out, $err) = run_genesis($h, {answers => ['y']}, 'propagate');
 
-	# The environment's own line reading publish rejected is what proves the
-	# second half of T192, because the commit lines under a rejected
-	# environment still render the default word delivered until the report's
-	# two defaults are struck, and an assertion on that word can go green
-	# today for a reason that has nothing to do with this stage.
+	# The environment's own line reading publish rejected is what proves that
+	# a rejection is the one outcome recorded, because the commit lines under
+	# a rejected environment still render the default word delivered until
+	# the report's two defaults are struck, and an assertion on that word can
+	# go green today for a reason that has nothing to do with this stage.
 	like(unfolded($out, $err), qr/publish rejected/, 'the rejection is recorded');
 };
 

@@ -1,8 +1,9 @@
 #!/usr/bin/env perl
-# Proves T419's prior-env half: a deploy whose predecessor never deployed is
-# not refused for it, propagation's hold ordering every delivery (D121); and
-# T326, one read of the predecessor's exodus record per deploy, taken before
-# the environment itself is loaded, for the walk that still reads it.
+# Proves the prior-env half of the single-branch clone's behavior: a deploy
+# whose predecessor never deployed is not refused for it, propagation's hold
+# ordering every delivery; and one read of the predecessor's exodus record per
+# deploy, taken before the environment itself is loaded, for the walk that
+# still reads it.
 #
 # The first subtest builds no director on purpose, so a deploy that gets past
 # the pre-flight meets the director it cannot reach and says so.  Every other
@@ -59,7 +60,7 @@ subtest 'a predecessor named by a site file that never deployed refuses nothing'
 	my (undef, $err, $exit) = run_genesis($h,
 		$LEAF, 'deploy', '--no-propagate', '-y', 'r');
 
-	# D121: propagation's hold orders every delivery, so a predecessor that
+	# Propagation's hold orders every delivery, so a predecessor that
 	# never deployed no longer refuses the deploy, which goes on past the
 	# pre-flight to load the environment, whose fixture kit has no blueprint.
 	isnt($exit, Genesis::Exit::DATAERR, 'the never-deployed predecessor refuses nothing');
@@ -68,9 +69,9 @@ subtest 'a predecessor named by a site file that never deployed refuses nothing'
 	like(unfolded($err), qr/Kit pipeline\S* \(dev\) is not supported/,
 		'the deploy went on past the pre-flight, to the kit it loads');
 
-	# The other half of T226, written down rather than left to follow from
-	# the row above.  It states a contract this fixture cannot falsify, and
-	# that is worth saying plainly: the read is made through
+	# The other half of the inherited read, written down rather than left to
+	# follow from the row above.  It states a contract this fixture cannot
+	# falsify, and that is worth saying plainly: the read is made through
 	# Genesis::Env->bare, which loads no kit, and this subtest installs a kit
 	# that resolves, so a read moved onto a loaded environment here would
 	# answer about the director it cannot reach and never about a dev kit.
@@ -121,7 +122,7 @@ subtest "the predecessor's record is read once, before the environment loads" =>
 subtest 'the three prior-env cases, with L unchanged on each' => sub {
 	plan tests => 9;
 
-	# D121: none refuses, the prior-env check being gone.
+	# None refuses, the prior-env check being gone.
 	my %expect = (
 		'no record'   => 0,
 		'no control'  => 0,

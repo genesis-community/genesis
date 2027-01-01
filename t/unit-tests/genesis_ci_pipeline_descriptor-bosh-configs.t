@@ -1,9 +1,8 @@
 #!/usr/bin/env perl
-# The descriptor's half of T476 and T478 (D146, D148; contract a16, c10): a
-# director's configs are checked once per director and config type, shared by
-# every environment on it that tracks the type, read with the director's
-# published credentials, and heard by one notify job per director that no
-# deploy or redeploy shares.
+# The descriptor's half of the director config checks: a director's configs
+# are checked once per director and config type, shared by every environment
+# on it that tracks the type, read with the director's published credentials,
+# and heard by one notify job per director that no deploy or redeploy shares.
 use strict;
 use warnings;
 
@@ -110,7 +109,7 @@ my %TWO_ON_MGMT = (
 );
 
 # =========================================================================
-# T476: one check per director and type
+# One check per director and type
 # =========================================================================
 subtest 'nothing tracked makes no check and no job' => sub {
 	for my $track (undef, 0, 'false', []) {
@@ -125,7 +124,7 @@ subtest 'nothing tracked makes no check and no job' => sub {
 subtest 'two environments on one director share its checks' => sub {
 	my $p = _describe(_ast_for(envs => \%TWO_ON_MGMT));
 	is_deeply([_config_resources($p)], ['mgmt-bosh-cloud-config', 'mgmt-bosh-runtime-config'],
-		'a16: one resource per director and type, none per environment');
+		'one resource per director and type, none per environment');
 
 	my $cloud = _resource($p, 'mgmt-bosh-cloud-config');
 	is($cloud->{source}{config}, 'cloud', 'the cloud check reads the cloud type');
@@ -171,24 +170,24 @@ subtest 'the legacy global key still asks for the checks' => sub {
 };
 
 # =========================================================================
-# T478: the director's published credentials
+# The director's published credentials
 # =========================================================================
 subtest 'the check reads the director with its published credentials' => sub {
 	my $p = _describe(_ast_for(envs => \%TWO_ON_MGMT));
 	my $src = _resource($p, 'mgmt-bosh-cloud-config')->{source};
-	is($src->{target},        '((bosh/mgmt.url))',           'D148: target');
-	is($src->{ca_cert},       '((bosh/mgmt.ca_cert))',       'D148: ca_cert');
-	is($src->{client},        '((bosh/mgmt.client))',        'D148: client');
-	is($src->{client_secret}, '((bosh/mgmt.client_secret))', 'D148: client_secret');
+	is($src->{target},        '((bosh/mgmt.url))',           'target');
+	is($src->{ca_cert},       '((bosh/mgmt.ca_cert))',       'ca_cert');
+	is($src->{client},        '((bosh/mgmt.client))',        'client');
+	is($src->{client_secret}, '((bosh/mgmt.client_secret))', 'client_secret');
 };
 
 # =========================================================================
-# T476: the notify job
+# The notify job
 # =========================================================================
 subtest 'one job per director hears its checks' => sub {
 	my $p = _describe(_ast_for(envs => \%TWO_ON_MGMT, slack => $SLACK));
 	my $job = _job($p, 'notify-mgmt-bosh-configs');
-	ok($job, 'c10: notify-mgmt-bosh-configs is emitted') or return;
+	ok($job, 'notify-mgmt-bosh-configs is emitted') or return;
 
 	my @gets = grep {exists $_->{get}} _steps($job->{plan});
 	is_deeply([sort map {$_->{get}} @gets], ['mgmt-bosh-cloud-config', 'mgmt-bosh-runtime-config'],
@@ -198,7 +197,7 @@ subtest 'one job per director hears its checks' => sub {
 	my ($put) = grep {($_->{put} // '') eq 'slack'} _steps($job->{plan});
 	ok($put, 'and puts one Slack message') or return;
 	my $text = $put->{params}{text};
-	like($text, qr/^:gear: /, 'D131: led by its kind');
+	like($text, qr/^:gear: /, 'led by its kind');
 	like($text, qr/\bmgmt\b/, 'naming the director');
 	like($text, qr/cloud config[^\n]*\bprod\b[^\n]*\bqa\b/, 'the cloud config with both environments');
 	like($text, qr/runtime config[^\n]*\bqa\b/, 'the runtime config with its one');
@@ -209,7 +208,7 @@ subtest 'no deploy or redeploy gets a check' => sub {
 	my $p = _describe(_ast_for(envs => \%TWO_ON_MGMT, slack => $SLACK));
 	for my $job (grep {$_->{name} !~ /-bosh-configs$/} @{$p->{jobs}}) {
 		my @got = grep {($_->{get} // '') =~ /-bosh-\w+-config$/} _steps($job->{plan});
-		ok(!@got, "c10: $job->{name} gets none");
+		ok(!@got, "$job->{name} gets none");
 	}
 };
 
@@ -227,15 +226,15 @@ subtest 'the job sits in the deployments group' => sub {
 };
 
 # =========================================================================
-# T476: the worker tag (D139)
+# The worker tag
 # =========================================================================
 subtest 'one shared tag goes on the check and its get' => sub {
 	my %envs = map {$_ => {%{$TWO_ON_MGMT{$_}}, tags => ['net-a']}} keys %TWO_ON_MGMT;
 	my $p = _describe(_ast_for(envs => \%envs));
-	is_deeply(_resource($p, $_)->{tags}, ['net-a'], "b5: $_ carries the tag")
+	is_deeply(_resource($p, $_)->{tags}, ['net-a'], "$_ carries the tag")
 		for _config_resources($p);
 	my @gets = grep {exists $_->{get}} _steps(_job($p, 'notify-mgmt-bosh-configs')->{plan});
-	is_deeply($_->{tags}, ['net-a'], "b5: and so does the get of $_->{get}") for @gets;
+	is_deeply($_->{tags}, ['net-a'], "and so does the get of $_->{get}") for @gets;
 };
 
 subtest 'with no tag nothing is tagged' => sub {

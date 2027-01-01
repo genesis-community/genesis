@@ -1,8 +1,8 @@
 #!/usr/bin/env perl
-# Proves the terminal half of T209, that the deploy asks before going past due
-# commits, that a no exits ABORTED, and that --yes proceeds without asking.
-# These are here because helper::set_stdin gives a spawned command a pipe, so
-# no spawned run ever sees a controlling terminal.
+# Proves the terminal half of the due-commit warning, that the deploy asks
+# before going past due commits, that a no exits ABORTED, and that --yes
+# proceeds without asking.  These are here because helper::set_stdin gives a
+# spawned command a pipe, so no spawned run ever sees a controlling terminal.
 #
 # The holding-ancestor half of the warning is here for a different reason.  A
 # deploy stands on the environment's own deployment branch, which mirrors that

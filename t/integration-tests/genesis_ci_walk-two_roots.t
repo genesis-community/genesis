@@ -1,5 +1,5 @@
 #!/usr/bin/env perl
-# Proves T320: two deployment roots that share an environment name walk
+# Two deployment roots that share an environment name walk
 # their own branches, read their own markers, and land apart.
 use strict;
 use warnings;

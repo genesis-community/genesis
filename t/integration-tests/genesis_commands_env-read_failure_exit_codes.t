@@ -1,6 +1,6 @@
 #!/usr/bin/env perl
-# Proves T493 for the commands about one environment: a read that fails
-# exits by the name of its cause (D163).  An outage exits UNAVAILABLE and a
+# Proves for the commands about one environment that a read that fails
+# exits by the name of its cause.  An outage exits UNAVAILABLE and a
 # record its owner judges invalid exits DATAERR.
 #
 # The refusal, which exits NOPERM, is proved beside each command's own rows:

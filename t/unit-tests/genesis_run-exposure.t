@@ -105,7 +105,7 @@ subtest 'a value that is neither is a bug' => sub {
 	}
 };
 
-# D205: a call that declares nothing is never refused, and is revealed, as
+# A call that declares nothing is never refused, and is revealed, as
 # every call was before there was a declaration to make.  That keeps a kit
 # hook written before it working and its output in the trace.  Under lib/
 # the sweep in t/sanity-tests/run-exposure-declared.t leaves no such call.

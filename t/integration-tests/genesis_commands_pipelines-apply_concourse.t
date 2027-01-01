@@ -1,7 +1,7 @@
 #!/usr/bin/env perl
-# Proves T384: a real pipeline-apply under Concourse sets the pipeline, at the
-# operator's own target, and refuses what it can before it writes anything
-# (D86 noted 2026-10-15, D115).  A stub fly logs every call; the harness names
+# A real pipeline-apply under Concourse sets the pipeline, at the
+# operator's own target, and refuses what it can before it writes anything.
+#A stub fly logs every call; the harness names
 # its Concourse https://ci.harness.example, team main, and ~/.flyrc holds the
 # one target that matches.
 use strict;
@@ -30,9 +30,9 @@ mkfile_or_fail("$ENV{HOME}/.flyrc",
 
 # A fly that logs its arguments, answers --version with $version, answers
 # set-pipeline --dry-run with $dry, a change to the pipeline unless a row
-# says otherwise (T440), and answers `pipelines --json` with the pipeline
-# held and running, which an apply puts back as it found it (D184; T520 has
-# the other states).
+# says otherwise, and answers `pipelines --json` with the pipeline
+# held and running, which an apply puts back as it found it
+# (genesis_commands_pipelines-apply_pause_state.t has the other states).
 sub stub_fly {
 	my ($version, $dry, %as) = @_;
 	$dry //= "jobs:\n  job deploy-qa has changed:\n  + serial: true\n";
@@ -156,7 +156,7 @@ subtest 'only an apply that will run fly asks whether it is logged in' => sub {
 		or diag(join("\n", fly_calls()));
 };
 
-# Proves T440: the apply asks its own question, so a set nobody confirmed is
+# The apply asks its own question, so a set nobody confirmed is
 # never reported as made.  A spawned run has no terminal, which is the shape
 # the escape was found in.
 subtest 'with nobody to confirm it, the pipeline is not set' => sub {

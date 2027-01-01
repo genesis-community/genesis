@@ -256,7 +256,7 @@ subtest 'get_authorized_user() method' => sub {
 		is($curl_calls[0][5], 'alice:secret123', 'passes user:token credentials');
 	};
 
-	# The lookup reports and never decides (D229): a miss is undef and a
+	# The lookup reports and never decides: a miss is undef and a
 	# message saying why, and what that means is the caller's to judge.  It
 	# bailed, so every deploy and terminate record, which only notes the
 	# login, failed whenever GitHub would not answer.

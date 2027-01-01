@@ -1,6 +1,6 @@
 #!/usr/bin/env perl
-# Proves T495's pipeline half: a pipeline is built and propagated with no
-# director to reach (D165).
+# A pipeline is built and propagated with no
+# director to reach.
 #
 # A kit's blueprint says which files the merge will read, which is static,
 # so it needs no cloud config and no director unless the kit declares that

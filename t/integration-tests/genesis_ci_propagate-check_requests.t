@@ -1,5 +1,5 @@
 #!/usr/bin/env perl
-# Proves T474's run half (D144): a propagate run in a pipeline task, handed the
+# A propagate run in a pipeline task, handed the
 # Concourse URL, team, pipeline and webhook token, asks Concourse to check the
 # resource of each deployment branch it pushed, once, naming the resource as
 # the compiled pipeline names it.  A Concourse that answers an error has the

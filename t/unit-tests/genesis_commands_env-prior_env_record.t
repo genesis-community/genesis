@@ -78,7 +78,7 @@ subtest 'an entry that is not a record stops the read' => sub {
 	};
 	eval { Genesis::Commands::Env::_prior_env_record($env, 'lab') };
 	my $raised = Genesis::raised($@);
-	is($raised && $raised->state, 'invalid', 'it raises as an invalid record (D163)');
+	is($raised && $raised->state, 'invalid', 'it raises as an invalid record');
 	is($raised && $raised->exitcode, Genesis::Exit::DATAERR, 'which exits DATAERR');
 	throws_ok { Genesis::Commands::Env::_prior_env_record($env, 'lab') }
 		qr{deployment history of lab.*deployments}s, 'it raises, naming the predecessor and the path';

@@ -1,8 +1,7 @@
 #!/usr/bin/env perl
-# Proves T225, the recorded dependency set being what the deploy actually
-# read, which shrinks when a prerequisite goes; T330, the two timestamp forms
-# staying apart; and T327, the failed exodus write after BOSH deployed
-# exiting UNAVAILABLE.
+# Proves the recorded dependency set being what the deploy actually read,
+# which shrinks when a prerequisite goes; the two timestamp forms staying
+# apart; and the failed exodus write after BOSH deployed exiting UNAVAILABLE.
 #
 # Every run passes --no-propagate, for the reason the due-commits and drifted
 # files give, because the auto-cascade hands off to a child genesis propagate

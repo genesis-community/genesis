@@ -1,5 +1,5 @@
 #!/usr/bin/env perl
-# Proves T196, T197, and T198: a feature branch is permitted only when it
+# A feature branch is permitted only when it
 # descends from control's tip as observed through T after a refresh, is no
 # derived branch, and is named for no environment, and propagate switches
 # to control rather than refusing.
@@ -22,7 +22,7 @@ $ENV{GENESIS_OUTPUT_COLUMNS} = 80;
 $ENV{NOCOLOR} = 1;
 
 my $h = make_harness(envs => ['qa'], type => 'bosh', kit => 'omega-v2.7.0');
-# A pipeline never applied refuses the run (D109), so this one stands applied.
+# A pipeline never applied refuses the run, so this one stands applied.
 fixture_applied($h, control => $h->git('a')->sha($h->control));
 init_branch($h, 'qa');
 refresh($h, 'a');
@@ -143,7 +143,7 @@ subtest 'propagate switches to control rather than refusing' => sub {
 };
 
 subtest 'control_requires_pr moves the expectation to a feature branch' => sub {
-	# Proves T201: when control_requires_pr is set, genesis new expects a
+	# When control_requires_pr is set, genesis new expects a
 	# feature branch and says so, naming the key, while the feature branch
 	# itself proceeds.
 	#

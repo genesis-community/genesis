@@ -1,9 +1,9 @@
 #!perl
-# Proves T350: pipeline-graph and pipeline-describe preview the tree in front
+# Pipeline-graph and pipeline-describe preview the tree in front
 # of them, a feature branch included, and --from <ref> reads the shape at that
 # ref instead; both say so in a banner and validate the shape as control's
 # would be, while every command that acts keeps reading control and refuses
-# the flag (D112, noted 2026-10-16).  The pipeline-status clause of step (c)
+# the flag.  The pipeline-status clause of step (c)
 # is proved in genesis_ci_status-control_shape.t, on a branch that switches
 # the pipeline off.
 use strict;
@@ -39,7 +39,7 @@ sub commit_here {
 	return $h->git('a')->sha('HEAD');
 }
 
-# pipeline-graph prints the drawing (T375), so the run's own restoration
+# pipeline-graph prints the drawing, so the run's own restoration
 # assertion is the proof it left nothing behind.
 sub graph {
 	my ($h, @args) = @_;

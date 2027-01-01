@@ -101,7 +101,7 @@ subtest 'pipeline.public still decides the visibility' => sub {
 	mkpath("$dir/bin");
 	my $log = "$dir/fly.log";
 	open my $fly, '>', "$dir/bin/fly" or die $!;
-	# It lists no pipeline, which the deploy asks before it pauses one (D184).
+	# It lists no pipeline, which the deploy asks before it pauses one.
 	print $fly "#!/bin/sh\necho \"\$@\" >> \"$log\"\n".
 		"case \"\$*\" in *\"pipelines --json\"*) echo '[]';; esac\nexit 0\n";
 	close $fly;
@@ -187,7 +187,7 @@ subtest 'the compile normalizes through the provider its own compiler' => sub {
 	# provider makes of its own applies there.  A compile that asked the
 	# base instead would leave the CLI spelling standing, and the two paths
 	# would answer differently about the same flag an operator wrote once.
-	# Concourse makes no remap since D184, so one is stood in for this row.
+	# Concourse no longer makes a remap, so one is stood in for this row.
 	my $cli   = {'ci-held' => 1, 'ci-target' => 'prod'};
 	my $class = Genesis::CI::ProviderRegistry->compiler_class('concourse');
 	no strict 'refs';      ## no critic

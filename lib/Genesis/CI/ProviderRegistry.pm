@@ -17,11 +17,11 @@ use Genesis::Exit qw/CONFIG/;
 #
 # The schema's enum, every class lookup, and every "valid types" message
 # read this map, so a provider cannot be spelled one way in the schema
-# and another in the code, which is the drift H26 names.  The manual
-# provider has no compiling class, because pipeline-apply sets no
-# pipeline for it, and the github-actions provider has none yet either.
-# Its type validates and resolves on the CLI side, and its compiling
-# class arrives with the provider itself.
+# and another in the code, leaving a type that validates with no provider
+# behind it.  The manual provider has no compiling class, because
+# pipeline-apply sets no pipeline for it, and the github-actions provider
+# has none yet either.  Its type validates and resolves on the CLI side,
+# and its compiling class arrives with the provider itself.
 #
 # An entry says the classes and nothing else.  Every package under lib
 # now derives its own path, so a path written beside a class would be a

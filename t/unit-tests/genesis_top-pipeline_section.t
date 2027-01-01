@@ -1,5 +1,5 @@
 #!perl
-# Proves T12, T15, and T31: the .genesis/config section is called pipeline,
+# The .genesis/config section is called pipeline,
 # the ci spelling is refused by name, the Genesis::CI package names are
 # untouched, pipeline.repo.root is gone from the schema and from the
 # scaffold, and no renamed key is translated onto its replacement.
@@ -51,7 +51,7 @@ subtest 'the pipeline section loads and the ci section does not' => sub {
 
 	throws_ok {load_with($h, "ci:\n  enabled: true")}
 		qr/\bci: is no longer read.*\bpipeline\b/s,
-		'the ci section is refused by name, naming pipeline (T404)';
+		'the ci section is refused by name, naming pipeline';
 };
 
 subtest 'the code namespace is unchanged' => sub {
@@ -86,7 +86,7 @@ subtest 'there are no compatibility aliases' => sub {
 	# other key would otherwise satisfy every one of them.
 	#
 	# The name a refusal carries is the outermost key refused, so all three
-	# ci. spellings are refused as ci, retired since T404, and the one under
+	# ci. spellings are refused as ci, which is retired, and the one under
 	# an enabled pipeline as pipeline.repo, which the schema does not know.
 	my $retired = qr/is\s+no\s+longer\s+read/;
 	my $unknown = qr/unknown\s+configuration\s+key/;

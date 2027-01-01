@@ -110,7 +110,7 @@ sub create {
 	if ($pipeline_enabled) {
 		require Service::Git;
 		$git = Service::Git->new('.');
-		$git->preflight; # no session, but begin's pre-flight (H20)
+		$git->preflight; # no session, but begin's pre-flight
 		_assert_clean_index($git) unless get_options->{'no-commit'};
 	}
 
@@ -173,7 +173,7 @@ sub create {
 			);
 		}
 
-		# An environment is manual unless its file says otherwise (D176), so
+		# An environment is manual unless its file says otherwise, so
 		# the key is written where the operator said something: false, which
 		# is what lets it deploy on its own, or true where they asked for it
 		# by flag.  It is neither asked nor written where the provider cannot
@@ -307,7 +307,7 @@ sub create {
 # discard only what it wrote.  This command discards nothing, and its one real
 # risk is a commit that carries somebody else's staged change, so the check is
 # on the index alone.  An unstaged edit is left where it is, because it never
-# enters the commit and refusing it would protect nothing (I3).
+# enters the commit and refusing it would protect nothing.
 sub _assert_clean_index {
 	my ($git) = @_;
 
@@ -674,11 +674,13 @@ sub list_secrets {
 }
 # _warn_about_the_version_served - the secrets family's one warning {{{
 #
-# H36's answer belongs to the secrets family rather than to the deploy, so it
-# has a caller of its own beside _warn_about_the_tip and is not folded into
-# it.  All four commands need it and each of them holds a loaded environment
-# by the time it has done its work, so the two values the warning wants are
-# worked out here rather than four times over.
+# One vault holds the secrets for both the version of an environment that is
+# running and the one that is coming, and the warning about that belongs to
+# the secrets family rather than to the deploy, so it has a caller of its own
+# beside _warn_about_the_tip and is not folded into it.  All four commands
+# need it and each of them holds a loaded environment by the time it has done
+# its work, so the two values the warning wants are worked out here rather
+# than four times over.
 #
 # The commit the run served is the one the resolver answered, which is the
 # same value the gate switched the tree onto, and undef there means the run
@@ -1372,8 +1374,8 @@ sub _deploy_preflight {
 		);
 	}
 
-	# 6.  The predecessor, control's (D112), its record read once for the
-	# walk.  Nothing refuses on it: propagation's hold orders delivery (D121).
+	# 6.  The predecessor, control's, its record read once for the
+	# walk.  Nothing refuses on it: propagation's hold orders delivery.
 	my $bare         = Genesis::Env->bare($name, $top);
 	my $prior        = $top->pipeline_topology->{parent_of}{$name} // '';
 	my $prior_record = _deploy_reading(sub { _prior_env_record($bare, $prior) });
@@ -1405,7 +1407,7 @@ sub _deploy_preflight {
 
 	require Genesis::CI::Walk;
 	# The predecessor's record was read once above, so the walk takes it
-	# rather than reading it a second time (T326, D112).
+	# rather than reading it a second time.
 	my $walk = Genesis::CI::Walk::plan($top,
 		git       => $git,
 		scope     => [$name],
@@ -1608,8 +1610,8 @@ sub deploy_redacts {
 		my $entombed = qr/^(?:entombed|vaultified_entombed)$/;
 		return 1 unless $known{manifest} =~ $entombed;
 		# bosh's diff shows the deployed manifest too, so that one has to be
-		# entombed as well, and one of unknown type is taken to hold values
-		# (D233).  Asked for last: it costs a read of the deployment history.
+		# entombed as well, and one of unknown type is taken to hold values.
+		#Asked for last: it costs a read of the deployment history.
 		my $was = ref($known{deployed}) eq 'CODE' ? $known{deployed}->() : $known{deployed};
 		return ($was // '') =~ $entombed ? 0 : 1;
 	}
@@ -1617,10 +1619,10 @@ sub deploy_redacts {
 }
 
 # }}}
-# pending_changes - what deploying the branch would change, read-only (D123) {{{
+# pending_changes - what deploying the branch would change, read-only {{{
 sub pending_changes {
 	# Redacted at a terminal too, unlike the deploy: the command is a read,
-	# and its log can be a public pipeline's (D123).
+	# and its log can be a public pipeline's.
 	option_defaults(redact => !(($ENV{CI_NO_REDACT} // '') =~ /^(1|true)$/i));
 	command_usage(1) if @_ != 1;
 
@@ -1641,7 +1643,7 @@ sub pending_changes {
 	};
 	unless ($ok) {
 		# The notify job's failure message sends the summary file, so it says
-		# why on every outcome this run reaches (D129).
+		# why on every outcome this run reaches.
 		my $err = $@;
 		require Genesis::CI::Walk;
 		mkfile_or_fail($file, "The changes could not be determined: ".
@@ -1649,7 +1651,7 @@ sub pending_changes {
 		die $err;
 	}
 	# A secret only an operator can provide blocks the deploy, and the notify
-	# job failing on it keeps the deploy from being offered (D129).
+	# job failing on it keeps the deploy from being offered.
 	return $report->blocked ? Genesis::Exit::CONFIG : 0;
 }
 
@@ -1657,9 +1659,9 @@ sub pending_changes {
 # _refuse_unfixable_secrets - stop a deploy before it writes a secret it cannot complete {{{
 #
 # Fixing generates and rotates, so what it cannot supply is refused first
-# rather than at the render, after the others are written (D129).  A missing
+# rather than at the render, after the others are written.  A missing
 # reference no known secret writes has no one to ask for it, at a terminal
-# or off one (D237); a user-provided secret is asked for at a terminal.
+# or off one; a user-provided secret is asked for at a terminal.
 sub _refuse_unfixable_secrets {
 	my ($env) = @_;
 	my $fixes = $env->secret_fixes;
@@ -1716,7 +1718,7 @@ sub deploy {
 	# from '.' partway through.  A root rebuilt after a checkout is a root
 	# built out of whatever the checkout left behind, which is how a deploy
 	# the checkout had moved out from under came to report a repository that
-	# is not there rather than the problem in front of it (H10).
+	# is not there rather than the problem in front of it.
 	my $top = Genesis::Top->new('.');
 
 	# A pipeline the configuration has disowned is one that is still live,
@@ -2183,7 +2185,7 @@ sub deploy {
 		# released the switch lock, put the operator back on the branch they
 		# started on, and handed the working tree back.  A child spawned any
 		# earlier would open a second session inside the first one's scope, in
-		# the one working tree (H19).
+		# the one working tree.
 		#
 		# Everything above this line wrote W and the exodus record, so any
 		# git write this command ends with is the child's and not the

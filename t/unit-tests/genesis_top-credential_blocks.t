@@ -1,6 +1,6 @@
 #!perl
-# Proves T378 on Genesis::Top: a credential block names a type and every
-# component's vault path, and nothing less loads (D27, noted 2026-10-16).
+# Proves on Genesis::Top that a credential block names a type and every
+# component's vault path, and nothing less loads.
 # `path` names one secret holding every component under its default key;
 # any component may instead be given as <path>:<key>.  A block missing a
 # component is refused by the load and before a save, so the compiler never
@@ -30,7 +30,7 @@ $ENV{NOCOLOR} = 1;
 
 # A version 3 repository with a manual pipeline, and the lines given written
 # into its pipeline block as they stand.  It names its vault, as a
-# repository with a pipeline has to (D174), and every row opens it with no
+# repository with a pipeline has to, and every row opens it with no
 # vault, the address being one nothing is to dial.
 sub repo {
 	my ($name, @pipeline) = @_;
@@ -68,7 +68,7 @@ sub refused (&) {
 }
 
 # The vault block holds its credential alone, where the vault is being the
-# repository's to say (D169), so each row's lines follow the key itself.
+# repository's to say, so each row's lines follow the key itself.
 my @vault = ('vault:');
 
 subtest 'a vault credential with no type is refused' => sub {
@@ -111,7 +111,7 @@ subtest "a component the type does not take is refused" => sub {
 };
 
 # The one-reference key the credential had is no key of the block, with no
-# sentence of its own (D185).
+# sentence of its own.
 subtest "the source-control credential's old vault key is refused by name" => sub {
 	plan tests => 2;
 	# The source_control block is the fixture's own, so it is written whole.

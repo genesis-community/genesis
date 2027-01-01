@@ -1,5 +1,5 @@
 #!/usr/bin/env perl
-# Proves T508 for genesis new (D176): an environment is manual unless its
+# An environment is manual unless its
 # file says it is not, so new writes the key only where it has something to
 # say.  Asked for --no-manual it writes manual: false, which is what lets the
 # environment deploy when its branch moves.  Told nothing it writes no key,

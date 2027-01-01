@@ -345,7 +345,7 @@ subtest 'plain_error - a bail raised inside a bail loses every prefix' => sub {
 };
 
 # An error bail raised carries its state and its exit code, and the next
-# bail reads its message for itself, so it is handed on whole (D168).
+# bail reads its message for itself, so it is handed on whole.
 subtest 'plain_error - an error bail raised is answered whole' => sub {
 	require Genesis::Error;
 	my $error = Genesis::Error->new(state => 'refused', msg => 'Could not read #C{secret/a}');

@@ -95,7 +95,7 @@ a commit made on control survives an abort whole. C<remote> is the remote
 whose tracking refs a switch to a branch held only there reads, and an abort
 resets each branch it committed to. It defaults to the handle's
 L<Service::Git/pipeline_remote>, which L<Genesis::Top/source_control_remote>
-set (D29, D118), and a session with neither is a bug.
+set, and a session with neither is a bug.
 
 =back
 
@@ -339,7 +339,7 @@ B<Examples:>
 
   $session->take_lock;
 
-Takes the working tree's switch lock before anything has begun. D115 takes it
+Takes the working tree's switch lock before anything has begun. The preflight takes it
 first, before it reads R or asks anything, and switches only once every
 question has passed, so the lock is taken here without a switch, and the
 switch that follows finds it held and takes nothing more. The lock file is
@@ -403,7 +403,7 @@ B<Examples:>
 
 Who holds a working tree's switch lock, read from the lock file without the
 lock being taken, which is how C<pipeline-status> says that a run is in
-progress without ever making that run fail (D115). The pid is the file's
+progress without ever making that run fail. The pid is the file's
 first line and the command its second. A file emptied on release names
 nobody, and a pid that no longer runs is no holder, since the kernel let the
 flock go when it died.
@@ -741,8 +741,8 @@ B<Errors:>
 =item *
 
 C<< "A branch session never resets %s, which is the control branch" >> --
-raised via C<bail()> for the control branch, because I2 keeps committed work
-on control whole.
+raised via C<bail()> for the control branch, because committed work on
+control is never discarded.
 
 =item *
 
@@ -821,8 +821,8 @@ B<Errors:>
 =item *
 
 C<< "A branch session never restores %s, which is the control branch" >> --
-raised via C<bail()> for the control branch, because I2 keeps committed work
-on control whole.
+raised via C<bail()> for the control branch, because committed work on
+control is never discarded.
 
 =item *
 
@@ -993,7 +993,7 @@ The control commit the last delivery left the branch at, optional, which a
 hand edit is judged against in place of the commit the branch's newest marker
 names.  A preview commits no marker, so after its first delivery its C<base>
 is a tree that carries none, and C<Genesis::CI::Walk::deliver_pending> passes
-the control commit the delivery before would have marked (T434).  Without it
+the control commit the delivery before would have marked.  Without it
 such a preview fell back to C<changed> and named every carried path, and every
 path a riding commit changed, as a hand edit.
 
@@ -1342,8 +1342,9 @@ out for itself, so a writer that commits through the handle does not have to
 report what it wrote, and the second half covers the commit that leaves a tip
 where it was.
 
-The control branch is never among them, however it got there, because I2 keeps
-committed work on control whole and this is the set C<abort> resets.
+The control branch is never among them, however it got there, because
+committed work on control is never discarded and this is the set C<abort>
+resets.
 
 B<Parameters:> None.
 

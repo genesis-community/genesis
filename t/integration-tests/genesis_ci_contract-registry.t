@@ -1,11 +1,10 @@
 #!/usr/bin/env perl
-# Proves T467 (D137; contract a18, e8): the image registry.  With
-# pipeline.registry set, every resource type the compiler emits and the
-# default task image are pulled through its uri, each carrying the registry's
-# credentials as references.  An image the operator names in full is taken as
-# written, and carries the credentials only under the registry's host.
-# Without the block nothing is prefixed, and a malformed auth is refused at
-# load naming the key.
+# The image registry.  With pipeline.registry set, every resource type the
+# compiler emits and the default task image are pulled through its uri, each
+# carrying the registry's credentials as references.  An image the operator
+# names in full is taken as written, and carries the credentials only under
+# the registry's host.  Without the block nothing is prefixed, and a
+# malformed auth is refused at load naming the key.
 use strict;
 use warnings;
 use utf8;
@@ -45,16 +44,16 @@ subtest 'every image the compiler names comes through the registry' => sub {
 	ok($p, 'the dry apply prints a pipeline') or return diag($why);
 
 	my @types = @{$p->{resource_types} || []};
-	ok(@types, 'a18: the pipeline declares resource types');
+	ok(@types, 'the pipeline declares resource types');
 	for my $type (@types) {
-		like($type->{source}{repository}, qr{^\Q$URI\E/}, "a18: $type->{name} is pulled through the registry");
-		is($type->{source}{$_}, $CREDS{$_}, "a18: $type->{name} carries the $_ reference")
+		like($type->{source}{repository}, qr{^\Q$URI\E/}, "$type->{name} is pulled through the registry");
+		is($type->{source}{$_}, $CREDS{$_}, "$type->{name} carries the $_ reference")
 			for sort keys %CREDS;
 	}
 
 	my $img = deploy_image($p);
-	is($img->{repository}, "$URI/genesiscommunity/concourse", 'e8: the default task image is prefixed');
-	is($img->{$_}, $CREDS{$_}, "e8: and carries the $_ reference") for sort keys %CREDS;
+	is($img->{repository}, "$URI/genesiscommunity/concourse", 'the default task image is prefixed');
+	is($img->{$_}, $CREDS{$_}, "and carries the $_ reference") for sort keys %CREDS;
 };
 
 subtest 'a task image named in full is taken as written' => sub {
@@ -63,8 +62,8 @@ subtest 'a task image named in full is taken as written' => sub {
 	my ($p, $why) = dry_pipeline($h);
 	ok($p, 'the dry apply prints a pipeline') or return diag($why);
 	my $img = deploy_image($p);
-	is($img->{repository}, "$HOST/private/genesis-task", 'e8: not prefixed');
-	is($img->{$_}, $CREDS{$_}, "e8: and under the registry's host it carries the $_ reference")
+	is($img->{repository}, "$HOST/private/genesis-task", 'not prefixed');
+	is($img->{$_}, $CREDS{$_}, "and under the registry's host it carries the $_ reference")
 		for sort keys %CREDS;
 
 	$h = contract_harness(config => {%REGISTRY,
@@ -72,13 +71,12 @@ subtest 'a task image named in full is taken as written' => sub {
 	($p, $why) = dry_pipeline($h);
 	ok($p, 'the dry apply prints a pipeline') or return diag($why);
 	$img = deploy_image($p);
-	is($img->{repository}, 'elsewhere.example.org/genesis-task', 'e8: another host is not prefixed');
-	ok(!exists $img->{$_}, "e8: and carries no $_") for sort keys %CREDS;
+	is($img->{repository}, 'elsewhere.example.org/genesis-task', 'another host is not prefixed');
+	ok(!exists $img->{$_}, "and carries no $_") for sort keys %CREDS;
 };
 
-# D137's note of 2026-11-20.  The host, and not the uri, because the uri
-# carries the path the default images are mirrored under and a named image
-# has a path of its own.
+# The host, and not the uri, because the uri carries the path the default
+# images are mirrored under and a named image has a path of its own.
 subtest "an image named with no domain is pulled from the registry's host" => sub {
 	my $h = contract_harness(config => {%REGISTRY,
 		'pipeline.provider.task.image' => 'image-shared/genesis-task',
@@ -86,11 +84,11 @@ subtest "an image named with no domain is pulled from the registry's host" => su
 	my ($p, $why) = dry_pipeline($h);
 	ok($p, 'the dry apply prints a pipeline') or return diag($why);
 	my $img = deploy_image($p);
-	is($img->{repository}, "$HOST/image-shared/genesis-task", "e8: the task image is under the registry's host");
-	is($img->{$_}, $CREDS{$_}, "e8: and carries the $_ reference") for sort keys %CREDS;
+	is($img->{repository}, "$HOST/image-shared/genesis-task", "the task image is under the registry's host");
+	is($img->{$_}, $CREDS{$_}, "and carries the $_ reference") for sort keys %CREDS;
 	my ($shuttle) = grep {($_->{source}{repository} // '') =~ m{/tools/shuttle$}} @{$p->{resource_types} || []};
-	is($shuttle && $shuttle->{source}{repository}, "$HOST/tools/shuttle", 'a18: and so is a shuttle image named that way');
-	is($shuttle && $shuttle->{source}{$_}, $CREDS{$_}, "a18: with the $_ reference") for sort keys %CREDS;
+	is($shuttle && $shuttle->{source}{repository}, "$HOST/tools/shuttle", 'and so is a shuttle image named that way');
+	is($shuttle && $shuttle->{source}{$_}, $CREDS{$_}, "with the $_ reference") for sort keys %CREDS;
 
 	# A domain is what Docker reads as one: a first segment with a dot or a
 	# port, or localhost.
@@ -99,8 +97,8 @@ subtest "an image named with no domain is pulled from the registry's host" => su
 		($p, $why) = dry_pipeline($h);
 		ok($p, "$named: the dry apply prints a pipeline") or return diag($why);
 		$img = deploy_image($p);
-		is($img->{repository}, $named, "e8: $named names its own domain and is taken as written");
-		ok(!exists $img->{username}, 'e8: with no credentials');
+		is($img->{repository}, $named, "$named names its own domain and is taken as written");
+		ok(!exists $img->{username}, 'with no credentials');
 	}
 
 	# A registry reached by a bare hostname has no dot to be read as a
@@ -110,13 +108,13 @@ subtest "an image named with no domain is pulled from the registry's host" => su
 	($p, $why) = dry_pipeline($h);
 	ok($p, 'a bare-hostname registry: the dry apply prints a pipeline') or return diag($why);
 	$img = deploy_image($p);
-	is($img->{repository}, 'mirror/private/genesis-task', "e8: an image already under the registry's host is taken as written");
-	is($img->{username}, $CREDS{username}, 'e8: and carries the credentials');
+	is($img->{repository}, 'mirror/private/genesis-task', "an image already under the registry's host is taken as written");
+	is($img->{username}, $CREDS{username}, 'and carries the credentials');
 
 	$h = contract_harness(config => {'pipeline.provider.task.image' => 'image-shared/genesis-task'});
 	($p, $why) = dry_pipeline($h);
 	ok($p, 'with no registry the dry apply prints a pipeline') or return diag($why);
-	is(deploy_image($p)->{repository}, 'image-shared/genesis-task', 'e8: and with no registry it is left as named');
+	is(deploy_image($p)->{repository}, 'image-shared/genesis-task', 'and with no registry it is left as named');
 };
 
 subtest 'without a registry nothing is prefixed' => sub {
@@ -124,12 +122,12 @@ subtest 'without a registry nothing is prefixed' => sub {
 	my ($p, $why) = dry_pipeline($h);
 	ok($p, 'the dry apply prints a pipeline') or return diag($why);
 	for my $type (@{$p->{resource_types} || []}) {
-		unlike($type->{source}{repository}, qr{^\Q$URI\E}, "a18: $type->{name} is pulled as named");
-		ok(!exists $type->{source}{username}, "a18: $type->{name} carries no credentials");
+		unlike($type->{source}{repository}, qr{^\Q$URI\E}, "$type->{name} is pulled as named");
+		ok(!exists $type->{source}{username}, "$type->{name} carries no credentials");
 	}
 	my $img = deploy_image($p);
-	is($img->{repository}, 'genesiscommunity/concourse', 'e8: the default task image as named');
-	ok(!exists $img->{username}, 'e8: with no credentials');
+	is($img->{repository}, 'genesiscommunity/concourse', 'the default task image as named');
+	ok(!exists $img->{username}, 'with no credentials');
 };
 
 subtest 'a malformed auth is refused at load' => sub {

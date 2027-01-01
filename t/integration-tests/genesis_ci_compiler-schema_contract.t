@@ -1,6 +1,6 @@
 #!perl
-# Proves T380: the compiler reads nothing the schema does not declare (D27,
-# noted 2026-10-16).  The pipeline section the compiler is handed is wrapped
+# The compiler reads nothing the schema does not declare.
+#   The pipeline section the compiler is handed is wrapped
 # so every key path it reads is recorded, a key it asks after and finds absent
 # included, and each recorded path must be one the repository schema declares
 # under pipeline.  A key the compiler reads and the load never checks is how a

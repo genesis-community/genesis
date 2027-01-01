@@ -1,7 +1,7 @@
 #!/usr/bin/env perl
 # The body walk log_subjects gains.  No row of the matrix proves it alone,
-# and T79, T80, T81, and T85 all stand on it, so what is asserted here is the
-# primitive's own contract.
+# and the marker and trailer readers all stand on it, so what is asserted
+# here is the primitive's own contract.
 use strict;
 use warnings;
 use utf8;

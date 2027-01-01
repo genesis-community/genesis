@@ -1,7 +1,7 @@
 #!/usr/bin/env perl
-# Proves the walk's half of T493's run exit (D163): an environment whose
-# record could not be read is answered as the unreadable state with the
-# exit code the failed read's cause earns beside its reason.
+# Proves the walk's half of the run's exit on an unreadable record: an
+# environment whose record could not be read is answered as the unreadable
+# state with the exit code the failed read's cause earns beside its reason.
 #
 # The walk kept the reason as one line of text and nothing else, so the run
 # and the deploy that read it could not tell a refusal from an outage, and

@@ -129,14 +129,14 @@ subtest 'validate phase' => sub {
 		'valid: link-dev-kit + skip-vault';
 
 	# Valid: with-ci (manual provider only, no provider type needed).  It is
-	# given a vault, since a repository with a pipeline names one (D174); the
+	# given a vault, since a repository with a pipeline names one; the
 	# validate phase takes the target's name and resolves nothing.
 	prepare_command('repo-init', '-l', $vt_devkit, '--vault', 'my-vault', '--with-ci', 'my-bosh');
 	build_command_environment;
 	lives_ok { run_validate() }
 		'valid: --with-ci enables manual provider';
 
-	# Invalid: --with-ci and --skip-vault together (D174)
+	# Invalid: --with-ci and --skip-vault together
 	prepare_command('repo-init', '-l', $vt_devkit, '--skip-vault', '--with-ci', 'my-bosh');
 	build_command_environment;
 	throws_ok { run_validate() }
@@ -576,7 +576,7 @@ subtest 'execute phase' => sub {
 
 	# ----- --with-ci sets up the manual provider scaffolding -----
 
-	# A repository with a pipeline names its vault (D174), so this one is
+	# A repository with a pipeline names its vault, so this one is
 	# given a real target, which the execute phase resolves and records.
 	my $wc_vault = helper::vault_start();
 	my $wc = workdir('execute-with-ci');
@@ -631,7 +631,7 @@ subtest 'execute phase' => sub {
 subtest 'a pipeline clone with no remote is told a remote comes next' => sub {
 	plan tests => 3;
 
-	# T393: genesis new refuses an enabled pipeline with no remote, and the
+	# Genesis new refuses an enabled pipeline with no remote, and the
 	# closing message of init --with-ci said nothing of it.
 	require Genesis::Commands::Repo;
 	scrub_git_env();

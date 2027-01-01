@@ -1,5 +1,5 @@
 #!/usr/bin/env perl
-# Proves T435 (D126): a commit line quotes its subject, and prints an
+# A commit line quotes its subject, and prints an
 # outcome only where the commit's differs from its environment's, which is a
 # held commit's.
 use strict;

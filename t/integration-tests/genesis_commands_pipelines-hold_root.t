@@ -1,5 +1,5 @@
 #!/usr/bin/env perl
-# Proves T300, that `genesis pipeline-hold "<reason>"` with no environment
+# Proves that `genesis pipeline-hold "<reason>"` with no environment
 # argument holds every environment in the deployment root, that `genesis
 # pipeline-release` clears every one of them, and that neither touches an
 # environment of a second deployment root in the same repository.
@@ -7,10 +7,11 @@
 # The two commands were written with their loops already over the environments
 # the argument selects, so every row here reads behaviour that landed with the
 # commands themselves and none of them drove it.  Each subtest says below it
-# which of its rows discriminates and what turns that row red.  T320 proves
-# the other half of the two-root claim, that the two roots compose different
-# slugs and different Exodus paths, and what is proved here is that the two
-# commands read one root's topology and write one root's paths.
+# which of its rows discriminates and what turns that row red.
+# genesis_ci_walk-two_roots.t proves the other half of the two-root claim,
+# that the two roots compose different slugs and different Exodus paths, and
+# what is proved here is that the two commands read one root's topology and
+# write one root's paths.
 use strict;
 use warnings;
 use utf8;
@@ -38,8 +39,9 @@ subtest 'the no-argument hold covers the root and stops there' => sub {
 	# environment names and a name alone cannot say which root it came from.
 	# An enumeration that walked into the nested root would name four
 	# environments here instead of two, and the row goes red for it.  The
-	# last row is a guard over the path composition T320 owns, and it holds
-	# because each root's Exodus path carries that root's own type.
+	# last row is a guard over the path composition the two-root walk owns,
+	# and it holds because each root's Exodus path carries that root's own
+	# type.
 	plan tests => 6;
 
 	my $h = two_roots();
@@ -71,8 +73,8 @@ subtest 'the no-argument release clears the root and stops there' => sub {
 	# The two no_secret rows are what discriminate the covering: a release
 	# whose loop ran over nothing leaves both records standing and both go
 	# red.  The naming row is what discriminates the stopping, and it counts
-	# for the reason the subtest above gives.  The last row is the guard
-	# T320's path composition carries, as in the subtest above.
+	# for the reason the subtest above gives.  The last row is the guard the
+	# two-root walk's path composition carries, as in the subtest above.
 	plan tests => 8;
 
 	my $h = two_roots();
@@ -122,7 +124,7 @@ subtest 'the whole-root forms refuse where the root selects nothing' => sub {
 	# over an empty list, exits 0, and prints nothing, which is the silent
 	# success this subtest exists to keep out.  The root is enabled and holds
 	# no environment file, because a switched-off pipeline is refused before
-	# the root is read, in its own words (D64, noted 2026-10-13, and T362).
+	# the root is read, in its own words.
 	plan tests => 8;
 
 	my $h = make_harness(envs => []);
@@ -153,10 +155,11 @@ subtest "the second root's own no-argument forms stop at that root" => sub {
 	# The vault rows are what discriminate the covering, and go red for a
 	# loop that ran over nothing the way the rows above them do.  The two
 	# rows that read the bosh reason are guards over the enumeration's scope
-	# and over the path composition, which T320 owns: the topology is read
-	# with a single-level listing of one root's own directory, and both
-	# loops compose every path through that root's own Genesis::Top, so no
-	# run here can cross into the other root for either row to catch.
+	# and over the path composition, which the two-root walk owns: the
+	# topology is read with a single-level listing of one root's own
+	# directory, and both loops compose every path through that root's own
+	# Genesis::Top, so no run here can cross into the other root for either
+	# row to catch.
 	plan tests => 7;
 
 	my $h = two_roots();

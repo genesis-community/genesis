@@ -1,5 +1,5 @@
 #!/usr/bin/env perl
-# Proves T181: a deployment branch goes out on a plain refspec with no forced
+# A deployment branch goes out on a plain refspec with no forced
 # form, so R's own non-fast-forward rule is what rejects a branch that moved
 # since the refresh, and Genesis refuses to rewrite history on control or on
 # any deployment branch even when a lease is asked for.

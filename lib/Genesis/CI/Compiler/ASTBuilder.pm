@@ -392,8 +392,8 @@ sub _build_workflow_graph {
 # _add_lock_pools - each node's own and director pools, the environment's answers {{{
 #
 # Loaded from control with its kit, as the legacy pipeline loaded it, so
-# create-env and the director are Env's own (D22, noted 2026-10-19).  The
-# director's name is kept too, for its BOSH-config checks (D146).
+# create-env and the director are Env's own.  The
+# director's name is kept too, for its BOSH-config checks.
 sub _add_lock_pools {
 	my ($self, $nodes) = @_;
 	my $top = $self->{top} or return;
@@ -418,7 +418,7 @@ sub build_from_env_files {
 	closedir $dh;
 
 	# Pass 1: environments only (has_env skips shared parent files), each
-	# read merged (D117) so a site file's key reaches those beneath it.
+	# read merged so a site file's key reaches those beneath it.
 	my $top = $self->{top};
 	my (%pipeline_data, %file_exists);
 	for my $file (@files) {
@@ -454,7 +454,7 @@ sub build_from_env_files {
 		if ($rd && $rd !~ /^(manual|cron)$/) {
 			$rd = _truthy($rd) ? 'manual' : '';
 		}
-		# Manual unless the file says otherwise, the safe default (D176).
+		# Manual unless the file says otherwise, the safe default.
 		my $manual = _manual($data->{manual});
 		$nodes{$env} = {
 			stage_name          => $env,
@@ -500,7 +500,7 @@ sub build_from_env_files {
 # }}}
 ### Internal Helpers {{{
 
-# _worker_tags - an environment's worker tags as a list, from its provider block (D139) {{{
+# _worker_tags - an environment's worker tags as a list, from its provider block {{{
 sub _worker_tags {
 	my ($provider) = @_;
 	my $tag = ref($provider) eq 'HASH' ? $provider->{tag} : undef;
@@ -570,7 +570,7 @@ sub _normalize_slack_config {
 		return 1;
 	}
 
-	# The .genesis/config block (D122), its style named as the legacy one was
+	# The .genesis/config block, its style named as the legacy one was
 	my $block = $integrations->{notifications};
 	if (ref($block) eq 'HASH' && ref($block->{slack}) eq 'HASH') {
 		my $sn      = $block->{slack};
@@ -617,7 +617,7 @@ sub _truthy {
 }
 
 # }}}
-# _manual - whether an environment waits for a person, from its manual key (D176) {{{
+# _manual - whether an environment waits for a person, from its manual key {{{
 sub _manual {
 	my ($v) = @_;
 	return 1 unless defined $v;

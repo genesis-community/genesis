@@ -489,7 +489,7 @@ subtest 'attach() - no match without no_vault throws' => sub {
 			'attach() throws when no match found and no_vault not set';
 	};
 
-	# T507 (D175): the vault cannot be reached from this machine, which is
+	# The vault cannot be reached from this machine, which is
 	# the cause the code names.  Raised again, since throws_ok keeps the
 	# error to itself.
 	my $refusal;

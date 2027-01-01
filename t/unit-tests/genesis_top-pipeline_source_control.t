@@ -1,9 +1,10 @@
 #!perl
-# Proves T17, T18, T311, and T19: the source-control block declares the
+# The source-control block declares the
 # two branch-naming keys with the pr/ default, it declares three tiers of
 # field, it refuses an empty pull request prefix, and it refuses a remote
 # naming no repository with no exception under the manual provider, though
-# no host is judged by its name (D118).  T354 to T357 are proved at the
+# no host is judged by its name.  How the remote is found, a fork never
+# winning, two remotes for one repository, and the pin are proved at the
 # resolver below.
 use strict;
 use warnings;
@@ -86,12 +87,12 @@ subtest 'the block declares three tiers and refuses runtime state' => sub {
 	is_deeply [sort grep {!$sc->{$_}{required} && !$sc->{$_}{retired}} keys %$sc],
 		[qw/api_token control_branch control_requires_pr identity pr_prefix repository uri/],
 		'the overridable and defaulted fields are the five the design names, '.
-		'the api_token contract f8 adds, and the identity D172 defaults, '.
-		'with no remote among them (D118)';
-	ok !exists $sc->{remote}, 'remote is not declared at all (T411, D185)';
+		'the api_token, and the identity with its default, '.
+		'with no remote among them';
+	ok !exists $sc->{remote}, 'remote is not declared at all';
 	is_deeply [sort grep {$sc->{$_}{required}} keys %$sc],
 		[qw/auth/],
-		'auth is the one key required, the identity having a default (D172)';
+		'auth is the one key required, the identity having a default';
 
 	# Required under an automated provider, tolerated as absent under manual.
 	lives_ok {load_control(join("\n", 'pipeline:', '  enabled: true',
@@ -140,9 +141,9 @@ subtest 'an empty control branch is refused' => sub {
 subtest 'a remote must name a repository, on any host' => sub {
 	plan tests => 5;
 
-	# A host is not judged by its name (D118), so what is refused is a URL
+	# A host is not judged by its name, so what is refused is a URL
 	# carrying no owner/repo at all.  The clone is asked where the repository
-	# is first used, not at load (noted 2026-10-15), so the rows ask for it.
+	# is first used, not at load, so the rows ask for it.
 	with_remote('/srv/git/bosh.git');
 	throws_ok {load_control("pipeline:\n  enabled: true", derive_repository => 1)
 			->source_control_repository}
@@ -193,7 +194,7 @@ subtest 'the uri row says whether git was asked' => sub {
 	my $named = load_control("pipeline:\n  enabled: true");
 	my ($unasked) = grep {$_->{key} eq 'uri'}
 		@{$named->source_control_resolved};
-	# T417: the row carries the uri the pipeline clones from, composed from
+	# The row carries the uri the pipeline clones from, composed from
 	# the repository, under its own tier, so derived still means git answered.
 	is $unasked->{source}, 'composed',
 		'a url nobody asked git for is not reported as derived, but as composed';
@@ -209,8 +210,8 @@ subtest 'the uri row says whether git was asked' => sub {
 		'and the row carries what git said';
 };
 
-# Proves T57's parsing half under D118: a repository is one identity, host,
-# owner and repo, however it is written.
+# Proves the parsing half: a repository is one identity, host, owner and
+# repo, however it is written.
 subtest 'a repository is one identity however it is written' => sub {
 	plan tests => 12;
 
@@ -315,8 +316,8 @@ sub phrase {
 	return qr/$p/;
 }
 
-# Proves T354 at the resolver: the remote is the one that points at the
-# repository, under any name and in any spelling (D118).
+# The remote is the one that points at the
+# repository, under any name and in any spelling.
 subtest 'the remote is found by the repository it points at' => sub {
 	plan tests => 10;
 
@@ -367,7 +368,7 @@ subtest 'the remote is found by the repository it points at' => sub {
 	like($error, qr{other/repo}, 'and the refusal shows what it points at');
 };
 
-# Proves T355 at the resolver: a fork is never chosen (D118).
+# A fork is never chosen.
 subtest 'a fork never wins' => sub {
 	plan tests => 4;
 
@@ -387,7 +388,7 @@ subtest 'a fork never wins' => sub {
 		'and the key that settles it');
 };
 
-# Proves T356 at the resolver: two spellings of one repository (D118).
+# Two spellings of one repository.
 subtest 'two remotes for one repository' => sub {
 	plan tests => 3;
 
@@ -406,7 +407,7 @@ subtest 'two remotes for one repository' => sub {
 my $mirror = 'https://git.corp.example/mirrors/repo.git';
 my $canon  = 'git@github.com:team/bosh.git';
 
-# Proves T357 at the resolver: a remote that mirrors the repository on a host
+# A remote that mirrors the repository on a host
 # the identity cannot match is refused, and the clone's own pin names it.
 subtest 'the pin, from the clone\'s own configuration' => sub {
 	plan tests => 9;
@@ -440,8 +441,8 @@ subtest 'the pin, from the clone\'s own configuration' => sub {
 		'and settles remotes naming two repositories with none configured');
 };
 
-# Proves the D118 note of 2026-10-05: a pin naming no remote is refused, never
-# passed over for the match.
+# Proves that a pin naming no remote is refused, never passed over for the
+# match.
 subtest 'a pin naming a remote the clone lacks is refused' => sub {
 	plan tests => 5;
 
@@ -457,7 +458,7 @@ subtest 'a pin naming a remote the clone lacks is refused' => sub {
 		'and gives the way to take the pin off');
 };
 
-# Proves T357's scope: only the clone's own configuration pins.
+# Only the clone's own configuration pins.
 subtest 'a pin set only globally is ignored, and says so' => sub {
 	plan tests => 7;
 
@@ -487,7 +488,7 @@ subtest 'a pin set only globally is ignored, and says so' => sub {
 		"and says nothing where the clone's own pin is set");
 };
 
-# Proves T354 to T357's refusals: each lists the clone's remotes with their
+# Each lists the clone's remotes with their
 # URLs and the repository each points at, and gives its remedies.
 subtest 'every refusal lists the remotes and gives its remedies' => sub {
 	plan tests => 12;
@@ -521,10 +522,10 @@ subtest 'every refusal lists the remotes and gives its remedies' => sub {
 		'and gives git remote add with the repository filled in');
 };
 
-# Proves T358's first half: the committed remote name is gone, and a
+# The committed remote name is gone, and a
 # configuration still carrying it is refused by name rather than read as an
-# alias (D118, D28).  It is refused as any key the block does not declare
-# is, with no sentence of its own (D185).
+# alias.  It is refused as any key the block does not declare
+# is, with no sentence of its own.
 subtest 'the committed remote name is refused by name' => sub {
 	plan tests => 2;
 

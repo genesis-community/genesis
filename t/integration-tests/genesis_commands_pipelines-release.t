@@ -1,5 +1,5 @@
 #!/usr/bin/env perl
-# Proves T299, that `genesis prod pipeline-release` deletes the hold record,
+# Proves that `genesis prod pipeline-release` deletes the hold record,
 # writes no released-by fields, logs the release with the identity of whoever
 # ran it, and that a `genesis prod deploy -y` before the release leaves the
 # record standing.
@@ -70,7 +70,7 @@ subtest 'the release deletes the record and keeps no fields' => sub {
 subtest 'the release is logged with the identity that ran it' => sub {
 	# Four rows, and one more for the run's own restoration assertion.
 	#
-	# T299 asks for the identity of whoever ran the release, and a record
+	# The log names the identity of whoever ran the release, and a record
 	# written by the same process on the same host cannot tell that from the
 	# identity of whoever took the hold.  So the hold is planted through the
 	# fixture under an identity no run here can compose, and the two rows
@@ -161,7 +161,7 @@ subtest 'a deploy with -y leaves the hold standing' => sub {
 	#
 	# The deploy is the real one, taken to success, which deployable_prod
 	# owns the recipe for.  The pipeline is on, because both hold commands
-	# refuse one that is not (D64, noted 2026-10-13), so prod is delivered
+	# refuse one that is not, so prod is delivered
 	# and certified at the seeding commit and a propagate puts the
 	# parameters deployable_prod writes onto prod's own branch, the one the
 	# deploy stands on.  The hold goes on after the propagate, which it

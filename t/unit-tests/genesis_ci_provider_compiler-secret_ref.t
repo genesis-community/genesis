@@ -1,6 +1,6 @@
 #!perl
-# Proves T497: how a secret reference written in .genesis/config is spelled
-# in the pipeline (D167).  An operator writes <path>:<key>, which becomes
+# How a secret reference written in .genesis/config is spelled
+# in the pipeline.  An operator writes <path>:<key>, which becomes
 # Concourse's ((path.key)); a value already in Concourse's own form, which
 # is how a value passed straight to Concourse is written, goes through as
 # it was given.

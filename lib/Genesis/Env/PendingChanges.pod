@@ -15,7 +15,7 @@ Genesis::Env::PendingChanges - what deploying an environment's branch would chan
 
 =head1 DESCRIPTION
 
-The report behind C<genesis E<lt>envE<gt> pending-changes> (D123), which the
+The report behind C<genesis E<lt>envE<gt> pending-changes>, which the
 pipeline's notify job runs where it once ran C<deploy --dry-run>. That dry run
 was unsafe there: the BOSH CLI uploads every release the manifest names by
 C<url> before it creates the task, and the dry run runs the kit's
@@ -26,7 +26,7 @@ write is the summary file its caller names.
 
 It reads everything before it prints anything, since rendering the manifest
 and reaching the director print their own progress, which then stands above
-the report. The report is laid out for scanning (D123's note of 2026-10-29):
+the report. The report is laid out for scanning:
 
 =over 4
 
@@ -38,7 +38,7 @@ over what span, changing how many files; where and when the environment last
 deployed, and by whom, or that it never has, or never from its branch; and
 what deploying would do, in one of five verdicts: nothing pending, commits that
 change nothing on the director (the deploy only records the commit, after
-which a redeploy works, D128), real changes counted by kind, a first deploy
+which a redeploy works), real changes counted by kind, a first deploy
 naming what it creates, and drift added to any of them.
 
 =item Files changed since ...
@@ -64,7 +64,7 @@ count between, all of them listed under C<verbose>.
 A labelled rule, "What the deploy would change on the director", then the
 secrets the deploy's C<-F> would generate or rotate, those an operator must
 provide first, and the unknown and invalid paths the manifest references,
-from C<Genesis::Env::secret_fixes> (D129, D237); then the
+from C<Genesis::Env::secret_fixes>; then the
 branch's manifest spruce-diffed against the director's live manifest and the
 exodus copy, a difference between those two reported as drift, the BOSH
 variables against exodus's, and the referenced secrets in one line; the
@@ -168,7 +168,7 @@ B<Examples:>
 
 Whether the deploy cannot go ahead for its secrets, after C<report> has read
 them: it needs a secret only an operator can provide, or the manifest
-references an unknown or invalid path that the vault does not hold (D237).
+references an unknown or invalid path that the vault does not hold.
 
 B<Returns:> the number of such secrets and paths together, so false where
 there are none.
@@ -205,7 +205,7 @@ B<Examples:>
 The range and its commits: the deployed commit as the base where it is on the
 branch, the seed otherwise, the branch's start where its root is no seed. It
 fetches nothing; a pipeline task's clone holds control already, which the
-configuration load fetched (D121).
+configuration load fetched.
 
 B<Returns:> a hashref of C<branch>, C<deployed>, C<off_branch>, C<base>,
 C<since> (the heading's words), C<commits> oldest first and C<stat>.
@@ -272,7 +272,7 @@ exodus, drift, the BOSH variables, and the secrets line from the provider's
 C<entombment_results>. It notes a first deploy, a manifest change and drift
 for the summary.  The deployed side is L</_deployed()>'s; where exodus names a
 deploy whose files were not found, it says so and where it looked, and does
-not call it a first deploy (D231).
+not call it a first deploy.
 
 B<Errors:> the render's.
 
@@ -376,7 +376,7 @@ B<Examples:>
 =head2 _record()
 
 The last deploy's record, read once.  Which deploy was last is
-L<Genesis::Env/last_deploy>'s answer, from exodus's base data (D231): the
+L<Genesis::Env/last_deploy>'s answer, from exodus's base data: the
 record that started at exodus's C<dated>, or none where that deploy kept no
 record.  Only where exodus names no dated deploy is the newest successful
 record taken, as before.  The answer is kept as C<< $self->{last} >> for
@@ -467,7 +467,7 @@ B<Examples:>
 =head2 _deployed()
 
 The last deploy's manifest and BOSH variables, each with its redacted copy
-for C<_diff>, read once from where L</_record()> found the last deploy (D231):
+for C<_diff>, read once from where L</_record()> found the last deploy:
 
 =over 4
 
@@ -871,7 +871,7 @@ B<Examples:>
 =item *
 
 A config has the director's copy as its only baseline, since a deploy records
-no config (Q46).
+no config.
 
 =item *
 

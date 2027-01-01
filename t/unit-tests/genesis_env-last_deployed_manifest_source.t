@@ -1,6 +1,6 @@
 #!/usr/bin/env perl
 # Which files last_deployed_manifest hands a create-env deploy, read from the
-# place exodus's base data names (D231): a record that started at dated, the
+# place exodus's base data names: a record that started at dated, the
 # .genesis/manifests copies whose SHA-1 is manifest_sha1, from the working
 # tree or from control, or exodus's own manifest.  An older record is never
 # taken for the last deploy, a deploy whose files are nowhere found refuses

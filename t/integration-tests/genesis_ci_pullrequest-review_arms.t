@@ -1,18 +1,19 @@
 #!/usr/bin/env perl
-# Proves T264 and T265, which are two of the four arms a reviewer's decision
-# takes.  T264 has an approved pull request freeze, so the run neither rebuilds
-# nor pushes the branch, holds the new due commit with the reason
-# awaiting-merge, and records the environment held with the number beside it.
-# T265 has a pull request whose reviewer asked for changes rebuilt with the fix
-# that answers them, pushed, and its new body naming that review.
+# Proves two of the four arms a reviewer's decision takes.  In the first an
+# approved pull request freezes, so the run neither rebuilds nor pushes the
+# branch, holds the new due commit with the reason awaiting-merge, and
+# records the environment held with the number beside it.  In the second a
+# pull request whose reviewer asked for changes is rebuilt with the fix that
+# answers them, pushed, and its new body names that review.
 #
-# T264's row needs a pull request branch that R already carries and a reviewer
-# who has approved what is on it, so the first run is what builds and publishes
-# that branch.  The pull request that run opens is unreviewed, and the double
-# has no way to add a review to a pull request it already holds, so the row
-# closes that one and declares the approved one in its place.  Leaving both
-# open would put the several-pull-requests warning in the middle of a row about
-# a freeze, and which of two open ones a run acts on is another row's subject.
+# The freeze row needs a pull request branch that R already carries and a
+# reviewer who has approved what is on it, so the first run is what builds and
+# publishes that branch.  The pull request that run opens is unreviewed, and
+# the double has no way to add a review to a pull request it already holds, so
+# the row closes that one and declares the approved one in its place.  Leaving
+# both open would put the several-pull-requests warning in the middle of a row
+# about a freeze, and which of two open ones a run acts on is another row's
+# subject.
 #
 # The due commits are laid through the environment file at the deployment root
 # rather than under prod/, because a path under prod/ is in no propagation set
@@ -175,7 +176,7 @@ subtest 'a gate ahead of the freeze keeps the merge qualifier' => sub {
 		'and the commit the freeze holds still names that merge');
 };
 
-# Proves T265: a pull request whose reviewer asked for changes is rebuilt with
+# A pull request whose reviewer asked for changes is rebuilt with
 # the fix that answers them, pushed, and its new body names that review, with
 # the reviewer, the date, and the words they wrote.
 #
@@ -234,8 +235,8 @@ subtest 'changes requested rebuilds and names the review' => sub {
 	is($exit, 0, 'the run succeeded');
 
 	# A guard for the same reason: the rebuild and its push are the arm's own
-	# work, and T265 asks that the fix be what the branch on R now carries, so
-	# the clause is read here beside the rest.  It says more than it did
+	# work, and the arm asks that the fix be what the branch on R now carries,
+	# so the clause is read here beside the rest.  It says more than it did
 	# before the branch was published, because the second push had to beat a
 	# tip R already held to get there.
 	refresh($h, 'a', $pr);

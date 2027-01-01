@@ -73,7 +73,7 @@ subtest 'a record that is not a proposal raises, naming the record and what it h
 		my ($holds, $found) = @{$bad{$case}};
 		eval { proposed($holds) };
 		my $raised = Genesis::raised($@);
-		is($raised && $raised->state, 'invalid', "$case: raises as an invalid record (D163)");
+		is($raised && $raised->state, 'invalid', "$case: raises as an invalid record");
 		is($raised && $raised->exitcode, Genesis::Exit::DATAERR, "$case: which exits DATAERR");
 		throws_ok { proposed($holds) } qr{proposed\s+record\s+for\s+qa.*secret/exodus/qa/bosh/proposed}s,
 			"$case: raises, naming the environment and the path";

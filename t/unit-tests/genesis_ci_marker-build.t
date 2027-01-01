@@ -1,5 +1,5 @@
 #!/usr/bin/env perl
-# Proves T78's builder half: the one marker builder.  It renders
+# The one marker builder.  It renders
 # "[pipeline] control@<sha> -> qa", refuses what no operator can cause, and
 # every caller of the single writer asks it for the subject rather than
 # spelling one.  The sweep that proves no other site under lib/ or bin/

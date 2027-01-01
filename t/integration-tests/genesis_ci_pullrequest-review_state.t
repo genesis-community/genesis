@@ -1,5 +1,5 @@
 #!/usr/bin/env perl
-# Proves T269: an unreachable GitHub API refuses the whole run, names what it
+# An unreachable GitHub API refuses the whole run, names what it
 # could not read, quotes the reader in the reader's own words, writes nothing,
 # and exits Genesis::Exit::UNAVAILABLE.  The second subtest proves the double
 # answers the reviews route, without which every state below collapses to
@@ -52,7 +52,7 @@ subtest 'an unreadable review state refuses the run and writes nothing' => sub {
 	my $before_prod = remote_sha($h, $h->pr_branch('prod'));
 
 	# Only the pull request calls fail: the repository question is asked
-	# first and answered (T366), so the run reaches the review reader.
+	# first and answered, so the run reaches the review reader.
 	gh_unreachable($gh, only => 'pulls');
 
 	my ($out, $err, $exit) = run_genesis($h, 'propagate', '-y');

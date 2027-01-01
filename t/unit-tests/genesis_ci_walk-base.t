@@ -1,7 +1,7 @@
 #!/usr/bin/env perl
-# Proves T145 at the two subs that decide it: control names the commit that
-# introduced an environment, and an init-only branch is walked from that
-# commit rather than from the whole of control.
+# Proves the init-only walk base at the two subs that decide it: control names
+# the commit that introduced an environment, and an init-only branch is walked
+# from that commit rather than from the whole of control.
 use strict;
 use warnings;
 use utf8;

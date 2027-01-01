@@ -1,5 +1,5 @@
 #!/usr/bin/env perl
-# Proves T108: a refresh of one branch that L already holds moves T alone,
+# A refresh of one branch that L already holds moves T alone,
 # and the forced single-branch helper that could overwrite L is gone.
 use strict;
 use warnings;
@@ -74,7 +74,7 @@ subtest 'a branch only on the remote is still created from the remote' => sub {
 
 	$h->git('a')->fetch_branches([$slug], 'origin');
 	is(ref_in($h->a, "refs/heads/$slug"), ref_in($h->r, $slug),
-		'the local ref is created from the remote, which I2 permits');
+		'the local ref is created from the remote, which discards nothing committed');
 };
 
 # A row here once drove resolve_branch into a refresh that reported a failure

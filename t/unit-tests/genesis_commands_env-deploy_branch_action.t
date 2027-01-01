@@ -208,7 +208,7 @@ subtest 'the gate is the last refusal the pre-flight raises on its own' => sub {
 	isnt($preflight, undef, 'the pre-flight was found to read');
 
 	# The last refusal before the gate is the branch with no repository, the
-	# prior-env check having gone (D121).
+	# prior-env check having gone.
 	my $refusal = index($preflight, 'carries no repository');
 	my $gate    = index($preflight, 'assert_provider_gate');
 	my $warn    = index($preflight, '_warn_about_the_tip');

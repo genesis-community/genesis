@@ -1,5 +1,5 @@
 #!/usr/bin/env perl
-# Proves T130, T131, and T133: the apply computes each environment's dependency
+# The apply computes each environment's dependency
 # set from the declared list and the manifest's exodus paths, warns and marks
 # discovery incomplete where the blueprint will not render, and writes the
 # result beside that environment's own exodus record.
@@ -170,7 +170,7 @@ subtest 'an environment joins the set at the next apply and not before' => sub {
 	# The membership test is the subpath's absence, so an environment added
 	# after an apply carries none until an apply reaches it, and the two
 	# halves of that statement are the two rows below.
-	# Published, because the apply reads control as R holds it (D112).
+	# Published, because the apply reads control as R holds it.
 	write_env_file($h, 'staging');
 	push_from($h, 'a', $h->control);
 	no_secret($h->env_path('staging') . '/pipeline:discovery',

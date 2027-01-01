@@ -1,5 +1,5 @@
 #!/usr/bin/env perl
-# Proves T215, the stale-pipeline warning: a deploy whose pipeline no longer
+# Proves the stale-pipeline warning: a deploy whose pipeline no longer
 # matches control says so, names every environment whose shape has changed and
 # the reason each changed, and names genesis pipeline-apply as the way back
 # into step.  The two reasons the one staleness query answers with are read
@@ -14,7 +14,7 @@
 # one name, and a row that changed a sibling's file would watch the warning say
 # nothing.
 #
-# The ordering half of T215, that this warning prints ahead of the due-commits
+# The ordering half, that this warning prints ahead of the due-commits
 # warning, is read in the due-commits file beside this one, where both
 # messages stand in front of one run.
 #

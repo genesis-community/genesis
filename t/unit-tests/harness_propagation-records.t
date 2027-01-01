@@ -1,9 +1,8 @@
 #!/usr/bin/env perl
-# Proves the reading half of T2 and the setup of T72 and T144: a written
-# record reads back, the reads are counted, a certified record carries the
-# dependency set, breaking the applied record alone leaves the
-# environments readable, and the three pre-flight shapes are what git
-# refuses on.
+# Proves that a written record reads back, the reads are counted, a
+# certified record carries the dependency set, breaking the applied record
+# alone leaves the environments readable, and the three pre-flight shapes
+# are what git refuses on.
 use strict;
 use warnings;
 use utf8;
@@ -149,7 +148,7 @@ subtest 'a refused read is refused however the path is spelled' => sub {
 	is($rc, 0, 'and reads again once the vault is restored');
 };
 
-# A reader exits differently for a refusal and for an outage (D163), so a row
+# A reader exits differently for a refusal and for an outage, so a row
 # about the cause has to be able to arm either.
 subtest 'a broken read answers as an outage where it is asked to' => sub {
 	plan tests => 5;

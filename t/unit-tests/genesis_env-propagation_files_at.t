@@ -1,5 +1,5 @@
 #!/usr/bin/env perl
-# Proves T111: a control commit moves a flat repository's files under a bosh/
+# A control commit moves a flat repository's files under a bosh/
 # deployment root, and the writer reads the set from that commit's tree, so it
 # delivers the moved set under its new prefix, removes the root-level files the
 # branch still held, and runs no rename detection at all.  Every kind that asks

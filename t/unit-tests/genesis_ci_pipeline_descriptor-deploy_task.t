@@ -124,9 +124,9 @@ subtest "deploy task runs the root's own genesis <env> deploy -SFy" => sub {
 	ok $step, 'deploy job has a bosh-deploy task';
 
 	is $step->{config}{run}{path}, '.genesis/bin/genesis',
-		'task runs the embedded genesis (contract e7)';
+		'task runs the embedded genesis';
 	is $step->{config}{run}{dir}, "$ENV_NAME-branch",
-		'from the branch input, the root being the clone top (contract e6)';
+		'from the branch input, the root being the clone top';
 	is_deeply $step->{config}{run}{args}, [$ENV_NAME, 'deploy', '-SFy'],
 		'task invokes the env-first deploy form';
 };
@@ -149,7 +149,7 @@ subtest 'shim-era task params are gone' => sub {
 	# BOSH_NON_INTERACTIVE is dropped because Genesis::Env sets it itself,
 	# and PREVIOUS_ENV because its only readers resolve .genesis/cached
 	# paths, which the branch model removes.  CURRENT_ENV and GIT_BRANCH
-	# have no reader in the plain CLI (contract f7).
+	# have no reader in the plain CLI.
 	my @retired = qw(
 		WORKING_DIR OUT_DIR CACHE_DIR PREVIOUS_ENV
 		GIT_GENESIS_ROOT BOSH_NON_INTERACTIVE
@@ -175,10 +175,10 @@ subtest 'params the plain CLI still consumes are kept' => sub {
 	ok exists $params->{CI_NO_REDACT},          'CI_NO_REDACT survives';
 };
 
-subtest 'GENESIS_HONOR_ENV is not emitted, GENESIS_PIPELINE_TASK replacing it (T410)' => sub {
+subtest 'GENESIS_HONOR_ENV is not emitted, GENESIS_PIPELINE_TASK replacing it' => sub {
 	plan tests => 1;
 
-	# D27 replaced it with GENESIS_PIPELINE_TASK, and its last consumer,
+	# GENESIS_PIPELINE_TASK replaced it, and its last consumer,
 	# Service::BOSH keeping HTTPS_PROXY, now reads that too, so a proxied
 	# network's pipeline still reaches its director (service_bosh-base.t).
 	my $params = _deploy_step(_describe(_ast()), "deploy-$ENV_NAME")
@@ -188,10 +188,10 @@ subtest 'GENESIS_HONOR_ENV is not emitted, GENESIS_PIPELINE_TASK replacing it (T
 		'GENESIS_HONOR_ENV is no longer passed to the deploy task';
 };
 
-subtest 'an errand task says it is the pipeline too (T410)' => sub {
+subtest 'an errand task says it is the pipeline too' => sub {
 	plan tests => 2;
 
-	# D27: the emitter sets GENESIS_PIPELINE_TASK in every task.
+	# The emitter sets GENESIS_PIPELINE_TASK in every task.
 	my $ast = _ast();
 	my $params = Genesis::CI::Compiler::PipelineDescriptor->new(ast => $ast)
 		->_errand_config($ast, $ENV_NAME, 'smoke-tests', 'git', 'git')->{params};
@@ -269,8 +269,8 @@ subtest 'each env watches its own branch, not filtered control paths' => sub {
 subtest 'the env branch filters no paths' => sub {
 	plan tests => 2;
 
-	# No emitted deploy writes the branch it triggers on (contract a4, d7),
-	# so there is no feedback loop for a filter to break.
+	# No emitted deploy writes the branch it triggers on, so there is no
+	# feedback loop for a filter to break.
 	my $res = _resource(_describe(_ast()), "$ENV_NAME-branch");
 	ok !exists $res->{source}{ignore_paths}, 'the env branch ignores no paths';
 

@@ -52,7 +52,7 @@ sub describe {
 	# Each deployment's _ran event, which propagate triggers on
 	my @ran_names;
 
-	# Whether there are redeploy jobs, and where they sit (D136).
+	# Whether there are redeploy jobs, and where they sit.
 	my $redeploy = $self->_redeploy_settings($ast);
 	my @redeploy_job_names;
 
@@ -95,13 +95,13 @@ sub describe {
 			}
 
 			# Propagate wakes on every deploy, a tail's included: a deploy
-			# releases its own gate or hold as well as a follower's (c5, D134).
+			# releases its own gate or hold as well as a follower's.
 			if (my $ran = $self->_ran_resource($ast, $wf_data->{deployment_name}{$env})) {
 				push @resources, $ran;
 				push @ran_names, $ran->{name};
 			}
 			# The redeploy's event, which propagation never reads, and its
-			# request queue (contract a7, a8; D127), where redeploys are on (D136).
+			# request queue, where redeploys are on.
 			if ($redeploy->{enabled}) {
 				if (my $redone = $self->_redeployed_resource($ast, $wf_data->{deployment_name}{$env})) {
 					push @resources, $redone;
@@ -130,8 +130,8 @@ sub describe {
 			push @wf_job_names, $dj->{name};
 
 			# One redeploy job per environment, beside its deploy, manual until
-			# Stage 6 gives it its triggers (contract b3, 2026-10-28; Q44), or
-			# none where pipeline.redeploy.enabled is false (b9, D136).
+			# Stage 6 gives it its triggers, or
+			# none where pipeline.redeploy.enabled is false.
 			if ($redeploy->{enabled}) {
 				my $rj = $self->_redeploy_job(
 					$ast, $env, $alias, $deploy_type, $wf_data
@@ -143,7 +143,7 @@ sub describe {
 		}
 
 		# Each director's config checks, heard by a notify job of its own that
-		# no deploy or redeploy shares (D146, contract a16, c10).
+		# no deploy or redeploy shares.
 		my ($bc_resources, $bc_jobs, $bc_envs) = $self->_bosh_config_checks($ast, $wf_data);
 		my %have_resource = map {($_->{name} => 1)} @resources;
 		my %have_job      = map {($_->{name} => 1)} @jobs;
@@ -233,18 +233,18 @@ sub describe {
 
 	}
 
-	# Every redeploy in one group, after the deployments' (b9, D136).
+	# Every redeploy in one group, after the deployments'.
 	push @groups, {name => 'redeploys', jobs => [sort @redeploy_job_names]}
 		if $redeploy->{grouped} && @redeploy_job_names && @groups;
 
 	# One propagate job per pipeline, on control, in its own group after the
-	# deployments' where there are groups at all (contract b2, c4).
+	# deployments' where there are groups at all.
 	push @resources, $self->_control_resource($ast);
 	push @jobs, $self->_propagate_job($ast, \@ran_names);
 	push @groups, {name => 'propagation', jobs => ['propagate']} if @groups;
 
 	# Every job in one last group, where the repository asks for it: with
-	# groups, Concourse has no other view of the whole pipeline (D179).
+	# groups, Concourse has no other view of the whole pipeline.
 	if (($ast->configuration || {})->{show_all_group} && @groups) {
 		bail({exitcode => CONFIG},
 			"#C{pipeline.provider.show_all_group} adds a group named #C{all}, and ".
@@ -437,7 +437,7 @@ sub _resource_types {
 		}
 	}
 
-	# The shuttle every _ran event and request queue rides (contract a18)
+	# The shuttle every _ran event and request queue rides
 	if (my $shuttle = $ast->integrations->{shuttle}) {
 		push @types, {
 			name   => 'shuttle',
@@ -451,7 +451,7 @@ sub _resource_types {
 }
 
 # }}}
-# _image_source - an image's registry-image source, through the registry (D137) {{{
+# _image_source - an image's registry-image source, through the registry {{{
 sub _image_source {
 	my ($self, $ast, $named, $default, $tag) = @_;
 	my $registry = ($ast->configuration || {})->{registry} || {};
@@ -486,7 +486,7 @@ sub _has_registry_domain {
 }
 
 # }}}
-# _worker_tags - the tags on a step that reaches an environment's network (D139, contract b5) {{{
+# _worker_tags - the tags on a step that reaches an environment's network {{{
 sub _worker_tags {
 	my ($self, $ast, $env, $wf_data) = @_;
 	my $tags = ($wf_data->{worker_tags} || {})->{$env} || [];
@@ -496,14 +496,14 @@ sub _worker_tags {
 }
 
 # }}}
-# _job_public - whether a job's build log is public (D138, contract b4) {{{
+# _job_public - whether a job's build log is public {{{
 sub _job_public {
 	my ($self, $ast) = @_;
 	return ($ast->configuration || {})->{public} ? JSON::PP::true : JSON::PP::false;
 }
 
 # }}}
-# _task_image_source - the image every emitted task runs in (contract e8) {{{
+# _task_image_source - the image every emitted task runs in {{{
 sub _task_image_source {
 	my ($self, $ast) = @_;
 	my $task = ($ast->configuration || {})->{task} || {};
@@ -535,14 +535,14 @@ sub _control_resource {
 }
 
 # }}}
-# branch_resource_name - the resource an environment's deployment branch is (contract a1, D144) {{{
+# branch_resource_name - the resource an environment's deployment branch is {{{
 sub branch_resource_name {
 	my ($class, $alias) = @_;
 	return "$alias-branch";
 }
 
 # }}}
-# _check_request_params - what propagate needs to ask Concourse to check a branch (D144) {{{
+# _check_request_params - what propagate needs to ask Concourse to check a branch {{{
 sub _check_request_params {
 	my ($self, $ast) = @_;
 	my $config = $ast->configuration || {};
@@ -558,7 +558,7 @@ sub _check_request_params {
 }
 
 # }}}
-# _git_checks - how a git resource learns its branch moved (D143) {{{
+# _git_checks - how a git resource learns its branch moved {{{
 sub _git_checks {
 	my ($self, $ast, $interval_key) = @_;
 	my $git = ($ast->configuration || {})->{git} || {};
@@ -571,34 +571,34 @@ sub _git_checks {
 # }}}
 # _ran_resource - a deployment's _ran event on the shuttle, or undef without one {{{
 #
-# The resource's own keys only (contract a8, a9); auth names the vault path
+# The resource's own keys only; auth names the vault path
 # holding both S3 credentials, under their own names.
 sub _ran_resource {
 	my ($self, $ast, $dn) = @_;
 	return $self->_shuttle_resource($ast, $dn, 'deployed', "${dn}_deployed", 'bullhorn');
 }
 
-# _redeployed_resource - the deployment's redeploy event (contract a8, D127) {{{
+# _redeployed_resource - the deployment's redeploy event {{{
 sub _redeployed_resource {
 	my ($self, $ast, $dn) = @_;
 	return $self->_shuttle_resource($ast, $dn, 'redeployed', "${dn}_redeployed", 'bullhorn-outline');
 }
 
 # }}}
-# _run_resource - the deployment's redeploy request queue (contract a7, D127) {{{
+# _run_resource - the deployment's redeploy request queue {{{
 sub _run_resource {
 	my ($self, $ast, $dn) = @_;
 	return $self->_shuttle_resource($ast, $dn, 'redeploy', "redeploy_$dn", 'inbox-arrow-down');
 }
 
 # }}}
-# _shuttle_resource - one stream on the configured shuttle (contract a9) {{{
+# _shuttle_resource - one stream on the configured shuttle {{{
 sub _shuttle_resource {
 	my ($self, $ast, $dn, $stream, $name, $icon) = @_;
 	my $shuttle = $ast->integrations->{shuttle} or return;
 	return unless $dn;
 	# Where each key of the credential is held is the backend's to say, and
-	# s3 is the one backend (D23, D171).
+	# s3 is the one backend.
 	require Genesis::CI::Shuttle::S3;
 	my $held = Genesis::CI::Shuttle::S3->auth_components($shuttle->{auth});
 	my %source = (
@@ -620,7 +620,7 @@ sub _propagate_job {
 	my ($self, $ast, $ran_names) = @_;
 
 	# The pull requests the run opened or updated, sent whatever the run's
-	# outcome; an empty summary sends nothing (D132, contract e4, e13, d11).
+	# outcome; an empty summary sends nothing.
 	my $pipeline_name = $ast->metadata->{name} || 'genesis-pipeline';
 	my $notif = $self->_notification_step($ast,
 		"$pipeline_name: Propagation opened pull requests for review:\n\$TEXT_FILE_CONTENT",
@@ -653,7 +653,7 @@ sub _propagate_job {
 }
 
 # }}}
-# _redeploy_settings - pipeline.redeploy, defaulted (D136, contract b9) {{{
+# _redeploy_settings - pipeline.redeploy, defaulted {{{
 sub _redeploy_settings {
 	my ($self, $ast) = @_;
 	my $block   = $ast->integrations->{redeploy} || {};
@@ -764,7 +764,7 @@ sub _notification_resources {
 				type   => 'slack-notification',
 				icon   => 'slack',
 				source => { url => _unwrap_ref($slack->{webhook}) },
-				# So a manual deploy's messages can name who started it (D135).
+				# So a manual deploy's messages can name who started it.
 				expose_build_created_by => JSON::PP::true,
 			};
 		}
@@ -817,7 +817,7 @@ sub _env_resources {
 }
 
 # }}}
-# _bosh_config_checks - each director's config checks and the job that hears them (D146, D148) {{{
+# _bosh_config_checks - each director's config checks and the job that hears them {{{
 #
 # Returns (\@resources, \@jobs, \%envs), %envs naming each job's environments.
 sub _bosh_config_checks {
@@ -843,7 +843,7 @@ sub _bosh_config_checks {
 		my @tags = @{(values %{$tags{$director}})[0]};
 		my %to   = @tags ? (tags => [@tags]) : ();
 
-		# The director's own credentials, published under one name (D148).
+		# The director's own credentials, published under one name.
 		my %ref = map {($_ => _unwrap_ref({secret_ref => "bosh/$director:$_"}))}
 			qw/url ca_cert client client_secret/;
 		my @types = grep {$tracked{$director}{$_}} qw/cloud runtime cpi/;
@@ -909,7 +909,7 @@ sub _tracked_by_director {
 }
 
 # }}}
-# tracked_directors - each director a check reads, with the environments tracking it (D149) {{{
+# tracked_directors - each director a check reads, with the environments tracking it {{{
 sub tracked_directors {
 	my ($self) = @_;
 	my $ast = $self->{ast};
@@ -936,7 +936,7 @@ sub _lock_pools {
 # }}}
 # _locker_resources - one locker resource per pool an environment holds {{{
 #
-# Named <pool>-lock with lock_name <pool> (contract a10, a11, g8), so every
+# Named <pool>-lock with lock_name <pool>, so every
 # job holding a pool shares one resource; describe drops the repeats.
 sub _locker_resources {
 	my ($self, $ast, $env, $alias, $deploy_type, $is_create_env, $wf_data) = @_;
@@ -964,14 +964,14 @@ sub _locker_resources {
 }
 
 # }}}
-# _notify_job_name - notify-<env>, as deploy-<env> (contract b1, b8) {{{
+# _notify_job_name - notify-<env>, as deploy-<env> {{{
 sub _notify_job_name {
 	my ($alias) = @_;
 	return "notify-$alias";
 }
 
 # }}}
-# _build_link, _job_link - Slack links from the build metadata (D122, T443) {{{
+# _build_link, _job_link - Slack links from the build metadata {{{
 #
 # The Slack resource expands Concourse's build metadata in its text, so the
 # variables are written literally and become the posting build's own URL.
@@ -981,10 +981,10 @@ use constant JOBS_URL =>
 use constant SUMMARY_OUTPUT => 'summary';
 use constant SUMMARY_FILE   => 'summary/summary.txt';
 use constant STARTED_BY     => ', started by $BUILD_CREATED_BY';
-# The webhook token's reference, as path:key under the pipeline scope (D143, D145).
+# The webhook token's reference, as path:key under the pipeline scope.
 use constant WEBHOOK_TOKEN_REF => 'webhook:token';
 
-# Each Slack message's kind, as the shortcode it begins with (D131).
+# Each Slack message's kind, as the shortcode it begins with.
 our %NOTIFICATION_EMOJI = (
 	staged       => ':inbox_tray:',
 	not_offered  => ':no_entry:',
@@ -1017,8 +1017,8 @@ sub _notify_job {
 	my $name   = _notify_job_name($alias);
 
 	# The branch the deploy reads is the only input and trigger (contract
-	# c13); pending-changes says what deploying it would change (e12, D123),
-	# and writes its summary to an output the staged message sends (D122).
+	# c13); pending-changes says what deploying it would change,
+	# and writes its summary to an output the staged message sends.
 	# The task runs from the root, so the output is reached back up from it.
 	my $root     = ($ast->integrations->{source_control} || {})->{root} || '.';
 	my $up       = join('/', ('..') x (1 + ($root eq '.' ? 0 : scalar(grep {length} split m{/}, $root))));
@@ -1043,7 +1043,7 @@ sub _notify_job {
 
 	# A version no one hears of cannot be deployed under inline, so say so,
 	# and why: the preview writes its summary on a block and on an error
-	# alike (D129).
+	# alike.
 	my $unknown = $self->_notification_step($ast,
 		"$pipeline_name: Could not offer the changes staged for $env-$deploy_type for deploy.\n".
 		"\$TEXT_FILE_CONTENT\nSee "._build_link(),
@@ -1157,7 +1157,7 @@ sub _deploy_job {
 }
 
 # }}}
-# _start_step - a deploy's or a redeploy's start, announced (D135, d12) {{{
+# _start_step - a deploy's or a redeploy's start, announced {{{
 #
 # A list of one step or of none, so a plan can splice it in where it goes.
 # The try keeps a Slack failure from failing the job before it deploys.
@@ -1179,13 +1179,13 @@ sub _start_step {
 # }}}
 # _lock_steps - the locker puts a deploying job takes and gives back {{{
 #
-# Each pool in order, released in reverse (contract g4, g5), locked by the
+# Each pool in order, released in reverse, locked by the
 # deployment's name, shared by deploy and redeploy (g1, g2).
 sub _lock_steps {
 	my ($self, $ast, $env, $wf_data) = @_;
 
 	# Untagged: the locker lives beside Concourse, not in the environment's
-	# network (D139).
+	# network.
 	my (@lock, @unlock);
 	my $locker = $ast->integrations->{locker} || {};
 	my $dn     = $wf_data->{deployment_name}{$env};
@@ -1206,10 +1206,10 @@ sub _lock_steps {
 #
 # Redeploys what the environment last deployed: `deploy --redeploy` reads the
 # deployed commit from exodus and checks it out from the branch, which is
-# the job's one input and never its trigger (contract b3, c11, e3).  It
+# the job's one input and never its trigger.  It
 # takes the deploy's locks and queue (g1, g2, g9), and its outcome hooks put
 # _ran on success and never run_propagate (d3, d4).  Its other triggers are
-# Stage 6 (Q44).
+# Stage 6.
 sub _redeploy_job {
 	my ($self, $ast, $env, $alias, $deploy_type, $wf_data) = @_;
 
@@ -1218,7 +1218,7 @@ sub _redeploy_job {
 	my $dn     = $wf_data->{deployment_name}{$env};
 
 	# A request on its queue is its one trigger, where there is a shuttle to
-	# carry it (contract c7), and each request has a build of its own (D213).
+	# carry it, and each request has a build of its own.
 	my $run  = $self->_run_resource($ast, $dn);
 	my @gets = (
 		($run ? ({ get => $run->{name}, trigger => JSON::PP::true, version => 'every' }) : ()),
@@ -1242,10 +1242,10 @@ sub _redeploy_job {
 
 	# The request is handed back, never put, so the job cannot re-trigger
 	# itself: returned on success, returned failed otherwise, an abort
-	# included (contract d5, D212).  Concourse refuses two gets of one name in
+	# included.  Concourse refuses two gets of one name in
 	# a job, so each hand-back gets the queue under a name of its own.  Each
 	# takes every version as the trigger does, or it would answer another
-	# request than the build's (D213).
+	# request than the build's.
 	if ($run) {
 		my %back = (
 			on_success => ['returned', { return => JSON::PP::true }],
@@ -1291,7 +1291,7 @@ sub _outcome_hooks {
 	my $action    = $is_redeploy ? 'redeploy of'    : 'deployment to';
 	my $ok_action = $is_redeploy ? 'redeployed'     : 'deployed';
 	my $link = ' ('._build_link().')';
-	# Only a person starts a manual deploy, so its messages can name them (D135).
+	# Only a person starts a manual deploy, so its messages can name them.
 	$link .= STARTED_BY if !$is_redeploy && !$wf_data->{auto}{$env};
 	my %msg = (
 		success => ["$name: Concourse successfully ${ok_action} $env-$deploy_type$link", 0],
@@ -1316,7 +1316,7 @@ sub _outcome_hooks {
 		}
 
 		# The deployment's event, named for the job that wrote it, on success
-		# alone (contract d2, d3, d6; D127)
+		# alone
 		my $dn = $wf_data->{deployment_name}{$env};
 		if ($outcome eq 'success' && $dn && $ast->integrations->{shuttle}) {
 			my $event = $is_redeploy ? "${dn}_redeployed" : "${dn}_deployed";
@@ -1607,8 +1607,7 @@ sub _task_config {
 		# The pipeline running, not an operator: every pre-flight gate reads
 		# it, and Service::BOSH keeps HTTPS_PROXY under it.
 		GENESIS_PIPELINE_TASK => 1,
-		# Without it a task's output wraps at Genesis's 80-column fallback
-		# (contract f10).
+		# Without it a task's output wraps at Genesis's 80-column fallback.
 		GENESIS_OUTPUT_COLUMNS => 120,
 		CI_NO_REDACT     => $config->{unredacted} || 0,
 		GIT_AUTHOR_NAME  => ($sc->{commit_author} ? $sc->{commit_author}{name}  : undef)
@@ -1814,7 +1813,7 @@ sub _notification_step {
 	if ($is_failure && @{$slack->{mentions_on_failure} || []}) {
 		$text = join(' ', @{$slack->{mentions_on_failure}}) . ': ' . $text;
 	}
-	# A message's kind leads it, so a run of them reads at a glance (D131).
+	# A message's kind leads it, so a run of them reads at a glance.
 	$text = "$NOTIFICATION_EMOJI{$opts->{kind}} $text"
 		if $opts->{kind} && $NOTIFICATION_EMOJI{$opts->{kind}};
 
@@ -2114,35 +2113,34 @@ overrides it in one place and is obeyed here.
 
 Each environment's deploy job is named C<deploy-E<lt>aliasE<gt>>, and its
 redeploy job C<redeploy-E<lt>aliasE<gt>>, the alias defaulting to the
-environment's name (plumbing contract rows b1 and b3).  One C<propagate>
+environment's name.  One C<propagate>
 job per pipeline runs C<genesis propagate> on the C<control-branch>
 resource, which triggers it (b2, c4).
 
 Each deploy holds two locker pools, its director's then its own, as the
-first steps of its plan, and releases them in reverse in its C<ensure>
-(D22).  Its own pool is its deployment name, C<E<lt>envE<gt>-E<lt>typeE<gt>>, held
+first steps of its plan, and releases them in reverse in its C<ensure>.
+Its own pool is its deployment name, C<E<lt>envE<gt>-E<lt>typeE<gt>>, held
 with C<i-need-to-deploy-myself>, and its director's is
 C<E<lt>bosh_envE<gt>-bosh>, held with C<dont-upgrade-bosh-on-me>, and absent for
 a create-env environment.  ASTBuilder names both from the environment,
 loaded from control with its kit: C<Env::use_create_env> and
-C<Env::bosh_env> (D22, noted 2026-10-19).  Every pool is one C<E<lt>poolE<gt>-lock> resource, however many
+C<Env::bosh_env>.  Every pool is one C<E<lt>poolE<gt>-lock> resource, however many
 jobs hold it, and the deploy is in C<serial_groups: [E<lt>dnE<gt>]>.
 
 Where C<pipeline.shuttle> is set, each deployment has two events named for
-the job that writes them (D127), C<E<lt>dnE<gt>_deployed> on the path
+the job that writes them, C<E<lt>dnE<gt>_deployed> on the path
 C<E<lt>dnE<gt>/deployed> and C<E<lt>dnE<gt>_redeployed> on
 C<E<lt>dnE<gt>/redeployed>, and the redeploy's request queue
 C<redeploy_E<lt>dnE<gt>> on C<E<lt>dnE<gt>/redeploy>, each a C<shuttle> resource
 with C<seed_version>.  The deploy puts C<_deployed> and the redeploy
 C<_redeployed>, on success alone, with no params; the propagate job triggers
 on the C<_deployed> of every deployment, a tail's included, since a deploy
-releases its own gate or hold as well as a follower's (D134), and never on a
-C<_redeployed>, a redeploy delivering nothing (D23, D25, D75, D127).  A
+releases its own gate or hold as well as a follower's, and never on a
+C<_redeployed>, a redeploy delivering nothing.  A
 deploy whose environment names a C<prior_env> gets that deployment's
 C<_deployed> without triggering, C<passed> its deploy, which is what has
 Concourse draw the chain; a seeded version never passed it, so the deploy
-waits until its predecessor has deployed through the pipeline once
-(contract c14, revised 2026-10-30).  Propagate's get of it carries no
+waits until its predecessor has deployed through the pipeline once.  Propagate's get of it carries no
 C<passed>, since it triggers and a new pipeline's propagate would wait on a
 deploy only it can feed.  C<auth> names the vault path holding the S3
 C<access_key_id> and C<secret_access_key>.
@@ -2151,64 +2149,63 @@ The redeploy triggers on its queue and hands each request back in its
 outcome hooks, by a C<get> of the queue under a name of its own, Concourse
 refusing two gets of one name in a job: C<-returned> on success with
 C<return>, and C<-failed>, C<-errored> and C<-aborted> with C<return> and
-C<fail> (contract d5, D212).  A requester that waits on its own put
+C<fail>.  A requester that waits on its own put
 therefore has an answer however the redeploy ends.  The trigger and every
-hand-back take C<version: every> (D213).  Concourse picks a version for each
+hand-back take C<version: every>.  Concourse picks a version for each
 get on its own, a hook's included, and for C<every> it picks by job and
 resource, so all five name one request and each request has a build of its
 own.  A get left at the latest would answer a newer request than the one
 the build runs for, and the older would never be answered.
 
 Where C<pipeline.notifications.slack> is set, every Slack message begins with
-the shortcode C<%NOTIFICATION_EMOJI> gives its kind, ahead of the mentions
-(D131); a deploy and a redeploy announce their start from inside their own
+the shortcode C<%NOTIFICATION_EMOJI> gives its kind, ahead of the mentions;
+a deploy and a redeploy announce their start from inside their own
 plans, after their locks and gets and just before their task, through
-C<_start_step>, in a C<try> so a Slack failure cannot stop the deploy (D135,
-contract d12); and the propagate task writes the pull requests it opened or updated
+C<_start_step>, in a C<try> so a Slack failure cannot stop the deploy;
+ and the propagate task writes the pull requests it opened or updated
 to its C<summary> output with C<--summary-file>, which the job sends from its
-C<ensure>; the Slack resource sends nothing for an empty summary (D132,
-contract e4, e13, d11).
+C<ensure>; the Slack resource sends nothing for an empty summary.
 
 C<pipeline.redeploy> governs the redeploy jobs, through
-C<_redeploy_settings> (D136, contract b9): C<enabled>, true by default, emits
+C<_redeploy_settings>: C<enabled>, true by default, emits
 each environment's C<redeploy-E<lt>envE<gt>> job, queue and event, and false
 emits none of them; C<style: grouped> lists every redeploy job in one
 C<redeploys> group after the deployments' groups and before C<propagation>,
 where C<inline>, the default, leaves each beside its deploy.
 
 Every job's C<public> comes from C<pipeline.provider.public>, false unless
-set, through C<_job_public> (D138, contract b4).
+set, through C<_job_public>.
 
 Where C<pipeline.provider.show_all_group> is set, the pipeline's last group is
-C<all>, after C<propagation>, and lists every job once, sorted (D179).
+C<all>, after C<propagation>, and lists every job once, sorted.
 Concourse shows every job at once only where a pipeline has no groups, and
 this one always has some.  A pipeline that already has a group named C<all>,
 which one named C<all> does, is refused at C<CONFIG> naming the key.
 
 C<pipeline.provider.git> sets, through C<_git_checks>, how C<control-branch> and
-each deployment branch's resource learn their branch moved (D143):
+each deployment branch's resource learn their branch moved:
 C<webhooks> puts C<webhook_token: ((webhook.token))> on all of them, the
 reference C<WEBHOOK_TOKEN_REF> names, and C<control_check_every> and
 C<check_every> their polling intervals apart.  A deployment branch's resource is
-named by C<branch_resource_name>, which propagate reads too (D144).
+named by C<branch_resource_name>, which propagate reads too.
 
 An environment's C<genesis.pipeline.provider.tag> goes, through
 C<_worker_tags>, on the steps that reach its network alone: the task of its
-deploy, redeploy and notify jobs, its errands, and its BOSH-config check
-(D139, contract b5).  Lock puts, shuttle and Slack puts, branch gets and
+deploy, redeploy and notify jobs, its errands, and its BOSH-config check.
+Lock puts, shuttle and Slack puts, branch gets and
 C<propagate> carry none, those services sitting beside Concourse.  A legacy
 C<ci.yml>'s C<tagged: true> gives each environment its own name as the tag,
 placed the same way.
 
 A director's configs are checked once per director and config type, through
-C<_bosh_config_checks> (D146, contract a16, c10): a C<bosh-config> resource
+C<_bosh_config_checks>: a C<bosh-config> resource
 C<E<lt>bosh_envE<gt>-bosh-E<lt>typeE<gt>-config> with C<all: true>, for each
 type an environment on the director names in C<track_bosh_configs>, the
 director being the node's C<bosh_env> or the environment itself, and none for a
 create-env environment. Its source reads the director with the references
 C<((bosh/E<lt>bosh_envE<gt>.url))>, C<.ca_cert>, C<.client> and
 C<.client_secret>, which the director's owner publishes and the apply's secret
-check verifies (D148). One job per director, C<notify-E<lt>bosh_envE<gt>-bosh-configs>,
+check verifies. One job per director, C<notify-E<lt>bosh_envE<gt>-bosh-configs>,
 gets its checks with C<trigger: true> and sends one Slack message of kind
 C<bosh_configs> naming the director, each type with the environments on it,
 and the build, whose inputs show which changed; without Slack it only gets.
@@ -2219,13 +2216,13 @@ its tag. The job is grouped as an environment's notify job is, and under
 custom groups goes in each group holding an environment on its director.
 C<tracked_directors> answers each such director with the environments tracking
 it, which C<pipeline-apply> reads to copy each director's credentials from its
-exodus record (D149).
+exodus record.
 
 Where C<pipeline.registry> is set, every image the compiler names by default,
 each resource type, the default task image and the default shuttle image, is
 pulled through its C<uri>, and each such source carries the registry's
-C<username> and C<password> references, through C<_image_source> (D137,
-contract a18, e8).  An image the operator names, C<task.image> or
+C<username> and C<password> references, through C<_image_source>.
+  An image the operator names, C<task.image> or
 C<shuttle.image>, with no registry domain is pulled from the registry's
 host, the first segment of C<uri>, and not through the whole C<uri>, which
 carries the path the default images are mirrored under.  One that names a
@@ -2242,7 +2239,7 @@ Where an environment sets C<require_pr>, the propagate task carries
 C<GITHUB_AUTH_TOKEN> from C<pipeline.source_control.api_token>, else from an
 C<https> clone credential's password; with an C<ssh> credential and no
 C<api_token> the compile is refused at C<CONFIG>, naming the key and the
-environments (contract f8).
+environments.
 
 =head1 SYNOPSIS
 

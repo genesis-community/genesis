@@ -1,5 +1,5 @@
 #!perl
-# Proves T308, that the two hold commands register with the pipeline group and
+# Proves that the two hold commands register with the pipeline group and
 # the pre-deploy branch class, that they take the group's disowned refusal,
 # that the record path and the readers the earlier steps left reachable still
 # resolve, and that the command reference records the boundary between what is
@@ -66,7 +66,7 @@ subtest 'both commands take the pipeline group refusal' => sub {
 };
 
 subtest 'the points the earlier steps left reachable resolve' => sub {
-	# Every row here is green on arrival, which is what T308 asks of them.
+	# Every row here is green on arrival, which is what is asked of them.
 	# They are guards over the claim that the two commands were added on top
 	# of what the MVP already had, so each one catches an implementation
 	# that reached the same behaviour by building a second mechanism: a

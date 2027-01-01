@@ -105,25 +105,25 @@ for envs whose director is not in the same pipeline).
 
 =back
 
-The locks are mandatory (D22) and backed by the C<pipeline.locker> block,
+The locks are mandatory and backed by the C<pipeline.locker> block,
 which an automated provider requires at load.  There is no per-environment
 opt-out: the load refuses C<genesis.pipeline.locks>, and the compiler reads
-no such key (T387).
+no such key.
 
 =head2 Redeploy lane (C<genesis.pipeline.redeploy>)
 
 A separate C<redeploy-E<lt>envE<gt>> job runs C<genesis E<lt>envE<gt> deploy
 --redeploy> against what the environment last deployed, where
-C<pipeline.redeploy.enabled> is true (the default; D136).  It triggers on a
+C<pipeline.redeploy.enabled> is true (the default).  It triggers on a
 request on its C<redeploy_E<lt>env>-E<lt>typeE<gt>> shuttle queue, handed back in
 its outcome hooks, or on its button; C<genesis.pipeline.redeploy_cron> is
-accepted but emits no schedule yet (D127, D128).
+accepted but emits no schedule yet.
 
 The per-outcome status signals (C<configuration.status_signal>, and the
-environment's C<status_signal> and C<signal_prefix>) are retired by D23: the
+environment's C<status_signal> and C<signal_prefix>) are retired: the
 shuttle's C<_deployed> and C<_redeployed> events replace them, and the
 environment keys are refused at load.  Events for non-success outcomes are
-post-MVP Q61.
+not yet sent.
 
 =head2 Task library (C<configuration.task_library>)
 
@@ -197,7 +197,7 @@ The schema comes from the provider this compiler holds, which is why this
 is an instance method: a class method has no provider to ask.
 
 The Concourse team declares no default here: the block requires it while
-the pipeline is on (D86, noted 2026-10-15). Every reader of the team goes
+the pipeline is on. Every reader of the team goes
 through C<provider_option>, which reads the operator's block, and then to
 the provider's own C<team>, which answers C<main> where a block names
 none, as a block built before the pipeline is turned on may not. The
@@ -297,21 +297,21 @@ and exposes or hides it. A dry run prints what would be set and stops.
 The pause state it ends in is C<pipeline_state> where the caller gives
 one, which is C<pipeline-apply>'s C<--paused> or C<--unpaused>, and
 otherwise C<pipeline.provider.pipeline_state_after_apply>: C<paused>,
-C<unpaused>, or C<unchanged>, the default (D184).  C<unchanged> puts an
+C<unpaused>, or C<unchanged>, the default.  C<unchanged> puts an
 existing pipeline back as it was found and leaves a new one paused, as
 Concourse creates it, so the state is read from C<fly pipelines --json>
 before anything is paused.  The run ends by saying which state it left
 the pipeline in and what decided it.
 
-Before the pipeline is touched it asks its own question (T440), because
+Before the pipeline is touched it asks its own question, because
 C<fly set-pipeline> answers a declined confirmation with exit 0 and writes its
 prompt to the terminal, so its answer cannot be read back.  The compiled
 pipeline is put to C<fly validate-pipeline>, and one Concourse would refuse
 stops the run at C<CONFIG> with Concourse's errors.  C<fly set-pipeline
 --dry-run> then says what setting it would change: where nothing would, the
-pipeline is reported C<already set> and is not set again (D124), though it
-is still paused or unpaused where a flag or the key names one of those
-(D184); where something would, its diff is printed and, without C<yes>, the
+pipeline is reported C<already set> and is not set again, though it
+is still paused or unpaused where a flag or the key names one of those;
+where something would, its diff is printed and, without C<yes>, the
 operator is asked at a terminal, while with no terminal the run stops at
 C<ABORTED> saying nothing was set and naming C<-y>, as it does on a no.  Only
 then is the pipeline paused, set with C<fly set-pipeline -n>, left in its
@@ -347,7 +347,7 @@ so the team falls back to the operator's block and then to the provider's
 own C<team>, and nothing here reads a second copy of that default. A
 C<target> in the options is the C<--target> flag; without one, the
 provider's own C<fly> resolves this operator's target on the first call
-that needs it (D86, noted 2026-10-15). A dry run prints before any C<fly>
+that needs it. A dry run prints before any C<fly>
 runs, so it needs no target.
 
 =back
@@ -486,8 +486,7 @@ B<Examples:>
 
 Whether Concourse holds the pipeline paused, as C<fly pipelines --json>
 lists it. C<deploy> asks before it pauses anything, and only where the
-end state is C<unchanged>, since that is the one state that needs to know
-(D184).
+end state is C<unchanged>, since that is the one state that needs to know.
 
 The provider reads it
 (L<Genesis::CI::Provider::Concourse/pause_state(\%at, $name, $team)>), and
@@ -526,7 +525,7 @@ B<Examples:>
 =head2 _settle_pause_state($at, $name, %is)
 
 Leaves the pipeline in the pause state asked for and says which, and what
-decided it (D184). C<deploy> calls it once on either path: after a set,
+decided it. C<deploy> calls it once on either path: after a set,
 and where there was nothing to set.
 
 A run that set the pipeline paused it first, so only C<unpaused> needs a

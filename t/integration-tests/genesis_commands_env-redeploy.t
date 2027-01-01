@@ -1,5 +1,5 @@
 #!/usr/bin/env perl
-# Proves T240: with a record naming a qa/bosh commit older than the tip,
+# With a record naming a qa/bosh commit older than the tip,
 # --redeploy checks that commit out detached inside the session, deploys it
 # rather than the tip, writes a fresh record naming the same two hashes, and
 # restores the operator's starting branch at finish.
@@ -38,10 +38,10 @@
 # the two manifest rows read a marker the blueprint hook prints, and that hook
 # is given to the builder's kit.
 #
-# The two subtests below it are T241's, and they say the same thing about
-# themselves.  The two silence rows of the first were red, and the one caller
-# of the three warnings is what turns them green.  Everything else there was
-# green on arrival: the row that reads the notice back, which keeps the two
+# The second and third subtests say the same thing about themselves.  The
+# two silence rows of the second were red, and the one caller of the three
+# warnings is what turns them green.  Everything else there was green on
+# arrival: the row that reads the notice back, which keeps the two
 # silence rows honest about what the run resolved; the two rows asserting that
 # an ordinary deploy of the same tree still prints both warnings; the
 # exit-code row beside each of that subtest's two runs; and all five rows of
@@ -50,13 +50,12 @@
 # among them.  Each of those stands as a guard, holding still the behaviour a
 # narrower redeploy must not have taken out with it.
 #
-# The fourth subtest is T242's, and it says the same thing about itself.
-# Three of the seven rows it was written with were red and four were green.
-# The red ones are the child count after the redeploy, the row that reads the
-# run's own output for a propagation report, and the count after the ordinary
-# deploy, which found two children rather than one because the redeploy had
-# spawned one of its own.  Withholding the child from a redeploy is what turns
-# all three green.
+# The fourth subtest says the same thing about itself.  Three of the seven
+# rows it was written with were red and four were green.  The red ones are the
+# child count after the redeploy, the row that reads the run's own output for
+# a propagation report, and the count after the ordinary deploy, which found
+# two children rather than one because the redeploy had spawned one of its
+# own.  Withholding the child from a redeploy is what turns all three green.
 #
 # The four that arrived green are guards.  The exit row and the restoration
 # row say the redeploy reached its end and put the operator back on the
@@ -90,10 +89,10 @@
 # it reached the hand-off would spawn no child either and the row would then
 # be reading a death as a withholding.
 #
-# The fifth subtest is T246's, and it says the same thing about itself.  Three
-# of its first nineteen rows were red and sixteen were green.  The red ones
-# are the three that ask for a flag: redeploy-only on a redeploy, and always
-# on each of its two runs.  Reading the repository's setting and folding it
+# The fifth subtest says the same thing about itself.  Three of its first
+# nineteen rows were red and sixteen were green.  The red ones are the three
+# that ask for a flag: redeploy-only on a redeploy, and always on each of its
+# two runs.  Reading the repository's setting and folding it
 # into the options the deploy forwards is what turns all three green.
 #
 # The sixteen that arrived green are guards.  The three rows that ask for no
@@ -244,7 +243,7 @@ YAML
 	assert_w_restored($before, 'finish restored the branch the operator started on');
 };
 
-# Proves T241: a redeploy prints neither the due-commits warning nor the
+# A redeploy prints neither the due-commits warning nor the
 # drifted warning, both of which describe the branch tip that a redeploy is
 # not shipping, while an ordinary deploy of the same tree prints both.
 #
@@ -350,7 +349,7 @@ subtest 'the redeploy skips the two warnings about the tip' => sub {
 		or diag("what the deploy said:\n$plain");
 };
 
-# Proves the other half of T241: the two checks a redeploy keeps.  The
+# The two checks a redeploy keeps.  The
 # provider gate still refuses it, because a redeploy under an automated
 # provider still does the pipeline's work without taking the pipeline's
 # locks; and the stale-pipeline warning still prints, because a pipeline
@@ -377,7 +376,7 @@ subtest 'the redeploy keeps the provider gate and the stale warning' => sub {
 	my $g = ready_harness(envs => ['qa'], bosh => 1, provider => 'concourse');
 
 	# The seeding names no deployed commit, and a redeploy of an environment
-	# with none is refused at CONFIG (D128) before the gate is reached.
+	# with none is refused at CONFIG before the gate is reached.
 	certify($g, 'qa',
 		commit         => tip_of($g, $g->slug('qa')),
 		control_commit => harness_marker($g, $g->slug('qa')));
@@ -418,7 +417,7 @@ subtest 'the redeploy keeps the provider gate and the stale warning' => sub {
 };
 
 
-# Proves T242: a successful --redeploy under the manual provider spawns no
+# A successful --redeploy under the manual provider spawns no
 # propagate child, which the rows assert by finding no second genesis process
 # and no propagation report, and it makes no run_propagate request either.
 #
@@ -512,8 +511,8 @@ subtest 'a successful redeploy propagates nothing' => sub {
 	is(scalar(grep {($_->{argv}[0] // '') eq 'propagate'} child_runs($h)), 1,
 		'an ordinary manual deploy still spawns one propagate child');
 
-	# And a --redeploy that resolves no commit is refused (D128; it deployed
-	# the tip before), so it hands off to nothing either.  A fresh harness,
+	# And a --redeploy that resolves no commit is refused (it deployed the
+	# tip before), so it hands off to nothing either.  A fresh harness,
 	# whose seeding certifies without naming a deployed commit, because the
 	# runs above have since written records that name one.
 	my $n = ready_harness(envs => ['qa'], bosh => 1);
@@ -529,7 +528,7 @@ subtest 'a successful redeploy propagates nothing' => sub {
 };
 
 
-# Proves T246: three repositories differing only in
+# Three repositories differing only in
 # pipeline.recreate_on_deploy, where redeploy-only passes --recreate on a
 # redeploy and not on an ordinary deploy, always passes it on both, and the
 # default passes it on neither.
@@ -676,7 +675,7 @@ subtest 'recreate_on_deploy reaches every deploy as declared' => sub {
 	# their delivery put on the branch, so every redeploy in them resolves
 	# one.  This repository is left as the seeding made it, certified without
 	# a deployed commit named, so the --redeploy below resolves nothing and
-	# is refused (D128; it deployed the tip without --recreate before), and
+	# is refused (it deployed the tip without --recreate before), and
 	# no deploy reaches BOSH to be given the flag or not.
 	my $s = ready_harness(envs => ['qa'], bosh => 1,
 		pipeline => {recreate_on_deploy => 'redeploy-only'});

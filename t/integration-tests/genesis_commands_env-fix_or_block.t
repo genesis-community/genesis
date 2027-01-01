@@ -1,5 +1,5 @@
 #!/usr/bin/env perl
-# Proves T450, T451 and T452's command half (D129): a pipeline deploy fixes
+# A pipeline deploy fixes
 # what Genesis can fix and refuses what only an operator can supply, and the
 # preview says which first.  The kit declares one secret Genesis generates
 # and one an operator provides, and the manifest uses both.
@@ -11,7 +11,7 @@
 # be offered; and a failed preview that leaves the notify job's Slack message
 # with nothing to say.
 #
-# T574 (D237): a secret is known when the kit declares it, key by key.  A
+# A secret is known when the kit declares it, key by key.  A
 # reference to anything else is an unknown path, or an invalid path where a
 # known secret has the path and does not write the key; missing, it blocks
 # the preview and stops the deploy under its own name, not as a user-provided
@@ -200,7 +200,7 @@ sub preview {
 	return ("$out$err", $exit);
 }
 
-subtest 'T451: a secret the deploy would generate' => sub {
+subtest 'a secret the deploy would generate' => sub {
 	my $h = repository(provided => 1);
 	my ($all, $exit) = preview($h);
 	is($exit, 0, 'the preview succeeds') or diag($all);
@@ -213,7 +213,7 @@ subtest 'T451: a secret the deploy would generate' => sub {
 	ok(!vault_has($h, 'secret/qa/bosh/harness/generated:password'), 'and nothing was written');
 };
 
-subtest 'T451: a user-provided secret blocks the deploy' => sub {
+subtest 'a user-provided secret blocks the deploy' => sub {
 	my $h = repository();
 	my $tmp = File::Temp->newdir();
 	my ($all, $exit) = preview($h, '--summary-file', "$tmp/summary.txt");
@@ -228,14 +228,14 @@ subtest 'T451: a user-provided secret blocks the deploy' => sub {
 	ok(!vault_has($h, 'secret/qa/bosh/harness/generated:password'), 'and nothing was written');
 };
 
-subtest 'T451: nothing missing' => sub {
+subtest 'nothing missing' => sub {
 	my $h = repository(generated => 1, provided => 1);
 	my ($all, $exit) = preview($h);
 	is($exit, 0, 'the preview succeeds') or diag($all);
 	like($all, qr/\nSecrets\n\s+none\n/, 'its Secrets section says none') or diag($all);
 };
 
-subtest 'T450: -F refuses a missing user-provided secret before writing' => sub {
+subtest '-F refuses a missing user-provided secret before writing' => sub {
 	my $h = repository();
 	my ($out, $err, $exit) = run_genesis($h, {restore => 0}, 'qa', 'deploy', '-F', '-y');
 	my $all = "$out$err";
@@ -248,7 +248,7 @@ subtest 'T450: -F refuses a missing user-provided secret before writing' => sub 
 	is(scalar(bosh_runs($h, command => 'deploy')), 0, 'and BOSH was never asked to deploy');
 };
 
-subtest 'T450: -F generates what Genesis can' => sub {
+subtest '-F generates what Genesis can' => sub {
 	my $h = repository(provided => 1, no_entomb => 1);
 	my ($out, $err, $exit) = run_genesis($h, {restore => 0}, 'qa', 'deploy', '-F', '-y');
 	my $all = "$out$err";
@@ -258,9 +258,9 @@ subtest 'T450: -F generates what Genesis can' => sub {
 };
 
 # A vault path the manifest references that no known secret has is an unknown
-# path (D237), whether or not the environment is vaultified.  It is not a
+# path, whether or not the environment is vaultified.  It is not a
 # user-provided secret: no kit declares it, so nothing can prompt for it.
-subtest 'T574: an unknown path blocks the deploy' => sub {
+subtest 'an unknown path blocks the deploy' => sub {
 	my $h = repository(generated => 1, provided => 1, no_manual => 1);
 	my $tmp = File::Temp->newdir();
 	my ($all, $exit) = preview($h, '--summary-file', "$tmp/summary.txt");
@@ -275,7 +275,7 @@ subtest 'T574: an unknown path blocks the deploy' => sub {
 	is(rendered($all, 'manual'), '<unknown path>', 'and the manifest renders it as one');
 };
 
-subtest 'T574: -F refuses an unknown path' => sub {
+subtest '-F refuses an unknown path' => sub {
 	my $h = repository(provided => 1, no_manual => 1);
 	my ($out, $err, $exit) = run_genesis($h, {restore => 0}, 'qa', 'deploy', '-F', '-y');
 	my $all = "$out$err";
@@ -291,7 +291,7 @@ subtest 'T574: -F refuses an unknown path' => sub {
 # yet the manifest reads each by a key.  None is the manifest's alone, so a
 # fresh environment has them generated, not refused as only an operator's to
 # set.
-subtest 'T451: secrets a kit defines by path are generated, not provided' => sub {
+subtest 'secrets a kit defines by path are generated, not provided' => sub {
 	my $h = repository(provided => 1, kit => $PATH_KIT, blueprint => $PATH_BLUEPRINT);
 	my ($all, $exit) = preview($h);
 	is($exit, 0, 'the preview succeeds') or diag($all);
@@ -304,7 +304,7 @@ subtest 'T451: secrets a kit defines by path are generated, not provided' => sub
 		for sort keys %PATH_READS;
 };
 
-subtest 'T450: -F generates secrets a kit defines by path' => sub {
+subtest '-F generates secrets a kit defines by path' => sub {
 	my $h = repository(provided => 1, no_entomb => 1, kit => $PATH_KIT, blueprint => $PATH_BLUEPRINT);
 	my ($out, $err, $exit) = run_genesis($h, {restore => 0}, 'qa', 'deploy', '-F', '-y');
 	my $all = "$out$err";
@@ -317,14 +317,14 @@ subtest 'T450: -F generates secrets a kit defines by path' => sub {
 # A certificate, key pair, or dhparams owns only the keys its type writes, so
 # a key the manifest reads under its path that it never writes, such as a
 # misspelling or a revocation list under a certificate that is not a CA, has
-# nothing to generate it.  It is an invalid path (D237), and is refused before
+# nothing to generate it.  It is an invalid path, and is refused before
 # any secret is written rather than failing at the render after they all are.
 my $UNWRITTEN_BLUEPRINT = blueprint(
 	q{tls: (( vault "secret/qa/bosh/harness/tls/ca:certficate" ))},
 	q{crl: (( vault "secret/qa/bosh/harness/tls/server:crl" ))},
 );
 
-subtest 'T574: an invalid path blocks the deploy' => sub {
+subtest 'an invalid path blocks the deploy' => sub {
 	my $h = repository(provided => 1, kit => $PATH_KIT, blueprint => $UNWRITTEN_BLUEPRINT);
 	my ($all, $exit) = preview($h);
 	is($exit, Genesis::Exit::CONFIG, 'the preview exits CONFIG') or diag($all);
@@ -336,7 +336,7 @@ subtest 'T574: an invalid path blocks the deploy' => sub {
 		'the verdict is blocked') or diag($all);
 };
 
-subtest 'T574: -F refuses an invalid path' => sub {
+subtest '-F refuses an invalid path' => sub {
 	my $h = repository(provided => 1, kit => $PATH_KIT, blueprint => $UNWRITTEN_BLUEPRINT);
 	my ($out, $err, $exit) = run_genesis($h, {restore => 0}, 'qa', 'deploy', '-F', '-y');
 	my $all = "$out$err";
@@ -351,7 +351,7 @@ subtest 'T574: -F refuses an invalid path' => sub {
 };
 
 # The same holds where the manifest defines the secrets as BOSH variables.
-subtest 'T451: a vaultified manifest\'s own secrets are generated, not provided' => sub {
+subtest 'a vaultified manifest\'s own secrets are generated, not provided' => sub {
 	my $h = repository(provided => 1, vaultify => 1, blueprint => $VAULTIFIED_BLUEPRINT);
 	my ($all, $exit) = preview($h);
 	is($exit, 0, 'the preview succeeds') or diag($all);
@@ -366,7 +366,7 @@ subtest 'T451: a vaultified manifest\'s own secrets are generated, not provided'
 # A password is known by its own key alone.  Another key the manifest reads
 # at its path is one the kit secret there does not write: an invalid path.
 my $BESIDE_BLUEPRINT = blueprint(q{beside: (( vault "secret/qa/bosh/harness/generated:beside" ))});
-subtest 'T574: another key beside a kit password is an invalid path' => sub {
+subtest 'another key beside a kit password is an invalid path' => sub {
 	my $h = repository(generated => 1, provided => 1, blueprint => $BESIDE_BLUEPRINT);
 	my ($all, $exit) = preview($h);
 	is($exit, Genesis::Exit::CONFIG, 'the preview exits CONFIG') or diag($all);
@@ -376,7 +376,7 @@ subtest 'T574: another key beside a kit password is an invalid path' => sub {
 
 # What the vault holds is the operator's own, put there for a need the kit
 # does not have, so neither an unknown path nor an invalid one stops anything.
-subtest 'T574: an unknown and an invalid path the vault holds block nothing' => sub {
+subtest 'an unknown and an invalid path the vault holds block nothing' => sub {
 	my $h = repository(provided => 1, blueprint => $BESIDE_BLUEPRINT);
 	$h->_write_record('secret/qa/bosh/harness/generated', password => 'already-generated', beside => 'set-by-hand');
 	my ($all, $exit) = preview($h);
@@ -386,7 +386,7 @@ subtest 'T574: an unknown and an invalid path the vault holds block nothing' => 
 };
 
 # A reference written with a doubled slash names the same secret.
-subtest 'T574: a known secret written with a doubled slash is still known' => sub {
+subtest 'a known secret written with a doubled slash is still known' => sub {
 	my $h = repository(provided => 1, kit => $PATH_KIT, blueprint => blueprint(
 		q{tls: (( vault "secret/qa/bosh//harness/tls/ca:certificate" ))},
 		q{again: (( vault "secret/qa/bosh/harness//generated:password" ))},
@@ -398,7 +398,7 @@ subtest 'T574: a known secret written with a doubled slash is still known' => su
 		for qw{tls again};
 };
 
-subtest 'T452: a failed preview still writes why' => sub {
+subtest 'a failed preview still writes why' => sub {
 	my $h = repository(generated => 1, provided => 1);
 	fixture_bosh($h, hooks => {blueprint => "echo 'the blueprint cannot be read' >&2\nexit 1\n"},
 		metadata => $KIT);

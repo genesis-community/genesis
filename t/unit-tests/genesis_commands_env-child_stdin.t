@@ -2,9 +2,9 @@
 # What the propagate child's /dev/null redirect actually buys, proved by
 # driving the confirmation directly.  The suite spawns its commands and a
 # spawned command has no controlling terminal to be asked at, which is why
-# the terminal half of T251 and T331 cannot be shown through a whole run.
-# The same split is the one t/unit-tests/genesis_ci_publish-confirm.t makes
-# for the propagate run's own confirmation.
+# the terminal half of a child that never asks cannot be shown through a
+# whole run.  The same split is the one t/unit-tests/genesis_ci_publish-confirm.t
+# makes for the propagate run's own confirmation.
 use strict;
 use warnings;
 use utf8;

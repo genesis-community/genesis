@@ -1,9 +1,9 @@
 #!/usr/bin/env perl
-# Proves D191: where pipeline-apply has two GitHub tokens to hand, the one
+# Where pipeline-apply has two GitHub tokens to hand, the one
 # the configuration names in the store and GITHUB_AUTH_TOKEN in the shell,
 # it makes the calls that need admin with one that has admin.
 #
-# Under D177 the store's token always stood in for the shell's.  Protecting
+# The store's token used to stand in for the shell's always.  Protecting
 # a branch and managing the push hook need admin on the repository.  A
 # site's stored token is its automation account's, which may have none, and
 # an operator who does have it could not use theirs, the stored one winning:

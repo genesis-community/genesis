@@ -1,5 +1,5 @@
 #!/usr/bin/env perl
-# Proves T288 and T291: the pull request column read with a token and read
+# The pull request column read with a token and read
 # without one, the branch matched by the accessor that opens it, and the held
 # qualifier standing beside the component on one row.
 #

@@ -1,5 +1,5 @@
 #!/usr/bin/env perl
-# Proves T510 (D177): where GITHUB_AUTH_TOKEN is not set, pipeline-apply acts
+# Where GITHUB_AUTH_TOKEN is not set, pipeline-apply acts
 # on GitHub with the token pipeline.source_control.api_token names, read from
 # the provider's secrets store where Concourse reads it.
 #
@@ -34,7 +34,7 @@ mkfile_or_fail("$ENV{HOME}/bin/fly", 0755, join("\n",
 	'#!/bin/sh',
 	'case "$*" in *--version*) echo 7.11.0; exit 0;; esac',
 	'case "$*" in *--dry-run*) echo "jobs:"; exit 0;; esac',
-	'case "$*" in *"pipelines --json"*) echo "[]"; exit 0;; esac', # none held yet (D184)
+	'case "$*" in *"pipelines --json"*) echo "[]"; exit 0;; esac', # none held yet
 	'exit 0', ''));
 
 my $CHECK  = qr{/api/v1/teams/main/pipelines/[^/]+/resources/control-branch/check/webhook};
@@ -102,7 +102,7 @@ subtest "the store's token wins over the shell's" => sub {
 	my ($exit, $said) = apply($h, {no_token => 0}, '-y');
 	is($exit, 0, 'the apply succeeds') or diag($said);
 	# With two tokens to hand the apply asks the repository once whether the
-	# shell's has admin (D191), and that one read is all the shell's makes;
+	# shell's has admin, and that one read is all the shell's makes;
 	# genesis_commands_pipelines-apply_admin_token.t has what follows from it.
 	my @shell = grep {($_->{token} // '') eq $h->{gh}{token}} gh_calls($h->{gh});
 	is(scalar(@shell), 1, 'the shell\'s token makes one call');
@@ -128,8 +128,8 @@ subtest "the shell's token serves where the store gives none" => sub {
 	unlike($said, qr/using GITHUB_AUTH_TOKEN|GitHub token at/, 'with nothing said of it');
 };
 
-# The token a pipeline task is given where api_token is unset (contract f8),
-# so the apply acts with the one the pipeline itself will (D178).
+# The token a pipeline task is given where api_token is unset,
+# so the apply acts with the one the pipeline itself will.
 subtest "with no api_token, an https clone credential's password is the token" => sub {
 	plan tests => 4;
 

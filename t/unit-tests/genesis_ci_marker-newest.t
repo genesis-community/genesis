@@ -1,9 +1,9 @@
 #!/usr/bin/env perl
-# Proves T77, the hand commit the walk skips; T79, the squash whose marker
-# survives in the body alone; T84, the marker read from R and resolved
-# against it; and T85, the same answer after a squash, after an amend, and
-# under a coincidental short sha.  The amend is also T270's second fixture, a
-# tip subject edited by hand that still reads its marker from the body.
+# Proves the hand commit the walk skips; the squash whose marker survives in
+# the body alone; the marker read from R and resolved against it; and the
+# same answer after a squash, after an amend, and under a coincidental short
+# sha.  The amend is also the idempotent rerun's second fixture, a tip
+# subject edited by hand that still reads its marker from the body.
 use strict;
 use warnings;
 use utf8;
@@ -144,7 +144,7 @@ subtest 'the marker resolves against R and outruns a lagging L' => sub {
 	is(Genesis::CI::Marker::newest($git, 'origin/' . $h->slug('qa')), $newer,
 		"the read from R names the teammate's control commit");
 	is(Genesis::CI::Marker::newest($git, $h->slug('qa')), $control,
-		'while L still names the older one, which is the lag H18 describes');
+		'while L still names the older one, which is the lag behind R');
 };
 
 subtest 'a marker a squash bulleted is still a marker' => sub {

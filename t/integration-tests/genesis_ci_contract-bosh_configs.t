@@ -1,8 +1,8 @@
 #!/usr/bin/env perl
-# Proves T476 and T478's compile half (D146, D148; contract a16, c10) through
-# the dry apply: two Classic environments on one director, each naming it in
-# genesis.bosh_env, share that director's checks, read with its published
-# credentials, and one notify job hears them; no deploy or redeploy does.
+# Proves through the dry apply that two Classic environments on one
+# director, each naming it in genesis.bosh_env, share that director's checks,
+# read with its published credentials, and one notify job hears them; no
+# deploy or redeploy does.
 use strict;
 use warnings;
 use utf8;
@@ -49,7 +49,7 @@ subtest "a director's configs notify" => sub {
 	ok($p, 'the dry apply prints a pipeline') or return diag($why);
 
 	is_deeply([config_resources($p)], ['mgmt-bosh-cloud-config', 'mgmt-bosh-runtime-config'],
-		'a16: one check per type on the director, and none per environment');
+		'one check per type on the director, and none per environment');
 	for my $type (qw/cloud runtime/) {
 		my $src = pipeline_resource($p, "mgmt-bosh-$type-config")->{source};
 		is($src->{config}, $type, "the $type check reads its type");
@@ -57,7 +57,7 @@ subtest "a director's configs notify" => sub {
 	}
 
 	my $job = pipeline_job($p, 'notify-mgmt-bosh-configs');
-	ok($job, 'c10: notify-mgmt-bosh-configs is emitted') or return;
+	ok($job, 'notify-mgmt-bosh-configs is emitted') or return;
 	my @gets = grep {exists $_->{get}} plan_steps($job);
 	is_deeply([sort map {$_->{get}} @gets], ['mgmt-bosh-cloud-config', 'mgmt-bosh-runtime-config'],
 		'getting both checks');
@@ -69,7 +69,7 @@ subtest "a director's configs notify" => sub {
 
 	for my $name (grep {/^(?:re)?deploy-/} map {$_->{name}} @{$p->{jobs}}) {
 		my @got = grep {($_->{get} // '') =~ /-bosh-\w+-config$/} plan_steps(pipeline_job($p, $name));
-		ok(!@got, "c10: $name gets no check");
+		ok(!@got, "$name gets no check");
 	}
 };
 
@@ -86,14 +86,14 @@ subtest "the check reads the director with its published credentials" => sub {
 		client        => '((bosh/mgmt.client))',
 		client_secret => '((bosh/mgmt.client_secret))',
 		config        => 'cloud',
-	}, 'D148: the four references under bosh/mgmt, and nothing else');
+	}, 'the four references under bosh/mgmt, and nothing else');
 };
 
 subtest 'one shared tag is carried' => sub {
 	my $h = on_mgmt(track => \%TRACK, tag => {qa => 'net-a', prod => 'net-a'});
 	my ($p, $why) = dry_pipeline($h);
 	ok($p, 'the dry apply prints a pipeline') or return diag($why);
-	is_deeply(pipeline_resource($p, $_)->{tags}, ['net-a'], "b5: $_ carries the tag")
+	is_deeply(pipeline_resource($p, $_)->{tags}, ['net-a'], "$_ carries the tag")
 		for config_resources($p);
 };
 

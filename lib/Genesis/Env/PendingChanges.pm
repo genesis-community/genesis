@@ -10,7 +10,7 @@ use JSON::PP ();
 use POSIX ();
 use Time::Seconds ();
 
-# What deploying an environment's branch would change, read-only (D123).
+# What deploying an environment's branch would change, read-only.
 # See PendingChanges.pod.
 
 my $MASK       = '<redacted>';
@@ -49,7 +49,7 @@ sub report {
 	# the director print their own progress, which then stands above the
 	# report rather than inside it.
 	my $git = $self->_read_commits;
-	# The secrets first: what is missing is named in the render (D129).
+	# The secrets first: what is missing is named in the render.
 	$self->_section(secrets  => sub {$self->_secrets});
 	$self->_section(manifest => sub {$self->_manifest});
 	$self->_section(configs  => sub {$self->_configs});
@@ -266,7 +266,7 @@ sub _manifest {
 	my $last = $self->{last};
 
 	if (!$director && !$exodus && $last && $last->{source} eq 'none') {
-		# Exodus names a deploy whose files are nowhere (D231): not a first deploy.
+		# Exodus names a deploy whose files are nowhere: not a first deploy.
 		$self->_say("[[  >>#Y{the last deploy's files were not found}, so there is nothing to compare with:\n%s",
 			join("\n", map {"[[    - >>$_"} @{$last->{looked}}));
 	} elsif (!$director && !$exodus) {
@@ -545,14 +545,14 @@ sub _record {
 	# report an environment nobody could look at as never deployed.
 	my $env  = $self->{env}->with_vault;
 	my $last = $self->{last} = scalar($env->last_deploy);
-	# Exodus names the last deploy (D231); with no dated deploy there, the
+	# Exodus names the last deploy; with no dated deploy there, the
 	# newest successful record stands in, as it always has.
 	return $self->{record} = !$last ? $env->deployments->latest_successful
 		: $last->{source} eq 'record' ? $last->{record} : undef;
 }
 
 # }}}
-# _deployed - the last deploy's manifest and vars, each with its redacted copy (D231) {{{
+# _deployed - the last deploy's manifest and vars, each with its redacted copy {{{
 sub _deployed {
 	my ($self) = @_;
 	return $self->{deployed} if $self->{deployed};
@@ -689,7 +689,7 @@ sub _secret_paths {
 #
 # The director returns a config as it was uploaded, and a hook can generate
 # one with a value in clear, so under redaction a config shows what moved
-# and not its values (D123).
+# and not its values.
 sub _config_diff {
 	my ($self, $old, $new, $plain) = @_;
 	return $plain // _spruce($old, $new) unless $self->{redact};
@@ -732,7 +732,7 @@ sub _masked {
 	my $was = $old;
 	$old = JSON::PP->new->decode(JSON::PP->new->encode($old));
 	$new = JSON::PP->new->decode(JSON::PP->new->encode($new));
-	# A reference, or the placeholder for a secret the vault lacks (D129).
+	# A reference, or the placeholder for a secret the vault lacks.
 	my $ref = qr/^(?:\(\(.*\)\)|<(?:generated on deploy|must be provided|unknown path|invalid path|missing)>)$/;
 	my $json = JSON::PP->new->canonical->allow_nonref;
 	# Each side by its own paths, so a deployed value is masked wherever it

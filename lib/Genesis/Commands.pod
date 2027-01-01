@@ -253,7 +253,7 @@ gate would otherwise make on its behalf, which every pipeline command takes
 before it reads anything. C<'optional'> is a refresh the operator may skip,
 which they do with C<--no-refresh>, and which the command makes itself, once,
 so the gate makes none for it and asks R a question only where the operator
-did not skip it; C<pipeline-status> declares it (D115, noted 2026-10-11). C<'never'> is a command that answers out
+did not skip it; C<pipeline-status> declares it. C<'never'> is a command that answers out
 of the repository's own files, holds no ref a refresh could make current, and
 offers no flag to ask with, so the gate makes none for it at all;
 C<pipeline-describe> declares it. A command that declares nothing is
@@ -375,7 +375,7 @@ The running Genesis answers for control's configuration.  A deployment
 branch's configuration was written by whichever Genesis last delivered to it,
 and is judged by the Genesis embedded on that branch, at
 F<.genesis/bin/genesis>, so that updating Genesis does not refuse commands
-about environments the new Genesis has not yet delivered to (D206).  Where
+about environments the new Genesis has not yet delivered to.  Where
 the tree the command starts on is itself a deployment branch that does not
 load, the gate reads it without judging its configuration, through
 C<_unjudged_deployment_tree>.  Control, and any other tree, is judged as
@@ -418,7 +418,7 @@ gate, and on one that goes through it and reads no deployment branch after
 all: where no environment is named, where its branch does not exist yet, and
 where the branch carries no repository.
 
-Under C<--disable-pipeline> (D207) no gate runs, so nothing is handed off to
+Under C<--disable-pipeline> no gate runs, so nothing is handed off to
 an embedded Genesis, and the two branch options are refused.
 
 =head1 FUNCTIONS
@@ -499,11 +499,11 @@ to 0.
 
 =item C<control_only> - Boolean.  True where the command runs only with
 control checked out and in step with the remote, rather than on control or
-a permitted feature branch.  C<pipeline-apply> alone declares it (D113),
+a permitted feature branch.  C<pipeline-apply> alone declares it,
 because it reads the shape it applies from control and records the commit
 it applied from.  Read only by the C<PRE_DEPLOY> gate, which drops it for a
 C<--dry-run>: a preview records nothing, so it may run off control and out of
-step, under its banner (D113, noted 2026-10-16).  Defaults to 0.
+step, under its banner.  Defaults to 0.
 
 =item C<branch_fast_forward> - Boolean.  True where the gate may bring the
 environment's deployment branch up to its remote-tracking ref before it
@@ -1226,7 +1226,7 @@ B<Examples:>
   my $preview = previewing();
 
 True where the active command is a preview, which reads the working tree
-rather than control (D112, noted 2026-10-16): a command registered with
+rather than control: a command registered with
 C<preview =E<gt> 1>, or with C<preview> naming an option, such as
 C<'dry-run'>, that this run was given.  The branch-class gate lets a preview
 through a control whose configuration fails the checks, because the preview
@@ -1399,19 +1399,19 @@ command is about to load for itself a moment later, and only a run that
 named the deployed commit pays for it.
 
 A flag stands only on a recorded commit that is on the local or the remote
-copy of the environment's deployment branch (D128).  An environment with no
+copy of the environment's deployment branch.  An environment with no
 successful deploy recorded, or whose record names no commit, has nothing to
 deploy again, and its tip may carry content that has never been deployed, so
 a flagged run bails at C<Genesis::Exit::CONFIG>; a default-target run answers
 C<undef> and takes the tip, since it deploys nothing.  A recorded commit on
 neither copy of the branch was deployed from another branch, before the
-pipeline delivered to it (T430), typically from an earlier pipeline's
+pipeline delivered to it, typically from an earlier pipeline's
 per-environment branch, or the branch has been rewritten since.  The test is
 ancestry alone, whether or not this clone holds the commit, since a pipeline
 task's single-branch clone holds no other branch's commits.  A default-target
 run says so in an C<info> line and answers C<undef>; a flagged run bails at
 C<Genesis::Exit::CONFIG>.  The branch session's own refusal of a commit it
-cannot reach (T245) stays as the backstop for its other callers.
+cannot reach stays as the backstop for its other callers.
 
 B<It looks before it says so.>  A clone that has not fetched since the
 pipeline delivered holds the deployed commit on neither copy either: its own
@@ -2898,7 +2898,7 @@ asking and a tree that does not load could not otherwise be told from one
 that does.  Where it does not load, C<_unjudged_deployment_tree> reads the
 tree again with C<repair_config> and answers with that C<Top> only where the
 branch in front of the command is a deployment branch, whose configuration the
-Genesis embedded there judges (D206).  Any other tree that does not load,
+Genesis embedded there judges.  Any other tree that does not load,
 control's above all, yields C<undef>, and the command refuses it in its own
 words as it does for every other class.  Only the class is tested, so a run
 that reached the deployed-state gate by a deployed-commit flag under another
@@ -2924,7 +2924,7 @@ B<Examples:>
 
 Reads the tree in front of the command without judging its configuration,
 and answers with it only where the branch checked out there is a deployment
-branch (D206).
+branch.
 
 It is C<_gate_context>'s second reading, made after the judged one failed for
 a deployed-state command.  The C<Genesis::Top> is built with C<no_vault> and
@@ -3019,7 +3019,7 @@ B<Examples:>
 
   _carry_pipeline_override();
 
-Puts C<--disable-pipeline> where every Genesis of the run reads it (D207).
+Puts C<--disable-pipeline> where every Genesis of the run reads it.
 Where the option was given, it sets C<GENESIS_DISABLE_PIPELINE> to C<1> in the
 environment, so a kit hook's callback and any child Genesis act the same way.
 Where the current command declares the C<pipeline_as_configured> property, it
@@ -3042,7 +3042,7 @@ B<Examples:>
 
   _warn_pipeline_disabled();
 
-Says, once and at length, what a run with the pipeline off does (D207).  It
+Says, once and at length, what a run with the pipeline off does.  It
 returns without a word unless L<Genesis::Top/pipeline_disabled_by_request>
 is true, when the run is inside a kit hook's callback (C<in_callback>), and
 when the command has no repository scope (C<has_scope('repo', 'env')> is
@@ -3122,7 +3122,7 @@ the class rule exists to prevent and would drift from the help text, from the
 command's own reading, and from whatever the next such command declares.
 C<pipeline-status> declares an C<optional> refresh, one the operator skips
 with C<--no-refresh> and the command makes itself, once, so the gate makes
-none for it (D115, noted 2026-10-11); the gate may still ask R a question
+none for it; the gate may still ask R a question
 where the operator did not skip it.  C<pipeline-describe> declares that it
 C<never> refreshes, because it answers out of the repository's own files and
 a fetch would refuse offline what it can always read from disk, so the gate
@@ -3130,8 +3130,8 @@ makes no network call for it at all.  The assertion is handed the result and
 has no business knowing which command declared what.
 
 A C<--dry-run> in a clone that cannot give the pipeline's remote is also
-passed along with C<< refresh => 0, network => 0 >> (D118, noted
-2026-10-15): it warns, quoting L<Genesis::Top/source_control_problem>, that
+passed along with C<< refresh => 0, network => 0 >>:
+ it warns, quoting L<Genesis::Top/source_control_problem>, that
 no remote is used and control is read as the clone holds it, rather than
 refusing, because a dry run writes nothing the remote has to agree with.
 Every other run meets the clone's refusal where it first uses the remote.
@@ -3155,8 +3155,8 @@ calls C<_refuse_branch_overrides> before it runs the command, since only that
 gate reads a deployment branch.  The function returns the body directly,
 before it loads anything, when C<GENESIS_BRANCH_SESSION_HELD> is set.  The
 process was then started by a Genesis that stands on a branch, which is so in
-two cases: it is the copy a command was handed to (D206), or it is a command
-a kit's hook called back with (D211).  Either way it stands where the Genesis
+two cases: it is the copy a command was handed to, or it is a command
+a kit's hook called back with.  Either way it stands where the Genesis
 that started it stands, at the same commit, and opens no session and makes no
 switch, whichever environment it names and whatever its class.
 
@@ -3202,11 +3202,11 @@ legacy F<ci.yml> gate reads too, so the four commands that meet both gates
 are loaded once.  The two arms share that one handle: the pre-deploy
 assertion classifies the branch through it and the deployed-state switch
 opens its session on it, and two handles onto one working tree would key two
-sessions, which I9 forbids.
+sessions where a working tree holds only one at a time.
 
 A preview (L</previewing>) whose control fails the configuration checks
 (L<Genesis::Top/control_config_problems>) runs ungated, since it reads the
-working tree and its banner names the failures (D112, noted 2026-10-16).
+working tree and its banner names the failures.
 
 B<Parameters:>
 
@@ -3291,10 +3291,10 @@ the switch rather than the class, so a command that is already where it would
 be going takes no switch lock and asserts no cleanliness, since a session
 exists to leave a branch and come back and there is nothing here to leave.
 That is what lets an operator edit a file on the deployment branch and deploy
-it in place, which is the qualifier I3 carries, since a plain C<deploy>
-resolves no target.  A run that did resolve one passes through this arm and
-stands on that commit, because the tip of the branch the operator happens to
-be on is no answer to a request for the commit the environment is running.
+it in place, since a plain C<deploy> resolves no target.  A run that did
+resolve one passes through this arm and stands on that commit, because the tip
+of the branch the operator happens to be on is no answer to a request for the
+commit the environment is running.
 
 An environment whose deployment branch does not exist is not switched
 either.  Both the local branch and the remote-tracking one are asked about,
@@ -3433,7 +3433,7 @@ Runs a command's body with the branch it stands on named in
 C<GENESIS_BRANCH_SESSION_HELD>, for the length of that body and no longer.
 Whatever the body starts inherits the name: a kit's hook, and so any Genesis
 that hook calls back with.  L</_gate_branch_class> reads it and runs such a
-command where it stands (D211).
+command where it stands.
 
 C<_gate_deployed_state> calls it from both of the arms that run a body on a
 deployment branch: the one that opened a session and switched, and the one

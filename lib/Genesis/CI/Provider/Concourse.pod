@@ -107,7 +107,7 @@ B<Parameters:>
 C<url>, C<team>, and C<insecure> are the stored settings, and
 C<min_fly_version> is the C<fly> version C</check_prereqs> insists on.
 C<team> defaults to C<main>. C<target> is the C<--target> flag for this run,
-never a stored setting (D86), and C<clone> is the L<Service::Git> handle
+never a stored setting, and C<clone> is the L<Service::Git> handle
 whose C<genesis.fly-target> pin L</target_found()> reads.
 
 =back
@@ -169,12 +169,12 @@ C<public>, C<show_all_group>, C<task>, C<pipeline_state_after_apply>, C<git>, C<
 C<pipeline_state_after_apply> is the pause state C<genesis pipeline-apply>
 leaves the pipeline in: C<paused>, C<unpaused>, or C<unchanged>, the
 default, which puts an existing pipeline back as it was found and leaves a
-new one paused (D184).
+new one paused.
 
 C<show_all_group>, false by default, adds a last group named C<all> that
-lists every job of the pipeline (D179).
+lists every job of the pipeline.
 
-C<git> says how the pipeline's git resources learn a branch moved (D143):
+C<git> says how the pipeline's git resources learn a branch moved:
 C<webhooks>, false by default, puts the webhook token's reference on
 C<control-branch> and every deployment branch's resource and turns on
 propagate's check requests and the apply's GitHub hook; C<control_check_every>
@@ -185,11 +185,11 @@ L</_check_interval_rule($value)>.
 C<secrets_store> names the store Concourse resolves the pipeline's C<((...))>
 references from, by C<url> (unset, the environment's own vault), C<namespace>,
 C<path_prefix> (default C</concourse>), C<shared_path> (default C<shared>, under
-the prefix; empty where Concourse has none, D170) and C<insecure> (D141). An
+the prefix; empty where Concourse has none) and C<insecure>. An
 absent block is the defaults, the repository's vault under C</concourse>, since
 Concourse always resolves through a credential manager, so every Concourse
 repository's CI paths follow Concourse's lookup order and the block is written
-only to change one of them (D141, noted 2026-11-05).
+only to change one of them.
 
 This fragment is the only place these keys are declared, and it is the
 whole of what the block admits beside the type, so a key that is not here
@@ -205,17 +205,17 @@ alias behind it. Notification styles, BOSH upgrade locks and the task
 library are configuration-level features, not provider options, and are
 documented with the compiler.
 
-B<The block names the Concourse, not an operator's fly target> (D86, noted
-2026-10-15). C<url> and C<team> are required while C<pipeline.enabled> is
+B<The block names the Concourse, not an operator's fly target>.
+ C<url> and C<team> are required while C<pipeline.enabled> is
 true, through L</_pipeline_enabled($siblings, $config)>, and not before,
 so a block can be built a key at a time with the pipeline off. C<team>
 declares no default: a required key with a default would never be
 required. The block declares no C<target>, so a committed one is refused
-as any key it does not declare is (D185): a target is an entry in one
+as any key it does not declare is: a target is an entry in one
 operator's F<~/.flyrc>, so a committed one means nothing on a teammate's
 machine, and each operator's is resolved where C<fly> is needed. It
 declares no C<tagged> either, whose place each environment's
-C<genesis.pipeline.provider.tag> took (D139).
+C<genesis.pipeline.provider.tag> took.
 
 C<fly_bin_path> names the C<fly> this repository is set with, a path or a
 bare name, so two repositories on two Concourse installations each keep
@@ -257,7 +257,7 @@ B<Examples:>
 
 The one key an environment may write under C<genesis.pipeline.provider>:
 C<tag>, the Concourse worker tag, or a list of them, whose workers reach the
-environment's network (D139). The compiler puts it on the steps that reach
+environment's network. The compiler puts it on the steps that reach
 that network, the task of the environment's deploy, redeploy and notify jobs
 and its BOSH-config check, and on nothing that reaches the services beside
 Concourse. Its shape is checked by L</_worker_tag_rule($value)>.
@@ -286,7 +286,7 @@ B<Examples:>
 
 Asks Concourse to check each named resource now, by POSTing its check webhook,
 C<E<lt>urlE<gt>/api/v1/teams/E<lt>teamE<gt>/pipelines/E<lt>pipelineE<gt>/resources/E<lt>resourceE<gt>/check/webhook?webhook_token=E<lt>tokenE<gt>>,
-after propagate has pushed the branches they watch (D144). The URL, team, pipeline
+after propagate has pushed the branches they watch. The URL, team, pipeline
 and token come from C<GENESIS_CONCOURSE_URL>, C<_TEAM>, C<_PIPELINE> and
 C<_WEBHOOK_TOKEN>, which the compiler hands the propagate task where
 C<pipeline.provider.git.webhooks> is on, and C<GENESIS_CONCOURSE_INSECURE> skips TLS
@@ -432,8 +432,8 @@ B<Parameters:>
 Optional, and C<run>'s own options otherwise. C<target> names the
 C<fly> target and adds C<-t> for it. B<Left out, the target is resolved
 here>, through L</resolve_target()>, for every subcommand but C<--version>,
-C<targets> and C<login>, which take none or name their own (D86, noted
-2026-10-15): the first C<fly> that needs a target finds it, and refuses
+C<targets> and C<login>, which take none or name their own:
+ the first C<fly> that needs a target finds it, and refuses
 where none is to be found, so no command has to know to ask. C<insecure>
 overrides the provider's own setting, for the wizard that knows the answer
 before it is stored.
@@ -588,7 +588,7 @@ B<Examples:>
 
 Stops unless Concourse would take the pipeline in a file. C<fly> is
 handed the pipeline, and its reason for refusing one quotes it, so what
-it prints on failing is declared C<conceal> (D198).
+it prints on failing is declared C<conceal>.
 
 B<Parameters:>
 
@@ -621,7 +621,7 @@ B<Examples:>
 
 Asks C<fly> what setting a pipeline would change, with
 C<set-pipeline --dry-run>. The answer is a diff of pipeline content, and
-both outcomes are declared C<conceal> (D198).
+both outcomes are declared C<conceal>.
 
 B<Parameters:>
 
@@ -663,7 +663,7 @@ B<Examples:>
 
 Reads the pipeline Concourse holds. Its output is pipeline content and is
 declared C<conceal>; the command is handed none, so what it prints on
-failing is declared C<reveal> (D198).
+failing is declared C<reveal>.
 
 B<Returns:> what L</fly(\%opts, @args)> returns.
 
@@ -871,7 +871,7 @@ B<Examples:>
     # {target => 'ci-main', how => 'matched'}, or {refusal => "..."}
 
 This operator's C<fly> target and how it was found, or why none was, without
-refusing anything (D86, noted 2026-10-15). The order is: the target the
+refusing anything. The order is: the target the
 provider was given, which is the C<--target> flag, as C<flagged>; else the
 one this clone pins in its own F<.git/config> as C<genesis.fly-target>, as
 C<pinned>; else the one F<~/.flyrc> target whose C<api> and C<team> are the
@@ -923,7 +923,7 @@ B<Examples:>
 
 What goes back into the C<pipeline.provider> section of F<.genesis/config>.
 B<The target is never written>, though the object carries one for the
-login and the wizard: a target is one operator's (D86, noted 2026-10-15),
+login and the wizard: a target is one operator's,
 and the block refuses it. The url is written where the provider has one,
 the team always, since the block requires it while the pipeline is on, and
 the insecure flag only where it is set.
@@ -1034,7 +1034,7 @@ B<Examples:>
 =head2 _warn_outside_fly_pin($pin)
 
 Warns that a C<genesis.fly-target> set outside the clone is ignored, and
-gives the C<--local> form that pins this clone alone, as D118's
+gives the C<--local> form that pins this clone alone, as the
 C<genesis.remote> pin does.
 
 B<Parameters:> The pin as set outside the clone.
@@ -1066,7 +1066,7 @@ B<Examples:>
 
 The C<check> rule of C<git.control_check_every> and C<git.check_every>: a
 Concourse duration in Go's form, one or more number and unit pairs such as
-C<30s>, C<5m> or C<1h30m>, or C<never> (D143).
+C<30s>, C<5m> or C<1h30m>, or C<never>.
 
 B<Parameters:> the value as written.
 
@@ -1082,7 +1082,7 @@ B<Examples:>
 =head2 _worker_tag_rule($value)
 
 The C<check> rule of C<genesis.pipeline.provider.tag>: a non-empty string, or
-a non-empty list of them (D139).
+a non-empty list of them.
 
 B<Parameters:> the value as written.
 
@@ -1099,9 +1099,9 @@ B<Examples:>
 
 =head2 _group_commits_rule($value)
 
-The C<check> rule of C<group_commits>, which refuses false (D140). False asks
+The C<check> rule of C<group_commits>, which refuses false. False asks
 for each commit to be deployed in turn, C<version: every> on the deploy's
-branch get (contract b7), and the compiler does not emit that, so false would
+branch get, and the compiler does not emit that, so false would
 otherwise load and mean true. The rule goes when per-commit deploys are
 built.
 

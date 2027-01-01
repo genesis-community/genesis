@@ -1,5 +1,5 @@
 #!perl
-# Proves T469's load half (D139): genesis.pipeline.provider.tag is a string
+# Genesis.pipeline.provider.tag is a string
 # or a list of strings, declared by the configured provider, so the manual
 # provider refuses it as it refuses any provider key; and the boolean
 # pipeline.provider.tagged it replaces is refused as retired, naming it.
@@ -61,7 +61,7 @@ subtest 'the manual provider declares no tag' => sub {
 };
 
 # The repository-wide boolean is no key of the block, with no sentence of
-# its own (D185).
+# its own.
 subtest 'the boolean it replaced is refused as a key the block does not declare' => sub {
 	plan tests => 1;
 

@@ -1,10 +1,10 @@
 #!/usr/bin/env perl
-# Proves T487 for pipeline-apply's two writes to the secrets store: nothing is
-# written after a read that failed (D157).
+# Proves, for pipeline-apply's two writes to the secrets store, that nothing
+# is written after a read that failed.
 #
 # The apply keeps the pipeline's webhook token, making one where there is
-# none (D145), and copies each tracked director's credentials from its exodus
-# record (D149).  Both read before they write: write if absent, and compare,
+# none, and copies each tracked director's credentials from its exodus
+# record.  Both read before they write: write if absent, and compare,
 # then write.  A read the vault refused once passed for "no token" and "not
 # copied", so a new token was written over the one in place and the
 # credentials were copied again.

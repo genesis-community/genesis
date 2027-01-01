@@ -24,7 +24,7 @@ use Genesis::UI qw/prompt_for_boolean prompt_for_line/;
 # problem - one thing a check found, with the code its refusal carries {{{
 #
 # A check that answers rather than refuses hands back problems, and the run
-# refuses once with every one of them (D115).  The text is the paragraph the
+# refuses once with every one of them.  The text is the paragraph the
 # check's own refusal said, so a run with one problem reads as it did before.
 sub problem {
 	my ($code, $text) = @_;
@@ -35,8 +35,8 @@ sub problem {
 # exit_code_for - the code a refusal naming these problems exits with {{{
 #
 # A person must fix or configure before a retry helps, and that outranks a
-# fault the next run clears (D106); a permission is a person's decision too,
-# ranked just below the configuration it cannot carry (D106, noted 2026-10-07).
+# fault the next run clears; a permission is a person's decision too,
+# ranked just below the configuration it cannot carry.
 my @RANK = (CONFIG, NOPERM, DATAERR, UNAVAILABLE, TEMPFAIL);
 sub exit_code_for {
 	my (@problems) = @_;
@@ -90,7 +90,7 @@ sub refuse_once {
 # The pre-flight's empty repository and missing identity, and a working tree
 # with uncommitted changes, which the session's begin refuses with the same
 # words.  None of them invalidates another question, so they are collected
-# with the rest (D115, noted 2026-10-07); dubious ownership is refused on the
+# with the rest; dubious ownership is refused on the
 # spot by the git handle, since git answers nothing after it.  On an unborn
 # HEAD the tree is not asked about, because with no commit to compare against
 # every file the index holds reads as a change; the pre-flight's own problem
@@ -133,14 +133,14 @@ sub root_committed_problems {
 #
 # With no applied record the pipeline has never been applied here, or the
 # mount that held it is gone, and either way the run has nothing to route
-# from (D109).  A vault that would not say is not taken for a record that is
+# from.  A vault that would not say is not taken for a record that is
 # not there.  Nothing else a run asks reads the vault, so neither is a gate.
 sub applied_record_problems {
 	my ($top) = @_;
 	my $path    = $top->applied_record_path;
 	my $applied = eval {$top->applied_record};
 
-	# The reader's error names the code its cause earns (D163), and its
+	# The reader's error names the code its cause earns, and its
 	# message goes in as written, to be rendered once with the problem.
 	# UNAVAILABLE is for a failure that names no code.
 	if (my $failure = $@) {
@@ -168,9 +168,9 @@ sub applied_record_problems {
 #
 # The pull request environments' review states are read through
 # state_for_scope, as the run reads them, with its refusals recorded as
-# problems rather than raised (D55).  The first problem ends the reads,
+# problems rather than raised.  The first problem ends the reads,
 # because an API that refused one environment will not answer the rest and a
-# second refusal would only repeat the first (D115, noted 2026-10-07).
+# second refusal would only repeat the first.
 sub github_problems {
 	my ($top, %opts) = @_;
 	require Genesis::CI::PullRequest;
@@ -191,7 +191,7 @@ sub github_problems {
 }
 
 # }}}
-# host_repository_problems - the repository as its host answers for it (D118) {{{
+# host_repository_problems - the repository as its host answers for it {{{
 sub host_repository_problems {
 	my ($top, $github, %opts) = @_;
 	my $repo = $top->source_control_repository;
@@ -262,7 +262,7 @@ sub prefix_problems {
 sub local_only_commits {
 	my ($git, $branch, %opts) = @_;
 
-	# A view of R the caller names, as D115's snapshot, is excluded beside the
+	# A view of R the caller names, as the preflight's snapshot, is excluded beside the
 	# tracking refs, so a commit R has and the tracking ref has not yet seen is
 	# not taken for one only this clone holds.
 	my @also = defined $opts{tracking}
@@ -323,7 +323,7 @@ sub require_control {
 	my ($top, $git, %opts) = @_;
 
 	my $control = $top->control_branch;
-	# The remote is the one the source-control block resolves (D29), which a
+	# The remote is the one the source-control block resolves, which a
 	# pipeline repository always has, since the load refuses one that cannot
 	# derive it.
 	my $remote  = $top->source_control_remote;
@@ -352,8 +352,8 @@ sub require_control {
 # control_problems - control's standing against R, answered rather than raised {{{
 #
 # The questions require_control asks, each answered as a problem in the words
-# its refusal had, with the frame left to the one refusal (D115).  tracking
-# names the view of R, which D115's run gives as its snapshot, and
+# its refusal had, with the frame left to the one refusal.  tracking
+# names the view of R, which the preflight gives as its snapshot, and
 # creates_local says the run will create a control the clone lacks, so its
 # absence is no problem.  Control's divergence is a gate: every question that
 # reads control is left unasked where it stands.
@@ -366,7 +366,7 @@ sub control_problems {
 # }}}
 # control_absent_text - the refusal for a control that exists nowhere, and how to make one {{{
 #
-# No command creates control (D65), so the refusal says how.  The branch the
+# No command creates control, so the refusal says how.  The branch the
 # operator stands on carries the repository, since a command got far enough
 # to ask, so control is made from it.  Every caller words the state through
 # here, so the one state has one refusal.
@@ -444,7 +444,7 @@ sub _control_standing {
 	if ($div->{state} eq 'no-local') {
 		return ($div) if $opts{creates_local}
 			&& ($git->checked_out_branch // '') ne $control;
-		return ($div) if $opts{preview}; # reads control on T (D44)
+		return ($div) if $opts{preview}; # reads control on T
 		return ($div, problem(DATAERR, sprintf(
 			"The control branch #C{%s} is on #C{%s/%s} and not in ".
 			"this clone.  The refresh writes the local ref for a branch the remote ".
@@ -562,7 +562,7 @@ sub assert_not_disowned {
 # disowned_problems - the disowned pipeline, answered rather than raised {{{
 #
 # The refusal assert_not_disowned raises, as a problem in its words with the
-# frame left to the caller, for D115's run to collect with the rest.  Nothing
+# frame left to the caller, for the preflight to collect with the rest.  Nothing
 # where the pipeline is enabled or no applied record exists.  in_job gives the
 # words for the pipeline's own job, as assert_not_disowned takes them.
 sub disowned_problems {
@@ -597,8 +597,8 @@ sub disowned_problems {
 #
 # A pipeline the shape says is not enabled is refused, where it was applied as
 # the disowned pipeline and where it never was by the key, since there is no
-# pipeline to propagate through and the remedy is to enable and apply it (D64,
-# noted 2026-10-10).  Nothing where the pipeline is enabled.
+# pipeline to propagate through and the remedy is to enable and apply it.
+#   Nothing where the pipeline is enabled.
 sub pipeline_problems {
 	my ($top, $applied, %opts) = @_;
 	return () if $top->pipeline_enabled;
@@ -615,7 +615,7 @@ sub pipeline_problems {
 #
 # A hold only stops a propagation, and a pipeline that is not enabled has none
 # to stop, so the hold commands refuse it as propagate does, and the release
-# refuses too, for consistency (D64, noted 2026-10-13).  The disowned pipeline
+# refuses too, for consistency.  The disowned pipeline
 # is assert_not_disowned's, asked first, so this answers only the pipeline
 # that was never applied.  nothing_to finishes the sentence for the caller.
 sub assert_pipeline_enabled {
@@ -651,9 +651,10 @@ sub assert_pipeline_enabled {
 # dry_run passes with the warning alone, which the propagate run uses because
 # a preview writes nothing.
 #
-# H33 closes here rather than with a lock, and H34 is named rather than
-# closed: nothing in the tree is a locker client, and the acknowledgement
-# says outright that no shuttle event is written for this command, so an
+# A CLI deploy takes none of the pipeline's locks, so the gate stands in for
+# them, and its fan-out to dependents is named rather than performed:
+# nothing in the tree is a locker client, and the acknowledgement says
+# outright that no shuttle event is written for this command, so an
 # operator who takes the break-glass knows the dependents are not woken.
 sub assert_provider_gate {
 	my ($top, $opts, %how) = @_;
@@ -668,7 +669,7 @@ sub assert_provider_gate {
 #
 # The outcomes that need no terminal, no --force and --force with no terminal
 # to give it at, come back as problems in the words their refusals had, the
-# outcome left to the one refusal that frames them (D115).  A dry run is
+# outcome left to the one refusal that frames them.  A dry run is
 # warned and passes, because a preview writes nothing.
 sub provider_gate_problems {
 	my ($top, $opts, %how) = @_;
@@ -707,7 +708,7 @@ sub _provider_gate_warning {
 # confirm_provider_gate - the acknowledgement at a terminal, asked last {{{
 #
 # Asked once every question has passed, so nobody confirms a run that then
-# refuses (D115).  It assumes provider_gate_problems found nothing.
+# refuses.  It assumes provider_gate_problems found nothing.
 sub confirm_provider_gate {
 	my ($top, $opts, %how) = @_;
 	my $warning = _provider_gate_warning($top, %how) or return 1;
@@ -717,7 +718,7 @@ sub confirm_provider_gate {
 	warning($warning);
 
 	# The run holds the switch lock while it asks, so a prompt nobody answers
-	# gives up rather than holding the clone (D115, noted 2026-10-07).
+	# gives up rather than holding the clone.
 	local $Genesis::UI::PROMPT_TIMEOUT = Genesis::UI::prompt_timeout();
 	my $nobody = sub {
 		bail({exitcode => ABORTED},
@@ -939,7 +940,7 @@ sub initial_state {
 	# A branch R has and this clone lacks is one a run creates from T before
 	# the stage begins, so only a caller that moves nothing meets one here.  It
 	# is read at T, as the created branch would stand, and the creation is
-	# assumed and named like the other two moves (D44, noted 2026-10-09).
+	# assumed and named like the other two moves.
 	if ($assume) {
 		for my $env (@{$opts{envs} // []}) {
 			my $record = $state->{branches}{$env} or next;
@@ -959,7 +960,7 @@ sub initial_state {
 # initial_state_problems - the stage's questions, answered and moving nothing {{{
 #
 # What initial_state asks of every deployment branch, read against the view of
-# R the caller names, which D115's run gives as its snapshot, and answered as
+# R the caller names, which the preflight gives as its snapshot, and answered as
 # problems, one per paragraph of the refusal it would have raised, so the one
 # refusal that frames them reads word for word as that refusal did.  Nothing is
 # moved: the resets and fast-forwards it found are left on the state, under
@@ -1041,7 +1042,7 @@ sub _classify_initial_state {
 		# answer it with, and shares_history reads a ref it cannot resolve
 		# as no shared history, so the branch would be refused with a text
 		# written for a different fault.  The refresh creates the local ref
-		# from the tracking ref before this stage runs, and D115's run creates
+		# from the tracking ref before this stage runs, and the preflight creates
 		# it once it proceeds, so a branch in this state is one to create.
 		next if $div->{state} eq 'no-local';
 

@@ -180,7 +180,7 @@ B<Examples:>
 The C<--ci-*> flags, their help, and their parsing (C<cli_opts>,
 C<cli_opts_help>, C<parse_cli_opts>, C<cli_opt_keys>, C<all_cli_opts_help>)
 are gone: no command registered them, so the help was shown nowhere and a
-compile's read of them always found nothing (T406, ruled 2026-10-18).
+compile's read of them always found nothing.
 
 =head2 provider_options_defaults()
 
@@ -382,7 +382,7 @@ B<Examples:>
 The clone URI a source control declaration describes. A legacy declaration
 naming C<github> or C<gitlab> as its provider is spelled as an SSH URI from
 the repository name. Otherwise an explicit C<uri> is taken as written, and
-without one the URI is composed from the repository (D118): the repository,
+without one the URI is composed from the repository: the repository,
 written as C<owner/repo> or as a URL, is read through
 L<Genesis::Top/repository_identity>, and the URI is that repository on its own
 host in the form C<auth.type> names, C<git@host:owner/repo.git> for C<ssh>,

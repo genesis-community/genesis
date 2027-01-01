@@ -1,5 +1,5 @@
 #!/usr/bin/env perl
-# Proves T309: a publish moves the pushing copy's remote-tracking ref, and the
+# A publish moves the pushing copy's remote-tracking ref, and the
 # other copy's refs stay put until it fetches or pushes.
 use strict;
 use warnings;

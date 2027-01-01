@@ -20,7 +20,7 @@ The module exposes four public functions:
 
 ## When Legacy is Used Directly
 
-No command calls the legacy module directly any more. The last that did, `genesis graph`, read `ci.yml` and asked Legacy for Graphviz DOT source. It is retired in 3.2 with `repipe` and `describe` (D151), each a registered stub that refuses and names its `pipeline-*` replacement, so none has a handler. There is no longer a `--platform` flag to route on either, and every route reaches Legacy through the bridge below.
+No command calls the legacy module directly any more. The last that did, `genesis graph`, read `ci.yml` and asked Legacy for Graphviz DOT source. It is retired in 3.2 with `repipe` and `describe`, each a registered stub that refuses and names its `pipeline-*` replacement, so none has a handler. There is no longer a `--platform` flag to route on either, and every route reaches Legacy through the bridge below.
 
 ## When the Bridge is Activated
 

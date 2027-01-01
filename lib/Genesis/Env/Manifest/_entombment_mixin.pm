@@ -32,7 +32,7 @@ sub _entomb_secrets {
 	return 1 if $self->{entombed}; # don't do this more than once...
 
 	# A read-only render names references and writes nothing, so its reader
-	# reports the counts itself (D123) and the progress here stays silent.
+	# reports the counts itself and the progress here stays silent.
 	my $writes = $self->builder->writes_credhub;
 	my $say    = $writes ? sub {info(@_)} : sub {};
 
@@ -100,7 +100,7 @@ sub _entomb_secrets {
 		# Every reference resolves before the local vault starts or anything
 		# is written, so a missing value leaves nothing half entombed.  A
 		# read-only render stands in for a deploy that has not yet created
-		# every secret, so it names what is missing below instead (D129).
+		# every secret, so it names what is missing below instead.
 		for my $secret ($writes ? sort keys %secret_keys : ()) {
 			for my $key (sort @{$secret_keys{$secret}}) {
 				my $value = $secret_values{$canonical{$secret}}{$key};

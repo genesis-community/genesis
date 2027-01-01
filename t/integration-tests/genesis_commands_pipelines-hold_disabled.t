@@ -1,8 +1,8 @@
 #!/usr/bin/env perl
-# Proves T362: pipeline-hold and pipeline-release, in both their environment
+# Pipeline-hold and pipeline-release, in both their environment
 # and deployment-root forms, refuse a pipeline that is not enabled at CONFIG,
-# naming pipeline.enabled, and none of them writes or deletes a hold record
-# (D64, noted 2026-10-13).  A hold only stops a propagation, and a pipeline
+# naming pipeline.enabled, and none of them writes or deletes a hold record.
+#A hold only stops a propagation, and a pipeline
 # that is not enabled has none to stop.
 use strict;
 use warnings;

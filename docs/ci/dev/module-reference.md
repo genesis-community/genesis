@@ -693,7 +693,7 @@ Four of the five methods above guard on the `config` key, and `generate_descript
 - `open_control_session($top, $git)`
   begins a session and stands it on the control branch.
 
-**Retired commands:** `repipe` (alias `push`), `graph` and `describe` have no subroutine here. They are retired stubs in `bin/genesis` (D151), refusing at dispatch and naming `pipeline-apply`, `pipeline-graph` and `pipeline-describe`.
+**Retired commands:** `repipe` (alias `push`), `graph` and `describe` have no subroutine here. They are retired stubs in `bin/genesis`, refusing at dispatch and naming `pipeline-apply`, `pipeline-graph` and `pipeline-describe`.
 
 **Retired Commands:**
 

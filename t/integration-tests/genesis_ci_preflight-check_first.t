@@ -1,14 +1,14 @@
 #!/usr/bin/env perl
-# Proves T348 and T349: genesis propagate asks every question first and then
-# either refuses once with every problem it found, at the highest-ranked code,
-# or acts (D115, D106).  A refused run leaves the operator's clone exactly as
-# it found it, every ref included, with no snapshot left behind, and a run
-# that proceeds promotes what it read of R into the tracking refs and repairs
-# the branches as the initial state classified them.  Also T315's D115 half,
-# a deployment branch the clone lacks created in the second stage.  Also D64's refusals of
-# a pipeline not enabled, as noted 2026-10-10: the disowned one collected with
-# the rest, the never-applied one naming the key, and a control with no
-# pipeline section refused without reading R.
+# Genesis propagate asks every question first and then either refuses once
+# with every problem it found, at the highest-ranked code, or acts.  A refused
+# run leaves the operator's clone exactly as it found it, every ref included,
+# with no snapshot left behind, and a run that proceeds promotes what it read
+# of R into the tracking refs and repairs the branches as the initial state
+# classified them.  Also the preflight's half of bringing a branch down, a
+# deployment branch the clone lacks created in the second stage.  Also the
+# refusals of a pipeline not enabled: the disowned one collected with the
+# rest, the never-applied one naming the key, and a control with no pipeline
+# section refused without reading R.
 use strict;
 use warnings;
 use utf8;
@@ -141,9 +141,9 @@ subtest 'a proceeding run creates a deployment branch the clone lacks' => sub {
 	# Three rows, and the run's own restoration assertion.
 	plan tests => 4;
 
-	# T315's D115 half: the read of R moves nothing until the run proceeds,
-	# and a run that proceeds creates in its second stage the deployment
-	# branches the clone lacks, from what it read (noted 2026-10-13).
+	# The preflight's half: the read of R moves nothing until the run
+	# proceeds, and a run that proceeds creates in its second stage the
+	# deployment branches the clone lacks, from what it read.
 	my $h  = two_stage();
 	my $qa = $h->slug('qa');
 	stand_on($h, $h->control);
@@ -158,8 +158,7 @@ subtest 'a proceeding run creates a deployment branch the clone lacks' => sub {
 };
 
 # Whether the pipeline is enabled is one of the questions, asked of control
-# as R holds it, and a disabled one ends the questions about the pipeline
-# (D64 and D115, noted 2026-10-10).
+# as R holds it, and a disabled one ends the questions about the pipeline.
 subtest 'a disowned pipeline is named with the other problems' => sub {
 	# Five rows.  The run's own restoration assertion is turned off, because
 	# the working tree is left dirty on purpose and put back by hand below.

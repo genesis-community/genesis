@@ -1,7 +1,6 @@
 #!/usr/bin/env perl
-# Proves the reader half of T493: a vault read that fails is raised in the
-# state that names its cause, and so with the exit code that cause earns
-# (D163, D168).
+# A vault read that fails is raised in the
+# state that names its cause, and so with the exit code that cause earns.
 #
 # The reader worded a refusal, an outage and anything else differently and
 # raised all three alike, with no code, so a command that did not catch the

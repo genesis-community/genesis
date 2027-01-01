@@ -1,5 +1,5 @@
 #!/usr/bin/env perl
-# Proves T134: branch creation belongs to pipeline-apply alone, so
+# Branch creation belongs to pipeline-apply alone, so
 # pipeline-prepare is gone from the command set and genesis new writes the
 # environment file without cutting a deployment branch of its own.
 use strict;

@@ -1,7 +1,7 @@
 #!perl
-# Proves T500 and T504: pipeline.vault says how a pipeline task logs in to
+# Pipeline.vault says how a pipeline task logs in to
 # the deployment vault and nothing else, and where that vault is, is the
-# repository's own to say (D169, D173).
+# repository's own to say.
 #
 # pipeline.vault.url was required, so a repository named its vault twice,
 # once for its operators in secrets_provider and once for its tasks, though
@@ -83,7 +83,7 @@ subtest 'the rest of the connection is the repository\'s vault\'s too' => sub {
 
 # A task and an operator reach one endpoint, so the block has nothing to
 # say of where it is, and a key that says it is refused as any key the
-# block does not declare is, with no sentence of its own (D169, D185).
+# block does not declare is, with no sentence of its own.
 subtest 'a key that names the vault is refused by name' => sub {
 	plan tests => 3;
 
@@ -100,7 +100,7 @@ subtest 'a key that names the vault is refused by name' => sub {
 	}
 };
 
-# T504 (D173): the credential is the one thing the block says, and a task
+# The credential is the one thing the block says, and a task
 # cannot log in to the vault without it.
 subtest 'the credential is required under an automated provider' => sub {
 	plan tests => 2;
@@ -136,7 +136,7 @@ subtest 'the compiler is handed the repository\'s vault' => sub {
 		'and its TLS setting the repository\'s');
 };
 
-# T505 (D174): a repository that names no vault reads whichever one safe
+# A repository that names no vault reads whichever one safe
 # targets on the machine a command runs on, which a pipeline's records and
 # its tasks cannot rest on, so a pipeline is refused there at load.
 subtest 'a pipeline whose repository names no vault is refused at load' => sub {

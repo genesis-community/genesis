@@ -1,5 +1,5 @@
 #!perl
-# Proves T30 and T28: one invalid key in the pipeline block refuses the
+# One invalid key in the pipeline block refuses the
 # same way under deploy, propagate, and pipeline-status, each naming the
 # key and exiting CONFIG; a version 2 configuration errors for a pipeline
 # command naming the migration; and a stale ci.yml beside a version 3
@@ -85,7 +85,7 @@ subtest 'a stale ci.yml beside a version 3 pipeline only warns' => sub {
 			# so the origin URL carries no GitHub owner/repo pair and the
 			# source-control block cannot derive one.
 			'  source_control:', '    repository: genesis/bosh-deployments',
-			# A repository with a pipeline names its vault (D174).
+			# A repository with a pipeline names its vault.
 			'secrets_provider:', '  url: ' . $h->repository_vault_url, ''),
 		'ci.yml' => "---\npipeline:\n  name: bosh\n",
 	});
@@ -231,13 +231,13 @@ subtest "an environment block refusal carries no backtrace" => sub {
 };
 
 # Last, because the configuration it commits is one every later load refuses.
-subtest 'a committed fly target is refused at load, by name (T369)' => sub {
+subtest 'a committed fly target is refused at load, by name' => sub {
 	# Three explicit rows and one for each run's restoration assertion.
 	plan tests => 5;
 
 	# A target is one operator's ~/.flyrc entry, so a committed one means
-	# nothing on a teammate's machine (D86, noted 2026-10-15).  The block
-	# declares none, so it is refused as any undeclared key is (D185).
+	# nothing on a teammate's machine.  The block
+	# declares none, so it is refused as any undeclared key is.
 	commit_on_control($h, files => {
 		'.genesis/config' => join("\n",
 			'---', 'deployment_type: bosh', 'version: "3"',

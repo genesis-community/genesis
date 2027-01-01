@@ -1,5 +1,5 @@
 #!/usr/bin/env perl
-# Proves T416: a change flows through the pipeline the dry apply compiles.
+# A change flows through the pipeline the dry apply compiles.
 # Harness::Rehearsal stands in for Concourse's scheduler: it runs each job
 # whose triggering input has a new version, the tasks running their own
 # commands against the harness's BOSH and vault, until nothing triggers, with
@@ -28,7 +28,7 @@ sub fixture {
 	my (%o) = @_;
 	# Automatic, since the flow this file rehearses is the one where each
 	# deploy starts when its branch moves, and an environment is manual
-	# unless its file says otherwise (D176).
+	# unless its file says otherwise.
 	my $h = ready_harness(envs => $o{envs}, chained => $o{chained}, provider => 'concourse',
 		automatic => 1,
 		type => 'doomsday', embed => 'real', bosh => {envs => $o{envs}});
@@ -60,7 +60,7 @@ subtest 'one environment: propagate, deploy, rest' => sub {
 	my $sha = change($h, 'qa');
 	$r->settle;
 
-	# D134: the deploy's _deployed wakes propagate once more, which finds
+	# The deploy's _deployed wakes propagate once more, which finds
 	# nothing due, and the pipeline rests.
 	is_deeply([$r->jobs_run], ['propagate', 'deploy-qa', 'propagate'],
 		'propagate runs, then deploy-qa, then propagate on its _deployed, then nothing')
@@ -87,7 +87,7 @@ subtest 'chained us-qa to us-prod: each deploy wakes the next propagation' => su
 
 	is_deeply([$r->jobs_run], ['propagate', 'deploy-us-qa', 'propagate', 'deploy-us-prod', 'propagate'],
 		"propagate, us-qa's deploy, propagate on its _deployed, us-prod's deploy, ".
-		"propagate on the tail's (D134), rest") or diag(said($r));
+		"propagate on the tail's, rest") or diag(said($r));
 	is((newest_record($h, $h->env_path('us-prod').'/deployments') || {})->{git}{control_commit}, $sha,
 		"us-prod's exodus record names the control commit");
 	is_deeply($r->held, {}, 'every pool is free at rest');
@@ -107,7 +107,7 @@ subtest "contention: a deploy waits on its director's held pool" => sub {
 
 	$r->release('qa-bosh', 'i-need-to-deploy-myself', 'qa-bosh')->settle;
 	is_deeply([$r->jobs_run], ['propagate', 'deploy-qa', 'propagate'],
-		'once the pool is released, the deploy runs, and its _deployed wakes propagate (D134)')
+		'once the pool is released, the deploy runs, and its _deployed wakes propagate')
 		or diag(said($r));
 	is_deeply($r->held, {}, 'and every pool is free at rest');
 };

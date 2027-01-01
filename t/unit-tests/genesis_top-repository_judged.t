@@ -1,6 +1,6 @@
 #!perl
-# Proves T365 on Genesis::Top: the repository a pipeline lives in is judged
-# where what each check needs is to hand (D118, noted 2026-10-15).  Its
+# Proves on Genesis::Top that the repository a pipeline lives in is judged
+# where what each check needs is to hand.  Its
 # syntax needs only the value, so the load judges it as the schema's own
 # rule for the key.  Whether the clone is a git checkout with a remote that
 # points at the repository needs the clone, so it is asked when a command

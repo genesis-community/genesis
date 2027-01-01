@@ -31,7 +31,7 @@ sub new {
 		$creds ="Bearer $ENV{GITHUB_AUTH_TOKEN}"
 	}
 	# A client built for a repository's host is called at that host's API and
-	# judges its answers (D119); one built without a host keeps api.<domain>.
+	# judges its answers; one built without a host keeps api.<domain>.
 	bless({
 		domain => $config{domain} || DEFAULT_DOMAIN,
 		org    => $config{org}    || DEFAULT_ORG,
@@ -158,7 +158,7 @@ sub base_url {
 # and an answer without them, or a 410, clears the host and is asked once
 # more.  A second answer without them is refused at CONFIG.  GitHub's own 404
 # is the API answering and goes to the caller, and a call that got no answer
-# is not asked again (D119, noted 2026-10-13).
+# is not asked again.
 sub _api {
 	my ($self, @args) = @_;
 	my @answer = curl(@args);
@@ -1004,7 +1004,7 @@ sub delete_hook {
 }
 
 # }}}
-# ruleset_named - one ruleset by its name, or why it could not be read (D153) {{{
+# ruleset_named - one ruleset by its name, or why it could not be read {{{
 sub ruleset_named {
 	my ($self, $owner_repo, $name) = @_;
 	bail("Missing owner/repo for ruleset_named") unless $owner_repo;
@@ -1018,7 +1018,7 @@ sub ruleset_named {
 }
 
 # }}}
-# delete_ruleset - remove one ruleset (D153) {{{
+# delete_ruleset - remove one ruleset {{{
 sub delete_ruleset {
 	my ($self, $owner_repo, $id) = @_;
 	bail("Missing owner/repo for delete_ruleset") unless $owner_repo;
@@ -1030,7 +1030,7 @@ sub delete_ruleset {
 }
 
 # }}}
-# comment_on_pr - add a comment to a pull request's conversation (D153) {{{
+# comment_on_pr - add a comment to a pull request's conversation {{{
 sub comment_on_pr {
 	my ($self, $owner_repo, $number, $text) = @_;
 	bail("Missing owner/repo for comment_on_pr") unless $owner_repo;

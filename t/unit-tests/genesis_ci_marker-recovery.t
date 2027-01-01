@@ -1,5 +1,5 @@
 #!/usr/bin/env perl
-# Proves T81's reader half: where the site could not grant the rebase-only
+# Where the site could not grant the rebase-only
 # merge method and a squash merge took the marker with it, the reader takes
 # it from the pull request's body and says where it came from.  The event
 # line a run prints over that recovery belongs to the propagate command

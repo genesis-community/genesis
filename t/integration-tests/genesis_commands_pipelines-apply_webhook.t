@@ -1,5 +1,5 @@
 #!/usr/bin/env perl
-# Proves T475 (D145): with pipeline.provider.git.webhooks on, pipeline-apply
+# With pipeline.provider.git.webhooks on, pipeline-apply
 # owns the pipeline's webhook token and the GitHub push hook that uses it.  It
 # writes a token where none is, leaves one that is, and replaces it on
 # --rotate-webhook-token; it creates its one hook, reports it in place or
@@ -32,7 +32,7 @@ mkfile_or_fail("$ENV{HOME}/bin/fly", 0755, join("\n",
 	'#!/bin/sh',
 	'case "$*" in *--version*) echo 7.11.0; exit 0;; esac',
 	'case "$*" in *--dry-run*) echo "jobs:"; exit 0;; esac',
-	'case "$*" in *"pipelines --json"*) echo "[]"; exit 0;; esac', # none held yet (D184)
+	'case "$*" in *"pipelines --json"*) echo "[]"; exit 0;; esac', # none held yet
 	'exit 0', ''));
 
 my $CHECK = qr{/api/v1/teams/main/pipelines/[^/]+/resources/control-branch/check/webhook};
@@ -137,7 +137,7 @@ subtest 'without the rights to manage hooks the apply goes on' => sub {
 	my $token = token_of($h);
 	unlike($said, qr/\Q$token\E/, 'without the token in it') if $token;
 
-	# T522 (D186): the warning is laid out to be read and to be copied from.
+	# The warning is laid out to be read and to be copied from.
 	like($said, qr/\n\n[^\n]*\S unverified the GitHub webhook/,
 		'the warning has a blank line before it, and its text starts at the label')
 		or diag($said);

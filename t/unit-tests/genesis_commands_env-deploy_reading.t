@@ -1,6 +1,6 @@
 #!/usr/bin/env perl
-# Proves how the deploy's pre-flight stops on a read that fails (T493, D163,
-# D168): it asks the caught error why the read failed, and raises it again
+# Proves how the deploy's pre-flight stops on a read that fails:
+#  it asks the caught error why the read failed, and raises it again
 # under its own words with the state and the exit code the reader set.
 #
 # It told a failed read from every other error by the words the reader's

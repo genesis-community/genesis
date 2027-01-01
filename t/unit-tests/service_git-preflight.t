@@ -1,5 +1,5 @@
 #!/usr/bin/env perl
-# Proves T72: the pre-flight names each of the three failures it can
+# The pre-flight names each of the three failures it can
 # classify, and begin and genesis new reach them through the same helper.
 use strict;
 use warnings;
@@ -46,7 +46,7 @@ subtest 'a working tree git refuses under safe.directory' => sub {
 	like($err, qr/git config --global --add safe\.directory \Q$resolved\E/,
 		'the message names the fix as a command the operator can run');
 	unlike($err, qr/Failed to checkout/,
-		"the generic checkout message H20 names is not what the operator sees");
+		"the generic checkout message is not what the operator sees");
 	is($exit, CONFIG, 'it exits CONFIG, the misconfigured environment');
 };
 
@@ -174,7 +174,7 @@ subtest 'current_branch names no branch where HEAD names none' => sub {
 		'while a detached HEAD still answers HEAD, as git says it');
 };
 
-# D115 asks these before anything else and reports them with every other
+# The run asks these before anything else and reports them with every other
 # problem it finds, so they are answered rather than raised, in the words the
 # refusal had; dubious ownership stays a refusal, because git declines every
 # question after it.
@@ -288,9 +288,10 @@ subtest 'genesis new, which opens no session, calls the same helper' => sub {
 	plan tests => 2;
 
 	# One helper, two callers.  The pre-flight lives in begin and is shared
-	# rather than copied into genesis new, so H20 closes in the session for
-	# every switching command and here for the one that does not.  The begin
-	# half of this row is asserted where begin lands.
+	# rather than copied into genesis new, so a generic git error gives way to
+	# its named cause in the session for every switching command and here for
+	# the one that does not.  The begin half of this row is asserted where
+	# begin lands.
 	my $new_pm = get_file('lib/Genesis/Commands/Env.pm');
 	like($new_pm, qr/->preflight\b/,
 		'genesis new calls the shared helper');

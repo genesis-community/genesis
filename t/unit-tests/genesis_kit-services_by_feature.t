@@ -1,5 +1,5 @@
 #!/usr/bin/env perl
-# A kit may declare a service it provides only when a feature is on (D234).
+# A kit may declare a service it provides only when a feature is on.
 #
 # An entry of kit.yml's services list is a name, provided always, or a map
 # from a feature to one service or a list of them:

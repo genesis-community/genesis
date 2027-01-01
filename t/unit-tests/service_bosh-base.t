@@ -566,7 +566,7 @@ subtest 'execute() scalar context returns raw exit code (BOSH-2)' => sub {
 # Section 16 - execute() - environment variable merging and proxy cleanup
 # ---------------------------------------------------------------------------
 
-subtest 'execute() with passfail answers whether bosh succeeded (T409)' => sub {
+subtest 'execute() with passfail answers whether bosh succeeded' => sub {
 	plan tests => 2;
 
 	# run() answers passfail itself, with one true or false value, and
@@ -633,11 +633,11 @@ EOF
 	ok $ok, 'proxy vars are preserved when GENESIS_HONOR_ENV is set';
 };
 
-subtest 'execute() preserves proxy vars in a pipeline task (T410)' => sub {
+subtest 'execute() preserves proxy vars in a pipeline task' => sub {
 	plan tests => 1;
 
 	# The pipeline says what it is through GENESIS_PIPELINE_TASK, which
-	# replaced GENESIS_HONOR_ENV in every emitted task (D27); an operator's
+	# replaced GENESIS_HONOR_ENV in every emitted task; an operator's
 	# own GENESIS_HONOR_ENV still counts outside a pipeline.
 	my $tmp = workdir('proxy-pipeline-bosh');
 	put_file("$tmp/bosh", 0755, <<'EOF');

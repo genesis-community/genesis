@@ -1,10 +1,10 @@
 #!/usr/bin/env perl
-# Proves T82, the exodus pair read back from an ordinary delivery, and T83,
-# the emergency hatch, where git.commit names the hand commit that ran while
+# Proves the exodus pair read back from an ordinary delivery, and the
+# emergency hatch, where git.commit names the hand commit that ran while
 # git.control_commit stays the marker's control commit, and where a branch
-# with no marker records no control commit at all.  It carries the second
-# clause of T78 as well, the source sweep that says no file under lib/ or
-# bin/ spells the marker outside the builder.
+# with no marker records no control commit at all.  It carries the source
+# sweep as well, which says no file under lib/ or bin/ spells the marker
+# outside the builder.
 use strict;
 use warnings;
 use utf8;

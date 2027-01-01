@@ -1,7 +1,7 @@
 #!perl
-# Proves T370 on the Concourse provider: each operator's fly target is
+# Proves on the Concourse provider that each operator's fly target is
 # resolved where fly is needed, by the provider's own fly, never read from
-# the committed configuration (D86, noted 2026-10-15).  A flag wins, then the
+# the committed configuration.  A flag wins, then the
 # clone's own pin, then the one ~/.flyrc target whose API and team are the
 # configuration's.
 use strict;

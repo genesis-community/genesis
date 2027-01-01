@@ -153,7 +153,7 @@ sub report_line {
 # Both classes abort the same way, so the words are the same for both.  An
 # environment the run had already walked records that nothing of its was
 # published, and one it never reached records that it was not attempted.
-# Nothing is left out of the report, which is I8.
+# Nothing is left out of the report.
 #
 # A run that names no environment is one that died before it reached any, so
 # every environment records that it was not attempted.  Walking the list as

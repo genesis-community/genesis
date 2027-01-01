@@ -176,8 +176,8 @@ subtest 'a release says whether there was a hold to remove' => sub {
 	is(scalar(grep {/^rm\b/} @{$calls->()}), 1, 'with one removal');
 };
 
-# A removal never asks the record's owner whether the record is a good one
-# (D161), or a record somebody damaged could not be taken away.  The release
+# A removal never asks the record's owner whether the record is a good one,
+#or a record somebody damaged could not be taken away.  The release
 # asks only whether something is stored, which the strict has answers, and
 # removes it.
 subtest 'a release removes a record that holds none of a hold\'s fields' => sub {

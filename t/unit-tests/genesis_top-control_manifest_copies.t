@@ -1,5 +1,5 @@
 #!/usr/bin/env perl
-# Proves the first half of D231: the copies a repository- or hybrid-store
+# The copies a repository- or hybrid-store
 # deploy left in .genesis/manifests are read from control as committed,
 # because deployment branches never carry them and a pipeline commits
 # nothing back.  The tree in front of the command is not consulted, and a

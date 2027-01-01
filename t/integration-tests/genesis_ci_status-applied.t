@@ -1,5 +1,5 @@
 #!/usr/bin/env perl
-# Proves T285, T287, and T290: the stale header naming the changed
+# The stale header naming the changed
 # environment and pipeline-apply, the disowned pipeline refused at CONFIG
 # with no environment reported, and the discovery mark shown where the
 # applied pipeline knows the environment and null where it does not.  The
@@ -41,7 +41,7 @@ subtest 'a new environment file makes the pipeline stale' => sub {
 	# init branches itself, so this row writes none of them again.  The kit
 	# is named because an environment the walk loads needs one.
 	my $h = staged(envs => ['lab'], kit => 'omega-v2.7.0');
-	# Published, because the report reads control as R holds it (D112).
+	# Published, because the report reads control as R holds it.
 	write_env_file($h, 'dev');
 	push_from($h, 'a', $h->control);
 	refresh($h, 'a');
@@ -122,7 +122,7 @@ subtest 'a disowned pipeline is refused and nothing is reported' => sub {
 	# reports no environment whatever the refusal does, because the roster
 	# the report walks is empty once the configuration turns the section off,
 	# so a pattern looking for the name would pass against a command that
-	# refused after it had printed its header.  What T287 is about is that
+	# refused after it had printed its header.  What the row is about is that
 	# the report does not begin, and an empty stream is what says so.
 	is($out, '', 'nothing is reported at all');
 };

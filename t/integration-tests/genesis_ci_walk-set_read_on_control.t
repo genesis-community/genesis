@@ -1,5 +1,5 @@
 #!/usr/bin/env perl
-# Proves T453: a writing propagate never reads a set while a deployment
+# A writing propagate never reads a set while a deployment
 # branch is checked out.  The delivery used to read its set again after the
 # switch, so the kit's blueprint ran with the working tree on the branch,
 # and on a branch carrying only its init commit a hook calling back into the

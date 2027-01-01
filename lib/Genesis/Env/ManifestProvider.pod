@@ -154,7 +154,7 @@ reads CredHub where it can, to say whether each reference would be new,
 existing or altered. It is set before the first manifest is built, because a
 provider memoizes the manifests it builds, and it cannot be unset, so a
 provider that has rendered without writes never hands that manifest to a
-deploy. C<pending-changes> uses it (D123).
+deploy. C<pending-changes> uses it.
 
 B<Returns:> the provider, for chaining.
 
@@ -176,9 +176,9 @@ one per vault value the manifest references: C<total>, and C<new>, C<exists>,
 C<altered> and C<failed> by what entombing found in CredHub for each, and in
 a read-only render C<missing>, the values the vault lacks, which that render
 holds as the placeholder named for each in the provider's
-C<secret_placeholders> (or C<< <missing> >>) rather than refusing (D129). A
+C<secret_placeholders> (or C<< <missing> >>) rather than refusing. A
 read-only render prints none of entombing's progress, so its reader reports
-these instead, as C<pending-changes> does in one line (D123).
+these instead, as C<pending-changes> does in one line.
 
 B<Returns:> a hashref, or C<undef> where no manifest of this provider has been
 entombed. A manifest that references no vault value leaves C<< {total => 0} >>.

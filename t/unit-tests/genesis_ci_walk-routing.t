@@ -1,5 +1,5 @@
 #!/usr/bin/env perl
-# Proves T160 and T161 at the two subs that decide them: a commit is routed
+# Proves two rules at the two subs that decide them: a commit is routed
 # on its triggering content alone and records nothing where it has none, and
 # the overlap that holds a descendant is read over triggering paths only.
 use strict;

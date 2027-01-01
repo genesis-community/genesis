@@ -837,7 +837,7 @@ sub bail_read_failure {
 			"that the vault is sealed, or that the vault cannot be reached.  ".
 			"Run #C{safe %s} with the same token to see which, and ".
 			"#C{safe vault status} to check whether the vault is sealed.";
-	# The state is the cause, and earns the exit code (D163).
+	# The state is the cause, and earns the exit code.
 	bail({state => $kind eq 'unclassified' ? 'unread' : $kind},
 		Genesis::failure_detail('conceal', $said),
 		"Could not read #C{%s} from vault at #M{%s}: %s\n\n$advice",

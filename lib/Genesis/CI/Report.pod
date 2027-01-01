@@ -1,6 +1,6 @@
 =head1 NAME
 
-Genesis::CI::Report - the propagate run's report, on I8's three axes
+Genesis::CI::Report - the propagate run's report, on its three axes
 
 =head1 SYNOPSIS
 
@@ -54,11 +54,11 @@ run did not happen, and the commit's is composed as the line is printed,
 because nothing writes a per-commit outcome until the publish does.
 
 A commit line quotes the subject after C<control@E<lt>shaE<gt>>, and prints
-the commit's outcome only where it differs from its environment's (D126,
-T435): a held commit reads C<held>, in yellow, and a delivered commit, or one
+the commit's outcome only where it differs from its environment's:
+ a held commit reads C<held>, in yellow, and a delivered commit, or one
 a preview would deliver, prints no word, the environment's line already saying
-so.  The record still carries C<delivered> on every delivered commit, so I8 is
-unchanged.
+so.  The record still carries C<delivered> on every delivered commit, so the
+report still leaves nothing out.
 
 The module also declares C<AWAITING_APPLY>, which is the qualifier an
 environment the pipeline has never been applied to carries, and one with no
@@ -287,7 +287,7 @@ B<Examples:>
 Appends one qualifier to the environment's C<outcome_detail>, so a run with
 more than one thing to say there says all of them.
 
-I8 puts the bare enum word in C<outcome> and everything qualifying it in
+The bare outcome word goes in C<outcome> and everything qualifying it in
 C<outcome_detail>, and L</render_run> joins the two with a comma. More than
 one writer has something to say there on one run: the pull request arm writes
 what the rebuild discarded, and L<Genesis::CI::Publish/publish_run> writes
@@ -400,8 +400,8 @@ delivery the abort has just undone.  Optional.
 =item C<files>
 
 False to leave out each delivered commit's C<A>, C<M> and C<D> lines, which a
-run that reached the publish has already shown in the confirmation (T436).
-C<overwrote-hand-edit> is an outcome under I8 and is printed either way.
+run that reached the publish has already shown in the confirmation.
+C<overwrote-hand-edit> is an outcome word and is printed either way.
 Defaults to true.  Optional.
 
 =back
@@ -413,13 +413,13 @@ B<Errors:>
 =over 4
 
 =item C<< ...was handed the outcome '...' for <env>, which is not one of
-the words I8 fixes >>
+the outcome words >>
 
 An environment's outcome is a word outside the seven the report fixes, which
 means some stage wrote a phrase of its own into a field four stages share.
 
 =item C<< ...was handed the commit outcome '...', which is not one of the
-words I8 fixes >>
+outcome words >>
 
 A routed commit's outcome is a word outside the two the report fixes.  The
 guard sits in L</_commit_word>, which this sub calls once per routed commit,
@@ -673,7 +673,7 @@ reads its own, so the enum is load-bearing on all three axes rather than on
 one of them.  A word from outside it is a defect in whoever wrote the record,
 and the guard names it rather than printing it.  Under a preview C<delivered>
 reads C<would deliver>, and C<held> reads as it stands.  The renderer then
-prints neither C<delivered> nor C<would deliver> on the line (D126); the word
+prints neither C<delivered> nor C<would deliver> on the line; the word
 is still composed here, so the guard still runs on every commit.
 
 A commit carrying no word at all is answered without the guard, because the
@@ -780,9 +780,9 @@ B<Examples:>
     Genesis::CI::Report::_render_rides($pending);
 
 Names, under a pending or held commit, each commit riding with it because its
-own set could not be read (D61, noted 2026-10-28): its short sha, its subject,
+own set could not be read: its short sha, its subject,
 and the reason, so the operator sees that it was carried and why.  A first
-delivery (D125), an entry with C<squashed>, is named here too: C<first
+delivery, an entry with C<squashed>, is named here too: C<first
 delivery: the N files that apply to it, as control holds them here>, N being
 the number of files the delivery wrote or would write, from the entry's
 C<delivered>.  A first delivery that is held has written none, and the line

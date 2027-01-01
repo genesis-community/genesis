@@ -1,8 +1,8 @@
 #!perl
-# Proves T57: the remote is the clone's remote that points at the
+# The remote is the clone's remote that points at the
 # repository, never the first entry of git remote, repository parses
 # owner/repo from an https and an ssh URL alike, and pipeline-describe shows
-# each resolved value and how it resolved (D29 as D118 revises it).
+# each resolved value and how it resolved.
 use strict;
 use warnings;
 use utf8;
@@ -107,7 +107,7 @@ subtest 'pipeline-describe shows what resolved and how' => sub {
 		'and an unset key shows as default');
 };
 
-# Proves D118's report: the remote says how it was found, matched by the
+# The remote says how it was found, matched by the
 # repository it points at or pinned in this clone, and a pin says where it
 # was set, since nothing committed carries it.
 subtest 'pipeline-describe shows whether the remote was matched or pinned' => sub {
@@ -144,9 +144,9 @@ subtest 'pipeline-describe shows whether the remote was matched or pinned' => su
 		"and says the pin is this clone's own");
 };
 
-# Proves T417's first half: where no uri is configured and git derives none,
-# the describe shows the one the compiled pipeline clones from (contract a2),
-# composed from the repository, rather than unset.
+# Where no uri is configured and git derives none,
+# the describe shows the one the compiled pipeline clones from, composed from
+# the repository, rather than unset.
 subtest 'the uri the pipeline clones from shows as composed' => sub {
 	plan tests => 3;
 

@@ -1,5 +1,5 @@
 #!perl
-# Proves T342: a provider answers for its toolchain once.  A Concourse
+# A provider answers for its toolchain once.  A Concourse
 # provider whose repository declares a minimum fly version is refused by
 # a fly that does not meet it, the refusal names both versions, it exits
 # 86, and no second check_prereqs stands on any class the command can be
@@ -23,7 +23,7 @@ $ENV{GENESIS_OUTPUT_COLUMNS} = 80;
 $ENV{NOCOLOR} = 1;
 
 # The rows are about the fly, not the target, so this operator's ~/.flyrc
-# names the harness's Concourse and every row finds its target (D86).
+# names the harness's Concourse and every row finds its target.
 helper::put_file("$ENV{HOME}/.flyrc",
 	"targets:\n  harness:\n    api: https://ci.harness.example\n    team: main\n");
 
@@ -267,8 +267,8 @@ subtest 'the provider the caller asked for is the provider it gets' => sub {
 	# The compile is asked for Concourse over a block that declares
 	# github-actions, which has no compiling class, so a compile that read
 	# the type off the block would be refused by the registry.  The row
-	# calls the compiler itself: since T386 no command hands it a provider
-	# the block does not declare, pipeline-diff refusing that block first.
+	# calls the compiler itself: no command now hands it a provider the
+	# block does not declare, pipeline-diff refusing that block first.
 	my $h = make_harness(envs => ['qa'], provider => 'concourse', vault => 0);
 	my $top = load_with($h, automated_config('github-actions'));
 	compilable_pipeline($h);

@@ -1,11 +1,10 @@
 #!/usr/bin/env perl
-# Proves the preview's reads and its assumed moves (D115 and D44, both noted
-# 2026-10-09), and T116's no-write half for them.  A dry run reads R once,
-# brings T up to that read, and creates, resets and fast-forwards nothing.
-# It warns for each move it assumes, in the conditional.  It also proves T374
-# (D112, D30 and D44, noted 2026-10-16): the preview reads control's commits
-# and switches nothing, reads control on T where the clone has no control,
-# and asks of the tree only that its own root is committed.
+# Proves the preview's reads and its assumed moves, and that it writes
+# nothing for them.  A dry run reads R once, brings T up to that read, and
+# creates, resets and fast-forwards nothing.  It warns for each move it
+# assumes, in the conditional.  It also proves that the preview reads
+# control's commits and switches nothing, reads control on T where the clone
+# has no control, and asks of the tree only that its own root is committed.
 use strict;
 use warnings;
 use utf8;
@@ -127,8 +126,7 @@ subtest 'a preview with control ahead reads the shape it stands on' => sub {
 	# Under R's shape qa follows lab, which has not deployed the shared
 	# bump, so qa is held behind it.  An unpushed commit on control makes qa
 	# a root.  The preview assumes that commit pushed, so it reads the shape
-	# from the control it stands on, and qa is no longer held (D30, noted
-	# 2026-10-10).
+	# from the control it stands on, and qa is no longer held.
 	my $h = two_stage();
 	stand_on($h, $h->control);
 	commit_on_control($h,
@@ -148,10 +146,9 @@ subtest 'a preview with control ahead reads the shape it stands on' => sub {
 	unlike($err, qr/^\s*qa: held/m, 'not held behind lab, as R\'s shape has it');
 };
 
-# T374: the preview reads control's commits and switches nothing (D112, D30
-# and D44, all noted 2026-10-16).  HEAD's reflog is the witness: a switch to
-# control and back writes two entries into it even where it ends where it
-# began.
+# The preview reads control's commits and switches nothing.  HEAD's reflog is
+# the witness: a switch to control and back writes two entries into it even
+# where it ends where it began.
 sub reflog_of {
 	my ($h) = @_;
 	my ($out) = run({dir => $h->a}, 'git', 'reflog', '--format=%H %gs', 'HEAD');

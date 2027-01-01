@@ -1,8 +1,8 @@
 #!/usr/bin/env perl
-# Proves T60, a failed restore is loud; T61, a fault between the first file
-# write and the commit leaves nothing staged; T65, an abort resets what the
-# session wrote and leaves control alone; and T66, nothing force-writes the
-# local control ref.
+# Proves that a failed restore is loud; a fault between the first file write
+# and the commit leaves nothing staged; an abort resets what the session
+# wrote and leaves control alone; and nothing force-writes the local control
+# ref.
 use strict;
 use warnings;
 use utf8;
@@ -143,7 +143,7 @@ subtest 'a fault between the first write and the commit leaves nothing staged' =
 	$session->switch($h->slug('qa'));
 
 	# Fail after the first checkout_file and before the commit, which is
-	# exactly the window H1 names.
+	# exactly the window a checked-out file leaves to clean up after.
 	fail_on($git, 'checkout_file', 2, message => 'disk went away');
 	my $err = exception(sub {
 		eval {
@@ -346,11 +346,11 @@ subtest 'a local commit on control survives the session' => sub {
 	ok($git->is_ancestor($mine, $git->sha($h->control)),
 		'and it was never discarded');
 
-	# I2 is a rule about refs, so the last assertion reads the verbs: no
-	# verb of the session writes the control ref under any name.  The path
-	# is absolute because the rows above stand this process in temporary
-	# repositories of their own, and this one is asking about the module
-	# under test rather than about wherever we happen to be.
+	# Never discarding control is a rule about refs, so the last assertion
+	# reads the verbs: no verb of the session writes the control ref under
+	# any name.  The path is absolute because the rows above stand this
+	# process in temporary repositories of their own, and this one is asking
+	# about the module under test rather than about wherever we happen to be.
 	my $module = get_file($helper::TOPDIR . '/lib/Service/Git/Session.pm');
 	unlike($module, qr/update-ref[^\n]*control|reset --hard[^\n]*control/,
 		'no verb of the session force-writes the local control ref');

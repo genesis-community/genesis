@@ -51,8 +51,8 @@ the same object.
 
 That matters because instances carry mutable state -- the branch-existence
 cache and the one branch session. Independent
-objects for one repository would each hold a session of their own, and two
-sessions in one working tree is exactly what I9 forbids.
+objects for one repository would each hold a session of their own, and one
+working tree must never hold two sessions at once.
 
 =head2 Two path spellings
 
@@ -274,8 +274,8 @@ explicit remote passed to an operation still wins.
 
 B<It is resolved on its first read, not when the configuration loads.>
 L<Genesis::Top/git> installs a resolver through L</pipeline_remote_resolver>,
-and the first read runs it once and keeps the answer. Resolving is judging
-(D118, noted 2026-10-15): the clone's refusals -- not a git checkout, no
+and the first read runs it once and keeps the answer. Resolving is judging:
+the clone's refusals -- not a git checkout, no
 remote, no remote pointing at the repository -- come from whatever first
 uses the remote, so no command has to know to ask, and a command that never
 touches the remote never meets them. A remote set explicitly is taken as it
@@ -519,7 +519,7 @@ B<Errors:>
 =item *
 
 A refusal at C<SOFTWARE> when called outside the session, through
-L</_require_session> (D46, noted 2026-10-15).
+L</_require_session>.
 
 =item *
 
@@ -597,7 +597,7 @@ B<Examples:>
 
 Moves a local branch forward to C<$to> and stands the working tree on it.
 This is the one branch change outside a session, admitted for a pipeline
-task's control alone (D30, noted 2026-10-30): the task's clone trails R by
+task's control alone: the task's clone trails R by
 Concourse's check, and the run propagates R's tip. It only moves forward:
 both the branch, where it exists, and the commit the tree stands on must be
 ancestors of C<$to>. On the branch, it is C<git merge --ff-only>; off it,
@@ -727,7 +727,7 @@ B<Errors:>
 =item *
 
 A refusal at C<SOFTWARE> when called outside the session, through
-L</_require_session> (D46, noted 2026-10-15).
+L</_require_session>.
 
 =item *
 
@@ -1120,7 +1120,7 @@ B<Examples:>
 
   my @problems = $git->preflight_problems;
 
-The questions L</preflight> asks, answered rather than raised, so that D115's
+The questions L</preflight> asks, answered rather than raised, so that the preflight's
 first stage can report them beside every other problem a run finds. A
 repository with no commits and a process with no committer identity each come
 back as a hashref of C<code> and C<text>, the text being the words the refusal
@@ -2239,8 +2239,8 @@ B<Examples:>
 
 The fly target this clone pins as C<genesis.fly-target> in its own
 F<.git/config>, or worktree configuration, and one set anywhere else, read
-in the handle's one configuration read beside C<genesis.remote> (D86, noted
-2026-10-15). A pin set outside the clone would pin every repository on the
+in the handle's one configuration read beside C<genesis.remote>.
+ A pin set outside the clone would pin every repository on the
 machine, so a caller ignores it and says so.
 
 B<Parameters:> None.
@@ -2258,7 +2258,7 @@ B<Examples:>
 
   my ($pin, $outside) = $git->remote_pin;
 
-The C<genesis.remote> pin (D118): the remote this clone's own C<.git/config>
+The C<genesis.remote> pin: the remote this clone's own C<.git/config>
 names, and separately one named in the user's or the system's configuration,
 answered from the configuration L</_config> read once. Only the first pins;
 the second would pin every repository on the machine, so it is answered apart
@@ -2304,7 +2304,7 @@ B<Examples:>
 A remote's URL as the clone's configuration writes it, before any
 C<insteadOf> rewrite. L</remote_url> answers the URL git would contact, which
 is what traffic needs; this answers what the remote names, which is what
-L<Genesis::Top/_remote_identity> reads first (D118).
+L<Genesis::Top/_remote_identity> reads first.
 
 B<Parameters:>
 
@@ -2385,7 +2385,7 @@ B<Examples:>
   my @branches = $git->remote_heads('origin');
 
 Every branch the remote holds, by name, from one C<ls-remote --heads>.
-C<pipeline-apply> reads it to find an orphaned environment's branches (D153).
+C<pipeline-apply> reads it to find an orphaned environment's branches.
 
 B<Parameters:> the remote by name, optional, defaulting to
 L</pipeline_remote>.
@@ -2405,7 +2405,7 @@ B<Examples:>
   my ($ok, $why) = $git->delete_remote_branch($branch, 'origin');
 
 Removes a branch from the remote, with C<git push --delete>, for
-C<pipeline-apply --cleanup-orphans> (D153). Outside a terminal, git is told
+C<pipeline-apply --cleanup-orphans>. Outside a terminal, git is told
 not to prompt for credentials.
 
 B<Parameters:> the branch, and the remote by name, optional, defaulting to
@@ -2536,7 +2536,7 @@ back on the answer. It changes neither the state nor either count.
 =item C<tracking>
 
 Optional. The ref prefix the remote's copy is read under, in place of
-C<refs/remotes/E<lt>remoteE<gt>>. D115's questions name the snapshot
+C<refs/remotes/E<lt>remoteE<gt>>. The preflight's questions name the snapshot
 L</snapshot_remote> took, so a branch is measured against what R holds now
 without its tracking ref having moved.
 
@@ -2618,7 +2618,7 @@ B<Errors:>
 =item *
 
 A refusal at C<SOFTWARE> when called outside the session, through
-L</_require_session> (D46, noted 2026-10-15).
+L</_require_session>.
 
 =item *
 
@@ -2850,7 +2850,7 @@ B<Examples:>
   my $result = $git->snapshot_remote(
       branches => ['control'], globs => ['*/bosh']);
 
-Reads R into a namespace of its own, which D115 asks every question against,
+Reads R into a namespace of its own, which the preflight asks every question against,
 and moves nothing the operator has: no local branch, no remote-tracking ref,
 not C<HEAD>, the index, the working tree, or C<FETCH_HEAD>. The namespace is
 cleared first, so a run killed part way leaves nothing a later run reads.
@@ -2981,7 +2981,7 @@ R into C<refs/genesis/preflight/status-E<lt>pidE<gt>/E<lt>remoteE<gt>> and
 removes it as it promotes, so a namespace is left only by a status stopped in
 between. Every such namespace whose process no longer runs is deleted in one
 C<update-ref> transaction; a running status's is left alone, by the test the
-switch lock's holder is read with (D115, noted and corrected 2026-10-11).
+switch lock's holder is read with.
 
 It is housekeeping, so a sweep that loses a race with another status's sweep
 is left at that rather than raised.
@@ -3089,8 +3089,8 @@ C<deployment>, C<pr>, or C<control> and which reads as C<deployment> where a
 spec leaves it out. A spec may also carry C<expect>, the tip a
 C<--force-with-lease> is taken against, which only a C<pr> ref may have. A
 spec may carry C<from>, a local branch to push to C<branch> in place of the
-local branch of that name: a change sent for review (D214) leaves the branch
-it was made on for one named for the review. No spec removes a branch, because a run never deletes one (D111). An empty list,
+local branch of that name: a change sent for review leaves the branch
+it was made on for one named for the review. No spec removes a branch, because a run never deletes one. An empty list,
 or none at all, is a no-op and not a failure.
 
 =back
@@ -3617,8 +3617,8 @@ B<Examples:>
 
 Refuses a forced write from outside the session. L</reset_hard>,
 L</set_branch_ref> and L</delete_branch> force a ref, delete one, or discard a
-tree, and they sit behind the session's door as L</checkout> does (D46, noted
-2026-10-15). The door is open inside one of the session's verbs, which set
+tree, and they sit behind the session's door as L</checkout> does.
+ The door is open inside one of the session's verbs, which set
 C<_in_session> for as long as they run, and for as long as a session on this
 handle is active, that is, begun and not finished or aborted. Every place the
 design admits a forced move is one of those, so a call from anywhere else is a
@@ -3662,7 +3662,7 @@ B<Examples:>
 Refuses a remote operation the caller did not tell which remote to use.
 
 Which remote a repository's pipeline lives on is the source-control block's
-answer (D29), which L<Genesis::Top/source_control_remote> gives and this layer
+answer, which L<Genesis::Top/source_control_remote> gives and this layer
 cannot read, so every caller names it.  The first entry of C<git remote> was
 the guess this replaces, and alphabetical order puts C<dev> ahead of
 C<origin>, so a clone with both was refreshed, checked and published against

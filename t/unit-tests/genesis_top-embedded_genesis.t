@@ -1,6 +1,6 @@
 #!/usr/bin/env perl
-# Proves T523's comparison: how the Genesis embedded in a repository is told
-# apart from the one running (D189).  The two are the same where their bytes
+# How the Genesis embedded in a repository is told
+# apart from the one running.  The two are the same where their bytes
 # are; failing that, a packed build's version is read out of it.
 use strict;
 use warnings;

@@ -1,5 +1,5 @@
 #!/usr/bin/env perl
-# Proves T464 (D136; contract b9): the pipeline.redeploy block.  By default
+# The pipeline.redeploy block.  By default
 # every environment has its redeploy job, queue and event, beside its deploy,
 # as before the block existed.  enabled: false emits none of the three for any
 # environment, and an environment's redeploy_cron beside it is refused at load
@@ -34,23 +34,23 @@ subtest 'by default the redeploy stands beside its deploy' => sub {
 	my $h = contract_harness();
 	my ($p, $why) = dry_pipeline($h);
 	ok($p, 'the dry apply prints a pipeline') or return diag($why);
-	ok(pipeline_job($p, "redeploy-$ENV_NAME"), 'b3: the redeploy job');
-	ok(pipeline_resource($p, "redeploy_$DN"), 'a7: its queue');
-	ok(pipeline_resource($p, "${DN}_redeployed"), 'a8: its event');
-	ok(!group_named($p, 'redeploys'), 'b9: and no redeploys group');
+	ok(pipeline_job($p, "redeploy-$ENV_NAME"), 'the redeploy job');
+	ok(pipeline_resource($p, "redeploy_$DN"), 'its queue');
+	ok(pipeline_resource($p, "${DN}_redeployed"), 'its event');
+	ok(!group_named($p, 'redeploys'), 'and no redeploys group');
 	ok((grep {grep {$_ eq "redeploy-$ENV_NAME"} @{$_->{jobs}}} @{$p->{groups} || []}),
-		'b9: the job sits in the deployment group');
+		'the job sits in the deployment group');
 };
 
 subtest 'enabled: false emits no redeploy at all' => sub {
 	my $h = contract_harness(config => {'pipeline.redeploy.enabled' => 'false'});
 	my ($p, $why) = dry_pipeline($h);
 	ok($p, 'the dry apply prints a pipeline') or return diag($why);
-	ok(!pipeline_job($p, "redeploy-$ENV_NAME"), 'b9: no redeploy job');
-	ok(!pipeline_resource($p, "redeploy_$DN"), 'b9: no queue');
-	ok(!pipeline_resource($p, "${DN}_redeployed"), 'b9: no event');
+	ok(!pipeline_job($p, "redeploy-$ENV_NAME"), 'no redeploy job');
+	ok(!pipeline_resource($p, "redeploy_$DN"), 'no queue');
+	ok(!pipeline_resource($p, "${DN}_redeployed"), 'no event');
 	ok(!(grep {grep {/^redeploy-/} @{$_->{jobs}}} @{$p->{groups} || []}),
-		'b9: and no group names one');
+		'and no group names one');
 	ok(pipeline_job($p, "deploy-$ENV_NAME"), 'the deploy is still there');
 };
 
@@ -69,14 +69,14 @@ subtest 'style: grouped lists the redeploys apart' => sub {
 	my ($p, $why) = dry_pipeline($h);
 	ok($p, 'the dry apply prints a pipeline') or return diag($why);
 	my $group = group_named($p, 'redeploys');
-	is_deeply($group && $group->{jobs}, ["redeploy-$ENV_NAME"], 'b9: one redeploys group');
+	is_deeply($group && $group->{jobs}, ["redeploy-$ENV_NAME"], 'one redeploys group');
 	ok(!(grep {$_->{name} ne 'redeploys' && grep {/^redeploy-/} @{$_->{jobs}}} @{$p->{groups} || []}),
-		'b9: and no other group names a redeploy');
+		'and no other group names a redeploy');
 	my @names = map {$_->{name}} @{$p->{groups} || []};
 	my ($r) = grep {$names[$_] eq 'redeploys'} 0..$#names;
 	my ($g) = grep {$names[$_] eq 'propagation'} 0..$#names;
 	ok(defined $r && defined $g && $r == $g - 1 && $r > 0,
-		'b9: after the deployment group and before propagation') or diag(explain(\@names));
+		'after the deployment group and before propagation') or diag(explain(\@names));
 };
 
 subtest 'an unknown style is refused' => sub {

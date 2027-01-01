@@ -1,5 +1,5 @@
 #!/usr/bin/env perl
-# Proves T472 (D142): pipeline-apply checks every ((name.key)) reference in the
+# Pipeline-apply checks every ((name.key)) reference in the
 # pipeline it compiled against the store Concourse resolves them from, where
 # Concourse would look, before anything is set.  A reference found is reported
 # with where it was found and never its value; one found nowhere refuses the
@@ -36,7 +36,7 @@ mkfile_or_fail("$ENV{HOME}/bin/fly", 0755, join("\n",
 	"echo \"\$*\" >> '$LOG'",
 	'case "$*" in *--version*) echo 7.11.0; exit 0;; esac',
 	'case "$*" in *--dry-run*) echo "jobs:"; exit 0;; esac',
-	'case "$*" in *"pipelines --json"*) echo "[]"; exit 0;; esac', # none held yet (D184)
+	'case "$*" in *"pipelines --json"*) echo "[]"; exit 0;; esac', # none held yet
 	'exit 0', ''));
 
 sub apply {
@@ -69,7 +69,7 @@ subtest 'a secret found nowhere refuses the apply' => sub {
 	unlike($fly, qr/set-pipeline/, 'before the pipeline is set');
 };
 
-# D170: the shared path is looked at without being named, as "shared" under
+# The shared path is looked at without being named, as "shared" under
 # the store's prefix, which is what the Genesis Concourse kit runs with.
 subtest 'a secret held at the shared path alone is found there' => sub {
 	my $h = make_harness(envs => ['qa'], provider => 'concourse');
@@ -121,7 +121,7 @@ subtest 'with no vault to read every reference is unverified' => sub {
 	like($fly, qr/set-pipeline/, 'and setting the pipeline');
 };
 
-# T478 (D148): the director's published credentials are checked like any
+# The director's published credentials are checked like any
 # other reference.  Missing first, since the vault outlives the subtest.
 my @BOSH = map {"bosh/mgmt.$_"} qw/url ca_cert client client_secret/;
 

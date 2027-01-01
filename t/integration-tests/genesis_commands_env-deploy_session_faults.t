@@ -1,12 +1,12 @@
 #!/usr/bin/env perl
-# Proves T233, the refusal on a tracked modification before the first write;
-# T234, the unswitched deploy that opens no session and tolerates the edit;
-# T231, the failed restore that dies naming what it could not restore; and
-# T232, the SIGINT between the switch and the BOSH step.
+# Proves the refusal on a tracked modification before the first write; the
+# unswitched deploy that opens no session and tolerates the edit; the failed
+# restore that dies naming what it could not restore; and the SIGINT between
+# the switch and the BOSH step.
 #
 # Three of the four arrive green, because the session and the gate are
-# already in place.  T234 is the one that drives code, and what it drives is
-# the gate's "will switch" trigger.
+# already in place.  The unswitched deploy is the one that drives code, and
+# what it drives is the gate's "will switch" trigger.
 #
 # The first two rows make the same edit to the same file and differ only in
 # the branch the operator is standing on, because that is the whole of the

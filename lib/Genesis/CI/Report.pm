@@ -1,15 +1,15 @@
 package Genesis::CI::Report;
 # The propagate run's report.  Every word an operator reads about an outcome
 # is composed here, and pipeline-status renders the same record through the
-# same helpers, so the two outputs cannot disagree about a phrase.  I8 is the
-# rule the file exists for, which is that nothing is silently omitted.
+# same helpers, so the two outputs cannot disagree about a phrase.  The file
+# exists for one rule, which is that nothing is silently omitted.
 #
 # The report stands on three axes, and every one of them is exhaustive.  Each
 # environment in scope carries exactly one outcome, each control commit the
 # walk routed to an environment carries one of its own, and each file the
 # writer overwrote a hand edit on carries a third.  An environment with
 # nothing due reads idempotent rather than being left out, which is the whole
-# of I8: a quiet run and a blocked one have to read differently.
+# point of the report: a quiet run and a blocked one have to read differently.
 use strict;
 use warnings;
 
@@ -22,7 +22,7 @@ our @EXPORT_OK = qw/
 	ENV_OUTCOMES COMMIT_OUTCOMES FILE_OUTCOME AWAITING_APPLY
 /;
 
-# I8's three axes, as Publish and outcomes fixes the words.  The enum is
+# The report's three axes and the outcome words on each.  The enum is
 # declared here rather than in the walk, because the walk, the delivery, the
 # abort, and the publish all write into one field and a word spelled in
 # four places is a word the four drift apart on.
@@ -263,8 +263,8 @@ sub hold_detail {
 	# Every reader of a hold names the one command that clears it, and
 	# names who set it and when.  The clause is composed here rather than
 	# beside each of the three callers, because a sentence spelled in three
-	# places is a sentence the three spellings drift apart on.  T302 quotes
-	# the first of the wordings with this clause on the end of it.
+	# places is a sentence the three spellings drift apart on.  Its test
+	# quotes the first of the wordings with this clause on the end of it.
 	#
 	# The three identity fields are the record's own.  A hold carries four
 	# fields, which are the reason, the user, the hostname, and the time,
@@ -311,7 +311,7 @@ sub hold_detail {
 # }}}
 # note_detail - add one qualifier to an environment's outcome_detail {{{
 #
-# I8 puts the bare enum word in outcome and everything qualifying it in
+# The bare outcome word goes in outcome and everything qualifying it in
 # outcome_detail, and more than one writer has something to say there on one
 # run.  The delivery writes what the rebuild discarded, and the publish writes
 # what the remote made of the push, and both land on one record.  The
@@ -338,7 +338,7 @@ sub note_detail {
 # Every environment in scope gets exactly one outcome line, every routed
 # control commit beneath it gets one of its own, and every overwritten hand
 # edit gets a third.  An environment with nothing due reads idempotent rather
-# than being left out, which is the whole of I8.
+# than being left out, which is the whole point of the report.
 #
 # The default is settled here rather than in the walk.  The walk's record
 # is computed from durable state alone and leaves the outcome null, so where
@@ -362,7 +362,7 @@ sub render_run {
 
 	my $git     = $opts{git};
 	my $preview = $opts{preview} ? 1 : 0;
-	# The publish confirmation already named every delivered file (T436).
+	# The publish confirmation already named every delivered file.
 	my $files   = $opts{files} // 1;
 	my %known   = map {$_ => 1} ENV_OUTCOMES;
 	$known{+WOULD_PROPAGATE} = 1 if $preview;
@@ -371,7 +371,7 @@ sub render_run {
 	for my $env (@{$record->{environments} || []}) {
 		_settle($env);
 		bug("Genesis::CI::Report::render_run was handed the outcome '%s' for ".
-			"%s, which is not one of the words I8 fixes", $env->{outcome},
+			"%s, which is not one of the outcome words", $env->{outcome},
 			$env->{env}) unless $known{$env->{outcome}};
 
 		my $colour = $COLOUR{$env->{outcome}} // 'Y';
@@ -422,7 +422,7 @@ sub render_run {
 		# received first and then what it is holding behind it.
 		for my $pending (@{$env->{pending} || []}) {
 			# The subject is quoted, and a delivered commit prints no word,
-			# its environment's line already saying so (D126); the enum is
+			# its environment's line already saying so; the enum is
 			# still asked, so an unknown word is still refused.
 			my $word = _commit_word($pending->{outcome}, $preview);
 			$word = '' if $word eq 'delivered' || $word eq WOULD_DELIVER;
@@ -442,8 +442,8 @@ sub render_run {
 			# An overwrite is never silent, and it is named per file, because
 			# the branch was carrying a hand edit that the mirror has just
 			# taken back off it.  It is the report's third axis rather than a
-			# warning beside it, since a warning is not an outcome and I8
-			# asks for one per file.
+			# warning beside it, since a warning is not an outcome and the
+			# report records one per file.
 			info "      #Y{%s} %s", FILE_OUTCOME, $_
 				for _paths($git, $pending->{overwrote});
 		}
@@ -673,7 +673,7 @@ sub _commit_word {
 
 	my %known = map {$_ => 1} COMMIT_OUTCOMES;
 	bug("Genesis::CI::Report::render_run was handed the commit outcome ".
-		"'%s', which is not one of the words I8 fixes", $outcome)
+		"'%s', which is not one of the outcome words", $outcome)
 		unless $known{$outcome};
 
 	return WOULD_DELIVER if $preview && $outcome eq 'delivered';

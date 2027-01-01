@@ -1,8 +1,8 @@
 #!/usr/bin/env perl
-# Proves T172: a run in which every environment ended published or held
-# exits 0, and one in which any environment failed, was not attempted, or
-# had its publish rejected exits TEMPFAIL.  D163 refines it: a failed
-# environment whose error names a code makes the run exit the worst of them.
+# A run in which every environment ended published or held exits 0, and one
+# in which any environment failed, was not attempted, or had its publish
+# rejected exits TEMPFAIL.  A failed environment whose error names a code
+# makes the run exit the worst of them.
 use strict;
 use warnings;
 use utf8;
@@ -86,10 +86,10 @@ subtest 'an environment the run never attempted exits TEMPFAIL' => sub {
 	]}), 0, 'and one where every environment ended well is not');
 };
 
-# D163 refines T172: where a failed environment's error names the code its
-# cause earns, the run exits the worst of them, by the rank the pre-flight
-# already orders problems by.  TEMPFAIL is what a failure that names no
-# code is worth, as it always was.
+# Where a failed environment's error names the code its cause earns, the run
+# exits the worst of them, by the rank the pre-flight already orders problems
+# by.  TEMPFAIL is what a failure that names no code is worth, as it always
+# was.
 subtest 'a run exits the worst of its failed environments\' causes' => sub {
 	plan tests => 6;
 	require Genesis::Commands::Pipelines;

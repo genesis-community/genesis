@@ -1,5 +1,5 @@
 #!/usr/bin/env perl
-# Proves T460 (contract f8; D27's note of 2026-10-18; D55, D57): where an
+# Where an
 # environment in scope delivers by pull request, the propagate task carries
 # GITHUB_AUTH_TOKEN, from pipeline.source_control.api_token where it is set,
 # else from the https clone credential's password; an ssh clone credential
@@ -33,7 +33,7 @@ sub propagate_params {
 	return $task->{config}{params} || {};
 }
 
-subtest 'f8: the api_token, where a pull request environment is in scope' => sub {
+subtest 'the api_token, where a pull request environment is in scope' => sub {
 	my $h = contract_harness(pipeline => {require_pr => 'true'},
 		config => {'pipeline.source_control.api_token' => 'ci/github:token'});
 	my ($p, $why) = dry_pipeline($h);
@@ -42,7 +42,7 @@ subtest 'f8: the api_token, where a pull request environment is in scope' => sub
 		'propagate carries the token, as a Concourse reference');
 };
 
-subtest 'f8: no token where no environment delivers by pull request' => sub {
+subtest 'no token where no environment delivers by pull request' => sub {
 	my $h = contract_harness(
 		config => {'pipeline.source_control.api_token' => 'ci/github:token'});
 	my ($p, $why) = dry_pipeline($h);
@@ -50,7 +50,7 @@ subtest 'f8: no token where no environment delivers by pull request' => sub {
 	ok(!exists propagate_params($p)->{GITHUB_AUTH_TOKEN}, 'propagate carries none');
 };
 
-subtest 'f8: an ssh clone with no api_token is refused' => sub {
+subtest 'an ssh clone with no api_token is refused' => sub {
 	my $h = contract_harness(pipeline => {require_pr => 'true'});
 	my ($p, $why) = dry_pipeline($h);
 	ok(!$p, 'the dry apply refuses') or return;

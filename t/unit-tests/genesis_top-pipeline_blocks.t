@@ -1,5 +1,5 @@
 #!perl
-# Proves T22, T23, and T27: the locker, the shuttle and the vault are each
+# The locker, the shuttle and the vault are each
 # required under an automated provider and tolerated as absent under
 # manual, the shuttle backend refuses a directory, notifications are
 # optional with a repository default the environment overrides, the
@@ -74,7 +74,7 @@ sub write_nested_env {
 	});
 }
 
-# source_control joined the three under T385: its auth and identity were
+# source_control joined the three later: its auth and identity were
 # required only once the block was there, so a pipeline without it loaded.
 subtest 'four blocks are required under an automation' => sub {
 	plan tests => 5;
@@ -117,7 +117,7 @@ subtest 'the shuttle backend refuses a directory' => sub {
 		'gcs is refused, s3 being the one backend';
 };
 
-# D152 withdrew the per-environment override D122 had deferred, so the
+# The per-environment override once deferred is withdrawn, so the
 # environment's key is refused rather than read.
 subtest "notifications are optional and the repository's alone" => sub {
 	plan tests => 4;
@@ -127,7 +127,7 @@ subtest "notifications are optional and the repository's alone" => sub {
 	lives_ok {load_with($h, automated_pipeline_block())}
 		'the whole block may be left out';
 
-	# D122: slack is a hash naming the webhook and channel, and the style
+	# Slack is a hash naming the webhook and channel, and the style
 	# is one of the legacy pipeline's.
 	my $top = load_with($h, join("\n", automated_pipeline_block(),
 		'  notifications:', '    slack:', '      webhook: ci/slack:webhook', '      channel: "#ci"'));
@@ -143,7 +143,7 @@ subtest "notifications are optional and the repository's alone" => sub {
 	throws_ok {load_with($h, join("\n", automated_pipeline_block(),
 		'  notifications:', '    style: grouped'))}
 		qr/genesis\.pipeline\.notifications: unknown configuration key/,
-		'and an environment may not override it (D152)';
+		'and an environment may not override it';
 };
 
 subtest 'the provider-specific keys are validated per provider type' => sub {
@@ -172,9 +172,9 @@ subtest 'the provider-specific keys are validated per provider type' => sub {
 };
 
 subtest 'the keys an rc build wrote in an environment are refused by name' => sub {
-	# T404 had each refused as retired, naming what replaced it.  None was
+	# Each was once refused as retired, naming what replaced it.  None was
 	# ever released, so each is refused as any key the block does not
-	# declare is (D185).
+	# declare is.
 	my @gone = (
 		[['    locks:', '      bosh_upgrade: x'], 'locks'],
 		[['    status_signal: x'],       'status_signal'],
@@ -201,7 +201,7 @@ subtest 'the keys an rc build wrote in an environment are refused by name' => su
 subtest "the rc builds' ci block is refused, naming pipeline" => sub {
 	plan tests => 2;
 
-	# T404: the block an rc build wrote was refused as an unknown key.
+	# The block an rc build wrote was refused as an unknown key.
 	write_nested_env('qa');
 	my $said = '';
 	eval {load_with($h, automated_pipeline_block() . "\nci:\n  enabled: true"); 1}
@@ -210,7 +210,7 @@ subtest "the rc builds' ci block is refused, naming pipeline" => sub {
 	like($said, qr/\bpipeline\b.*genesis config --unset ci/, 'naming pipeline, and the command that removes it');
 };
 
-# T388: an empty name loaded and reached the compiler, which refused it under
+# An empty name loaded and reached the compiler, which refused it under
 # a key v3 does not have, 'pipeline.metadata.name'.
 subtest 'an empty pipeline name is refused at load' => sub {
 	plan tests => 3;
@@ -226,7 +226,7 @@ subtest 'an empty pipeline name is refused at load' => sub {
 		'and no name at all takes the deployment_type';
 };
 
-# T389: the override file was read only by the compile's spruce merge, so a
+# The override file was read only by the compile's spruce merge, so a
 # file that is no YAML map was found after the pipeline was built.
 subtest 'an override file that is no YAML map is refused at load' => sub {
 	plan tests => 5;

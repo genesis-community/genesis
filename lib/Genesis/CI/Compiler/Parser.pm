@@ -121,7 +121,7 @@ sub _parse_genesis_config {
 
 	my %parsed;
 
-	# Only declared keys are read (D27, T380); the superseded layout's
+	# Only declared keys are read; the superseded layout's
 	# pipeline, targets, scripts and integrations blocks are not.
 	$parsed{pipeline}        = {};
 	$parsed{targets}         = {};
@@ -129,11 +129,11 @@ sub _parse_genesis_config {
 	$parsed{provider}        = $data->{provider} || {};
 	$parsed{provider_config} = {};
 
-	# Every declared block the compiler uses reaches it (T382).
+	# Every declared block the compiler uses reaches it.
 	my %integ;
 	$integ{$_} = $data->{$_} for grep {$data->{$_}} qw/vault locker notifications shuttle redeploy/;
 	# The vault block as its owner resolves it, with the repository's own
-	# vault read into what the block leaves unsaid (D169).
+	# vault read into what the block leaves unsaid.
 	$integ{vault} = $self->{top}->pipeline_vault if $integ{vault} && $self->{top};
 	$integ{source_control} = $self->_source_control_model($data->{source_control})
 		if $data->{source_control};
@@ -156,7 +156,7 @@ sub _parse_genesis_config {
 	$parsed{pipeline}{metadata}{name} = $name if defined $name;
 
 	# The repository-wide keys an emitted task reads, through their accessors,
-	# and the image it runs in, from the provider block (contract e8).
+	# and the image it runs in, from the provider block.
 	$parsed{pipeline}{configuration} = $self->{top} ? {
 		unredacted => $self->{top}->pipeline_unredacted,
 	} : {};
@@ -166,7 +166,7 @@ sub _parse_genesis_config {
 	$parsed{pipeline}{configuration}{show_all_group} = $parsed{provider}{show_all_group} ? 1 : 0;
 	$parsed{pipeline}{configuration}{git} = {%{$parsed{provider}{git}}}
 		if ref($parsed{provider}{git}) eq 'HASH';
-	# Where a task asks Concourse for something, as propagate's check requests do (D144).
+	# Where a task asks Concourse for something, as propagate's check requests do.
 	my %concourse = map {($_ => $parsed{provider}{$_})} grep {defined $parsed{provider}{$_}} qw/url team insecure/;
 	$parsed{pipeline}{configuration}{concourse} = \%concourse if %concourse;
 	if (my $registry = $data->{registry}) {
@@ -194,7 +194,7 @@ sub _source_control_model {
 
 	# Where the key is not written, the repository is the one the root is
 	# in, as its owner derives it from the clone's remote, on that remote's
-	# host (D118).  A repository that cannot be derived is refused there.
+	# host.  A repository that cannot be derived is refused there.
 	my ($repository, $host) = ($sc->{repository});
 	if ($self->{top} && !length($repository // '') && !length($sc->{uri} // '')) {
 		my $identity = $self->{top}->source_control_identity;
@@ -207,7 +207,7 @@ sub _source_control_model {
 		default_branch => $sc->{control_branch},
 		root           => length($prefix) ? $prefix : '.',
 		(defined $sc->{auth}     ? (auth          => $sc->{auth})     : ()),
-		# The identity as its owner resolves it, each half defaulted (D172).
+		# The identity as its owner resolves it, each half defaulted.
 		($self->{top}            ? (commit_author => $self->{top}->pipeline_identity)
 		: defined $sc->{identity} ? (commit_author => $sc->{identity}) : ()),
 		(defined $sc->{api_token}

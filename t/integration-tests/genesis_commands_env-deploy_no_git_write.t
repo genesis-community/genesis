@@ -1,11 +1,11 @@
 #!/usr/bin/env perl
-# Proves T210, that a successful deploy moves L on no branch, makes no commit
-# and no push, and still writes the exodus record; T238, which is an absence
-# guard now that the writer it reproduced is gone; and T228, the sweep of the
-# retired routing sense of "entry point" from the four files the deploy path
-# is written in.
+# Proves that a successful deploy moves L on no branch, makes no commit and no
+# push, and still writes the exodus record; that no deploy path writes a file
+# into the propagation set, which is an absence guard now that the writer it
+# reproduced is gone; and the sweep of the retired routing sense of "entry
+# point" from the four files the deploy path is written in.
 #
-# Two walls stood in front of T210 and T238 until the deploy declared its
+# Two walls stood in front of the first two until the deploy declared its
 # branch class.  The deploy switched to a branch named for the environment
 # alone while every branch the harness builds is <env>/<type>, which git will
 # not let stand beside it, and no deploy in this suite reached its end,

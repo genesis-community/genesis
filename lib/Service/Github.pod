@@ -186,7 +186,7 @@ C<'genesis-community'>.
 
 =item host
 
-The host the repository is on, for a client the pipeline builds (D119). The
+The host the repository is on, for a client the pipeline builds. The
 client is then called at L<Service::Github::Host/base_for>'s base for it,
 C<https://api.github.com> for github.com and C<https://E<lt>hostE<gt>/api/v3>
 for any other, and its pipeline calls are judged by their answers through
@@ -256,7 +256,7 @@ B<Examples:>
 
 Returns the base API URL used for all GitHub API requests. A client built
 with a C<host> is called at that host's base, C<https://api.github.com> for
-github.com and C<https://E<lt>hostE<gt>/api/v3> for any other (D119).
+github.com and C<https://E<lt>hostE<gt>/api/v3> for any other.
 Otherwise the scheme is C<https://> unless TLS mode is C<'no'>, in which case
 C<http://> is used, and the domain is prefixed with C<api.>.
 
@@ -438,7 +438,7 @@ Returns the GitHub login name for the credential currently in use. Calls
 the C</user> GitHub API endpoint and extracts the C<login> field from the
 JSON response.
 
-It reports and never decides (D229). A lookup that fails returns C<undef>
+It reports and never decides. A lookup that fails returns C<undef>
 and a message saying why, and never bails: what a missing login means is the
 caller's to judge. A caller that carries on logs the omission at debug level;
 a user-facing command may decide it is worth a warning. A host that does not
@@ -1529,7 +1529,7 @@ B<Examples:>
 What the host says of one repository, C<GET /repos/{owner}/{repo}>, and so
 of this token's access to it: the answer's C<permissions> carry C<pull>,
 C<push> and C<admin>. It goes through C<_api>, so a host that does not answer
-as GitHub is refused there (D119), and GitHub's own C<404> -- which is also
+as GitHub is refused there, and GitHub's own C<404> -- which is also
 its answer for a private repository the token cannot see -- comes back as a
 code rather than a refusal.
 
@@ -1646,7 +1646,7 @@ B<Examples:>
 
 How the named ruleset stands against the one L</set_ruleset> would send for
 the same options, read and never written, so a preview and a writing run
-answer alike (D124).
+answer alike.
 
 The standing ruleset covers what would be sent when every key sent is there
 with the same value; keys GitHub fills in that nothing sent, such as a
@@ -1709,7 +1709,7 @@ B<Examples:>
 
 Creates the named ruleset, or replaces the one of that name where it already
 stands, so a re-run does not accumulate rules; and sends nothing where the
-standing one already covers what would be sent (D124), so an unchanged re-run
+standing one already covers what would be sent, so an unchanged re-run
 writes nothing.
 
 B<Parameters:>
@@ -1799,7 +1799,7 @@ B<Examples:>
   my ($code, $hooks, $why) = $gh->list_hooks($owner_repo);
 
 The webhooks the repository carries, each as GitHub answers it, its C<config.url>
-among its keys (D145). A token that may not administer the repository is
+among its keys. A token that may not administer the repository is
 answered 404 or 403 by GitHub, and that comes back as an undefined list with
 GitHub's own reason, so the caller can report the hooks as unverified.
 
@@ -1819,7 +1819,7 @@ B<Examples:>
   my ($code, $why) = $gh->set_hook($owner_repo, url => $url, insecure => 0, id => $id);
 
 Creates a push webhook calling C<url>, or, given an C<id>, replaces that hook's
-URL (D145). The body goes to C<curl> redacted, since the URL carries the token.
+URL. The body goes to C<curl> redacted, since the URL carries the token.
 GitHub refuses a hook past its limit of twenty per event with a 422, which comes
 back as the status with GitHub's words.
 
@@ -1856,7 +1856,7 @@ B<Examples:>
   my ($set, $why) = $gh->ruleset_named($owner_repo, $name);
 
 One ruleset by its name, from the listing, for C<pipeline-apply>'s orphan
-report (D153). Unlike L</list_rulesets>, which answers an empty list for a
+report. Unlike L</list_rulesets>, which answers an empty list for a
 listing it could not read, this one keeps the reason, so a token without the
 repository's administration is told apart from a repository with no such
 ruleset.
@@ -1877,7 +1877,7 @@ B<Examples:>
   my ($code, $why) = $gh->delete_ruleset($owner_repo, $id);
 
 Removes one ruleset, which C<pipeline-apply --cleanup-orphans> does for an
-orphaned environment's C<genesis-E<lt>branchE<gt>> (D153). A token without the
+orphaned environment's C<genesis-E<lt>branchE<gt>>. A token without the
 repository's administration answers 403, which is handed back as the reason.
 
 B<Parameters:> the repository and the ruleset's id.
@@ -1896,8 +1896,7 @@ B<Examples:>
 
 Adds a comment to a pull request's conversation, which GitHub keeps as the
 conversation of the issue of the same number. C<pipeline-apply
---cleanup-orphans> says why it closes an orphan's pull request this way
-(D153).
+--cleanup-orphans> says why it closes an orphan's pull request this way.
 
 B<Parameters:> the repository, the pull request's number, and the text.
 
@@ -1916,7 +1915,7 @@ B<Examples:>
 
   my ($code, $line, $body, $headers, $err) = $gh->_api($method, $url, @curl_args);
 
-One API call, judged by the host's answer (D119, noted 2026-10-13). It takes
+One API call, judged by the host's answer. It takes
 and answers what C<Genesis::curl> does, and the eight calls the pipeline makes,
 L</get_authorized_user>, L</list_prs>, L</pr_reviews>, L</create_pr>,
 L</update_pr>, L</list_rulesets>, L</get_ruleset> and L</set_ruleset>, go

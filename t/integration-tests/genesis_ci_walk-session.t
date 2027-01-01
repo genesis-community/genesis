@@ -1,5 +1,5 @@
 #!/usr/bin/env perl
-# Proves T157: the run switches to control inside its session, restores the
+# The run switches to control inside its session, restores the
 # branch the operator stood on, refuses nobody for standing off control,
 # turns away a copy whose control branch is on the remote alone, and reads
 # the topology control carries even when it only previews.
@@ -126,7 +126,7 @@ subtest 'a dry run reads the topology control carries' => sub {
 		'the preview names the environment only control knows about');
 	# Nothing has been delivered to qa, so the seeding commit is due beside
 	# the one this row laid down, and a first delivery is one commit for
-	# both (D125).  It is read from qa's own block, since lab has never been
+	# both.  It is read from qa's own block, since lab has never been
 	# delivered to either.
 	my ($block) = $err =~ /^\s*qa: would propagate\n(.*)\z/ms;
 	like($block // '', qr/first delivery: the \d+ files that apply to it, as control holds them here/,

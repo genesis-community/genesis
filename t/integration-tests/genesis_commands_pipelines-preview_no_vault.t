@@ -1,9 +1,9 @@
 #!perl
-# Proves T401: pipeline-describe and pipeline-graph read the repository's
+# Pipeline-describe and pipeline-graph read the repository's
 # files and nothing in the vault, so a secrets provider no one can reach does
-# not stand in front of them (runbook finding 17).  Each opened its root with
-# the vault dialled, so a machine without the vault met the vault first, and a
-# broken configuration on it was reported as the vault.
+# not stand in front of them.  Each opened its root with the vault dialled, so
+# a machine without the vault met the vault first, and a broken configuration
+# on it was reported as the vault.
 use strict;
 use warnings;
 use utf8;
@@ -54,9 +54,9 @@ subtest 'a broken configuration is reported as itself' => sub {
 };
 
 subtest 'a skipped vault is never dialled' => sub {
-	# T402: _get_top took --skip-vault, and the four commands that always
-	# skip it, as a reason not to check the vault, and opened the root with
-	# it dialled all the same (runbook finding 7).
+	# _get_top took --skip-vault, and the four commands that always skip it,
+	# as a reason not to check the vault, and opened the root with it dialled
+	# all the same.
 	# One row per command, and one restoration assertion for each run.
 	plan tests => 8;
 
@@ -66,7 +66,7 @@ subtest 'a skipped vault is never dialled' => sub {
 	for my $argv (['pipeline-apply', '--dry-run', '--skip-vault'],
 	              ['pipeline-jobs'], ['pipeline-pause'], ['pipeline-diff']) {
 		my ($out, $err, $exit) = run_genesis($h, @$argv);
-		# A compiled task is sent to the repository's vault (D169), so the
+		# A compiled task is sent to the repository's vault, so the
 		# pipeline names the address as its VAULT_ADDR.  That is where a
 		# task goes, not a dial, and any other mention is one.
 		(my $said = unfolded($out, $err)) =~ s/VAULT_ADDR: "?http:\/\/127\.0\.0\.1:9"?//g;

@@ -1,5 +1,5 @@
 #!/usr/bin/env perl
-# Proves T292: a control commit a marker names is dropped from R by a rewrite
+# A control commit a marker names is dropped from R by a rewrite
 # that got past the protection, and the status reports the breach, naming the
 # unreachable commit and the environment whose marker names it.
 #

@@ -1,8 +1,8 @@
 #!/usr/bin/env perl
-# Proves T221, the control-nowhere refusal at CONFIG, which arrives green and
-# guards the refusal require_control already makes; T219, the disowned
-# pipeline's local warning, after which the deploy goes on to deploy; and
-# T220, the same state inside a job, which errors before BOSH at CONFIG.
+# Proves the control-nowhere refusal at CONFIG, which arrives green and
+# guards the refusal require_control already makes; the disowned pipeline's
+# local warning, after which the deploy goes on to deploy; and the same state
+# inside a job, which errors before BOSH at CONFIG.
 #
 # That -y changes nothing about the warning is proved in
 # t/unit-tests/genesis_ci_preflight-disowned.t, which drives the sub with
@@ -57,7 +57,7 @@ subtest 'control existing nowhere refuses the deploy' => sub {
 	# that never named the branch at all.
 	like($said, qr/control branch \Q@{[$h->control]}\E exists/,
 		'it names the configured branch');
-	# No command creates control (D65), so the refusal says how: from the
+	# No command creates control, so the refusal says how: from the
 	# branch the operator stands on, which unset_control parked this copy on.
 	like($said, qr/This branch, parked-a, carries the repository/,
 		'it names the branch the operator stands on');

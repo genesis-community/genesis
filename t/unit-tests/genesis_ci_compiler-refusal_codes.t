@@ -127,7 +127,7 @@ subtest 'a configuration the validator rejects is refused' => sub {
 subtest 'a director the pipeline manages needs the locker, with no opt-out' => sub {
 	plan tests => 3;
 
-	# T387: the deploy locks are mandatory (D22), so the remedy is the
+	# The deploy locks are mandatory, so the remedy is the
 	# pipeline.locker block and never the locks key the load refuses.
 	require Genesis::CI::Compiler::AST;
 	require Genesis::CI::Compiler::PipelineDescriptor;

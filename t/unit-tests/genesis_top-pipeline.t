@@ -87,7 +87,7 @@ subtest 'pipeline_env_names - empty list when no env files exist' => sub {
 #
 # Build a captured-call mock git so we can assert fetch_branches was
 # invoked with the right inputs (or not invoked at all).
-# The remote is the source-control block's answer (D29), so the row names it
+# The remote is the source-control block's answer, so the row names it
 # by standing in for that accessor, and the mock git records what it is told.
 sub mock_git {
 	my %opts = @_;
@@ -363,7 +363,7 @@ subtest 'pipeline_topology - prior_env becomes an edge' => sub {
 	is_deeply $topo->{children}{mgmt}, ['lab'], 'children resolves downward';
 };
 
-subtest 'pipeline_topology - inherited keys are read merged (T352)' => sub {
+subtest 'pipeline_topology - inherited keys are read merged' => sub {
 	plan tests => 3;
 
 	# The site file east.yml names the predecessor and asks for a pull

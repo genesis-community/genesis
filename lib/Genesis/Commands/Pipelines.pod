@@ -19,7 +19,7 @@ its shape on the configured provider, draw the pipeline, or describe it in
 words.
 
 The v2 commands outside the C<pipeline-> family, C<repipe> (and its alias
-C<push>), C<graph> and C<describe>, are retired in 3.2 (D151).  They have no
+C<push>), C<graph> and C<describe>, are retired in 3.2.  They have no
 handler here; their registrations in F<bin/genesis> carry C<retired>, so
 dispatch refuses each by name, and its help says the same, naming
 C<pipeline-apply>, C<pipeline-graph> or C<pipeline-describe>.
@@ -124,10 +124,10 @@ which under Concourse names the push hook with it. The protection's heading
 is printed whether the settings are set, previewed, or skipped for want of a
 token.
 
-C<genesis repipe>, the v2 name for this command, is retired (D151) and
+C<genesis repipe>, the v2 name for this command, is retired and
 refuses, naming C<pipeline-apply>.
 
-It reports each orphaned environment (D153): one whose file has left
+It reports each orphaned environment: one whose file has left
 control while its branch remains. The report lists what the pipeline left
 behind (the branch, its pull request branch and any open pull request,
 the protection ruleset and the pipeline records) and warns when the
@@ -183,8 +183,8 @@ gets one ruleset named for it, so a re-run replaces rather than
 accumulates. A user whose token cannot grant a setting is told which branch
 and which settings, and the run carries on. The run acts with the token
 C<pipeline.source_control.api_token> names, read from the provider's
-secrets store, and says where it was read from (D177,
-L<Genesis::Top/pipeline_github_token>). Where the store gives none it acts with
+secrets store, and says where it was read from
+(L<Genesis::Top/pipeline_github_token>). Where the store gives none it acts with
 C<GITHUB_AUTH_TOKEN>. Where there is neither, it skips
 the stage, says why, and carries on as
 well: the branches are in place either way, and protection is the one stage
@@ -192,8 +192,8 @@ an operator can apply later.
 
 A run that carries a token, and is not a dry run, asks the host about the
 repository first, before the branch stage cuts anything, through
-L<Genesis::CI::Preflight/host_repository_problems($top, $github, %opts)> (D118,
-noted 2026-10-15): a repository that does not exist, or that the token cannot
+L<Genesis::CI::Preflight/host_repository_problems($top, $github, %opts)>:
+ a repository that does not exist, or that the token cannot
 see or cannot push to, is refused at C<CONFIG> with nothing written, rather
 than met as a C<404> or a refused push partway through. A dry run, and a run
 with no token, makes no call to ask.
@@ -201,8 +201,8 @@ with no token, makes no call to ask.
 Under Concourse, and not in a dry run, the apply also asks for this
 operator's C<fly> target before it writes anything, through
 L<Genesis::Top/pipeline_provider> and
-L<Genesis::CI::Provider::Concourse/target_found()> (D86, noted
-2026-10-15): C<--target>, else the clone's C<genesis.fly-target> pin, else
+L<Genesis::CI::Provider::Concourse/target_found()>:
+ C<--target>, else the clone's C<genesis.fly-target> pin, else
 the one F<~/.flyrc> target whose URL and team are the configuration's. A run
 with none to be found is refused at C<CONFIG> with the C<fly login> that
 makes one, before any branch is cut, protection applied or record written.
@@ -251,7 +251,7 @@ resolved options it reads, and the C<--dry-run> YAML all come off the compiler
 the provider handed out.
 
 B<fly is asked first.>  An apply that will run C<fly> asks three things of it
-before the pipeline is compiled: that a target can be found (D86), that the
+before the pipeline is compiled: that a target can be found, that the
 C<fly> is there and recent enough
 (L<Genesis::CI::Provider::Concourse/check_prereqs()>), and that it is logged in
 at that target (L<Genesis::CI::Provider::Concourse/login_problem()>).  The
@@ -278,8 +278,8 @@ to the pipeline's own name, when not specified.
 Report the whole run and write nothing to the repository, the remote, or the
 vault.  The dry run is a preview: it reads the deployment root's working tree,
 on control or off it, and names every gap between that tree and control on T
-under a banner, where the real apply refuses each one (D112, D113, noted
-2026-10-16).  Every stage says what it would do and then stands aside, so the run
+under a banner, where the real apply refuses each one.
+  Every stage says what it would do and then stands aside, so the run
 names each branch it would create or publish, each branch it would protect
 and the settings it would send, the applied record it would write, and each
 environment's record with the dependencies it counted.  No branch is cut, no
@@ -324,7 +324,7 @@ The pause state to leave the Concourse pipeline in when the apply ends,
 for this run: C<--paused> (C<-P>) or C<--unpaused> (C<-U>), whatever
 state it was found in. Both together is a usage error. Without either,
 C<pipeline.provider.pipeline_state_after_apply> decides, and where that
-is not set the pipeline is left as it was found, a new one paused (D184).
+is not set the pipeline is left as it was found, a new one paused.
 The state is settled where the compiled pipeline changed nothing as well,
 so C<-U> on a pipeline that is already set unpauses it.
 
@@ -342,7 +342,7 @@ from its branch, so the apply compares that file at the control commit it
 reads with its own binary and refuses, before anything is written, where
 control embeds another version, a file no version can be read from, or
 none; the refusal names C<genesis embed>, the commit, and the push or pull
-request control takes (D189). Another build of the same version is a
+request control takes. Another build of the same version is a
 warning. With this flag the apply warns and goes on, which is for a change
 that is the apply's own and no task's. A dry run reads the working tree and
 warns where a real apply would refuse.
@@ -358,11 +358,11 @@ C<manual> provider, once those stages have run and the skipped stage has
 been named.  Exits 86 when the provider's prerequisites are not met, which
 is asked ahead of the compile, and the compile comes after the pre-flight
 and before any branch is cut or record written, so a compile or a missing
-C<fly> leaves nothing behind (T384).  Exits C<Genesis::Exit/CONFIG> where
+C<fly> leaves nothing behind.  Exits C<Genesis::Exit/CONFIG> where
 C<fly> is not logged in at the target, asked at the same point, naming the
 target and the C<fly login> that puts it right.  The pipeline is set from
 that compile, at C<--target> where it is given and at the target the
-provider resolves otherwise (D86).
+provider resolves otherwise.
 
 B<Errors:>
 
@@ -371,8 +371,8 @@ false or absent, naming the key and saying that nothing was written.
 
 Refused at C<Genesis::Exit/DATAERR> by the dispatch gate when the clone
 stands anywhere but control, naming the branch it found and the checkout of
-control, and when control is ahead of or behind the remote, in D30's words
-(D113).  The apply reads the shape it applies from control and records the
+control, and when control is ahead of or behind the remote.
+The apply reads the shape it applies from control and records the
 commit it applied from, so it runs on control alone, in step with the
 remote.  See L<Genesis::BranchClass/assert_pre_deploy($top, $git, %opts)>.
 
@@ -431,7 +431,7 @@ other pipeline command does.  The refusal stands ahead of the report, so
 nothing of it reaches standard output and no environment is reported at all.
 Whether the pipeline is enabled is asked once the command has read R, of the
 shape R's control holds, so a pipeline a teammate disowned on R is refused
-though the clone's tracking refs have not seen it (D112; D64).
+though the clone's tracking refs have not seen it.
 
 The header names the control commit the pipeline was applied from.  Where the
 pipeline-defining paths have changed since, it says so, names each changed
@@ -492,7 +492,7 @@ row's reading and nothing else.  The row is kept and says what could not be
 read and what the vault answered, the header says the staleness is
 unverifiable where that environment was the one it turned on, and the
 report is printed whole.  The exit is then the code that failed read's
-cause earns (D163), C<NOPERM> for a refusal and C<UNAVAILABLE> for an
+cause earns, C<NOPERM> for a refusal and C<UNAVAILABLE> for an
 outage, and the worst of them where more than one row failed, because a
 reader of the exit alone would otherwise take the report for complete.
 
@@ -513,8 +513,8 @@ C<"Refusing to run genesis pipeline-status.  A propagate is in progress in
 this clone ..."> - exits C<TEMPFAIL> where the working tree holds no
 deployment root because a propagate in the same clone stands on a deployment
 branch to deliver to it, naming that run's process and command and saying to
-run the status again once it finishes or from another clone (D115, noted
-2026-10-12; T360).  With no live propagate, the tree is refused as no Genesis
+run the status again once it finishes or from another clone.
+  With no live propagate, the tree is refused as no Genesis
 deployment repository, as before.
 
 =item *
@@ -589,7 +589,7 @@ argument names a file of the root that is not an environment.
 
 Refuses a disowned pipeline through C<assert_not_disowned>, then a pipeline
 that is not enabled at C<Genesis::Exit/CONFIG> through
-C<Genesis::CI::Preflight::assert_pipeline_enabled> (D64, noted 2026-10-13), in
+C<Genesis::CI::Preflight::assert_pipeline_enabled>, in
 both forms, and bails with C<Genesis::Exit/CONFIG> through
 L</_root_environments> where the deployment root declares no pipeline
 environments.
@@ -651,7 +651,7 @@ given, since the environment is the only argument this command takes.
 
 Refuses a disowned pipeline through C<assert_not_disowned>, then a pipeline
 that is not enabled at C<Genesis::Exit/CONFIG> through
-C<Genesis::CI::Preflight::assert_pipeline_enabled> (D64, noted 2026-10-13), in
+C<Genesis::CI::Preflight::assert_pipeline_enabled>, in
 both forms, and bails with C<Genesis::Exit/CONFIG> through
 L</_root_environments> where the deployment root declares no pipeline
 environments.
@@ -669,7 +669,7 @@ B<Examples:>
     genesis pipeline-commit -m "Raise the qa instance count"
     genesis pipeline-commit --dry-run
 
-Sends a change to control for review in one command (D214): it commits what
+Sends a change to control for review in one command: it commits what
 the operator changed, pushes the branch they stand on to
 C<control-pr/E<lt>dashed-summaryE<gt>>, and opens a pull request against
 control.
@@ -710,15 +710,14 @@ environment files disagree.
 =item 5.
 
 L</_commit_token> finds the token, which is the operator's own:
-C<GITHUB_AUTH_TOKEN>, else the one C<gh> holds (D215).  Outside a dry run it
+C<GITHUB_AUTH_TOKEN>, else the one C<gh> holds.  Outside a dry run it
 refuses with none, saying how to give it one, asks the host about the
 repository
 (L<Genesis::CI::Preflight/host_repository_problems($top, $github, %opts)>,
 which is told what the token is called, so that a token C<gh> gave and
 GitHub will not take is not spoken of as C<GITHUB_AUTH_TOKEN>), and refuses
 where
-L</_commit_open_request> finds a pull request of this clone's still open
-(D216).
+L</_commit_open_request> finds a pull request of this clone's still open.
 
 =item 6.
 
@@ -788,7 +787,7 @@ The whole repository is staged, not the deployment root alone.
 
 =item *
 
-An option to add a commit to the open pull request is not built (D216).
+An option to add a commit to the open pull request is not built.
 
 =back
 
@@ -836,8 +835,7 @@ session, walks from there, and puts the operator back on the branch they were
 standing on, so nobody has to move before running it.  See
 L</open_control_session>.  A dry run switches nothing: it reads control's
 commits and its environments from their trees, through
-L<Genesis::Top/control_env>, so it needs only its deployment root committed
-(D112, noted 2026-10-16).
+L<Genesis::Top/control_env>, so it needs only its deployment root committed.
 
 An environment whose own C<genesis.pipeline.require_pr> is true takes its
 delivery on the pull request branch instead, as one aggregate commit above
@@ -914,8 +912,8 @@ report marked as ones that would propagate.
 B<How the run proceeds:>
 
 The first stage asks every question first, against a snapshot of R, changing
-nothing the operator has, and answers with one refusal naming every problem
-(D115), through L</_propagate_check_first>. A run that proceeds has the
+nothing the operator has, and answers with one refusal naming every problem,
+through L</_propagate_check_first>. A run that proceeds has the
 snapshot promoted into T and the local branches it needs created, so what
 follows reads T as the questions read R. A dry run asks the same questions
 and has the snapshot promoted too, but creates, resets and fast-forwards
@@ -935,7 +933,7 @@ printed over the refusal.
 The initial state is classified over the whole pipeline rather than one
 environment's scope, because it is a property of the repository and not of the
 run, and it stands ahead of the guard that would otherwise create a deployment
-branch the remote never had. The run then reads durable state once (I11),
+branch the remote never had. The run then reads durable state once,
 through L<Genesis::CI::Walk/read_durable_state>, and the banner names
 control's commit from that read, so the sha the operator reads and the sha
 the walk routes from are one fact. Each environment receives commit by
@@ -969,12 +967,11 @@ that merged. Every environment the run delivers to is loaded before the first
 switch, because an environment is read off the working tree and the tree
 stands on control only until the first delivery moves it. An environment that
 delivers into a pull request is loaded whether or not anything is due, since
-a proposed record left over from a merged pull request is its arm's to clear
-(D111).
+a proposed record left over from a merged pull request is its arm's to clear.
 
 An environment the walk confined an error to takes C<failed> as its outcome,
 with the error beneath it, rather than a warning beside the report, because
-I8 asks for an outcome per environment. That is read ahead of the
+the report records an outcome per environment. That is read ahead of the
 branchless check, so an environment with no branch that also fails to load
 reports the load failure rather than sending the operator to
 C<genesis pipeline-apply>, which reads the same file and fails on it again.
@@ -1003,7 +1000,7 @@ the proposed record written, only once its branch is on the remote.
 A commit carrying a hold trailer sets the hold as it is delivered rather than
 as it is deployed, so the write follows the publish, which settles whether
 the delivery landed, and precedes the report; a preview writes none. The
-report gives I8's three axes, an outcome per environment, per routed control
+report gives its three axes, an outcome per environment, per routed control
 commit, and per overwritten hand edit, from one record through the renderer
 C<pipeline-status> shares. A preview's caveats are read off what the first
 two stages settled rather than asked of git again.
@@ -1193,8 +1190,8 @@ B<Examples:>
 
 The exit status of the propagate run.  Zero when every environment in scope
 ended published or held with its reason.  When any of them ended C<failed>,
-C<not attempted>, or C<publish rejected>, it is the worst of their causes
-(D163): each such environment is worth the C<exit_code> its record carries,
+C<not attempted>, or C<publish rejected>, it is the worst of their causes:
+each such environment is worth the C<exit_code> its record carries,
 or C<Genesis::Exit/TEMPFAIL> where it carries none, and the run exits the
 highest ranked of them by C<Genesis::CI::Preflight/worst_code(@codes)>.  So
 a run that failed only on faults the next run repairs exits C<TEMPFAIL>, as
@@ -1255,14 +1252,13 @@ The run no longer refuses to start off control.  C<finish> returns the
 operator to the branch they stood on, exactly as a deploy that switches to
 its own deployment branch already does, so where the operator was standing
 stops mattering.  The session comes from the handle rather than being built
-here, because the handle keeps one session per working tree and that is what
-I9 asks for.
+here, because the handle keeps one session per working tree, and a working
+tree holds one session at a time.
 
 The clean-tree refusal that used to stand beside the branch refusal has moved
 rather than gone.  It now lives in the session's own C<begin>, which names the
 files it found.  A dry run opens no session through here, since it switches
-nothing, and asks only that its deployment root is committed (D112, noted
-2026-10-16).
+nothing, and asks only that its deployment root is committed.
 
 B<Returns:> The open session, standing on control.
 
@@ -1280,7 +1276,7 @@ B<Examples:>
 Prints a Markdown page holding a Mermaid flowchart of the pipeline's
 environments and the edges between them, or writes it to the file
 C<--output> names, through L</_emit_graph($md)>.  A preview writes nothing
-by default, so it never dirties the tree it reads (T375).
+by default, so it never dirties the tree it reads.
 
 The pipeline is drawn straight from C<< $top->pipeline_topology >>, because
 that topology is the one source of the DAG and no provider is involved in
@@ -1294,9 +1290,9 @@ the shape that ref holds, as L</_preview_shape($top)> describes, so a change
 to it can be checked before it is committed or merged.
 
 The root is opened with no vault, because the drawing reads files only, so a
-secrets provider out of reach does not stop it (T401). It declares the
+secrets provider out of reach does not stop it. It declares the
 pre-deploy branch class and never refreshes, as L</pipeline_describe()>
-does (T392).
+does.
 
 B<Parameters:> none.
 
@@ -1332,7 +1328,7 @@ enabled pipeline.
 Like L</pipeline_graph()>, it opens its root with no vault: a preview
 reads the repository's files and nothing in the vault, so a secrets provider
 out of reach neither stops it nor stands in front of a broken configuration's
-own refusal (T401).
+own refusal.
 
 The shape described is the deployment root's working tree, under a banner
 naming every gap between it and control on T, and with C<--from E<lt>refE<gt>>
@@ -1357,13 +1353,13 @@ B<Examples:>
     genesis pipeline-diff [--from <ref>]
 
 Compiles the pipeline and prints, path by path, how the pipeline Concourse
-is running differs from the one this repository would set.  It is a preview
-(D112, noted 2026-10-16): it compiles the deployment root's working tree under
+is running differs from the one this repository would set.  It is a preview:
+it compiles the deployment root's working tree under
 L</_preview_shape($top)>'s banner, or the ref C<--from> names.
 
 The compiled pipeline is first put to C<fly validate-pipeline>, and one
 Concourse would refuse is reported with Concourse's own errors at C<CONFIG>,
-nothing compared (T439).  The live pipeline is read with C<fly get-pipeline>,
+nothing compared.  The live pipeline is read with C<fly get-pipeline>,
 so a target that does not carry the pipeline is reported as nothing to diff
 against rather than as a failure, with the command that would set it named
 beside the report.
@@ -1371,12 +1367,12 @@ beside the report.
 The comparison is Concourse's own, C<fly set-pipeline --dry-run>, which sets
 nothing and knows how Concourse normalises what it stores (C<in_parallel> as
 C<steps>, an omitted C<trigger: false>, a C<null> image name, numbers as
-strings, job order), so none of that is reported as a difference (T439).  Its
+strings, job order), so none of that is reported as a difference.  Its
 "no changes to apply" reads as no differences, and otherwise its diff is
 printed without its closing lines.  A C<fly> with no C<--dry-run> falls back,
 saying so, to reading both sides as data through C<spruce json> and comparing
 them with C<spruce diff>, where key order and the spelling of a null are no
-difference but Concourse's normalisation is (T376).
+difference but Concourse's normalisation is.
 
 B<Parameters:> None.  The environment is not an argument to this command.
 
@@ -1403,7 +1399,7 @@ B<Returns:> Nothing. It prints the diff, or says there is none, and exits 0.
 
 B<Errors:> Refuses at C<CONFIG> before it compiles where the provider is not
 Concourse or C<prior_env> forms a cycle, through
-L</_concourse_compile($top, $command)> (T386).  Bails where the compiled AST
+L</_concourse_compile($top, $command)>.  Bails where the compiled AST
 carries no name, where the Concourse provider produced no F<pipeline.yml>,
 where C<fly set-pipeline --dry-run> fails for any reason but an unknown flag,
 and, in the fallback, where either side cannot be read as data.  Bails at
@@ -1454,8 +1450,8 @@ the build in flight and then the last one, as in C<build running, last build
 errored>.
 
 A pipeline is paused apart from its jobs, and while it is none of them runs,
-whatever each one's status says. So the listing always says which it is
-(D232), from L</_pipeline_pause_state($provider, $target, $name)>: the header
+whatever each one's status says. So the listing always says which it is,
+from L</_pipeline_pause_state($provider, $target, $name)>: the header
 names the state beside the target, C<paused>, C<unpaused> or C<pause state
 unknown>. A paused pipeline is also said so above the table, with what resumes
 it. Where C<fly> will not say, or lists no such pipeline, a line above the
@@ -1506,7 +1502,7 @@ pipeline C<fly> holds may be older than the one the repository describes.
 
 B<Errors:> Refuses at C<CONFIG> before it compiles where the pipeline is not
 enabled, its provider is not Concourse, or C<prior_env> forms a cycle,
-through L</_concourse_compile($top, $command)> (T386).  Refuses at C<CONFIG>,
+through L</_concourse_compile($top, $command)>.  Refuses at C<CONFIG>,
 before C<fly> is asked anything, where the pipeline has no environment of the
 name given, naming the ones it has; and where the pipeline as compiled has no
 job of any kind named, for the environment named or for any, as
@@ -1602,7 +1598,7 @@ same arguments and the same options.
 Resuming a job starts nothing while the pipeline around it is paused, so a
 resume of jobs ends with a warning where it is, naming what resumes the
 pipeline.  Where the pipeline's state could not be told, it says that too,
-with C<fly>'s reason, since the jobs just resumed may not run (D232).  It
+with C<fly>'s reason, since the jobs just resumed may not run.  It
 leaves the pipeline as it found it: resuming it would start every other job
 too.
 
@@ -1695,7 +1691,7 @@ B<Examples:>
     my ($state, $why) = _pipeline_pause_state($provider, $target, $name);
 
 Whether C<fly> holds the pipeline paused, for L</status([$env])> and
-L</resume([$env])> to say so in every case (D232).
+L</resume([$env])> to say so in every case.
 
 B<Parameters:>
 
@@ -1782,7 +1778,7 @@ ruleset per branch and naming it C<genesis-E<lt>branchE<gt>>. The name is what
 a replace matches on, so a re-run replaces the ruleset it wrote last time
 rather than adding another beside it, and an operator reading the repository's
 settings can tell which rules Genesis owns. A ruleset that already covers what
-would be sent is not sent at all (D124), and each branch is reported, through
+would be sent is not sent at all, and each branch is reported, through
 L</_report_protection>, as protected, updated, or already protected.
 
 A branch the token cannot protect is reported by name with the settings it
@@ -1790,8 +1786,7 @@ needed, and the run carries on, because a user without admin should still be
 able to apply the pipeline and hand that list to whoever holds admin. The
 refusals are printed together once every branch has been asked, each a
 paragraph of its own through L</_caution>, with what the branch needs on the
-line under it, and what to do with the lists said once, under the last
-(D186).
+line under it, and what to do with the lists said once, under the last.
 
 Nothing here derives a rule. The caller has already done that through
 C<_protection_rules_for>, so this function takes the client, the pair, and
@@ -1876,7 +1871,7 @@ B<Examples:>
 
   _report_protection($branch, $change, $dry_run);
 
-Says what the protection found and did for one branch (D124), from
+Says what the protection found and did for one branch, from
 C<Service::Github::ruleset_change>'s answer: C<protected> for a new ruleset,
 C<updated protection on> (C<would update protection on> under a dry run) with
 the rule types added, removed and changed, and C<already protected>, in grey
@@ -1919,7 +1914,7 @@ B<Returns:> the box, from C<Genesis::Term::boxed>.
 Refuses the apply, dry run and writing run alike and before any branch is
 written, where a branch name blocks one of C<@branches>. The usual cause is a
 branch named for the environment alone, from before each deployment had its
-own (D66): git cannot hold C<qa> and C<qa/bosh>. Such a branch served every
+own: git cannot hold C<qa> and C<qa/bosh>. Such a branch served every
 deployment root of its environment and may carry several types' commits, so
 the refusal leads with deleting it, here and on the remote, after which the
 apply cuts the branch afresh for propagate to fill, and offers renaming only
@@ -1959,7 +1954,7 @@ environment get a branch each rather than contending for one ref.
 
 Where the environment requires a pull request and control holds a
 C<CODEOWNERS> file, the root commit holds that file too, at the path it has
-on control (D217).  GitHub reads a pull request's code owners from the branch
+on control.  GitHub reads a pull request's code owners from the branch
 it is against, so the branch's first delivery is then theirs to approve, and
 this push is the last one made to the branch directly.  A branch that already
 exists is not given the file here: it cannot be pushed to once it requires
@@ -1973,7 +1968,7 @@ repository or the clone's own pin. Reading whichever remote git lists first
 would ask the wrong repository on a clone that has two, since git lists them
 alphabetically rather than in the order they were added. A clone with no
 remote to publish to is refused where the remote is first used, by the
-dispatch gate's refresh, before this stage (D118, noted 2026-10-15). The
+dispatch gate's refresh, before this stage. The
 exception is a dry run in such a clone, which the gate lets through: it
 reads the clone alone, makes no fetch, and treats no branch as standing on
 a remote it has not got, so every branch it holds is one it would publish
@@ -1983,7 +1978,7 @@ The refresh runs next, so what the remote carries is read from refs this run
 brought down rather than from whatever the clone happened to hold.
 
 Both the clone and the remote are asked whether the branch is there. A branch
-the remote carries is standing, is reported as C<already present> (D124), and
+the remote carries is standing, is reported as C<already present>, and
 is not touched. The lines open with a heading of their own after a blank
 line, C<Deployment branches, one for each environment>, naming the repository
 they are on or saying they are in this clone alone, so they do not read as the
@@ -2104,7 +2099,7 @@ what was applied rather than what was hosted. It runs on an C<--output-dir>
 run too, which writes the compiled artifacts rather than setting the
 pipeline, so that run records what it applied as any other run does.
 
-Each record is read before it is written (D124). One that matches what would
+Each record is read before it is written. One that matches what would
 be written is reported as C<already recorded>, in grey italics, and not
 rewritten, so the applied record's C<at> keeps the time of the apply that
 last changed it. One that differs is reported as C<updated>, naming what
@@ -2240,7 +2235,7 @@ B<Examples:>
 
 The webhook token's reference as the compiled pipeline spells it,
 C<WEBHOOK_TOKEN_REF> with its path and key joined by a dot, so the secret check
-can count it as pending when this apply will write it (D145).
+can count it as pending when this apply will write it.
 
 B<Returns:> the reference.
 
@@ -2255,7 +2250,7 @@ B<Examples:>
   my $path = _webhook_store_path($top);
 
 Where the webhook token is kept: the store's pipeline scope,
-C<E<lt>path_prefixE<gt>/E<lt>teamE<gt>/E<lt>pipelineE<gt>/webhook>, under C<token> (D145).
+C<E<lt>path_prefixE<gt>/E<lt>teamE<gt>/E<lt>pipelineE<gt>/webhook>, under C<token>.
 
 B<Parameters:> the repository handle.
 
@@ -2274,7 +2269,7 @@ B<Examples:>
 C<control-branch>'s check webhook without its token,
 C<E<lt>urlE<gt>/api/v1/teams/E<lt>teamE<gt>/pipelines/E<lt>pipelineE<gt>/resources/control-branch/check/webhook>,
 which is both the start of the hook's URL and how the apply tells its own hook
-from any other (D145).
+from any other.
 
 B<Parameters:> the repository handle.
 
@@ -2290,7 +2285,7 @@ B<Examples:>
 
   my ($token, $did) = _apply_webhook_token($top, dry_run => 0, skip_vault => 0, rotate => 0);
 
-The pipeline's webhook token, kept or made (D145). Where C<webhooks> is on it
+The pipeline's webhook token, kept or made. Where C<webhooks> is on it
 reads the token at the pipeline scope through C<pipeline_secrets_vault>: one that
 is there is left and answered; one that is not, or every one under C<rotate>, is
 replaced by a new one from L</_random_token> and written. A dry run writes nothing.
@@ -2321,7 +2316,7 @@ B<Examples:>
   my @did = _apply_director_credentials($top, $ast, dry_run => 0, skip_vault => 0);
 
 Copies the credentials each tracked director's BOSH-config checks read into the
-secrets store (D149). The directors are the compiled AST's, through
+secrets store. The directors are the compiled AST's, through
 C<PipelineDescriptor::tracked_directors>: every one an environment tracks with
 C<track_bosh_configs> not false. For each, the first environment tracking it
 names the exodus record, through L</_director_record>, and the record's
@@ -2388,7 +2383,7 @@ B<Examples:>
     dry_run => 0, cleanup => 0, yes => 0, skip_vault => 0);
 
 Reports each orphaned environment, one whose file has left control, with
-what the pipeline left for it, through L</_find_orphans> (D153):
+what the pipeline left for it, through L</_find_orphans>:
 
 =over 4
 
@@ -2403,7 +2398,7 @@ where the listing could not be read;
 
 =back
 
-A dry run without a remote (D118) reports none, having no remote branches
+A dry run without a remote reports none, having no remote branches
 to find them by.
 
 It warns, naming the exodus record, where the environment is still recorded
@@ -2437,7 +2432,7 @@ B<Returns:> the exit code the report is worth, which the apply exits with
 when it is done. It is 0 where the report is whole, where there are no
 orphans, and after a cleanup. Where an orphan's vault records could not be
 read, not counting those left unread because C<skip_vault> was given, it is
-the worst of the causes those reads failed for (D163), by
+the worst of the causes those reads failed for, by
 C<Genesis::CI::Preflight/worst_code(@codes)>: C<NOPERM> for a refusal,
 C<UNAVAILABLE> for an outage, and C<UNAVAILABLE> for a gap that names no
 code, such as a vault that is not up.
@@ -2497,7 +2492,7 @@ C<rulesets> (each a C<name> with an C<id> or a C<why>). Where the vault was
 read, each also has C<records>, C<deployed>, and the C<vault> they were read
 from. Where it was not, each has C<unread> in their place, a hash of C<why>,
 of C<exit_code> where a read failed and its error names the code its cause
-earns (D163), and of C<skipped> where C<skip_vault> is the reason.
+earns, and of C<skipped> where C<skip_vault> is the reason.
 
 B<Errors:> bails where the remote's branches cannot be listed, through
 C<Service::Git::remote_heads>.
@@ -2564,7 +2559,7 @@ B<Examples:>
   _apply_webhook_hook($top, $github, $owner_repo, token => $token, dry_run => 0);
 
 The repository's GitHub push hook calling C<control-branch>'s check webhook with
-the token (D145). The apply's own hook is the one whose URL begins with
+the token. The apply's own hook is the one whose URL begins with
 L</_webhook_url_base>, so a hook of another tool or another root is never
 touched. With C<webhooks> on it creates the hook, updates it where its URL
 differs, or reports it already in place; with them off it removes its own hook.
@@ -2572,7 +2567,7 @@ Without C<GITHUB_AUTH_TOKEN>, without the rights to read the hooks, or without
 the token, it reports the hook skipped or unverified and prints the URL to
 configure with the token named and not shown. A warning puts that URL on a
 line of its own, with C<< <token> >> where the token goes and where it is
-kept on the line after, so the URL copies whole (D186). At GitHub's limit it reports the
+kept on the line after, so the URL copies whole. At GitHub's limit it reports the
 refusal and the push hooks already there, and the apply goes on either way. A
 dry run says what it would do.
 
@@ -2593,7 +2588,7 @@ B<Examples:>
     _caution($format, @args);
 
 Prints a warning as a paragraph of its own: one blank line before it and
-one after, and one between two in a row (D186). Every warning these
+one after, and one between two in a row. Every warning these
 commands print goes through it, so a warning never sits hard against the
 lines of a report, where it read as one of them. The logger does the
 spacing, through its C<paragraph> option; this is the one place that asks.
@@ -2615,8 +2610,8 @@ B<Examples:>
 
     _check_embedded_genesis($top, dry_run => $dry_run, mismatch_ok => $flag);
 
-Refuses a control whose embedded Genesis is not the one running the apply
-(D189). C<apply> calls it for every provider but C<manual>, which has no
+Refuses a control whose embedded Genesis is not the one running the apply.
+C<apply> calls it for every provider but C<manual>, which has no
 task to run one, once the control branch is known to be in the clone and
 before anything is written.
 
@@ -2721,7 +2716,7 @@ B<Examples:>
   my $by = _commit_token($top);
 
 The token a pull request is opened with, which is the operator's own and no
-other (D215, as amended 2026-12-06): C<GITHUB_AUTH_TOKEN> where it is set,
+other: C<GITHUB_AUTH_TOKEN> where it is set,
 and otherwise the token the C<gh> command line holds for the repository's
 host (L<Service::Github/cli_token>).  The token the configuration names
 (L<Genesis::Top/pipeline_github_token>) is never used here, unlike
@@ -2756,7 +2751,7 @@ B<Examples:>
 
   my $open = _commit_open_request($top, $github, $owner_repo, $tip, $heads);
 
-An open pull request whose change this branch still carries (D216).  Each
+An open pull request whose change this branch still carries.  Each
 open pull request against control from a branch
 L<Genesis::Top/is_control_pr_branch> knows, and that the remote still holds,
 is fetched, and it is this clone's where its tip is in HEAD's history and not
@@ -2868,7 +2863,7 @@ B<Examples:>
 Puts the GitHub token the configuration names in C<GITHUB_AUTH_TOKEN>, where
 the provider's store gives one, and says which token the command acts with
 (L</_say_github_token>). It is how a C<propagate> run by hand comes to act
-with the token the pipeline's own propagate task is given (D178).
+with the token the pipeline's own propagate task is given.
 
 It assigns the variable and does not localise it, so the caller localises
 it first and the token lasts for the caller's scope. C<propagate> calls it
@@ -2920,7 +2915,7 @@ B<Examples:>
   _say_github_token($named, $shell_token);
 
 Says which GitHub token a command acts with, where the store was asked for
-one (D177, D178). Where the store gave it, the line names the path and key
+one. Where the store gave it, the line names the path and key
 it was read from and the configuration key that named it, and says the
 shell's was set aside where the shell had one. Where the configuration
 named a token the store did not give and the shell's is acting, it says so
@@ -2946,9 +2941,9 @@ B<Examples:>
   my $gh = _admin_github_client($top, $owner_repo, $named, $shell, hook => 1);
 
 Answers with the GitHub client that makes the apply's admin calls, which
-are the branch rulesets and the push hook (D191). Both need admin on the
+are the branch rulesets and the push hook. Both need admin on the
 repository. The token the configuration names in the store is a site's
-automation account's and may have none, and under D177 it always stood in
+automation account's and may have none, and it always stood in
 for the shell's, so an operator who had admin could not use theirs.
 
 With the store's token and the shell's both to hand, and different, each
@@ -3012,7 +3007,7 @@ B<Examples:>
   _check_pipeline_secrets($top, $yaml, dry_run => 0, skip_vault => 0, missing_ok => 0);
 
 Checks every C<((name.key))> reference in the compiled pipeline against the
-secrets store before anything is set (D142, T472). Each reference is looked up
+secrets store before anything is set. Each reference is looked up
 where Concourse reads it, through C<Genesis::Top-E<gt>pipeline_secrets_vault>, and
 reported as found (with the scope it was found in, the pipeline's, the team's or
 the shared path, and not the secret's own path, which the reference before it
@@ -3027,9 +3022,9 @@ Concourse, it does nothing.
 It is also where the apply says what it wrote itself, so the operator reads one
 list. A reference in C<written> is reported with the word for what was done to
 it, C<pending>, C<generated> or C<rotated>, and its path, in place of a lookup
-(the webhook token, D145). The C<directors> are reported one line each beneath
+(the webhook token). The C<directors> are reported one line each beneath
 the list, under the heading "BOSH director credentials", and the references a
-line stands for are left out of the list above it (D149).
+line stands for are left out of the list above it.
 
 B<Parameters:> the repository handle, the compiled C<pipeline.yml> text, and
 C<dry_run>, C<skip_vault>, C<missing_ok>, C<written>, a hash of reference to what
@@ -3074,7 +3069,7 @@ either one is compiled as though it did not.  A leftover directory is not
 named either, since nothing consults it.  The provider type is the one
 the caller read off C<pipeline.provider.type>.  No command-line option
 reaches the compile: the C<--ci-*> flags it once collected were registered
-on no command, and are gone (T406).
+on no command, and are gone.
 
 Where C<--debug-dir> is given, the compiler's intermediates are written
 there before the result is returned.
@@ -3168,8 +3163,7 @@ before the walk.  Neither is asked of git a second time here.
 The reset, the fast-forward and the creation are told apart by the name the
 pre-flight left on the record, and each takes a caveat of its own,
 C<unreset-branch>, C<unmoved-branch> and C<uncreated-branch>, because what a
-real run would do to the branch is different in each case (D44, noted
-2026-10-09).
+real run would do to the branch is different in each case.
 
 Each caveat carries its own count, which the renderer says the noun and the
 verb of.  Both numbers were read once already, one by the control check and
@@ -3222,7 +3216,7 @@ B<Examples:>
 
   my $checked = _propagate_check_first($top, $git, $opts);
 
-The first stage of C<genesis propagate> (D115): every question the run asks
+The first stage of C<genesis propagate>: every question the run asks
 before it acts, asked against a snapshot of R, and refused once with every
 problem found. The switch lock is taken first, so nothing else switches the
 working tree while the questions are asked, and R is read into
@@ -3232,8 +3226,8 @@ tracking ref.
 
 A control whose tree fails the configuration checks is refused at C<CONFIG>
 before any of that, through L<Genesis::Top/assert_control_readable>, naming
-control, its commit and each failure (D112, noted 2026-10-16).  A pipeline
-task does not ask that here (D210).  Concourse's git resource clones control
+control, its commit and each failure.  A pipeline
+task does not ask that here.  Concourse's git resource clones control
 at its tip and then checks out the version the build was given, so the
 clone's own record of R may already be a tip that embeds a newer Genesis and
 sets a key only that Genesis knows, and the one running would refuse it
@@ -3241,7 +3235,7 @@ before it had looked at who should read it.  A task's control is judged
 where the shape is read from the snapshot, below, after the hand-over has
 been considered.  A local control whose C<.genesis/config> has no
 C<pipeline> section is refused at C<CONFIG> next, since there is no pipeline
-to ask R about (D64, noted 2026-10-10).
+to ask R about.
 
 Once the snapshot is read and control stands where it may, a task that has
 found nothing wrong with its own tree considers handing over to the tip's
@@ -3262,8 +3256,7 @@ whether any environment carries pipeline metadata; every pull request prefix
 collision; the initial state of every deployment branch, against the
 snapshot; with a token and a pull request environment, the repository as its
 host answers for it
-(L<Genesis::CI::Preflight/host_repository_problems($top, $github, %opts)>, D118
-noted 2026-10-15); and the GitHub client and review states the pull request
+(L<Genesis::CI::Preflight/host_repository_problems($top, $github, %opts)>); and the GitHub client and review states the pull request
 environments need. A snapshot that failed ends the asking, since every later
 question reads R; so does a control that does not stand where R has it, since
 the topology is read from control; so does a prefix collision for the
@@ -3274,7 +3267,7 @@ read from it. Each names what it left unasked in the refusal.
 Ahead of the two questions put to GitHub, and only where an environment
 delivers into a pull request, a run by hand takes the token the
 configuration names from the provider's store
-(L</_take_named_github_token>, D178), so both are asked with it and so is
+(L</_take_named_github_token>), so both are asked with it and so is
 everything the run does after. C<propagate> localises C<GITHUB_AUTH_TOKEN>
 around the stage, so the token lasts for the run and no longer. A pipeline
 task has its token from the compiler and reads no store.
@@ -3289,13 +3282,13 @@ is the tip a publish leases against.
 
 A dry run asks the same questions and has the snapshot promoted the same
 way, so its preview reads what the questions read with no second fetch, but
-it creates no branch and keeps the lock until its report (D115, noted
-2026-10-09). A preview with control ahead of R assumes those commits pushed,
+it creates no branch and keeps the lock until its report.
+ A preview with control ahead of R assumes those commits pushed,
 so it reads the shape from the local control it stands on rather than from
 the snapshot, and its topology, its control commits and its environment
-files come from one control (D30, noted 2026-10-10). A preview stands on
+files come from one control. A preview stands on
 nothing, so where the clone has no local control it reads control on T and
-says so (D44, noted 2026-10-16), and in place of the whole-tree question it
+says so, and in place of the whole-tree question it
 asks only that its deployment root is committed, through
 L<Genesis::CI::Preflight/root_committed_problems($git)>, worded for a preview
 that needs a commit and not a push.
@@ -3304,7 +3297,7 @@ A run in a pipeline task (C<GENESIS_PIPELINE_TASK> set, not a dry run) lets
 a control that is only C<behind> R through, since that is the version
 Concourse had found when it made the build rather than a stale clone, reads
 the shape from the snapshot's control, and ends by taking R's tip through
-L</_take_control_tip> (D30, noted 2026-10-30). Ahead and diverged are
+L</_take_control_tip>. Ahead and diverged are
 refused there as anywhere.
 
 B<Parameters:>
@@ -3331,7 +3324,7 @@ present wherever a run or a preview proceeded, with C<created> empty for a
 preview. C<pr_branch_of> maps each
 environment that delivers by pull request to its branch. C<pr_tips> maps each
 of those branches to its tip on R as this read found it, undefined where R
-holds none, which the pull request arm leases its rebuild against (T462): a
+holds none, which the pull request arm leases its rebuild against: a
 pipeline task's clone tracks no pull request branch, so its tracking ref
 would answer absent for a branch R carries. C<github> is
 C<{client, owner_repo, state_of}> as the questions read it, so the run asks
@@ -3386,7 +3379,7 @@ B<Examples:>
 
   _take_control_tip($top, $git, $session, $given, $tip);
 
-A pipeline task's last step before it propagates (D30, noted 2026-10-30).
+A pipeline task's last step before it propagates.
 Where the commit the build was given is an ancestor of R's control, it moves
 the clone's control forward to R's tip and stands the working tree on it,
 through L<Service::Git/stand_on_fast_forward>, and says which commit the
@@ -3443,7 +3436,7 @@ B<Examples:>
 Where a pipeline task was given a control commit older than R's tip, and the
 tip embeds a newer Genesis than the given commit does, the run replaces
 itself with the tip's C<.genesis/bin/genesis>, with its own arguments, so
-the tip is read by the Genesis it embeds (D130, D210).  It is asked before
+the tip is read by the Genesis it embeds.  It is asked before
 the tip's configuration is read, because a commit that bumps the embedded
 Genesis may also set a key only the new one knows.
 
@@ -3607,8 +3600,8 @@ last-push approval and thread resolution false, GitHub's own defaults, on
 which Genesis takes no view.
 
 A code owner's review is required where C<code_owners> is true, which the
-caller sets where control holds a C<CODEOWNERS> file (D218).  A deployment
-branch that requires a pull request carries that file (D217), and without
+caller sets where control holds a C<CODEOWNERS> file.  A deployment
+branch that requires a pull request carries that file, and without
 this GitHub would ask its owners for a review and not require one.  It holds
 for control's rule as for a deployment branch's.
 
@@ -3751,7 +3744,7 @@ environment overrides that L<Genesis::Top/pipeline_enabled> applies, so the
 two agree only while C<pipeline.enabled> defaults to false and declares no
 environment variable, which is the case today.  A change to either side
 of that has to be made in both places.  The one override there is, a run
-asked to go without a pipeline (D207), is asked about by itself, ahead of
+asked to go without a pipeline, is asked about by itself, ahead of
 the file, through L<Genesis::Top/pipeline_disabled_by_request>.
 
 B<Parameters:> None.  The repository is the current directory, which is
@@ -3827,7 +3820,7 @@ B<Examples:>
 The C<fly> target the four commands that talk to Concourse name in their
 own messages: the C<--target> option where the operator gave one, else the
 target the provider resolves, from the clone's pin or the one
-matching F<~/.flyrc> target (D86, noted 2026-10-15). Nothing falls back to
+matching F<~/.flyrc> target. Nothing falls back to
 the pipeline's name, because a target is an entry in the operator's
 F<~/.flyrc>, not a name Genesis can make up.
 
@@ -3925,8 +3918,8 @@ B<Examples:>
     _preview_shape($top);
 
 Reads the shape a preview shows, for L</pipeline_graph()>,
-L</pipeline_describe()> and the dry run of L</apply()>
-(D112, noted 2026-10-16).  With C<--from> it calls
+L</pipeline_describe()> and the dry run of L</apply()>.
+With C<--from> it calls
 L<Genesis::Top/read_shape_from> and prints a banner on standard error naming
 the ref, its commit, and that the shape is not control's.  Without it, the
 shape is the deployment root's working tree, through
@@ -3937,7 +3930,7 @@ A shape switched off at the ref, or in a working tree whose
 F<.genesis/config> has a C<pipeline> section, is reported as disabled there on
 standard output, and the command exits 0 having done nothing more.  A working
 tree with no C<pipeline> section at all is refused by
-L</_refuse_no_pipeline($top)> before anything compiles (T381).
+L</_refuse_no_pipeline($top)> before anything compiles.
 
 B<Parameters:>
 
@@ -3969,7 +3962,7 @@ C<pipeline-resume> where they name an environment or a kind.
 Before it hands the root to L</_compile_pipeline>, it refuses what
 L</_refuse_unless_concourse($top, $command)> refuses, and a C<prior_env> graph
 L<Genesis::Top/pipeline_topology> refuses, so none of those reaches the
-parser (T386).  C<pipeline-diff> has already left through
+parser.  C<pipeline-diff> has already left through
 L</_preview_shape($top)> where its preview reads a disabled pipeline.
 
 B<Parameters:>
@@ -4007,7 +4000,7 @@ Refuses a command that works a live Concourse pipeline where there is none to
 work: a pipeline that is not enabled, or a provider other than Concourse.
 L</_concourse_compile($top, $command)> asks it first, and
 L</_set_paused($paused, [$env])> asks it alone where it compiles nothing, so
-both forms refuse alike and before anything else is read (T386).
+both forms refuse alike and before anything else is read.
 
 B<Parameters:>
 
@@ -4041,7 +4034,7 @@ B<Examples:>
 
 Refuses a preview of a repository whose F<.genesis/config> has no C<pipeline>
 section, saying no pipeline is configured and naming the section, before any
-compile is reached (T381, runbook finding 27).  A version 2 configuration
+compile is reached.  A version 2 configuration
 takes no pipeline at all, so its refusal also names the move to version 3,
 C<genesis config --set version 3>; a version 3 one names the first key to set.
 
@@ -4070,7 +4063,7 @@ B<Examples:>
 
     _worktree_banner($top);
 
-Warns, in D44's "This preview assumes" shape, of each gap
+Warns, in the "This preview assumes" shape, of each gap
 L<Genesis::Top/worktree_gaps> finds: the root's uncommitted changes, assumed
 committed; a branch other than control, assumed merged into it; control's
 unpushed commits, assumed pushed; commits on T this tree lacks, which the
@@ -4202,8 +4195,8 @@ The deployment root for a pipeline command, with or without a vault on it.
 
 A command that only compiles asks for one with C<skip_vault>, because nothing
 it does reads a secret, and so does C<--skip-vault>.  That root is opened
-with no vault at all, so a C<secrets_provider> out of reach is never dialled
-(T402).  Every other command gets a root carrying the vault
+with no vault at all, so a C<secrets_provider> out of reach is never dialled.
+Every other command gets a root carrying the vault
 the operator named or the repository configured, and a repository with
 neither is refused here rather than at the first read.
 
@@ -4354,18 +4347,18 @@ B<Examples:>
 
   my $n = _write_pr_summary($file, $record->{environments});
 
-Writes the file C<genesis propagate --summary-file> names (D132): one line
+Writes the file C<genesis propagate --summary-file> names: one line
 for each environment whose pull request the run opened or updated, in Slack's
 link markup, and nothing else. Propagate calls it with no environments before
 anything can refuse, so the file is present and empty for a run that stops
 early, and again with the run's environments once the pull requests are
 synced, so a partial run still lists what it opened. The pipeline's
 propagate job sends the file from its C<ensure>, and the Slack resource sends
-nothing for an empty one (contract d11).
+nothing for an empty one.
 
 A line ends ", needs a code owner's review" where the pull request's
 C<code_owners> is set, which L<Genesis::CI::PullRequest/deliver> sets where
-the deployment branch already holds a C<CODEOWNERS> file (D217).
+the deployment branch already holds a C<CODEOWNERS> file.
 
 B<Parameters:>
 

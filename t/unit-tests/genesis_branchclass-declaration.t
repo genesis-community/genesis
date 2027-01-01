@@ -1,9 +1,9 @@
 #!/usr/bin/env perl
-# Proves T194: every pipeline-aware registration declares one branch class,
+# Every pipeline-aware registration declares one branch class,
 # every declared class appears as a marker in the help listing, and the two
 # are read from the same attribute so they cannot disagree.
 #
-# Proves T243's half of the same declaration: every registration also says
+# Every registration also says
 # which commit it means by default, which is the deployed commit for info
 # and the bosh subcommands and the branch tip everywhere else.
 use strict;
@@ -34,10 +34,10 @@ my %expected = (
 	'pipeline-apply'     => Genesis::Commands::PRE_DEPLOY,
 	'pipeline-status'    => Genesis::Commands::PRE_DEPLOY,
 	'pipeline-describe'  => Genesis::Commands::PRE_DEPLOY,
-	# T392: the graph is describe's other reading, so it stands on the same branches.
+	# The graph is describe's other reading, so it stands on the same branches.
 	'pipeline-graph'     => Genesis::Commands::PRE_DEPLOY,
 	'pipeline-diff'      => Genesis::Commands::PRE_DEPLOY,
-	# D214: it sends what will be delivered, from control or a branch cut from it.
+	# It sends what will be delivered, from control or a branch cut from it.
 	'pipeline-commit'    => Genesis::Commands::PRE_DEPLOY,
 	# The secrets family, each by the name it is registered under.  The list
 	# command carries the class; `secrets` itself is the collection, which
@@ -50,9 +50,9 @@ my %expected = (
 	'info'               => Genesis::Commands::DEPLOYED_STATE,
 	'bosh'               => Genesis::Commands::DEPLOYED_STATE,
 	'deploy'             => Genesis::Commands::DEPLOYED_STATE,
-	# T421: it reads what the branch's tip would deploy (D123).
+	# It reads what the branch's tip would deploy.
 	'pending-changes'    => Genesis::Commands::DEPLOYED_STATE,
-	# An addon acts on what was deployed, so it stands where bosh does (D211).
+	# An addon acts on what was deployed, so it stands where bosh does.
 	'do'                 => Genesis::Commands::DEPLOYED_STATE,
 );
 

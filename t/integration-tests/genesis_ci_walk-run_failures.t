@@ -1,5 +1,5 @@
 #!/usr/bin/env perl
-# Proves T165 and T166: a writer failure ends the run at 1 and a remote the
+# A writer failure ends the run at 1 and a remote the
 # run cannot publish to ends it at TEMPFAIL, both resetting every committed
 # branch to T, publishing nothing, and reporting the two outcome words.  A
 # refused commit is a writer failure like any other, and the remote's own

@@ -1,8 +1,8 @@
 #!/usr/bin/env perl
-# Proves T458 (D132): `genesis propagate --summary-file` lists the pull
-# requests a run opened or updated, one line each, in Slack's link markup,
-# and leaves the file present and empty where it opened and updated none, so
-# the pipeline's Slack put, which interpolates the file, sends nothing then.
+# Proves that `genesis propagate --summary-file` lists the pull requests a
+# run opened or updated, one line each, in Slack's link markup, and leaves
+# the file present and empty where it opened and updated none, so the
+# pipeline's Slack put, which interpolates the file, sends nothing then.
 #
 # What the rows catch: a run that opened a pull request nobody hears of, a
 # message per run that says nothing new, and a file a refused run left

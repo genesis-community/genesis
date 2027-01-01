@@ -1,5 +1,5 @@
 #!/usr/bin/env perl
-# Proves T128 and T318: pipeline-apply refuses a disabled pipeline and an
+# Pipeline-apply refuses a disabled pipeline and an
 # absent pipeline block alike, naming the key, creating no branch, writing no
 # record, and exiting Genesis::Exit::CONFIG.
 use strict;
