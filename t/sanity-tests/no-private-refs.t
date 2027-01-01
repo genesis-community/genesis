@@ -79,11 +79,16 @@ unless (@files) {
 # to catch the variable's own documentation.  Nothing else is exempt.
 my $self = __FILE__ =~ s{^\./}{}r;
 
+# What git holds as binary is not read.  Perl's own guess takes some PDFs for
+# text, and a short pattern then matches the noise in a compressed stream.
+my %binary = map { /^i\/-text\s.*\t(.+)$/ ? ($1 => 1) : () }
+	split /\n/, `git ls-files --eol 2>/dev/null`;
+
 my @offences;
 for my $file (@files) {
 	next if $file eq $self;
 	next unless -f $file;
-	next if -B $file;
+	next if $binary{$file} || -B $file;
 
 	open my $fh, '<', $file or next;
 	my $lineno = 0;
