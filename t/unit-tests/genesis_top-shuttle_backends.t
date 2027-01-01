@@ -2,7 +2,7 @@
 # Proves that the shuttle block is declared on its backend, which admits the
 # keys it declares and refuses the rest.  S3 is the only backend: the shuttle
 # resource the pipeline runs is S3 only, and gcs came from an image that never
-# existed (D23, noted 2026-10-18).
+# existed.
 use strict;
 use warnings;
 use utf8;

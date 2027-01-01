@@ -1,7 +1,7 @@
 #!/usr/bin/env perl
-# Proves T490's second half: pipeline-status keeps every row when a record
+# Pipeline-status keeps every row when a record
 # cannot be read, says "could not read" with the reason on the row it
-# belongs to, and exits the code the failed read's cause earns (D160, D163).
+# belongs to, and exits the code the failed read's cause earns.
 #
 # A report is read by somebody deciding what to do next, so an environment
 # whose records the vault refused is neither left out nor shown with the
@@ -56,7 +56,7 @@ for my $read (@READS) {
 		my ($row)   = grep {/^\s*\Q$env\E\s/}   split /\n/, $out;
 		my ($stood) = grep {/^\s*\Q$other\E\s/} split /\n/, $out;
 
-		# The harness's broken read is a refusal, which exits NOPERM (D163).
+		# The harness's broken read is a refusal, which exits NOPERM.
 		is($exit, NOPERM, 'the command exits NOPERM, as on a refusal')
 			or diag("stdout:\n$out\nstderr:\n$err");
 		ok(defined $row, "the report still has a row for $env") or diag("stdout:\n$out\nstderr:\n$err");

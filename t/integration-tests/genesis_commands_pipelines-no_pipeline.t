@@ -1,6 +1,6 @@
 #!perl
-# Proves T381: a preview of a repository with no pipeline says so before it
-# compiles anything (runbook finding 27).  With no pipeline section in
+# A preview of a repository with no pipeline says so before it
+# compiles anything.  With no pipeline section in
 # .genesis/config, pipeline-describe, pipeline-graph and pipeline-diff refuse
 # at CONFIG naming the section, and none of them reaches the parser; in a
 # version 2 repository the refusal also names the move to version 3.

@@ -1,5 +1,5 @@
 #!/usr/bin/env perl
-# Proves T102, T103, and T314: no path force-writes control, only the
+# No path force-writes control, only the
 # pre-flight's reset forces a deployment branch, every divergence refusal
 # names the branch and both counts, and one class's action leaves the
 # other two classes alone.
@@ -204,7 +204,7 @@ subtest 'one class action leaves the other two classes alone' => sub {
 	# every one of them skipped, so the row about the branch with nothing due
 	# would rest on a walk that considered nothing.
 	my $h    = make_harness(envs => ['qa', 'prod'], kit => 'omega-v2.7.0');
-	# A pipeline never applied refuses the run (D109), so this one stands applied.
+	# A pipeline never applied refuses the run, so this one stands applied.
 	fixture_applied($h, control => $h->git('a')->sha($h->control));
 	my $qa   = $h->slug('qa');
 	my $prod = $h->slug('prod');
@@ -219,7 +219,7 @@ subtest 'one class action leaves the other two classes alone' => sub {
 	push_from($h, 'a', $pr) if $h->git('a')->branch_exists($pr);
 
 	# A status over a clone with no local control takes no action on any
-	# class (D115, noted 2026-10-11).  The working tree steps off control
+	# class.  The working tree steps off control
 	# onto control's own commit rather than onto a deployment branch, which
 	# carries none of the repository's configuration.
 	stand_on($h, ref_in($h->a, "refs/heads/@{[$h->control]}"));

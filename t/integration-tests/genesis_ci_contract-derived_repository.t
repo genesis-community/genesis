@@ -1,5 +1,5 @@
 #!/usr/bin/env perl
-# Proves T517 (D118; contract a1, a2): where pipeline.source_control.repository
+# Where pipeline.source_control.repository
 # is not written, the pipeline's git resources clone the repository the
 # deployment root is in, as Genesis::Top derives it from the clone's remote.
 #
@@ -60,7 +60,7 @@ subtest 'the key as written still composes the uri' => sub {
 	my ($p, $why) = dry_pipeline($h);
 	ok($p, 'the dry apply prints a pipeline') or return diag($why);
 	is(git_uris($p)->{'control-branch'}, 'git@github.com:genesis/doomsday-deployments.git',
-		'a2: from the repository the configuration names');
+		'from the repository the configuration names');
 };
 
 subtest "with no key, the uri is the clone's own repository" => sub {
@@ -69,10 +69,10 @@ subtest "with no key, the uri is the clone's own repository" => sub {
 	ok($p, 'the dry apply prints a pipeline') or return diag($why);
 	my $uris = git_uris($p);
 	is($uris->{'control-branch'}, 'git@github.com:acme/doomsday-deployments.git',
-		'a2: the control resource clones the repository the remote names');
+		'the control resource clones the repository the remote names');
 	is($uris->{"$ENV_NAME-branch"}, 'git@github.com:acme/doomsday-deployments.git',
-		"a2: and so does the environment's");
-	is_deeply([grep {!length($uris->{$_} // '')} sort keys %$uris], [], 'a2: no git resource has an empty uri');
+		"and so does the environment's");
+	is_deeply([grep {!length($uris->{$_} // '')} sort keys %$uris], [], 'no git resource has an empty uri');
 };
 
 subtest 'the form is the credential\'s, and the host the remote\'s' => sub {
@@ -85,7 +85,7 @@ subtest 'the form is the credential\'s, and the host the remote\'s' => sub {
 	my ($p, $why) = dry_pipeline($h);
 	ok($p, 'the dry apply prints a pipeline') or return diag($why);
 	is(git_uris($p)->{'control-branch'}, 'https://ghe.example.com/acme/doomsday-deployments.git',
-		'a2: an https credential clones over https, on the enterprise host the remote is on');
+		'an https credential clones over https, on the enterprise host the remote is on');
 };
 
 subtest 'a repository that cannot be derived is refused, not compiled empty' => sub {

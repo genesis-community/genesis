@@ -1,7 +1,7 @@
 #!/usr/bin/env perl
 # read_blobs answers what a commit holds at a set of paths, in one git
 # process and without touching HEAD, the index or the working tree, which is
-# how control's hierarchy files are written out for the merged read (D117).
+# how control's hierarchy files are written out for the merged read.
 use strict;
 use warnings;
 use utf8;

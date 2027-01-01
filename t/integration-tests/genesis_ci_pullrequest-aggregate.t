@@ -1,5 +1,5 @@
 #!/usr/bin/env perl
-# Proves T259: two due control commits become exactly one aggregate commit on
+# Two due control commits become exactly one aggregate commit on
 # the pull request branch, whose subject is the marker naming the newer and
 # whose body lists both oldest first with their diff --stat lines, and whose
 # pull request body is that commit body verbatim.
@@ -112,7 +112,7 @@ subtest 'two due commits become one aggregate' => sub {
 	is($payload->{title}, $subject, 'and the title is its subject');
 };
 
-# Proves T260: a gate travels with the commits ahead of it and ends the
+# A gate travels with the commits ahead of it and ends the
 # delivery, the body names what waits, and the later commit is held.
 #
 # The row is not green on arrival.  The walk already trims the due list to the
@@ -219,7 +219,7 @@ subtest "control's own first commit is summarised too" => sub {
 	like($body, qr/seed the control branch/,
 		'the body carries an entry for the first commit');
 	# A first delivery is everything that applies to the environment, as
-	# control holds it at one commit (D125).  Its body says that, how many
+	# control holds it at one commit.  Its body says that, how many
 	# files, and names the commit, here control's root, with no per-commit
 	# stat; the reviewer reads the set in the diff against init.  It said
 	# "Squashes 1 control commit", a count of the commits since the

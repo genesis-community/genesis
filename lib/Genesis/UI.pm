@@ -27,8 +27,8 @@ my $stdin_eof = 0; # whether the last read in __prompt_for_line hit EOF
 
 # The seconds a prompt waits before it gives up and answers nothing, for a
 # caller that sets it around its own prompt.  A prompt asked while a run holds
-# the switch lock sets it, so a terminal nobody is at cannot hold the clone
-# (D115, noted 2026-10-07 and 2026-10-13); every other prompt waits as before.
+# the switch lock sets it, so a terminal nobody is at cannot hold the clone;
+#every other prompt waits as before.
 our $PROMPT_TIMEOUT;
 
 # prompt_timeout - how long such a prompt waits, in seconds {{{
@@ -460,7 +460,7 @@ sub new_prompt_for_choice {
 	my @valid_options = qw(
 		header choices default error description compact paginate
 	);
-	
+
 	# Handle backward compatibility - the first argument must be one of the valid options
 	# because we are expecting a hash (not a hashref)
 	if (!grep {ref($_[0]) eq $_} @valid_options && ref($_[1]) eq 'ARRAY') {
@@ -476,12 +476,12 @@ sub new_prompt_for_choice {
 		# Convert choices to hashrefs if they are not already
 		$options{choices} = [map {ref($_) eq 'HASH' ? $_ : {value => $_}} $options{choices}->@*];
 	}
-	
+
 	# Ensure we have required parameters
 	my $choices = $options{choices};
-	bug("prompt_for_choice requires 'choices' parameter and it must be an arrayref") 
+	bug("prompt_for_choice requires 'choices' parameter and it must be an arrayref")
 		unless $choices && ref($choices) eq 'ARRAY';
-	
+
 	# Set defaults for missing parameters
 	$options{description} //= "choice";
 	$options{header} //= sprintf("Select one of the following %s:", count_nouns(2, $options{description}, suppress_count => 1));
@@ -489,7 +489,7 @@ sub new_prompt_for_choice {
 	bug("prompt_for_choice compact mode is not yet implemented")
 		if $options{compact};
 	$options{paginate} //= 0;
-	
+
 	# Deal with default choice
 	my $num_choices = scalar(@$choices);
 	my $iw = length($num_choices); # max item width
@@ -545,7 +545,7 @@ sub new_prompt_for_choice {
 	# header, where N is the number of rows the header takes up, and the last
 	# three rows for the footer.  The rest of the rows will be used for the
 	# choices, and the number of rows will determine the pages required, as well
-	# as the actual number of choices per column.  Without paginate option, we 
+	# as the actual number of choices per column.  Without paginate option, we
 	# will treat the terminal as infinite size, and just display the choices
 	# in the order they are given.
 	#
@@ -578,14 +578,14 @@ sub new_prompt_for_choice {
 			}
 			my $section_choices = $sections->{$section_header};
 		};
-		
+
 		# Calculate item ranges for pagination
 		my ($start_idx, $end_idx) = (0, $num_choices - 1);
 		if ($options{paginate}) {
 			$start_idx = $current_page * $options{page_size};
 			$end_idx = List::Util::min($start_idx + $options{page_size} - 1, $num_choices - 1);
 		}
-		
+
 		if ($options{compact}) {
 			# Find the longest label for proper column calculation
 			my $max_label_len = 0;
@@ -594,16 +594,16 @@ sub new_prompt_for_choice {
 				next if $label =~ /^---.*---$/;  # Skip section headers
 				$max_label_len = List::Util::max($max_label_len, length($label) + $iw + 4); # num) label
 			}
-			
+
 			# Calculate number of columns that fit
 			my $cols = List::Util::max(1, int(terminal_width() / ($max_label_len + 2)));
-			
+
 			# Display items in columns
 			my $col = 0;
 			for my $i ($start_idx .. $end_idx) {
 				my $label = $choices->[$i]->{label};
 				my $value = $choices->[$i]->{value};
-				
+
 				# Handle section headers
 				if ($label =~ /^---(.*)---$/) {
 					my $section_header = $1;
@@ -618,28 +618,28 @@ sub new_prompt_for_choice {
 					$col = 0;
 					next;
 				}
-				
+
 				$selection_map{$i} = $choices->[$i]->{summary} && bug(
 					"prompt_for_choice: selection_map needs fixing in compact mode: see traditional mode for details"
 				);
-				
+
 				# Format the choice with number and optional default marker
 				my $choice_text = sprintf("%*s) %s", $iw, ($i+1), $label);
-				if (defined $options{default} && 
-					(($options{default} eq $value) || 
+				if (defined $options{default} &&
+					(($options{default} eq $value) ||
 					 ($options{default} == $i+1))) {
 					$choice_text .= csprintf(" #G{(default)}");
 					$default_choice = $i+1 && bug(
 						"prompt_for_choice: default_choice needs fixing in compact mode: see traditional mode for details"
 					);
 				}
-				
+
 				# Start a new line if we're at the beginning of a row
 				$form .= "\n  " if $col == 0;
-				
+
 				# Print the choice with proper padding
 				$form .= sprintf("%-*s", $max_label_len, $choice_text);
-				
+
 				# Update column counter
 				$col = ($col + 1) % $cols;
 			}
@@ -668,30 +668,30 @@ sub new_prompt_for_choice {
 				$default_choice = $choice if defined($default_idx) && $i == $default_idx;
 			}
 		}
-		
+
 		# Add pagination footer if enabled
 		if ($options{paginate} && $total_pages > 1) {
-			$form .= csprintf("\n\n  Page %d of %d [N)ext P)revious]", 
+			$form .= csprintf("\n\n  Page %d of %d [N)ext P)revious]",
 				$current_page + 1, $total_pages);
 		}
-		
+
 		info("\n%s\n",$form);
 		return \%selection_map;
 	};
-	
+
 	# Display choices and get selection
 	while (1) {
 		my $selection_map = $display_choices->();
-		
+
 		my $validation = "1-$num_choices";
 		if ($options{paginate}) {
 			$validation = qr/^(?:[1-9][0-9]*|[nNpP])$/;
 		}
-		
+
 		my $c = __prompt_for_line(
 			"Select $options{description}",
 			$validation,
-			$options{error} || "Enter a number between 1 and $num_choices" . 
+			$options{error} || "Enter a number between 1 and $num_choices" .
 				($options{paginate} ? ", or N/P for pagination" : ""),
 			$default_choice
 		);
@@ -705,10 +705,10 @@ sub new_prompt_for_choice {
 			}
 			next;
 		}
-		
+
 		# Convert input to integer for consistency
 		$c = int($c);
-		
+
 		# Return the selected choice
 		my $selection_summary = $selection_map->{$c}{summary} // $selection_map->{$c}{label};
 		info("\e[1ASelect %s > #C{%s}\n", $options{description}, $selection_summary);
@@ -718,7 +718,7 @@ sub new_prompt_for_choice {
 
 sub __process_legacy_prompt_for_choice_args {
 	my ($prompt, $old_choices, $old_default, $labels, $err_msg, $object_description) = @_;
-	
+
 	# Convert traditional arguments to options hash
 	my %options = (
 		header => $prompt,
@@ -726,7 +726,7 @@ sub __process_legacy_prompt_for_choice_args {
 		error => $err_msg,
 		description => $object_description
 	);
-	
+
 	# Convert old choices and labels format to new choices format
 	my $choices = [];
 	my $label_offset = 0;
@@ -734,7 +734,7 @@ sub __process_legacy_prompt_for_choice_args {
 		my $choice = {
 			value => $old_choices->[$i],
 		};
-		
+
 		# Handle labels if provided
 		if (ref($labels) eq 'ARRAY' && defined $labels->[$i]) {
 			my ($label, $summary) = (ref($labels->[$i]) eq 'ARRAY')

@@ -1,6 +1,6 @@
 #!/usr/bin/env perl
-# Proves T445: `genesis <env> pending-changes` reads top to bottom (D123's
-# note of 2026-10-29).  Four repositories, one per verdict a reader meets: a
+# Proves that `genesis <env> pending-changes` reads top to bottom.
+#   Four repositories, one per verdict a reader meets: a
 # first deploy, real changes, nothing pending, and commits that change nothing
 # on the director.  Each opens with a framed summary, then the files and the
 # commits since the deployed commit or the seed, a labelled rule, the
@@ -216,7 +216,7 @@ subtest 'commits that change nothing on the director' => sub {
 	like($all, qr/^\s+qa\.yml\s*$/m, 'and names each commit\'s files');
 };
 
-# Proves T448's report half: at 80 columns every commit's date is padded to
+# At 80 columns every commit's date is padded to
 # one width, so its label starts in the same column on every commit and a
 # wrapped first line hangs under it, and the diff stat fits the output.
 subtest 'the report at 80 columns' => sub {
@@ -252,8 +252,9 @@ subtest 'the report at 80 columns' => sub {
 		or diag($stat // $all);
 };
 
-# Proves T446's command half: --summary-file writes the summary's paragraphs,
-# and nothing else, which is what the notify job's Slack message sends.
+# Proves the command half of the staged Slack message: --summary-file writes
+# the summary's paragraphs, and nothing else, which is what the notify job's
+# Slack message sends.
 subtest 'the summary written to a file' => sub {
 	my $h = repository(then => [[control => 'the coming content', env_file('the-coming-version')]]);
 	my $tmp  = File::Temp->newdir();
@@ -280,7 +281,7 @@ subtest 'a marker whose control commit this clone lacks' => sub {
 		'--allow-empty', '-m', Genesis::CI::Marker::build('0123456789abcdef0123456789abcdef01234567', 'qa'));
 	my ($sha) = run({dir => $dir}, 'git', 'rev-parse', 'HEAD');
 	chomp $sha;
-	my $git = bless {root => $dir}, 'T445::Git';
+	my $git = bless {root => $dir}, 'Local::Git';
 	my ($message) = run({dir => $dir}, 'git', 'log', '-1', '--format=%B', $sha);
 	my $e = Genesis::Env::PendingChanges::_entry($git, {sha => $sha, message => $message}, []);
 	is($e->{kind}, 'propagated', 'it is still a delivery');
@@ -290,7 +291,7 @@ subtest 'a marker whose control commit this clone lacks' => sub {
 	ok($e->{unread}, 'marked as read from the marker');
 };
 
-package T445::Git;
+package Local::Git;
 sub root       {$_[0]{root}}
 sub unprefixed {shift; @_}
 sub commit_files {()}

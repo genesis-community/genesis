@@ -1,6 +1,6 @@
 #!/usr/bin/env perl
-# Proves T493 for the commands about the whole pipeline: a read that fails
-# exits by the name of its cause (D163).  An outage exits UNAVAILABLE, a
+# Proves for the commands about the whole pipeline that a read that fails
+# exits by the name of its cause.  An outage exits UNAVAILABLE, a
 # record its owner judges invalid exits DATAERR, and a propagate run with
 # more than one failed environment exits the worst of their causes.
 #
@@ -74,10 +74,10 @@ for my $row (@APPLIED) {
 # ---------------------------------------------------------------------------
 # propagate: two environments failed on different causes
 # ---------------------------------------------------------------------------
-# T493's own row.  lab and qa stand beside each other, neither following the
-# other, so each fails on its own record and neither is held behind the
-# other.  The run exits the worst of the two causes, and an invalid record
-# outranks an outage.
+# lab and qa stand beside each other, neither following the other, so each
+# fails on its own record and neither is held behind the other.  The run
+# exits the worst of the two causes, and an invalid record outranks an
+# outage.
 subtest 'propagate: one environment failed on an outage and another on an invalid record' => sub {
 	my $h = ready_harness(
 		envs    => ['lab', 'qa'],

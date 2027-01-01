@@ -1,8 +1,8 @@
 #!/usr/bin/env perl
-# Proves T222, the refusal at NOPERM without --force; T224, the non-terminal
-# rule and the two skips; T235, the H33 shape, which is that nothing here
-# takes a lock at all; and the half of T239 a spawned run can show, which is
-# that a deploy past the gate writes no shuttle event.
+# Proves the refusal at NOPERM without --force; the non-terminal rule and the
+# two skips; that nothing here takes a lock at all; and the half of the
+# break-glass silence a spawned run can show, which is that a deploy past the
+# gate writes no shuttle event.
 #
 # The acknowledgement's own rows are in
 # t/unit-tests/genesis_ci_preflight-deploy_gate.t, because the suite cannot
@@ -113,9 +113,9 @@ subtest 'a deploy past the gate writes no shuttle event' => sub {
 
 	is($exit, 0, 'the deploy succeeded');
 
-	# An absence guard, and the half of T239 a spawned run can show.  The spy
-	# writes an empty log rather than no log, so this reads an answer rather
-	# than an absence.  What it catches is a deploy that wakes the
+	# An absence guard, and the half of the silence a spawned run can show.
+	# The spy writes an empty log rather than no log, so this reads an answer
+	# rather than an absence.  What it catches is a deploy that wakes the
 	# deployments reading this one the way a propagation does, which is the
 	# fan-out the acknowledgement promises does not happen.
 	is_deeply([shuttle_requests($spy)], [],

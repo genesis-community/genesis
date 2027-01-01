@@ -160,10 +160,10 @@ EOF
 #
 # A working tree git will not touch is refused while the handle is being
 # built as readily as at the pre-flight, because the very first question the
-# constructor asks git is one it declines to answer.  H20 is that the
-# operator meets the condition late and generically, so both callers raise
-# this one refusal and the message, the fix it names, and the code it exits
-# with are written once.
+# constructor asks git is one it declines to answer.  Left to a later git
+# call, the operator would meet the condition late and generically, so both
+# callers raise this one refusal and the message, the fix it names, and the
+# code it exits with are written once.
 #
 # Silent unless git's own words name the condition, so a caller hands over
 # whatever git said and carries on with its own classification when this
@@ -185,7 +185,7 @@ sub _refuse_dubious_ownership {
 # One handle per repository root, and no branch tracking of any kind.  The
 # session records its own origin at begin, so the first caller to ask can no
 # longer stamp the branch it happened to be on onto the handle that every
-# other caller shares, which is H16.
+# other caller shares.
 sub new {
 	my ($class, $path, %opts) = @_;
 	$path ||= '.';
@@ -303,8 +303,8 @@ sub git_dir {
 # session - the one branch session for this handle {{{
 #
 # Keyed on the handle rather than on the repository, so a caller holding two
-# handles for two working trees holds one session on each, which is what I9
-# says.  Built on the first ask and reused afterwards.
+# handles for two working trees holds one session on each, and never two on
+# one.  Built on the first ask and reused afterwards.
 sub session {
 	my ($self, %opts) = @_;
 	require Service::Git::Session;
@@ -349,8 +349,9 @@ sub current_branch {
 # checkout - switch to a branch, from inside a session {{{
 #
 # The one door.  Every branch change in Genesis goes through the session's
-# switch, which is what makes I1 and I9 enforceable rather than hoped for, so
-# a call from anywhere else is a bug and says so.
+# switch, which is what makes restoring the working tree on every exit, and
+# one session per working tree, enforceable rather than hoped for, so a call
+# from anywhere else is a bug and says so.
 sub checkout {
 	my ($self, $branch) = @_;
 	bail(
@@ -382,7 +383,7 @@ sub checkout {
 # The three writers that force a ref, delete one, or discard a tree are behind
 # the session's door as checkout is, and the door is open inside one of the
 # session's verbs and for as long as a session on this handle has begun and
-# not finished or aborted (D46, noted 2026-10-15).  Every place the design
+# not finished or aborted.  Every place the design
 # admits a forced move is one of those, so a call from anywhere else is a
 # defect, and SOFTWARE says so rather than blaming anything the operator typed.
 sub _require_session {
@@ -445,8 +446,8 @@ sub checkout_detached {
 # }}}
 # stand_on_fast_forward - move a branch forward to a commit and stand on it {{{
 #
-# The one branch change outside a session, which D30's note of 2026-10-30
-# admits for a pipeline task's control alone: it moves only forward, from the
+# The one branch change outside a session, admitted for a pipeline task's
+# control alone: it moves only forward, from the
 # branch and the commit the tree stands on, and refuses anything else.
 sub stand_on_fast_forward {
 	my ($self, $branch, $to) = @_;
@@ -678,7 +679,7 @@ sub holds_commit {
 # on reaching it, because a refresh moves the remote-tracking refs and leaves
 # a local branch where it stands.  A reader that counted either would answer
 # yes in exactly the clone an operator runs this command in, and could never
-# report the breach H30 names.
+# report a marker that a rewritten control left orphaned.
 sub commit_exists {
 	my ($self, $sha) = @_;
 
@@ -710,11 +711,12 @@ sub is_clean {
 # preflight - classify the three failures a switch or a commit hides {{{
 #
 # This lives in the session's begin and is shared with genesis new, the one
-# writer that never switches, so H20 closes for both without either growing
-# its own copy.  One cheap git command asks the question, and its stderr is
-# what tells the three apart: git itself names dubious ownership, reports an
-# empty HEAD, and complains about an unknown committer, and each of those
-# becomes a message naming the fix rather than a failed checkout.
+# writer that never switches, so both name these causes up front without
+# either growing its own copy.  One cheap git command asks the question, and
+# its stderr is what tells the three apart: git itself names dubious
+# ownership, reports an empty HEAD, and complains about an unknown committer,
+# and each of those becomes a message naming the fix rather than a failed
+# checkout.
 sub preflight {
 	my ($self) = @_;
 	my ($first) = $self->preflight_problems;
@@ -725,7 +727,7 @@ sub preflight {
 # }}}
 # preflight_problems - the same questions, answered rather than raised {{{
 #
-# D115 asks these first and reports them beside every other problem a run
+# The preflight asks these first and reports them beside every other problem a run
 # finds, so each comes back as a problem in the words its refusal had.  Dubious
 # ownership is still refused on the spot, because git answers nothing after it.
 sub preflight_problems {
@@ -763,7 +765,7 @@ sub preflight_problems {
 
 	# Identity is asked for separately, because a repository with commits
 	# answers rev-parse happily and only fails at the commit itself, which
-	# is exactly the late generic error H20 names.
+	# is exactly the late, generic error this check exists to prevent.
 	my ($name)  = run({ dir => $self->{root}, passfail => 0 },
 		'git', 'config', '--get', 'user.name');
 	my ($email) = run({ dir => $self->{root}, passfail => 0 },
@@ -1350,7 +1352,7 @@ sub cherry_pick {
 # _require_remote - a remote operation is always told which remote {{{
 #
 # Which remote a repository's pipeline lives on is the source-control block's
-# answer (D29), which this layer cannot read, so every caller names it and a
+# answer, which this layer cannot read, so every caller names it and a
 # caller that forgot is a defect rather than a reason to guess.  The first
 # entry of `git remote` was the guess this replaces, and alphabetical order
 # puts dev ahead of origin.
@@ -1368,7 +1370,7 @@ sub pipeline_remote {
 	$self->{pipeline_remote} = $set[0] if @set;
 	return $self->{pipeline_remote} if @set || defined $self->{pipeline_remote};
 
-	# Resolving is judging (D118), so it runs once, on the first read.
+	# Resolving is judging, so it runs once, on the first read.
 	my $resolve = $self->{pipeline_remote_resolver} or return undef;
 	return $self->{pipeline_remote} //= $resolve->();
 }
@@ -1467,7 +1469,7 @@ sub remote_names {
 # }}}
 # remote_pin - the genesis.remote this clone sets, and one set elsewhere {{{
 #
-# The clone's own .git/config pins its pipeline's remote (D118); a value from
+# The clone's own .git/config pins its pipeline's remote; a value from
 # the user's or the system's configuration would pin every repository on the
 # machine, so it is answered apart, for the caller to warn about and ignore.
 sub remote_pin {
@@ -1489,7 +1491,7 @@ sub fly_target_pin {
 #
 # remote_url answers the URL git would contact, with insteadOf applied, which
 # is what traffic needs; this answers what the clone's configuration says,
-# which is what a remote names (D118).
+# which is what a remote names.
 sub configured_url {
 	my ($self, $remote) = @_;
 	_require_remote($remote, 'configured_url');
@@ -1576,7 +1578,7 @@ sub branch_name_collisions {
 }
 
 # }}}
-# remote_heads - every branch the remote holds (D153) {{{
+# remote_heads - every branch the remote holds {{{
 sub remote_heads {
 	my ($self, $remote) = @_;
 	$remote = $self->_remote_for($remote, 'remote_heads');
@@ -1588,7 +1590,7 @@ sub remote_heads {
 }
 
 # }}}
-# delete_remote_branch - remove a branch from the remote, or say why not (D153) {{{
+# delete_remote_branch - remove a branch from the remote, or say why not {{{
 sub delete_remote_branch {
 	my ($self, $branch, $remote) = @_;
 	$remote = $self->_remote_for($remote, 'delete_remote_branch');
@@ -1655,7 +1657,7 @@ sub resolve_branch {
 	my $unverifiable = $opts{unverifiable} ? 1 : 0;
 
 	# The remote's copy is T unless the caller names another view of R, as
-	# D115's questions name the snapshot they were asked against.
+	# The preflight's questions name the snapshot they were asked against.
 	my $theirs   = ($opts{tracking} // "refs/remotes/$remote") =~ s{/+$}{}r;
 	my $local    = $self->_ref_exists("refs/heads/$branch");
 	my $tracking = $self->_ref_exists("$theirs/$branch");
@@ -1703,7 +1705,7 @@ sub _ref_exists {
 # and once to see what arrived.  The read is checked rather than trusted: a
 # failure that answered an empty set would tell the refresh that every
 # branch is absent locally, and the refresh would then force a write onto
-# each of them, which is H17 coming back through inherited code.
+# each of them, overwriting whatever local commits they carried.
 sub _ref_names {
 	my ($self, $prefix, $opts) = @_;
 	my $strip = scalar grep {length} split m{/}, $prefix;
@@ -1827,7 +1829,8 @@ sub fetch_branches {
 		# commits that have not been pushed, so it only updates its
 		# remote-tracking ref, and that is what makes the checked-out
 		# branch safe to include.  Branches we lack are materialised
-		# locally, which is the one creation I2 permits.
+		# locally, because an absent local ref may always be created from
+		# the remote.
 		my $before = $self->_ref_names('refs/heads/', \%opts);
 		my %is_local = %$before;
 
@@ -1888,7 +1891,7 @@ sub fetch_branches {
 # }}}
 # snapshot_remote - read R into a namespace of its own, moving nothing else {{{
 #
-# The read D115 asks every question against.  R's branches land under a
+# The read the preflight asks every question against.  R's branches land under a
 # namespace nothing else writes, cleared first so a run killed part way leaves
 # nothing a later run reads.  No local branch, tracking ref or fetch record
 # moves: --refmap= stops git updating the tracking refs on its own beside the
@@ -1974,7 +1977,7 @@ sub clear_snapshot {
 # A status reads R into a namespace named for its own process and removes it
 # as it promotes, so one is left only by a status stopped in between.  A
 # later status removes those whose process is gone, and leaves a running
-# one's alone (D115, noted and corrected 2026-10-11).  It is housekeeping, so
+# one's alone.  It is housekeeping, so
 # a sweep that loses a race with another status's is left at that.
 sub sweep_status_snapshots {
 	my ($self) = @_;
@@ -2056,7 +2059,7 @@ sub _classify_remote_error {
 #   ]);
 #
 # The remote is required and named.  Deciding it by asking whether a local
-# branch of that name exists is H4, because a repository carrying a branch
+# branch of that name exists is a guess, because a repository carrying a branch
 # called origin published that branch along with the rest, and a mistyped
 # remote that collided with a branch name went to the default remote instead
 # of the one the caller meant.

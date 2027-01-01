@@ -82,8 +82,7 @@ a JSON encoder given one refuses it.
 =head2 The states
 
 The state is the cause of the failure, and four of them say why a vault
-record could not be used. Each earns an exit code by being that state, as
-C<D163> of the pipeline propagation design fixes them:
+record could not be used. Each earns an exit code by being that state:
 
 =over 4
 

@@ -1,5 +1,5 @@
 #!/usr/bin/env perl
-# Proves T449: a deployment audit names who ran the deploy even where a
+# A deployment audit names who ran the deploy even where a
 # pipeline task runs it, with no login session for `who -m` to report and no
 # USER or LOGNAME in its environment.  The audit refuses a record without
 # user.shell, so a deploy there wrote no audit and no deployed commit.

@@ -1,5 +1,5 @@
 #!/usr/bin/env perl
-# Proves T124, T125, T126, and T319: the apply derives the branch protection
+# The apply derives the branch protection
 # from decided state, sets rebase as the only merge method on every deployment
 # branch it puts in PR mode, reports the settings a non-admin cannot grant and
 # continues, and applies no dismiss-stale-approvals setting anywhere.
@@ -105,7 +105,7 @@ subtest 'a pull request is required exactly where the state says so' => sub {
 	# file, so the value reaches the reader as a string rather than as a YAML
 	# boolean.
 	write_env_file($h, 'staging', pipeline => {require_pr => '"no"'});
-	# Published, because the apply reads control as R holds it (D112).
+	# Published, because the apply reads control as R holds it.
 	push_from($h, 'a', $h->control);
 
 	run_genesis($h, 'pipeline-apply');
@@ -145,7 +145,7 @@ subtest 'a deployment branch in PR mode merges by rebase only' => sub {
 		source_control => {control_requires_pr => 1});
 	my $gh = $h->gh;
 	write_env_file($h, 'qa', pipeline => {require_pr => 'true'});
-	# Published, because the apply reads control as R holds it (D112).
+	# Published, because the apply reads control as R holds it.
 	push_from($h, 'a', $h->control);
 
 	run_genesis($h, 'pipeline-apply');
@@ -189,7 +189,7 @@ subtest 'a non-admin gets the list and the run carries on' => sub {
 		'the applied record was still written');
 };
 
-# Proves T522: what a non-admin is told is laid out to be read (D186).  Each
+# What a non-admin is told is laid out to be read.  Each
 # branch's refusal stands apart from the lines around it, what it needs sits
 # under the refusal's own text, and what to do with the lists is said once.
 subtest "a non-admin's refusals are laid out as paragraphs" => sub {
@@ -228,7 +228,7 @@ subtest 'approvals are left standing' => sub {
 
 	# A PR-mode branch, because the setting lives in the pull request rule,
 	# which GitHub requires to name it: absent is refused, so standing
-	# approvals are false, sent (D52; amended 2026-10-31).
+	# approvals are false, sent.
 	my $h  = make_harness(envs => ['qa'], github => 1);
 	my $gh = $h->gh;
 	write_env_file($h, 'qa', pipeline => {require_pr => 'true'});
@@ -294,7 +294,7 @@ subtest 'a second run replaces the ruleset the first one wrote' => sub {
 	push_from($h, 'a', $h->control);
 
 	run_genesis($h, 'pipeline-apply');
-	# A re-run that would send the same rules sends nothing (D124), so the
+	# A re-run that would send the same rules sends nothing, so the
 	# second run has a change to send.
 	write_env_file($h, 'qa', pipeline => {require_pr => 'true'});
 	push_from($h, 'a', $h->control);

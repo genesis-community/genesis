@@ -179,7 +179,7 @@ subtest 'Concourse->init honours all opts (new-target path)' => sub {
 	is $p->{insecure}, 1,                'insecure set';
 };
 
-subtest 'Concourse->config writes the Concourse, never the target (D86)' => sub {
+subtest 'Concourse->config writes the Concourse, never the target' => sub {
 	my $p = Genesis::CI::Provider::Concourse->new(
 		type   => 'concourse',
 		target => 'myci',
@@ -430,13 +430,13 @@ subtest 'validate_config: Manual refuses a key it never declared' => sub {
 		'and it names the key by its whole path';
 };
 
-subtest 'validate_config: Concourse passes with url and team (D86)' => sub {
+subtest 'validate_config: Concourse passes with url and team' => sub {
 	my @errors = refusals_for('Genesis::CI::Provider::Concourse',
 		type => 'concourse', url => 'https://ci.example.com', team => 'main');
 	is scalar @errors, 0, 'no errors when the Concourse is named';
 };
 
-subtest 'validate_config: Concourse fails without url or team (D86)' => sub {
+subtest 'validate_config: Concourse fails without url or team' => sub {
 	my @errors = refusals_for('Genesis::CI::Provider::Concourse',
 		type => 'concourse');
 	is scalar @errors, 2, 'one error for each key the enabled pipeline requires';
@@ -445,8 +445,8 @@ subtest 'validate_config: Concourse fails without url or team (D86)' => sub {
 };
 
 # The block declares no target, so a committed one is refused as any key it
-# does not declare is, with no sentence of its own (D86, D185).
-subtest 'validate_config: Concourse refuses a committed target (D86)' => sub {
+# does not declare is, with no sentence of its own.
+subtest 'validate_config: Concourse refuses a committed target' => sub {
 	my @errors = refusals_for('Genesis::CI::Provider::Concourse',
 		type => 'concourse', target => 'my-ci', url => 'https://ci.example.com',
 		team => 'main');

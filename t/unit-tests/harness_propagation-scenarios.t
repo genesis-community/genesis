@@ -362,7 +362,7 @@ subtest 'the automation blocks answer in both forms' => sub {
 	is($blocks{shuttle}{backend}, 's3', 'and carries a backend for the shuttle');
 
 	# The vault's block is the credential the schema requires of an
-	# automation and nothing else (D169, D173), nested under its own key.
+	# automation and nothing else, nested under its own key.
 	my @lines = automation_block_lines();
 	is_deeply(\@lines, ['  shuttle:', '    backend: s3', '    bucket: pipes',
 		'  vault:',

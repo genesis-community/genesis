@@ -38,7 +38,7 @@ sub make_repo {
 # Initialize $Genesis::RC for tests that consult global config
 provide_rc();
 
-# The source_control block an automated provider requires (T385), beside the
+# The source_control block an automated provider requires, beside the
 # shuttle, vault and locker blocks automation_blocks gives.
 sub source_control_block {
 	return source_control => {
@@ -69,7 +69,7 @@ sub make_v3_repo {
 				: "$indent$_: $hash->{$_}\n"
 		} sort keys %$hash);
 	};
-	# A repository with a pipeline names its vault (D174).
+	# A repository with a pipeline names its vault.
 	$content .= "pipeline:\n" . $render->($opts{pipeline}, '  ')
 		. "secrets_provider:\n  url: https://vault.example.com\n" if $opts{pipeline};
 	mkfile_or_fail("$genesis_dir/config", $content);

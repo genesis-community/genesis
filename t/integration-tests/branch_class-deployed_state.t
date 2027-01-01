@@ -1,5 +1,5 @@
 #!/usr/bin/env perl
-# Proves T324: a deployed-state command switches to the environment's own
+# A deployed-state command switches to the environment's own
 # branch inside a session for its read, the session closes where the command
 # returns, and the operator is left on the branch they stood on.
 use strict;

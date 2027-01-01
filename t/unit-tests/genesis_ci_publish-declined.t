@@ -1,5 +1,5 @@
 #!/usr/bin/env perl
-# Proves T186: a no at the confirmation puts every branch the run committed to
+# A no at the confirmation puts every branch the run committed to
 # back at T, publishes nothing, and records each environment as written,
 # verified, and not published because the operator declined.
 #
@@ -106,11 +106,11 @@ subtest 'a no resets every branch and publishes nothing' => sub {
 	}
 
 	# The bare word and its qualifier are read apart, because the run's exit
-	# status matches the whole of the outcome field against the seven words
-	# I8 fixes and a phrase written into it would match none of them.
+	# status matches the whole of the outcome field against the seven outcome
+	# words and a phrase written into it would match none of them.
 	for my $rec (@$records) {
 		is($rec->{outcome}, 'not published',
-			"$rec->{env} records the word I8 fixes for a branch that stayed here");
+			"$rec->{env} records the outcome word for a branch that stayed here");
 		is($rec->{outcome_detail}, 'operator declined',
 			"$rec->{env} records why it was not published");
 	}

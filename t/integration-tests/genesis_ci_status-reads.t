@@ -1,16 +1,15 @@
 #!/usr/bin/env perl
-# Proves T360, a status beside a propagate in the same clone, which renders
-# while the run stands on control and refuses naming the run while it
-# delivers (D115, noted 2026-10-12).  Also T349's status half, as rewritten
-# on 2026-10-11, and D115's note of
-# that day: genesis pipeline-status reads R once, brings T up to it for
-# control and the deployment branches, and creates no branch; it leaves a
-# pull request branch's T alone, since that is the tip the next publish
-# leases against; where a live propagate holds the lock it leaves T alone
-# and says so; and where R cannot be reached it fails naming the network.
-# Also D112's one control for status: each environment loaded from control's
-# tree with a run's full load, never from the working tree, and the walk
-# routed from the commit the shape was read at, never an unpushed one.
+# Proves a status beside a propagate in the same clone, which renders while
+# the run stands on control and refuses naming the run while it delivers.
+# Also the status half of a read that moves nothing it should not: genesis
+# pipeline-status reads R once, brings T up to it for control and the
+# deployment branches, and creates no branch; it leaves a pull request
+# branch's T alone, since that is the tip the next publish leases against;
+# where a live propagate holds the lock it leaves T alone and says so; and
+# where R cannot be reached it fails naming the network.  Also the one
+# control status reads pipeline keys from: each environment loaded from
+# control's tree with a run's full load, never from the working tree, and the
+# walk routed from the commit the shape was read at, never an unpushed one.
 use strict;
 use warnings;
 use utf8;
@@ -115,8 +114,7 @@ subtest 'a status loads each environment from control, not the working tree' => 
 
 	# The operator stands on a feature branch whose qa.yml names a kit the
 	# repository does not hold.  Control's qa.yml is sound, and control is
-	# what status reports, so qa loads, with the same full load a run makes
-	# (D112; D115, noted 2026-10-07).
+	# what status reports, so qa loads, with the same full load a run makes.
 	my $h = moved_on_r();
 	run({dir => $h->a}, 'git', 'checkout', '-q', '-b', 'feature/broken', $h->control);
 	put_file($h->a . '/qa.yml', join("\n",
@@ -135,7 +133,7 @@ subtest 'a status walks the control R holds, not an unpushed one' => sub {
 	# Two rows, and the run's own restoration assertion.
 	plan tests => 3;
 
-	# An unpublished change to control is not in effect (D112), so the walk
+	# An unpublished change to control is not in effect, so the walk
 	# routes from the commit the shape was read at, and the unpushed commit is
 	# pending for nobody.
 	my $h = ready_harness(envs => ['lab', 'qa'], kit => 'omega-v2.7.0',
@@ -186,8 +184,8 @@ subtest 'a status sweeps what a killed status left, and no more' => sub {
 
 	# A status killed between its read and its promotion leaves its
 	# namespace behind.  A later status removes it once its process is gone,
-	# and leaves alone the namespace of a status still running (D115, noted
-	# and corrected 2026-10-11).  The dead pid is a child that has exited;
+	# and leaves alone the namespace of a status still running.
+	#   The dead pid is a child that has exited;
 	# the live one is this test's own.
 	my $h = moved_on_r();
 	my $dead = fork() // die "cannot fork: $!\n";
@@ -215,8 +213,8 @@ subtest 'a status refuses a pipeline R disowns, though T has not seen it' => sub
 
 	# The pipeline stands applied, and a teammate disables it on R, which
 	# the clone has not fetched.  Whether it is enabled is the shape's to
-	# say, read from control as R holds it (D112), so the status refuses the
-	# disowned pipeline as T287 has it (D64), and not the stale T's answer.
+	# say, read from control as R holds it, so the status refuses the
+	# disowned pipeline, and not the stale T's answer.
 	my $h       = moved_on_r();
 	my $control = $h->control;
 	my ($config) = run({dir => $h->r}, 'git', 'show',
@@ -233,7 +231,7 @@ subtest 'a status refuses a pipeline R disowns, though T has not seen it' => sub
 		'naming the disowned pipeline');
 };
 
-subtest 'T360: a status beside a propagate in the same clone' => sub {
+subtest 'a status beside a propagate in the same clone' => sub {
 	# Ten rows, and the restoration assertion of each of the two runs.
 	plan tests => 12;
 
@@ -253,7 +251,7 @@ subtest 'T360: a status beside a propagate in the same clone' => sub {
 
 	# While it delivers, the run stands on a deployment branch, which holds
 	# no .genesis/config and is a branch a pre-deploy command refuses, so the
-	# status refuses, naming the run (D115, noted 2026-10-12).
+	# status refuses, naming the run.
 	run({dir => $h->a, onfailure => 'Failed to stand on qa/bosh'},
 		'git', 'checkout', '-q', $qa);
 	my ($heads) = run({dir => $h->a}, 'git', 'for-each-ref',

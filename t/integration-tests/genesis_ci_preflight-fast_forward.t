@@ -1,5 +1,5 @@
 #!/usr/bin/env perl
-# Proves T86, T87, and T109: a branch that is behind is fast-forwarded
+# A branch that is behind is fast-forwarded
 # before the walk, the diff base stays the local ref, and a teammate's
 # published delivery is no longer invisible to it.
 #
@@ -37,7 +37,7 @@ subtest 'a branch that is behind is fast-forwarded before the walk' => sub {
 	plan tests => 5;
 
 	my $h  = make_harness(envs => ['qa'], kit => 'omega-v2.7.0');
-	# A pipeline never applied refuses the run (D109), so this one stands applied.
+	# A pipeline never applied refuses the run, so this one stands applied.
 	fixture_applied($h, control => $h->git('a')->sha($h->control));
 	my $qa = $h->slug('qa');
 
@@ -69,7 +69,7 @@ subtest 'the fast-forward discards no commit anywhere' => sub {
 	plan tests => 4;
 
 	my $h  = make_harness(envs => ['qa'], kit => 'omega-v2.7.0');
-	# A pipeline never applied refuses the run (D109), so this one stands applied.
+	# A pipeline never applied refuses the run, so this one stands applied.
 	fixture_applied($h, control => $h->git('a')->sha($h->control));
 	my $qa = $h->slug('qa');
 
@@ -95,7 +95,7 @@ subtest 'a teammate delivery already on the branch is not delivered twice' => su
 	plan tests => 5;
 
 	my $h  = make_harness(envs => ['qa'], kit => 'omega-v2.7.0');
-	# A pipeline never applied refuses the run (D109), so this one stands applied.
+	# A pipeline never applied refuses the run, so this one stands applied.
 	fixture_applied($h, control => $h->git('a')->sha($h->control));
 	my $qa = $h->slug('qa');
 
@@ -135,7 +135,7 @@ subtest 'the diff base names what control still has to deliver' => sub {
 	# nothing at all.  Here control carries a change nobody has delivered,
 	# and only a base that names a real ref can find it.
 	my $h  = make_harness(envs => ['qa'], kit => 'omega-v2.7.0');
-	# A pipeline never applied refuses the run (D109), so this one stands applied.
+	# A pipeline never applied refuses the run, so this one stands applied.
 	fixture_applied($h, control => $h->git('a')->sha($h->control));
 	my $qa = $h->slug('qa');
 
@@ -163,7 +163,7 @@ subtest 'the diff base names what control still has to deliver' => sub {
 	# this row is about is that the base named the settled branch and so
 	# found the one commit standing after it.
 	my ($block) = $err =~ /^\s*qa: would propagate\n(.*)\z/ms;
-	# A commit it would deliver prints no word (D126), so the commit lines
+	# A commit it would deliver prints no word, so the commit lines
 	# themselves are counted.
 	is(scalar(() = ($block // '') =~ /^\s*control\@\S+ "/mg), 1,
 		'exactly one commit is due to it');
@@ -177,7 +177,7 @@ subtest 'a dry run assumes the fast-forward and moves nothing' => sub {
 	plan tests => 5;
 
 	my $h  = make_harness(envs => ['qa'], kit => 'omega-v2.7.0');
-	# A pipeline never applied refuses the run (D109), so this one stands applied.
+	# A pipeline never applied refuses the run, so this one stands applied.
 	fixture_applied($h, control => $h->git('a')->sha($h->control));
 	my $qa = $h->slug('qa');
 
@@ -218,7 +218,7 @@ subtest 'an environment with no branch is reported as awaiting the apply' => sub
 	# reports on it, and an environment whose kit cannot be resolved never
 	# reaches the report these rows read.
 	my $h  = make_harness(envs => ['qa'], kit => 'omega-v2.7.0');
-	# A pipeline never applied refuses the run (D109), so this one stands applied.
+	# A pipeline never applied refuses the run, so this one stands applied.
 	fixture_applied($h, control => $h->git('a')->sha($h->control));
 	my $qa = $h->slug('qa');
 

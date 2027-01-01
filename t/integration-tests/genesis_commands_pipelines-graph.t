@@ -1,8 +1,8 @@
 #!perl
-# Proves T375, and the drawing half of T350: pipeline-graph draws the shape in
-# front of it, each environment under the one it follows, on standard output
-# unless --output names a file, so a preview never dirties the tree it reads
-# (D112, noted 2026-10-16).
+# Proves the drawing half of the pipeline preview: pipeline-graph draws the
+# shape in front of it, each environment under the one it follows, on
+# standard output unless --output names a file, so a preview never dirties
+# the tree it reads.
 use strict;
 use warnings;
 use utf8;

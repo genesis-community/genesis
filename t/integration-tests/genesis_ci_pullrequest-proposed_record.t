@@ -1,5 +1,5 @@
 #!/usr/bin/env perl
-# Proves T336: a run that opens a pull request writes the proposed record at
+# A run that opens a pull request writes the proposed record at
 # <exodus_base>/proposed with its at in EXODUS_TIME_FORMAT and no timestamp in
 # the path, and proves the require_pr guard is gone, because none of it is
 # reachable while that guard stands.

@@ -1,5 +1,5 @@
 #!/usr/bin/env perl
-# Proves T70: sessions are sequential and keyed on their handle.
+# Sessions are sequential and keyed on their handle.
 use strict;
 use warnings;
 use utf8;

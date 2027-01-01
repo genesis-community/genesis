@@ -1,5 +1,5 @@
 #!perl
-# Proves T36 and T38: the provider block declares the type that decides it
+# The provider block declares the type that decides it
 # and the block is checked against the fragment that type's provider
 # declares, a key the fragment declares validates with its type, required
 # flag and default, a key no fragment declares is refused by name, a
@@ -85,10 +85,10 @@ subtest "the configured provider's fragment is what the block declares" => sub {
 	# asking about one of the block's keys is answered by the provider the
 	# written type selects.  These are the readers that ask: the type
 	# coercion of a write, and the unknown-key check of a removal.
-	# url, since the fragment declares no target any more (D185).
+	# url, since the fragment declares no target any more.
 	ok $top->config->schema_has('pipeline.provider.url'),
 		'a key the fragment declares is one the schema answers for';
-	# insecure, because team is required and declares no default (D86).
+	# insecure, because team is required and declares no default.
 	is $top->config->_schema_for_key('pipeline.provider.insecure')->{default},
 		$fragment->{insecure}{default},
 		'with the default the fragment gave it';

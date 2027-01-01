@@ -113,7 +113,7 @@ compiler this method built has none, so each refuses with "Must call
 parse() before ..." before it does anything at all. C<deploy> is
 reachable: it takes the emitted F<pipeline.yml> as C<yaml> and the
 pipeline's name as C<pipeline_name>, so it sets what this compile
-emitted (T384).
+emitted.
 
 A provider the registry knows but has no compiler for is refused here
 rather than answered with nothing, because a run that reached this stage
@@ -347,7 +347,7 @@ and hyphenated. The question goes to the named provider's own compiling
 class, because a provider may remap one of its options on the way
 through. None does today: Concourse mapped the command line's C<pause>
 onto a boolean that C<pipeline.provider.pipeline_state_after_apply> has
-since replaced (D184). A deploy asks the compiler it is holding, so
+since replaced. A deploy asks the compiler it is holding, so
 routing the compile through the same class is what keeps the two paths
 answering alike about a flag an operator wrote once.
 

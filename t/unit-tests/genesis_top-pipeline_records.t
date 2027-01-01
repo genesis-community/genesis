@@ -1,8 +1,8 @@
 #!/usr/bin/env perl
-# Proves T50, the two records having two paths and two owners, T51, the
-# applied record's address being unreachable from any environment, and
-# T351's address half, the mount read from pipeline.exodus_mount with no
-# environment loaded to learn it.
+# Proves the two records having two paths and two owners, the applied
+# record's address being unreachable from any environment, and the address
+# half of the pipeline's own exodus mount, read from pipeline.exodus_mount
+# with no environment loaded to learn it.
 use strict;
 use warnings;
 use utf8;
@@ -75,7 +75,7 @@ subtest 'each accessor reads its own path' => sub {
 		"with discovery's incomplete mark beside it");
 };
 
-# The accessor that receives the record owns its correctness (D161).  What
+# The accessor that receives the record owns its correctness.  What
 # the vault gave it with fidelity and is still not an applied record is
 # neither a record nor an absence: answered as a record it is compared
 # against real commits and matches none, and answered as absent it is
@@ -106,7 +106,7 @@ subtest 'the applied record is judged by the accessor that receives it' => sub {
 		my $raised = Genesis::raised($@);
 		my $err  = ($@ // '') =~ s/\s+/ /gr;
 		is($read, undef, "$case: nothing is answered");
-		is($raised && $raised->state, 'invalid', "$case: it raises as an invalid record (D163)");
+		is($raised && $raised->state, 'invalid', "$case: it raises as an invalid record");
 		is($raised && $raised->exitcode, Genesis::Exit::DATAERR, "$case: which exits DATAERR");
 		like($err, qr/\Q$path\E is not a valid applied record/, "$case: it raises, naming the record");
 		like($err, $cases{$case}{says}, "$case: and what it found there");
@@ -150,7 +150,7 @@ subtest 'an applied record the vault refuses reads as every other refused record
 	my $err  = $raw =~ s/\s+/ /gr;
 	is($read, undef, 'nothing is answered');
 	is($raised && $raised->state, 'refused', 'the reader\'s error comes through whole, as a refusal');
-	is($raised && $raised->exitcode, Genesis::Exit::NOPERM, 'which exits NOPERM (D163)');
+	is($raised && $raised->exitcode, Genesis::Exit::NOPERM, 'which exits NOPERM');
 	like($err, qr/Could not read \Q$path\E from vault at \S+: .*permission denied/,
 		'it raises with the path, the vault and what the vault said');
 	like($err, qr/The vault refused the read.*safe auth/, 'and what to do about a refusal');
@@ -347,7 +347,7 @@ subtest 'the record stage writes nothing over a record it could not read' => sub
 };
 
 subtest 'the address needs no environment' => sub {
-	# T351's address half.  The mount is pipeline.exodus_mount, a key of the
+	# The address half.  The mount is pipeline.exodus_mount, a key of the
 	# pipeline itself, so the record's address is read off the configuration
 	# and no environment is loaded to learn it, which is what lets a deploy
 	# standing on a deployment branch address it with only its own file there.

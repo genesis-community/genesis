@@ -1,5 +1,5 @@
 #!/usr/bin/env perl
-# Proves T434: the preview names an overwritten hand edit only where there is
+# The preview names an overwritten hand edit only where there is
 # one.  A preview commits no marker, so each previewed delivery after the
 # first compares against the control commit the delivery before it would
 # have marked, as the writing run compares against the marker it committed.

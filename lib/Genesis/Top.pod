@@ -352,7 +352,7 @@ Returns true when C<$path> looks like a valid Genesis deployment repository:
 it must have a C<.genesis/> directory, a C<.genesis/config> file, and that
 file must contain the string C<deployment_type:>, or carry C<type:> at the
 start of a line, the oldest version 1 key for it, which the version 1
-upgrade reads as its fallback (T399). A C<type:> nested under another key
+upgrade reads as its fallback. A C<type:> nested under another key
 does not count.
 
 B<Parameters:>
@@ -381,7 +381,7 @@ B<Examples:>
 
 What to tell an operator whose command found no deployment root at
 C<$path>, where something better than "is not a Genesis deployment
-repository" can be said (D120, noted 2026-11-02). L</new> refuses with it,
+repository" can be said. L</new> refuses with it,
 and so does C<bin/genesis> for the environment-first form,
 C<genesis E<lt>envE<gt> E<lt>commandE<gt>>, where no C<E<lt>envE<gt>.yml>
 is found.
@@ -833,7 +833,7 @@ holding a Top asks here rather than building one from a path.
 B<It installs the resolver for the pipeline's remote on the handle>
 (L<Service::Git/pipeline_remote_resolver>), so the remote is resolved, and
 judged, by whatever first uses it, a fetch, a push, a refresh of control,
-rather than when the configuration loads (D118, noted 2026-10-15). The
+rather than when the configuration loads. The
 resolver answers the remote L</_source_control> resolves, and nothing where
 this file does not enable a pipeline, so outside a pipeline a remote
 operation that names no remote is refused as before. It holds the Top
@@ -1137,7 +1137,7 @@ B<Examples:>
 
 The join L</pr_branch_for> makes, with every collision
 answered as a C<CONFIG> problem in the words its refusal had, rather than the
-first refused, so D115's first stage can report every collision at once.
+first refused, so the preflight's first stage can report every collision at once.
 
 B<Parameters:> As for L</pr_branch_for>.
 
@@ -1586,8 +1586,8 @@ B<Examples:>
     my $found = $top->embedded_genesis(commit => $sha);
     my $found = $top->embedded_genesis();   # the working tree
 
-How the Genesis embedded in this repository compares with the one running
-(D189). Every task of a pipeline runs C<.genesis/bin/genesis> from its
+How the Genesis embedded in this repository compares with the one running.
+Every task of a pipeline runs C<.genesis/bin/genesis> from its
 branch, so C<pipeline-apply> asks this of the control commit it reads its
 shape from, and of the working tree under a dry run.
 
@@ -1896,7 +1896,7 @@ B<Examples:>
     my $bool = Genesis::Top->pipeline_disabled_by_request();
     my $bool = $top->pipeline_disabled_by_request();
 
-Whether this run was asked to act as though there were no pipeline (D207).
+Whether this run was asked to act as though there were no pipeline.
 It is true where C<GENESIS_DISABLE_PIPELINE> is set in the environment, which
 is how C<--disable-pipeline> travels, so a kit hook's callback and any child
 Genesis give the same answer, and setting the variable by hand has the same
@@ -1921,8 +1921,8 @@ B<Examples:>
 
 The configured provider, built from the shape's C<pipeline.provider> block
 and holding this clone's L</git> handle, so a Concourse provider can read
-the clone's C<genesis.fly-target> pin when it resolves a target (D86, noted
-2026-10-15). Options given are passed on, after the block's, so a caller's
+the clone's C<genesis.fly-target> pin when it resolves a target.
+ Options given are passed on, after the block's, so a caller's
 C<--target> flag reaches the provider. It reads the configuration
 L</pipeline_provider_type> reads, so the two cannot disagree.
 
@@ -2018,7 +2018,7 @@ B<Examples:>
 
 Whether the pipeline's deploys print their manifest diffs unredacted. The
 compiler emits it into every task as C<CI_NO_REDACT>, which
-L<Genesis::Commands::Env/deploy_redacts()> reads (plumbing contract f9).
+L<Genesis::Commands::Env/deploy_redacts()> reads.
 
 Reads C<pipeline.unredacted> off L</_shape>, so the pipeline compiles the
 setting control holds.
@@ -2182,7 +2182,7 @@ B<Examples:>
 Reads the pipeline's shape at C<$ref> rather than at control, so every shape
 read on this Top from then on, L</pipeline_topology>, L</pipeline_enabled> and
 the other pipeline keys, answers from that commit.  It is the one exception
-to control's shape (D112): C<genesis pipeline-graph --from> and
+to control's shape: C<genesis pipeline-graph --from> and
 C<genesis pipeline-describe --from> call it to show a change to the shape
 before it is merged.  Commands that act never call it.
 
@@ -2236,8 +2236,8 @@ B<Examples:>
     $top->read_shape_from_worktree();
 
 Makes the tree in front of the command the pipeline's shape for every read on
-this Top from here on, which is what a preview shows (D112, noted
-2026-10-16).  The commands that act never call it.  The tree is the one this
+this Top from here on, which is what a preview shows.
+  The commands that act never call it.  The tree is the one this
 Top was opened over, already judged by the load's checks, so nothing is
 written out and nothing is read again.  L</shape_commit> and L</shape_ref>
 answer C<undef> afterwards.
@@ -2258,7 +2258,7 @@ B<Examples:>
     my ($copies, $why) = $top->control_manifest_copies('lab');
 
 The copies a repository- or hybrid-store deploy of environment C<$name>
-left in C<.genesis/manifests>, as control holds them (D231). They are read
+left in C<.genesis/manifests>, as control holds them. They are read
 from control's commit, at the deployment root's prefix, in one
 C<git cat-file>, because deployment branches never carry them and a
 pipeline commits nothing back. The tree in front of the command is not
@@ -2381,8 +2381,8 @@ B<Examples:>
 
     my ($path, $content) = $top->codeowners_at($git, $commit);
 
-The repository's C<CODEOWNERS> file at a commit, where GitHub would read it
-(D217).  GitHub looks in C<.github/>, then at the top of the repository, then
+The repository's C<CODEOWNERS> file at a commit, where GitHub would read it.
+GitHub looks in C<.github/>, then at the top of the repository, then
 in C<docs/>, and takes the first it finds; C<CODEOWNERS_PATHS> holds the
 three in that order, and this answers the same one.  The paths are
 git-root-relative, the file belonging to the repository and not to a
@@ -2407,7 +2407,7 @@ B<Examples:>
 
     my $branch = $top->control_pr_branch_for('raise-the-qa-instance-count');
 
-The branch a change to control is sent for review on (D214): the name it is
+The branch a change to control is sent for review on: the name it is
 given, behind C<control-pr/>.  The one place that name is composed, as
 L</pr_branch_for> is for an environment's pull request branch.  The prefix
 is fixed and is not C<pipeline.source_control.pr_prefix>, which names the
@@ -2446,7 +2446,7 @@ B<Examples:>
     my @failed = $top->worktree_config_problems();
 
 What the configuration in the working tree fails, without refusing, so a
-command that is about to send that tree for review (D214) can say what would
+command that is about to send that tree for review can say what would
 break before anything is committed.  L</control_config_problems> answers the
 same question of control as committed.
 
@@ -2468,8 +2468,8 @@ B<Examples:>
 
     my $refs = Genesis::Top::credential_components(vault => $auth);
 
-A credential block's components, as the references the compiler emits (D27,
-noted 2026-10-16).  A function rather than a method, because the compiler
+A credential block's components, as the references the compiler emits.
+  A function rather than a method, because the compiler
 holds the block and not the Top.  For a type the schema declares, each
 component the type needs is given as C<< {secret_ref =E<gt> 'path:key'} >>:
 its own C<path:key> where the block gives one, else the block's C<path> under
@@ -2483,8 +2483,7 @@ B<Parameters:>
 
 =item C<$block>
 
-C<vault>, C<source_control>, or C<registry>, whose one type is C<basic>
-(D137).
+C<vault>, C<source_control>, or C<registry>, whose one type is C<basic>.
 
 =item C<$auth>
 
@@ -2511,15 +2510,15 @@ Where Concourse resolves the pipeline's C<((...))> references: control's
 C<pipeline.provider.secrets_store> with its C<path_prefix> normalized (default
 C</concourse>, no trailing slash), and beside it the C<team> and the C<pipeline>
 name (C<pipeline.name>, else the deployment type) that complete Concourse's
-lookup paths (D141). Under an enabled Concourse pipeline it always answers, an
+lookup paths. Under an enabled Concourse pipeline it always answers, an
 absent block being the defaults, since Concourse always resolves through a
-credential manager (D141, noted 2026-11-05). It is undef under any other provider
+credential manager. It is undef under any other provider
 or with the pipeline disabled, which is what keeps the CI paths at their old
 defaults there.
 
 C<shared_path> is C<shared> where the store names none, which is what the
 Genesis Concourse kit runs Concourse with, and the empty value where the
-store says there is none (D170).
+store says there is none.
 
 B<Returns:> a hash reference of C<url>, C<namespace>, C<path_prefix>,
 C<shared_path>, C<insecure>, C<team> and C<pipeline>, or undef.
@@ -2535,7 +2534,7 @@ B<Examples:>
     $top->pipeline_webhooks;   # 1 or 0
 
 Whether control's C<pipeline.provider.git.webhooks> is on under an enabled
-Concourse pipeline (D143), the switch for the webhook token on every git
+Concourse pipeline, the switch for the webhook token on every git
 resource, propagate's check requests, and the apply's token and hook.
 
 B<Returns:> 1 or 0; 0 under any other provider or with the pipeline disabled.
@@ -2550,7 +2549,7 @@ B<Examples:>
 
     my $vault = $top->pipeline_secrets_vault;
 
-The vault the secrets store is in (D141): attached by the store's C<url> where it
+The vault the secrets store is in: attached by the store's C<url> where it
 names one, with its namespace and TLS setting and no target, so each operator's
 own C<safe> target for that URL is used; the repository's vault, L</vault>, where
 it names none. It is undef where L</pipeline_secrets_store> is, and
@@ -2592,7 +2591,7 @@ Where Concourse looks for a secret, in its order: the pipeline scope,
 C<E<lt>path_prefixE<gt>/E<lt>teamE<gt>/E<lt>pipelineE<gt>/name>, then the team scope,
 C<E<lt>path_prefixE<gt>/E<lt>teamE<gt>/name>, then the shared path,
 C<E<lt>path_prefixE<gt>/E<lt>shared_pathE<gt>/name>, which is C<shared> unless the store
-says otherwise and is left out where the store gives it as empty (D170). A
+says otherwise and is left out where the store gives it as empty. A
 plain function, so a caller holding a store of its own can ask.
 
 B<Parameters:> the store, as L</pipeline_secrets_store> gives it, and the
@@ -2633,8 +2632,8 @@ B<Examples:>
     my $named = $top->pipeline_github_token(skip_vault => 0);
 
 The GitHub token the repository's configuration names, read from the
-provider's secrets store (D177, D178). It is the token a pipeline's
-propagate task is given (contract f8): the one
+provider's secrets store. It is the token a pipeline's
+propagate task is given: the one
 C<pipeline.source_control.api_token> names, else the C<password> of an
 C<https> clone credential. The reference is looked for where Concourse reads
 it (L</secret_store_paths>), and the first path that holds it is the one
@@ -2676,8 +2675,8 @@ gets no token from here. The memo is not keyed on C<skip_vault>.
 
     my $identity = $top->pipeline_identity;
 
-The name and email a pipeline task commits under, as control holds them
-(D172). C<pipeline.source_control.identity> is optional, and each half
+The name and email a pipeline task commits under, as control holds them.
+C<pipeline.source_control.identity> is optional, and each half
 left unsaid is what a v2 pipeline committed as: C<Concourse Bot> and
 C<concourse@pipeline>. L<Genesis::CI::Compiler::Parser/parse> hands the
 compiler this in place of the block as written.
@@ -2699,7 +2698,7 @@ B<Examples:>
 
     my $vault = $top->pipeline_vault;
 
-The vault a pipeline task writes exodus through (D169). C<pipeline.vault>
+The vault a pipeline task writes exodus through. C<pipeline.vault>
 says how a task logs in, with its C<auth>, and nothing else. Where the vault
 is, is the repository's own to say, since a task and an operator reach one
 endpoint. This answers the two together, and is what
@@ -2727,7 +2726,7 @@ false.
 =back
 
 A repository with a pipeline names its vault, the load refusing one that
-does not (D174, L</_validate_repository_vault>), so there is always a
+does not (L</_validate_repository_vault>), so there is always a
 C<url> to answer and nothing is taken from the vault a run happens to be
 attached to.
 
@@ -2743,7 +2742,7 @@ carries no C<pipeline.vault>.
 
 B<Errors:> None. The load refuses C<pipeline.vault.url>, C<namespace> and
 C<options> by name, as keys the block does not declare, since each said
-what C<secrets_provider> says (D169, D185).
+what C<secrets_provider> says.
 
 B<Limitations:> A C<secrets_provider.url> written as C<$NAME>, which
 L<Service::Vault::Remote/attach> reads from the environment, is answered as
@@ -2835,7 +2834,7 @@ from: the full load a run makes, kit and all, rather than L</pipeline_env>'s
 bare one, so an environment a run cannot load (a kit the repository does not
 hold, say) fails here too. For a reader that must not read the working tree
 at all, which is C<pipeline-status>: a propagate in the same clone may be
-switching it between branches (D112; D115, noted 2026-10-07).
+switching it between branches.
 
 The shape's scratch tree holds only what the topology reads, so the first
 call writes the deployment root at L</shape_commit> out over it whole, with
@@ -2882,12 +2881,12 @@ B<Examples:>
     my $remote = $top->source_control_remote();
 
 Which remote this pipeline lives on: the one L</_resolve_remote> finds by the
-repository it points at, or the clone's own pin (D118). It is never "the
+repository it points at, or the clone's own pin. It is never "the
 first configured remote", because C<git remote> lists them alphabetically and
 a repository holding C<dev> and C<origin> would pick C<dev>.
 
-B<It is the clone's judgement, made here.> The load no longer asks the clone
-(D118, noted 2026-10-15), so the first reader of the remote -- this, or the
+B<It is the clone's judgement, made here.> The load no longer asks the clone,
+so the first reader of the remote -- this, or the
 git handle's resolver, which calls this -- is where a clone with no git, no
 remote, or no remote pointing at the repository is refused. The answer, or
 the refusal, is kept, so it is reached once per Top.
@@ -2954,7 +2953,7 @@ B<Examples:>
 
 The repository the pipeline lives in, as its host, owner and repo: the one
 C<pipeline.source_control.repository> names where it is written, and
-otherwise the one derived from the clone's remote (D118). It is what
+otherwise the one derived from the clone's remote. It is what
 L</source_control_repository> answers with the host kept, which a caller
 that composes a clone URL needs: the compiler asks it where the key is not
 written, so a pipeline's git resources clone the repository the root is in,
@@ -2977,7 +2976,7 @@ B<Examples:>
 The C<< <owner>/<repo> >> pair the GitHub API targets.
 
 Read from C<pipeline.source_control.repository> where it is set, written as
-C<owner/repo> or as the repository's https or ssh URL (D118), and otherwise
+C<owner/repo> or as the repository's https or ssh URL, and otherwise
 parsed from the remote's url. Every form goes through
 L</repository_identity>, so this answers C<owner/repo> whichever was
 written. Any host parses the same way, GitHub Enterprise included. A remote
@@ -2985,7 +2984,7 @@ whose url does not carry the pair, such as a path, needs the key set.
 
 A written repository is answered whether or not the clone has a remote,
 because the API, the compiler and the protection a dry run reports need the
-repository and not the clone (D118, noted 2026-10-15). Its syntax was judged
+repository and not the clone. Its syntax was judged
 at load, by the schema's rule for the key.
 
 B<Parameters:> None.
@@ -3004,7 +3003,7 @@ B<Examples:>
     my $github = $top->github_client();
 
 A L<Service::Github> client for the host the repository is on, with the
-repository's owner as its organisation (D119). A repository on github.com is
+repository's owner as its organisation. A repository on github.com is
 called at C<https://api.github.com>, and one on any other host at
 C<https://E<lt>hostE<gt>/api/v3>, where its answers say whether it is GitHub
 at all (L<Service::Github::Host>). The pull request lifecycle's client and
@@ -3035,17 +3034,17 @@ drifted away from what git says is visible rather than silent.
 Each row is a hash reference carrying C<key>, C<value>, and C<source>. The
 source is C<explicit> where the operator wrote the key, C<derived> where git
 answered for it, C<composed> for a uri git was not asked for but the
-compiled pipeline composes from the repository (T417; contract a2), C<unset>
+compiled pipeline composes from the repository, C<unset>
 where the key takes a derivation that was never run and nothing composes,
 and C<default> where the key takes no derivation at all.
 
-The remote is never written in the configuration (D118), so its row says
+The remote is never written in the configuration, so its row says
 how L</_resolve_remote> found it: C<matched> by the repository it points at,
 C<pinned> by the clone's own C<genesis.remote>, or C<derived> as the clone's
 one remote. A pinned remote's value names where the pin lives, as
 C<mirror (genesis.remote in this clone's .git/config)>, because nothing
 committed carries it. B<A remote the clone cannot give is reported, not
-refused> (D118, noted 2026-10-15): its row carries the tier C<missing> and
+refused>: its row carries the tier C<missing> and
 the value C<(none): no remote points at E<lt>repositoryE<gt>>, so a pipeline
 can be described before its remote exists. A row with no
 value carries C<(none)> rather than a blank column the reader has to
@@ -3237,7 +3236,7 @@ what the pipeline's definition is made of. And each environment's compiled
 dependency set is compared with the set its last deploy recorded reading.
 
 The roster it walks, and the environment files it compares, both come from
-L</_shape> -- control as C<R> held it when the command started, under D112
+L</_shape> -- control as C<R> held it when the command started
 -- rather than from the working tree the caller is standing in. That matters
 to one caller. The propagate pre-flight and C<pipeline-status> stand on
 control, so for them the shape and the tree in front of them say the same
@@ -3412,7 +3411,7 @@ with no pipeline metadata still has a branch, still appears in
 C<pipeline-status>, and still needs preparing.
 
 Reads through L</_shape>. Where control can be resolved, this delegates to
-the topology L</_shape> built for control's own tree, so under D112 the
+the topology L</_shape> built for control's own tree, so the
 roster is control's declaration rather than whatever the branch in front of
 the command happens to carry -- a deploy standing on one deployment branch
 still sees every sibling environment control knows about. A tree that is its
@@ -3570,7 +3569,7 @@ B<Examples:>
     my $identity = Genesis::Top::repository_identity($text);
 
 The repository a value names, as its host, owner and repo, or C<undef> where
-it names none. A repository is one identity however it is written (D118):
+it names none. A repository is one identity however it is written:
 C<owner/repo>, which means github.com, an https URL, or either ssh form, the
 scp-like C<git@host:owner/repo> or C<ssh://git@host/owner/repo>. A C<.git>
 suffix and a trailing slash are dropped, a userinfo or port in the URL is
@@ -3580,7 +3579,7 @@ comparison. It is public because the CI compiler composes the clone URL from
 it, through L<Genesis::CI::ProviderCompiler/git_uri>.
 
 Any host parses the same way as github.com, GitHub Enterprise included,
-because a GitHub-compatible host need not carry "github" in its name (D118).
+because a GitHub-compatible host need not carry "github" in its name.
 Whether a host speaks GitHub's API is a question for the API, not for its
 name. A filesystem path or a C<file://> URL carries no host and answers
 C<undef>.
@@ -3738,7 +3737,7 @@ Every key that says what the pipeline is -- L</pipeline_enabled>,
 L</pipeline_provider_type>, L</recreate_on_deploy>, L</control_requires_pr>,
 L</pr_prefix>, L</pipeline_name>, L</pipeline_section>, and
 L</pipeline_topology> -- reads through here rather than off L</config>
-directly, because under D112 the shape is control's fact: what control held
+directly, because the shape is control's fact: what control held
 as C<R> when the command started, not what the tree in front of the command
 happens to carry. The keys that say where control is -- L</control_branch>
 and the C<pipeline.source_control> block -- are read from the tree in front
@@ -3773,7 +3772,7 @@ of it here instead, and never reaches control.
 
 B<Errors:> Whatever L</_read_shape> raises propagates, and a shape whose tree
 fails the configuration checks is refused through L</_refuse_invalid_shape>
-at C<CONFIG> (D112, noted 2026-10-16), so no command that acts takes an
+at C<CONFIG>, so no command that acts takes an
 unreadable control as one with no pipeline.
 
 B<Examples:>
@@ -3966,7 +3965,7 @@ raises for a pipeline. That remote's copy answers where the clone holds one,
 and the local branch otherwise, as it does in a clone whose remotes settle
 on none. A clone with a remote copy of control is
 read off it even while its local branch carries commits not yet pushed,
-because under D112 control means what C<R> holds, not what the local checkout
+because control means what C<R> holds, not what the local checkout
 does. A directory under no git control fails the call itself, which is how
 that case is told apart without a separate check.
 
@@ -3977,7 +3976,7 @@ than a bare commit.
 Under C<GENESIS_PIPELINE_TASK>, a clone holding no control ref at all, which
 is what the git resource's single-branch checkout of a deployment branch is,
 fetches control from the remote L</_resolve_remote> finds into
-C<refs/remotes/E<lt>remoteE<gt>/E<lt>controlE<gt>> and reads it there (D121), so the
+C<refs/remotes/E<lt>remoteE<gt>/E<lt>controlE<gt>> and reads it there, so the
 shape is control's rather than the deployment branch's own tree. An
 operator's clone is left alone, its pre-flight telling it control has not
 arrived.
@@ -4026,7 +4025,7 @@ B<Examples:>
 
 The remote this clone's pipeline lives on, found by the repository it points
 at rather than by its name, since a remote's name and protocol are each
-cloner's own (D118).
+cloner's own.
 
 =over 4
 
@@ -4057,8 +4056,8 @@ chooses between them, and otherwise they are refused.
 It answers a refusal rather than raising one, because L</_control_commit>
 asks it before the configuration is validated, and in repositories with no
 pipeline at all. L</_source_control> raises the refusal at C<CONFIG>. Read
-from the tree in front of the command, because it says where control is
-(D112). The remotes are read through the Top's shared handle, L</git>, and the
+from the tree in front of the command, because it says where control is.
+The remotes are read through the Top's shared handle, L</git>, and the
 answer is kept on the Top.
 
 B<Parameters:>
@@ -4221,7 +4220,7 @@ B<Examples:>
 
     my $resolved = _pinned_remote($pin, \@listed, $want);
 
-The remote the clone's own C<genesis.remote> names (D118). It is not checked
+The remote the clone's own C<genesis.remote> names. It is not checked
 against the repository, because the pin is for a remote whose URL the
 identity cannot match, such as a mirror on another host. A pin naming a
 remote the clone does not have is refused rather than passed over for the
@@ -4421,7 +4420,7 @@ B<Returns:> The topology and the C<Genesis::Top>, or the empty list where the
 ref carries no deployment root.  Where the tree's configuration fails the
 checks, L</_config_problems> words the failures onto the Top's
 C<__config_problems> and the topology is C<undef>, because a tree the load
-would refuse is never walked (D112, noted 2026-10-16).
+would refuse is never walked.
 
 B<Errors:>
 
@@ -4670,7 +4669,7 @@ C<genesis propagate> meet the same refusal in the same words. The checks a
 declarative schema cannot state follow in L</_validate_pipeline_config>, and
 then each registered section handler's C<validate_config_section>.
 
-B<Every problem is refused at once> (T411). The schema's problems and every
+B<Every problem is refused at once>. The schema's problems and every
 check's are gathered, through L</_refuse_config> and L</_refuse_config_text>,
 and refused together at C<Genesis::Exit::CONFIG> under one heading, so an
 operator does not meet one class of problem per run. Where the schema has
@@ -4705,7 +4704,7 @@ C<kit:> or C<genesis:>, does not trip it. And where a F<ci.yml> sits
 beside a version 3 configuration that already enables a pipeline, it warns
 that the file is a stale leftover and lets the command through, once per
 run for each F<ci.yml>, however many Tops the run opens or judgements it
-makes (T397). That check
+makes. That check
 reads C<pipeline.enabled> off L</config> directly rather than through
 L</pipeline_enabled>'s shape, because the question is about the F<ci.yml>
 sitting beside this file, not about what control declares.
@@ -4716,7 +4715,7 @@ carries is refused or warned about: the retired-key refusal, the version 2
 pipeline refusal, and everything after the version 3 schema are skipped.
 The version is still recorded and the version 2 gate still injected.
 
-Where L</pipeline_disabled_by_request> is true (D207), three things change
+Where L</pipeline_disabled_by_request> is true, three things change
 and the rest of the file is judged as always.  The configuration's environment
 layer is given C<pipeline.enabled> as false, which outranks the file and is
 never saved.  The C<pipeline> section is judged as type C<any>, through
@@ -4736,8 +4735,7 @@ C<"This repository's configuration is version 1, and a preview writes nothing, s
 - raised at C<Genesis::Exit::CONFIG> when a v1 config is loaded by a preview
 (a command whose registration declares C<preview>, or C<--dry-run> where it
 names that option), because the upgrade rewrites the file. It names
-C<genesis config> as a command that upgrades it, and leaves the file as it was
-(T408).
+C<genesis config> as a command that upgrades it, and leaves the file as it was.
 
 =item *
 
@@ -4745,7 +4743,7 @@ C<"Genesis deployment repo v1 configuration is not supported, and cannot update 
 - raised at C<Genesis::Exit::CONFIG> when a v1 config is detected, no
 controlling terminal is available, and automatic upgrade is disabled. It names
 the two ways the upgrade runs: from a terminal, or with
-C<automatic_config_upgrade: yes> in F<~/.genesis/config> (T390).
+C<automatic_config_upgrade: yes> in F<~/.genesis/config>.
 
 =item *
 
@@ -4766,7 +4764,7 @@ B<Examples:>
     my $judged = $self->_schema_as_judged($schema);
 
 The schema to judge the configuration by, with the C<pipeline> section left
-unread where L</pipeline_disabled_by_request> is true (D207).  Where it is
+unread where L</pipeline_disabled_by_request> is true.  Where it is
 not, the schema is returned as it came.  Where it is, a shallow copy is
 returned in which C<pipeline> is of type C<any>, so nothing in that section
 is checked.
@@ -4839,7 +4837,7 @@ B<Examples:>
 What this tree's configuration fails, by the schema its version selects, for a
 materialised tree, which L</_validate_config> passes over because it is
 opened over one commit and never saved.  It is how control's tree is judged
-by the load's checks (D112, noted 2026-10-16).  A version other than 2 or 3
+by the load's checks.  A version other than 2 or 3
 is one failure of its own.
 
 B<Parameters:> None.
@@ -4862,7 +4860,7 @@ B<Examples:>
 Judges what a writer is about to save. Every writer of
 F<.genesis/config> -- C<genesis config>, L</set_vault>,
 L</set_kit_provider>, L</create> -- calls it once, on its final result,
-immediately before it saves, and saves only if it returns (D28). Nothing
+immediately before it saves, and saves only if it returns. Nothing
 is judged while the writer is still applying its changes, so a run may
 pass through states the load would refuse.
 
@@ -4878,7 +4876,7 @@ configuration is not an answer about the one being saved. Nothing has
 been written yet, so the schema's refusal names "the configuration this
 run would write" and says the file is left as it was. Every other check the
 load makes refuses through L</_refuse_config> or L</_refuse_config_text>,
-so its refusal says the same during a save (T403).
+so its refusal says the same during a save.
 
 B<Parameters:> None.
 
@@ -4970,12 +4968,12 @@ B<Examples:>
 Refuses a load check's problems, one bullet each, as "Configuration
 validation failed for" what is being judged: the file on disk at load, and
 during L</_validate_config_to_save> the configuration the run would write,
-which says the file is left as it was (T403). A check that names the file on
+which says the file is left as it was. A check that names the file on
 disk when a save is refused reads as a file the operator has to repair.
 
 During a judgement by L</_validate_config>, it and L</_refuse_config_text>
 add their problems to the judgement's list rather than refusing, and the list
-is refused once at the end (T411).
+is refused once at the end.
 
 B<Parameters:> The problems, each a sentence.
 
@@ -4999,7 +4997,7 @@ B<Examples:>
 
 Refuses with a load check's own sentence, formatted as C<bail> formats it, and
 during L</_validate_config_to_save> adds "Nothing was written:
-F<.genesis/config> is left as it was." (T403).
+F<.genesis/config> is left as it was.".
 
 During a judgement by L</_validate_config> the sentence is added to the
 judgement's list instead, as L</_refuse_config> does, and the call returns.
@@ -5030,7 +5028,7 @@ Constructs a new v2 configuration from the existing v1/semver config,
 shows a diff, and (depending on C<$upgrade_automatically> and the presence of
 a controlling terminal) prompts the user for confirmation before saving.
 
-B<The candidate is judged before anything is shown, asked or saved> (D28),
+B<The candidate is judged before anything is shown, asked or saved>,
 against L</_repo_config_schema_v2> through L<Genesis::Config/problems>.
 What the v1 file carried, such as C<kit_provider>, is copied over as it
 was found, so this is where a value the version 2 schema does not allow
@@ -5176,7 +5174,7 @@ beside an enabled gate.
 
 C<exodus_mount> is the one vault mount every pipeline record lives under, the
 applied record included, so it is the pipeline's own key rather than one
-recovered from an environment (D116).
+recovered from an environment.
 
 C<pipeline.provider.output_layout> is C<single> or C<multiple>, and a
 provider offers it by declaring it, which one that cannot emit several
@@ -5194,7 +5192,7 @@ C<pr_prefix>, and C<control_requires_pr> are defaulted; and C<auth> and
 C<identity> are required wherever an automation has to clone and commit
 unattended, which is what L</_automated_provider_configured> decides.  The
 block itself is required there too, since a predicate on a key inside an
-absent block is never asked (T385); under the manual provider it may be left
+absent block is never asked; under the manual provider it may be left
 out, every key it would hold being derived or defaulted. Two
 things take no key at all. The deployment root is a fact of the checkout,
 read from the git prefix, and the branch a command runs from is runtime
@@ -5229,7 +5227,7 @@ locker and its credentials and says nothing about either lock, so how a
 pipeline takes them is settled where the pipeline is compiled rather than
 here. Its C<url> is required, C<username>, C<password>, and C<ca_cert> are
 optional, and C<skip_ssl_validation> defaults to true, as the v2 pipeline
-had it (D183): the Concourse kit gives the locker a certificate for a name a
+had it: the Concourse kit gives the locker a certificate for a name a
 pipeline does not reach it by, so a verifying client refuses it. Set false,
 the locker resources verify, against C<ca_cert> where it is given. The block
 is required under an automated provider as well.
@@ -5363,13 +5361,13 @@ B<Examples:>
     my $schema = $top->_provider_env_options_schema();
 
 The keys an environment may write under C<genesis.pipeline.provider>: the
-configured provider class's C<provider_env_options_schema> (D139). It reads
+configured provider class's C<provider_env_options_schema>. It reads
 C<pipeline.provider.type> from the configuration being validated rather than
 through L</pipeline_provider_type>, for the reason
 L</_validate_capability_gates> does: the accessor answers control's type,
 which on a branch is not the file being checked. A provider that declares
 nothing, the manual one among them, gives an empty schema, so any key under
-the block is refused as unknown (D100).
+the block is refused as unknown.
 
 B<Returns:> a hash reference of key name to its declaration.
 
@@ -5397,9 +5395,9 @@ which is a list of crontab expressions in UTC, C<track_dependencies>,
 C<track_additional_files>, and C<track_bosh_configs>, which are the three
 sources the propagation set and the redeploy triggers are built from, and
 C<provider>, whose keys are whatever the configured provider declares through
-L</_provider_env_options_schema> (D139). C<notifications> is not declared,
+L</_provider_env_options_schema>. C<notifications> is not declared,
 and so is refused as unknown, because notifications are the repository's
-settings (D152).
+settings.
 
 Two of those carry a shape the declaration cannot state, and
 L</_validate_env_pipeline_block> checks both beside it.
@@ -5415,7 +5413,7 @@ the same path semantics. C<track_bosh_configs> is per environment only, its
 global fallback gone with the multi-file layout; a boolean turns every config
 type on and a list names them, so it is declared C<any> and its shape is
 checked beside it. No key is declared retired here: one an rc build wrote
-and no release reads is refused as unknown (D185).
+and no release reads is refused as unknown.
 
 B<Returns:> A hash reference.
 
@@ -5423,7 +5421,7 @@ B<Returns:> A hash reference.
 
     auth => _credential_schema(vault => 'The task credential, ...'),
 
-The schema entry for a credential block (D27, noted 2026-10-16): a hash with a
+The schema entry for a credential block: a hash with a
 required C<type> naming one of the block's credential types, an optional
 C<path>, and one optional C<path:key> string per component any of its types
 takes, judged as a whole by L</_credential_rule>.  The types and their
@@ -5435,8 +5433,7 @@ B<Parameters:>
 
 =item C<$block>
 
-C<vault>, C<source_control>, or C<registry>, whose one type is C<basic>
-(D137).
+C<vault>, C<source_control>, or C<registry>, whose one type is C<basic>.
 
 =item C<$description>
 
@@ -5467,8 +5464,7 @@ B<Parameters:>
 
 =item C<$block>
 
-C<vault>, C<source_control>, or C<registry>, whose one type is C<basic>
-(D137).
+C<vault>, C<source_control>, or C<registry>, whose one type is C<basic>.
 
 =item C<$auth>
 
@@ -5491,10 +5487,10 @@ B<Examples:>
 
 A schema entry for a key a decision retired: it accepts any value, is flagged
 C<retired> so no "expected one of" list offers it, and its C<check> always
-refuses it as "is no longer read", followed by what replaced it (T404). The
+refuses it as "is no longer read", followed by what replaced it. The
 one retired key is the rc builds' C<ci> block. The keys those builds wrote
 under C<pipeline>, and in an environment's C<genesis.pipeline>, were retired
-the same way until D185, and are refused as unknown now, as any key no
+the same way for a time, and are refused as unknown now, as any key no
 schema declares is.
 
 B<Parameters:> The sentence naming what replaced the key.
@@ -5553,8 +5549,8 @@ B<Examples:>
     my $sc = $top->_source_control();
 
 L</_source_control_found>'s values, with what the clone could not give
-raised at C<Genesis::Exit::CONFIG>. This is the clone's judgement (D118,
-noted 2026-10-15): it runs where the remote is first used, through
+raised at C<Genesis::Exit::CONFIG>. This is the clone's judgement:
+ it runs where the remote is first used, through
 L</source_control_remote> or the git handle's resolver, and never at load.
 The file's own rules for these keys -- that C<repository> parses, that
 C<control_branch> and C<pr_prefix> are not empty -- are the schema's
@@ -5629,7 +5625,7 @@ L<Service::Git/pipeline_remote>, so every remote operation on the
 repository takes it without being told.
 
 C<pr_prefix> is read off the configuration being judged, not through
-L</pr_prefix>, which answers control's value under D112, because reading
+L</pr_prefix>, which answers control's value, because reading
 control here would make every command in a pipeline repository pay for a
 read of control. The url is asked of git only where C<repository> was not
 configured, since the repository is the one value derived from the url and
@@ -5659,8 +5655,8 @@ B<Examples:>
 L</_source_control_found>'s values wherever the repository is known, written
 or derived, whether or not the clone has a usable remote. It is what
 L</source_control_uri>, L</source_control_repository> and L</github_client>
-read, because each needs the repository and not the clone (D118, noted
-2026-10-15). Where the repository is neither written nor derivable, it
+read, because each needs the repository and not the clone.
+ Where the repository is neither written nor derivable, it
 refuses naming C<pipeline.source_control.repository> and saying why the
 clone could not give it.
 
@@ -5693,7 +5689,7 @@ The schema's own rule for C<pipeline.source_control.repository>, as
 L<Genesis::Config/validate>'s C<check> hook takes it: the value must parse,
 through L</repository_identity>, to a host, owner and repo. It needs only
 the value, so it is judged at load and before every save, gathered with the
-schema's other problems (D118, noted 2026-10-15), whether or not the
+schema's other problems, whether or not the
 pipeline is enabled.
 
 B<Parameters:> The written value.
@@ -5754,7 +5750,7 @@ B<Examples:>
 
 The schema's own rule for C<pipeline.name>: it must not be empty, because the
 provider's pipeline needs a name, and leaving the key out already names it
-after the C<deployment_type> (T388). An empty name used to load and be refused
+after the C<deployment_type>. An empty name used to load and be refused
 by the compiler under a key v3 does not have.
 
 B<Parameters:> The written value.
@@ -5860,7 +5856,7 @@ B<Examples:>
     $top->_validate_repository_vault();
 
 Refuses, at C<Genesis::Exit::CONFIG>, a repository with a pipeline whose
-configuration names no C<secrets_provider.url> (D174).
+configuration names no C<secrets_provider.url>.
 
 Such a repository is in legacy mode: each command reads whichever vault
 C<safe> targets on the machine it runs on. That is one user's
@@ -5875,7 +5871,7 @@ the tree it checked out.
 The rule holds under every provider, the manual one included, whose
 records live in the same vault. It is checked first of the pipeline's
 checks, and joins the load's one refusal where the schema found problems
-too (T411).
+too.
 
 It does not read C<pipeline.enabled> itself, because
 L</_validate_pipeline_config> is its only caller and has already returned
@@ -6009,7 +6005,7 @@ The one exodus mount every pipeline record lives under, which is what
 L</applied_record_path> hangs the pipeline's own record under.
 
 It is C<pipeline.exodus_mount> from C<.genesis/config>, defaulting to
-C</secret/exodus/>, the pipeline's own key under D116. No environment is
+C</secret/exodus/>, the pipeline's own key. No environment is
 loaded to learn it, so a command standing on a deployment branch, which
 carries only its own environment's file, can address every pipeline record.
 It is read whether or not C<pipeline.enabled> is true, because a disowned
@@ -6019,7 +6015,7 @@ comes back normalised to one leading and one trailing slash, as an
 environment's C<exodus_mount> is, so a caller appends to it directly.
 
 B<Limitations:> the key is read from the configuration in front of the
-command. D112 moves every key that says what the pipeline is onto control's
+command. Every key that says what the pipeline is moves onto control's
 copy, and this read moves with them when that reader lands.
 
 B<Parameters:> None.
@@ -6047,7 +6043,7 @@ refusal in the same words whichever command loaded it.
 
 A section that is off is left alone. Otherwise the checks run in this
 order. First, L</_validate_repository_vault> refuses a repository that
-names no vault (D174), since every record the rest reads lives in it. Both
+names no vault, since every record the rest reads lives in it. Both
 halves of the deployment slug are checked as git ref components
 by L</_validate_slug_components>, next, because they name the branches
 everything else here is about. Then every key that shapes the pipeline is
@@ -6056,7 +6052,7 @@ environment's own files, before anything reads the shape. The source
 control is not resolved here: whether the clone is a git checkout with a
 remote that points at the repository is asked where the remote is first
 used (L</_source_control>), and the file's own rules for those keys are the
-schema's (D118, noted 2026-10-15). The configured
+schema's. The configured
 provider's own rules are not among the checks here: the provider block
 declares the type that decides it, so C<Genesis::Config::validate> has
 already dispatched the block to that provider and gathered what it said with
@@ -6065,13 +6061,13 @@ L</_validate_capability_gates>, before the environment blocks are read for
 their shape, because a key with no ability behind it is a fact about the
 provider rather than about how the operator wrote the block; then the
 redeploy schedules of L</_validate_redeploy_schedules>, a key that asks for a
-job the repository has turned off (D136); then the
+job the repository has turned off; then the
 manifest store and the kit floors of L</_validate_manifest_store>, a fact
 about the pipeline as a whole; and then the one exodus mount of
 L</_validate_one_exodus_mount>, which comes after the store because the
 mount is where that store keeps the pipeline's applied record. Then the
-provider's override files are checked by L</_validate_override_files>
-(T389), so a bad one is refused before the pipeline is built. Last, every
+provider's override files are checked by L</_validate_override_files>,
+so a bad one is refused before the pipeline is built. Last, every
 environment the deployment root holds has its C<genesis.pipeline> block
 checked, read merged through L</_merged_env_params>; a file whose C<genesis>
 key is not a hash carries no block to check, and is left to whatever reads
@@ -6092,9 +6088,9 @@ Checks every override file the configured provider would merge over its
 emitted pipeline: each F<.genesis/pipeline-overrides-E<lt>typeE<gt>.yml>, and
 under the multi-file form each
 F<.genesis/pipeline-overrides-E<lt>typeE<gt>-E<lt>fileE<gt>.yml>, as the
-compiler's C<override_file_names> names them (D27, D67). Each must parse as
+compiler's C<override_file_names> names them. Each must parse as
 YAML and be a map, which is what the compile's C<spruce merge> needs, so a bad
-one is refused at load rather than after the pipeline is built (T389). A file
+one is refused at load rather than after the pipeline is built. A file
 named for another provider is not this pipeline's and is not read. The files
 are read from the deployment root, where the compiler reads them.
 
@@ -6125,7 +6121,7 @@ C<track_dependencies>, C<track_additional_files> and C<track_bosh_configs>,
 searched through any list or hash a value holds.
 
 Each environment's shape is read through L</_merged_env_params>, a merge of
-its own files with vault unreachable (D117), so a C<grab>, a C<concat> or a
+its own files with vault unreachable, so a C<grab>, a C<concat> or a
 C<||> default the files resolve has already been resolved, and what still
 holds C<((> is one of three things: a credhub or BOSH variable, which no
 shape key may carry since none holds sensitive data; a vault value, directly
@@ -6170,7 +6166,7 @@ at a time from the leaf up, as the path relative to the deployment root, or
 C<undef> when no file sets it. A refusal of an inherited key names the
 environment that inherits it, and the operator edits the file this answers,
 so L</_validate_shape_values>, L</_validate_capability_gates> and
-L</_validate_env_pipeline_block> name both (T405).
+L</_validate_env_pipeline_block> name both.
 L</_validate_manifest_store> gathers environments by the file this answers,
 to refuse a floor that is too low once for the file that sets it.
 
@@ -6207,7 +6203,7 @@ tree, rather than at configuration load: a deployment branch carries one
 environment's hierarchy, so the tree in front of a deploy never holds the
 predecessor it names, and only the shape's tree holds every environment.
 Every command that uses the graph reads the shape first, so a malformed
-graph still refuses before anything acts. D77's dependency-cycle exception
+graph still refuses before anything acts. The dependency-cycle exception
 concerns C<track_dependencies>, another key, and is untouched.
 
 B<Returns:> 1.
@@ -6329,7 +6325,7 @@ B<Examples:>
 Refuses, at C<Genesis::Exit::CONFIG>, every environment that sets
 C<genesis.pipeline.redeploy_cron> while C<pipeline.redeploy.enabled> is
 false in C<.genesis/config>, naming the environment, the file the key was
-set in where an inherited file set it, and both keys (D136). With redeploys
+set in where an inherited file set it, and both keys. With redeploys
 off, the pipeline emits no C<redeploy-E<lt>envE<gt>> job, so a schedule for
 one is a mistake rather than a preference, and the load says so instead of
 dropping it.
@@ -6514,7 +6510,7 @@ a key can live anywhere in the hierarchy, so a file nobody can read is a key
 nobody can see. The refusal names the files by name alone, because listing
 the hierarchy in full parses every file for what it inherits and would fall
 over the same file again. It is refused on the spot even while the load is
-gathering its problems into one refusal (T411), because every check after it
+gathering its problems into one refusal, because every check after it
 reads the parameters this answers.
 
 The answer is also kept on the object, one entry per environment name, so
@@ -6606,11 +6602,11 @@ C<track_dependencies> entry is a deployment type at this environment or an
 C<< <env>/<type> >> pair elsewhere, and C<track_bosh_configs> is a boolean or
 a list of config type names, a boolean arriving from the YAML reader as a
 C<JSON::PP::Boolean>. An OCFP environment tracking its configs is refused
-after them, through L</_ocfp_tracks_bosh_configs> (D147).
+after them, through L</_ocfp_tracks_bosh_configs>.
 
 Each refused key that the environment inherits rather than writes itself is
 followed by C<(set in E<lt>fileE<gt>)>, the file L</_file_setting> answers, as
-is each key L</_validate_capability_gates> refuses (T405). The schema's own
+is each key L</_validate_capability_gates> refuses. The schema's own
 refusals, a retired or an unknown key among them, end
 C<(in E<lt>envE<gt>, set in E<lt>fileE<gt>)> where the key is inherited, and
 C<(in E<lt>envE<gt>)> where the environment's own file sets it.
@@ -6654,7 +6650,7 @@ B<Errors:>
 
 Each fault is a problem of the load's one refusal, through L</_refuse_config>,
 worded C<< genesis.pipeline.<key> in <env>: ... >> as the capability gate
-words its own (T411), and refused at C<Genesis::Exit::CONFIG>. The faults are
+words its own, and refused at C<Genesis::Exit::CONFIG>. The faults are
 the schema's own refusals with their keys named as the environment file spells them, the
 shape refusals above, and C<"genesis.pipeline.<key>: expected a list of
 strings"> where a mapping was written in a list's place.
@@ -6673,8 +6669,8 @@ B<Examples:>
 
     my @errors = $top->_ocfp_tracks_bosh_configs('us-east-prod', ['cloud']);
 
-The refusal of C<genesis.pipeline.track_bosh_configs> on an OCFP environment
-(D147), whose deploy generates and uploads its own named configs, so a check
+The refusal of C<genesis.pipeline.track_bosh_configs> on an OCFP environment,
+whose deploy generates and uploads its own named configs, so a check
 on the director would watch its own uploads. An environment is OCFP here
 where its merged C<kit.features> include C<ocfp> and its
 C<genesis.manage-cloud-configs> is not false: two of

@@ -1,8 +1,8 @@
 #!/usr/bin/env perl
-# Proves D115's prompt timeouts as noted on 2026-10-07 and 2026-10-13: a
-# prompt asked while a run holds the switch lock gives up when its time is up,
-# rather than holding the clone for a terminal nobody is at, and the time is
-# ten minutes unless GENESIS_PROMPT_TIMEOUT names another number of seconds.
+# Proves the preflight's prompt timeouts: a prompt asked while a run holds
+# the switch lock gives up when its time is up, rather than holding the
+# clone for a terminal nobody is at, and the time is ten minutes unless
+# GENESIS_PROMPT_TIMEOUT names another number of seconds.
 use strict;
 use warnings;
 use utf8;

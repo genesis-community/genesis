@@ -1,7 +1,7 @@
 #!/usr/bin/env perl
 # A deployment record notes the GitHub user the kit provider's token belongs
 # to, as user.repo, and a lookup that fails leaves it out rather than failing
-# the record (D229).
+# the record.
 #
 # The record asked GitHub inline, and the lookup bailed on any answer but
 # 200, so with GitHub out of reach or a token expired a deploy or terminate

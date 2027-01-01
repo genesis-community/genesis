@@ -1,5 +1,5 @@
 #!/usr/bin/env perl
-# Proves T202 and T207: genesis new opens no session, so it takes no switch
+# Genesis new opens no session, so it takes no switch
 # lock and a second process holding one does not block it, and it records
 # no tracking field, so nothing restores a branch when the process exits.
 use strict;

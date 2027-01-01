@@ -112,7 +112,7 @@ The command handler is at `lib/Genesis/Commands/Pipelines.pm` and the CLI comman
 
 There are two ways code enters the CI system.
 
-The primary entry point is `Genesis::Commands::Pipelines::apply()`, called when an operator runs `genesis pipeline-apply`. It reads the configured provider type, and every command that needs a compiled pipeline goes through the private `_compile_pipeline()` helper beside it, which builds a `Genesis::CI::Compiler` and runs `compile()`. The `pipeline_graph()`, `pipeline_describe()`, `diff()`, `status()`, `pause()`, and `resume()` functions in the same module all take that route. `genesis repipe`, `graph` and `describe`, the v2 commands, are retired stubs in 3.2 with no handler (D151).
+The primary entry point is `Genesis::Commands::Pipelines::apply()`, called when an operator runs `genesis pipeline-apply`. It reads the configured provider type, and every command that needs a compiled pipeline goes through the private `_compile_pipeline()` helper beside it, which builds a `Genesis::CI::Compiler` and runs `compile()`. The `pipeline_graph()`, `pipeline_describe()`, `diff()`, `status()`, `pause()`, and `resume()` functions in the same module all take that route. `genesis repipe`, `graph` and `describe`, the v2 commands, are retired stubs in 3.2 with no handler.
 
 `Genesis::CI::Legacy` has no direct entry point any more. The retired `graph()` was the last, and the compiler reaches Legacy only through the bridge.
 

@@ -1,8 +1,9 @@
 #!/usr/bin/env perl
-# Proves T191 as far as a run can be watched from outside it: a run that lands
-# one branch and has another refused leaves each branch wholly at one control
-# commit with a true marker, no printed line of the run names both branches,
-# and the next run redelivers to the refused environment alone and converges.
+# Proves branch independence as far as a run can be watched from outside it:
+# a run that lands one branch and has another refused leaves each branch
+# wholly at one control commit with a true marker, no printed line of the run
+# names both branches, and the next run redelivers to the refused environment
+# alone and converges.
 #
 # What the row reaches is what the harness can see.  Each environment's marker
 # moved or held on its own, and no line the run printed named the two branches
@@ -10,11 +11,11 @@
 # design, which gives every environment's reader its own marker, and it is
 # settled by reading that code rather than by a regex over what a run said.
 #
-# I12 is why the row exists.  A future proposal to publish every branch at
-# once has to name a reader that needs two deployment branches to agree, and
-# the state this row watches is the one such a proposal would call invalid:
-# one branch landed, one refused, each marker true of the branch under it,
-# and I11's next run converging from there.
+# Branch independence is why the row exists.  A future proposal to publish
+# every branch at once has to name a reader that needs two deployment
+# branches to agree, and the state this row watches is the one such a
+# proposal would call invalid: one branch landed, one refused, each marker
+# true of the branch under it, and the next run converging from there.
 use strict;
 use warnings;
 use utf8;
@@ -80,10 +81,11 @@ subtest 'one branch landing and another not is a valid state that converges' => 
 		'the run left prod on R where it found it');
 
 	# And the marker lab now carries is true of the branch under it, which is
-	# the half of I12 that says a landed branch is a whole mirror and not a
-	# tip that merely moved.  It is asserted of lab alone, because the
-	# teammate wrote armed.yml onto prod by hand and prod is deliberately not
-	# a pure mirror until the next run takes that file back off it.
+	# the half of branch independence that says a landed branch is a whole
+	# mirror and not a tip that merely moved.  It is asserted of lab alone,
+	# because the teammate wrote armed.yml onto prod by hand and prod is
+	# deliberately not a pure mirror until the next run takes that file back
+	# off it.
 	assert_snapshot_invariant($h, 'lab',
 		name => 'lab mirrors the set at its own marker');
 

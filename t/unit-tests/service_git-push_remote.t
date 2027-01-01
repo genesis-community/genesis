@@ -1,5 +1,5 @@
 #!/usr/bin/env perl
-# Proves T193: a local branch whose name matches the configured remote changes
+# A local branch whose name matches the configured remote changes
 # nothing about where the run publishes or about what it publishes, because the
 # publish helper takes its remote as a required named argument.
 use strict;
@@ -32,7 +32,7 @@ subtest 'a branch named for the remote is not published as one' => sub {
 	fixture_pipeline_record($h, 'lab', dependencies => [], discovery => 'complete');
 	certify($h, 'lab', control_commit => ref_in($h->a, 'refs/heads/'.$h->control));
 
-	# H4 names one shape, which is a local branch whose name is the remote's.
+	# The shape a guessed remote gets wrong: a local branch named for the remote.
 	local_branch($h, 'origin');
 
 	commit_on_control($h,

@@ -1,11 +1,12 @@
 #!/usr/bin/env perl
-# Proves T67, a second switch in one working tree is refused by name; T68,
-# a command that never switches proceeds under a held lock; T69, the kernel
-# releases the lock when its holder dies; T71, the lock is per working tree
-# and nothing is handed to the child; and T75, a switch that removes the
-# current directory finishes at the repository root.  Under D115 the lock is
-# also taken before a session begins and kept by its switch, let go by a run
-# that refuses before it begins, and read for its holder without being taken.
+# Proves that a second switch in one working tree is refused by name; a
+# command that never switches proceeds under a held lock; the kernel
+# releases the lock when its holder dies; the lock is per working tree and
+# nothing is handed to the child; and a switch that removes the current
+# directory finishes at the repository root.  Under the preflight the lock
+# is also taken before a session begins and kept by its switch, let go by a
+# run that refuses before it begins, and read for its holder without being
+# taken.
 use strict;
 use warnings;
 use utf8;
@@ -38,8 +39,9 @@ subtest 'a second switch is refused naming the holder' => sub {
 	my $session = $git->session(control => $h->control, remote => 'origin');
 	$session->begin;
 
-	# I1 promises the directory at exit is the one at entry, and a refusal
-	# is an exit, so the refused switch has to leave us where it found us.
+	# The session promises the directory at exit is the one at entry, and a
+	# refusal is an exit, so the refused switch has to leave us where it
+	# found us.
 	my $here = getcwd();
 	my $err = exception(sub { $session->switch($h->slug('qa')) });
 
@@ -246,8 +248,8 @@ subtest 'the lock file stops naming a holder once it is released' => sub {
 	$second->finish;
 };
 
-# D115 takes the lock first, before it reads R or asks anything, and
-# switches only once every question has passed, so the lock is taken
+# The preflight takes the lock first, before it reads R or asks anything,
+# and switches only once every question has passed, so the lock is taken
 # without a switch and the switch that follows reuses it.
 subtest 'the lock is taken before the session begins and kept by its switch' => sub {
 	plan tests => 6;
@@ -311,7 +313,7 @@ subtest 'taking a lock another holds refuses before anything moves' => sub {
 	release_session_lock($h, $pid);
 };
 
-# pipeline-status never takes the lock (D115), and says when a run holds it,
+# pipeline-status never takes the lock, and says when a run holds it,
 # so the holder is read from the file without the lock being taken.
 subtest 'the holder is read from the file without taking the lock' => sub {
 	plan tests => 6;

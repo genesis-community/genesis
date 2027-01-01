@@ -1,10 +1,10 @@
 #!/usr/bin/env perl
-# Proves T19's judgement at the unit level: a host is judged GitHub by the
+# A host is judged GitHub by the
 # headers on its own answers and never by its name, github.com is never judged
 # or cached, an enterprise host is recorded with its version and base, a
 # non-GitHub answer or a 410 is retried once and then refused at CONFIG, a 404
 # that GitHub gave goes to the caller unretried, and a call that gets no
-# answer is not retried (D119, noted 2026-10-13).
+# answer is not retried.
 #
 # The client's calls are answered by a curl stubbed in Service::Github, so each
 # row says exactly what the host answered and counts what was asked.  The

@@ -1,5 +1,5 @@
 #!/usr/bin/env perl
-# Proves T227: a kit hook that writes into the repository during a deploy BOSH
+# A kit hook that writes into the repository during a deploy BOSH
 # completes aborts at finish naming the files, restores the branch, reports
 # the deploy as succeeded, exits SOFTWARE, and leaves an untracked scratch
 # file alone.

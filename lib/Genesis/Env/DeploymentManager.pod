@@ -538,7 +538,7 @@ a tmux session name; else C<USER>, else C<LOGNAME>, else the account the
 process runs as. A pipeline task has no login session and no C<USER>, so it
 reaches the last, and under C<GENESIS_PIPELINE_TASK> the answer is marked
 C<(pipeline task)>, so the record does not read as a person of that account
-having deployed (T449).
+having deployed.
 
 B<Returns:> the string.
 
@@ -554,7 +554,7 @@ B<Examples:>
 
 The GitHub user the kit provider's token belongs to, for the audit's
 C<user.repo>. The record only notes it, so this caller treats a miss as
-non-fatal (D229): where L<Service::Github/get_authorized_user> returns no
+non-fatal: where L<Service::Github/get_authorized_user> returns no
 login and a why, it logs the omission at debug level, warns of nothing, and
 returns C<undef>, and the record is written with C<user.repo> null. GitHub out
 of reach, or a token expired, used to stop a deploy or terminate that had

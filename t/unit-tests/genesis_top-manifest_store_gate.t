@@ -1,5 +1,5 @@
 #!perl
-# Proves T33 and T34: the manifest store is refused at configuration load
+# The manifest store is refused at configuration load
 # under a pipeline, a fresh repository is initialised with exodus, and a
 # Genesis floor below 3.1.0 is refused once for the file that sets it,
 # naming the environments it reaches, with the remedy of raising it there.

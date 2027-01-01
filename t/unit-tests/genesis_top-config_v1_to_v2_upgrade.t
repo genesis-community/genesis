@@ -168,7 +168,7 @@ EOF
 };
 
 # ---------------------------------------------------------------------------
-# Case E: a v2 result that does not validate is refused, and not saved (T364)
+# Case E: a v2 result that does not validate is refused, and not saved
 # ---------------------------------------------------------------------------
 
 subtest 'v1 whose v2 result would not load is refused' => sub {
@@ -198,7 +198,7 @@ EOF
 subtest 'a v1 configuration naming its type by type: is a repository' => sub {
 	plan tests => 3;
 
-	# T399: is_repo looked only for deployment_type:, so the oldest v1 key
+	# Is_repo looked only for deployment_type:, so the oldest v1 key
 	# made every command say the directory is no Genesis repository, though
 	# the upgrade reads type: as its fallback.
 	my $repo = make_v1_repo('v1-type-key', "type: bosh\n");
@@ -212,7 +212,7 @@ subtest 'a v1 configuration naming its type by type: is a repository' => sub {
 subtest 'the upgrade shows what it changes' => sub {
 	plan tests => 2;
 
-	# T398: the upgrade said "No differences found" while changing the
+	# The upgrade said "No differences found" while changing the
 	# version and adding creator_version and updater_version.
 	my $repo = make_v1_repo('v1-shows-diff', "deployment_type: bosh\n");
 	$Genesis::RC->set('automatic_config_upgrade', 'yes');
@@ -226,7 +226,7 @@ subtest 'the upgrade shows what it changes' => sub {
 subtest 'v1 with no way to upgrade is refused at CONFIG, naming the way' => sub {
 	plan tests => 3;
 
-	# T390: a configuration problem exits at the configuration code, and the
+	# A configuration problem exits at the configuration code, and the
 	# refusal names the setting that lets the upgrade run unattended.
 	my $v1 = "deployment_type: bosh\n";
 	my $repo = make_v1_repo('v1-no-upgrade', $v1);

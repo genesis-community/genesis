@@ -1,15 +1,15 @@
 #!/usr/bin/env perl
-# Proves T339: a code says whether an unaided retry fixes the condition.  A
+# A code says whether an unaided retry fixes the condition.  A
 # hand commit on a deployment branch is the operator's own state, so the run
 # exits DATAERR and refuses again on every run until they clear it.  A second
 # clone rewriting control between this run's refresh and its publish is
 # nobody's mistake, so the run exits TEMPFAIL and the job's next run publishes
 # with nobody having repaired anything first.
 #
-# The third story proves T180, as D30's second note of 2026-10-30 amended it:
-# control is re-checked against the remote before the first push, a control a
-# teammate only moved on publishes, saying the next run delivers what moved,
-# and control is never among the branches the run publishes.
+# The third story proves that control is re-checked against the remote
+# before the first push, a control a teammate only moved on publishes, saying
+# the next run delivers what moved, and control is never among the branches
+# the run publishes.
 #
 # The retry is the assertion that matters.  Both refusals name a branch, say
 # what moved, and say that nothing was pushed, so an implementation that chose

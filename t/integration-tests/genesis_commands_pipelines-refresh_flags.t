@@ -1,5 +1,5 @@
 #!/usr/bin/env perl
-# Proves T88, T95, T96, T104, and T317: the refresh is unconditional, the
+# The refresh is unconditional, the
 # one surviving flag is --no-refresh on pipeline-status, the old spellings
 # are usage errors, and a remote we cannot reach fails at pre-flight.
 use strict;

@@ -1,10 +1,10 @@
 #!/usr/bin/env perl
-# Proves the snapshot D115 asks every question against: R is read into a
-# namespace of the run's own and nothing the operator has moves, a leftover
-# namespace is cleared before it is read again, a branch R lacks is answered
-# rather than failing the read, and the promotion into T moves, creates and
-# prunes the tracking refs it is told about in one step and removes the
-# namespace with them.  Every repository here is private and local.
+# Proves the snapshot the preflight asks every question against: R is read
+# into a namespace of the run's own and nothing the operator has moves, a
+# leftover namespace is cleared before it is read again, a branch R lacks is
+# answered rather than failing the read, and the promotion into T moves,
+# creates and prunes the tracking refs it is told about in one step and
+# removes the namespace with them.  Every repository here is private and local.
 use strict;
 use warnings;
 use utf8;
@@ -180,8 +180,8 @@ subtest 'clearing removes the namespace and nothing else' => sub {
 	is(operator_state($w->{l}), $before, 'and the operator\'s refs are as they were');
 };
 
-# D115's questions read the snapshot rather than T, so a branch's standing is
-# measured against whichever the caller names.
+# The preflight's questions read the snapshot rather than T, so a branch's
+# standing is measured against whichever the caller names.
 subtest 'a branch is measured against the snapshot when asked to be' => sub {
 	plan tests => 5;
 	my $w   = world();

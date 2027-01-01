@@ -1,8 +1,8 @@
 #!/usr/bin/env perl
-# Proves T212, the drifted warning naming the file that differs and deploying
-# anyway; and T211 and T213, the two hashes of the deployment record, which
-# arrive green and guard against a step that restores the fallback to the
-# control branch's head.
+# Proves the drifted warning naming the file that differs and deploying
+# anyway; and the two hashes of the deployment record, which arrive green and
+# guard against a step that restores the fallback to the control branch's
+# head.
 #
 # Both trees are built with bosh => 1, which stands the director, the fake
 # bosh, and the kit up before the seeding.  Each row asserts that the deploy

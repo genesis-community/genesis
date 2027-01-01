@@ -1,5 +1,5 @@
 #!/usr/bin/env perl
-# Proves D231's rule for which deploy was last.  Exodus's base data says so,
+# Proves the rule for which deploy was last.  Exodus's base data says so,
 # whatever the manifest store is set to now: a deployment record is the last
 # deploy's when it started at exodus's dated, and a .genesis/manifests copy is
 # when its SHA-1 is exodus's manifest_sha1, read from the working tree where
@@ -172,7 +172,7 @@ subtest 'an exodus-store deploy names no copy, so copies are not considered' => 
 	is($top->{asked}, 0, 'and control is not read');
 };
 
-subtest "the last deployed manifest's type is its record's, and unknown otherwise (D233)" => sub {
+subtest "the last deployed manifest's type is its record's, and unknown otherwise" => sub {
 	plan tests => 5;
 	my $type = sub {(last_deploy_with(@_))[3]};
 	is($type->(

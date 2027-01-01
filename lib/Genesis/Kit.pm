@@ -1070,7 +1070,7 @@ sub services {
 	my (@provided, %seen);
 	for my $entry (@declared) {
 		# A name is provided always, and a map of feature to service, or to
-		# a list of them, where that feature is on (D234).
+		# a list of them, where that feature is on.
 		my @names = ref($entry) eq 'HASH'
 			? map {ref($entry->{$_}) eq 'ARRAY' ? @{$entry->{$_}} : $entry->{$_}}
 			  grep {$on{$_}} sort keys %$entry
@@ -1096,7 +1096,7 @@ sub provides_service {
 
 	# A kit that declares services is taken at its word.  One declared by
 	# name is answered first, so the features are resolved only where the
-	# answer turns on them (D234).
+	# answer turns on them.
 	if (my @declared = $self->_declared_services) {
 		return 1 if grep {$_ eq $service} $self->services;
 		my $by_feature = grep {

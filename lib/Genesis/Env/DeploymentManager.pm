@@ -363,7 +363,7 @@ sub _all {
 }
 # }}}
 
-# _shell_user - who ran this run, for the audit's user.shell (T449) {{{
+# _shell_user - who ran this run, for the audit's user.shell {{{
 #
 # A pipeline task has no login session and no USER, so the chain ends at the
 # account the process runs as, marked as a pipeline run.
@@ -379,7 +379,7 @@ sub _shell_user {
 }
 
 # }}}
-# _repo_user - the GitHub user the kit provider's token belongs to, for the audit's user.repo (D229) {{{
+# _repo_user - the GitHub user the kit provider's token belongs to, for the audit's user.repo {{{
 #
 # The record only notes it, so a lookup that fails leaves it out and says why
 # at debug level.

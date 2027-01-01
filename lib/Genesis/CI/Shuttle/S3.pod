@@ -31,7 +31,7 @@ because S3 is the backend that reads them.
 =head2 The credential
 
 C<auth> is this backend's credential, and it is written as the other
-credentials of a pipeline are (D171): as a path, or with each key where it
+credentials of a pipeline are: as a path, or with each key where it
 is held.
 
 =over 4
@@ -68,7 +68,7 @@ shuttle's backend.
 
 The seven keys an S3 shuttle block may carry: C<bucket>, which is required,
 C<region>, C<endpoint>, and C<auth>; C<tls_skip_verify>, false by default,
-for a store whose certificate cannot be verified (contract a9); and C<image>
+for a store whose certificate cannot be verified; and C<image>
 and C<image_tag>, which default to the shuttle resource at C<latest>.
 C<auth> is checked by L</_auth_rule($auth)>.
 

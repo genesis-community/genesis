@@ -1,5 +1,5 @@
 #!/usr/bin/env perl
-# Proves T110, T112, T116, and T117: the writer delivers one control commit to
+# The writer delivers one control commit to
 # qa/bosh as a mirror, so the branch's tree equals the propagation set as it
 # stood at the delivered commit and a path that dropped out of the set is gone
 # from the branch, it names every hand edit it overwrote, and it commits with
@@ -147,7 +147,7 @@ subtest 'a delivery mirrors the set at the delivered commit' => sub {
 		name => 'the delivered branch holds its source');
 };
 
-# Proves T112: a hand edit to a propagated file that the delivered commit did
+# A hand edit to a propagated file that the delivered commit did
 # not change is overwritten, the index check still passes, and the file is
 # reported as overwrote-hand-edit.
 subtest 'a hand edit is overwritten and named' => sub {
@@ -282,7 +282,7 @@ subtest 'a carried non-triggering change is not a hand edit, and an addition is 
 		'and a path it held is not');
 };
 
-# Proves T117: the writer commits with the message its caller handed it and
+# The writer commits with the message its caller handed it and
 # builds none of its own, so a direct-mode call carries one marker naming the
 # delivered control commit, a PR-mode call carries the aggregate's subject and
 # body, and the check that follows reads the marker the caller wrote.
@@ -582,7 +582,7 @@ subtest 'a call with no message is refused' => sub {
 	assert_w_restored($w, 'the session restores the working state');
 };
 
-# Proves T116: a dry run writes no file and makes no commit, so the writer's
+# A dry run writes no file and makes no commit, so the writer's
 # two assertions never run, no branch moves in copy A, and the preview still
 # reports what would land and what would go.
 #

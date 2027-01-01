@@ -172,7 +172,7 @@ C<t/src/ops-blueprint>, names that path rather than a copy of the kit written
 for these rows alone.  Under an automated provider the kit defaults to
 C<omega-v2.7.0>, which renders with nothing beside it, because the pipeline's
 compile loads each environment
-with its kit (D22, noted 2026-10-19), unless the row passes C<bosh>, whose
+with its kit, unless the row passes C<bosh>, whose
 C<fixture_bosh> brings its own; C<kit =E<gt> undef> declines it.  The
 two kits written for these rows are C<exodus-reader>, whose manifest reads the
 exodus record of every deployment the environment names and whose blueprint
@@ -189,7 +189,7 @@ no section at all, says which it wants.
 C<automatic =E<gt> 1> writes C<genesis.pipeline.manual: false> on every
 environment file the harness writes, so each environment's deploy starts
 when its branch moves.  It is off by default, an environment being manual
-unless its file says otherwise (D176), and it is for an automated provider
+unless its file says otherwise, and it is for an automated provider
 alone, the key being refused under the manual one.  A row that hands
 C<write_env_file> a C<manual> of its own keeps what it handed.
 
@@ -207,8 +207,8 @@ through the harness, as one that calls C<Genesis::Top-E<gt>new> on a copy
 does, since Genesis connects to the vault as it loads.  C<vault =E<gt> 0>
 keeps C<run_genesis> from starting one, so a command runs with none.
 
-A repository with a pipeline names its vault in C<secrets_provider.url>
-(D174), and its tasks are sent there (D169), so every harness whose
+A repository with a pipeline names its vault in C<secrets_provider.url>,
+and its tasks are sent there, so every harness whose
 pipeline section is written names one.  C<repository_vault_url> answers
 what.  A harness built with C<vault =E<gt> 0> names
 C<$REPOSITORY_VAULT_URL>, an address no row dials.  One with a vault names
@@ -974,7 +974,7 @@ alone.
 =head2 forget_pipeline_secrets($h)
 
 Removes the secret L</fixture_vault($h)> set for the harness pipeline, so the
-apply's secret check (D142) finds its one reference nowhere. The next harness's
+apply's secret check finds its one reference nowhere. The next harness's
 C<fixture_vault> sets it again. Returns the harness.
 
 =head2 fixture_vault($h)
@@ -1000,11 +1000,11 @@ harness in the same file is standing on.
 
 It also enables a C<concourse> KV mount, as a real store has, and sets the one
 secret the harness's own pipeline references, the clone key, at Concourse's team
-scope, C<concourse/main/secret/ci/git>, so a real apply's secret check (D142)
+scope, C<concourse/main/secret/ci/git>, so a real apply's secret check
 finds it as it would on a site that had set it. L</forget_pipeline_secrets($h)>
 removes it for a row that proves the refusal.  Beside it, at
 C<concourse/main/secret/ci/vault>, goes the credential the harness's
-C<pipeline.vault.auth> names, a C<role_id> and a C<secret_id> (D173), which
+C<pipeline.vault.auth> names, a C<role_id> and a C<secret_id>, which
 C<forget_pipeline_secrets> removes with the clone key.
 
 A recording C<safe> is laid down beside the target, in the directory
@@ -1127,8 +1127,8 @@ to cope with.
 
 Setting C<GENESIS_HARNESS_SIGINT_BEFORE_BOSH> makes the C<blueprint> hook
 raise C<SIGINT> in the genesis process, which is how a row watches the signal
-path.  The moment is the one T232 is about, after the gate has switched and
-before any deployment has begun.
+path.  The moment is the one an interrupted deploy is tested in, after the
+gate has switched and before any deployment has begun.
 
 It rides on the hook and not on the C<deploy> arm of the script because Perl
 ignores C<SIGINT> in the parent for the length of a C<system()> call, and the
@@ -1265,7 +1265,7 @@ HEAD, a detached HEAD reads as C<HEAD>, and an unborn branch has no HEAD sha.
 =head2 assert_w_restored($w, $name)
 
 Compares all five against the snapshot and fails naming every one that
-differs.  It runs on success and on failure alike, because I1 promises
+differs.  It runs on success and on failure alike, because the promise is
 restoration on every exit path and an assertion that runs only on success
 proves nothing about the paths that matter.  It is the one helper here that
 emits TAP, since it is an assertion rather than a builder of state, and a test
@@ -1532,7 +1532,7 @@ defaults to C<rebase>, and closes it as merged.
 
 =head2 gh_hooks($gh, %opts)
 
-The repository's webhooks as the double holds them (D145). With C<add>, a list of
+The repository's webhooks as the double holds them. With C<add>, a list of
 URLs, push hooks of another tool or another root are laid down first, so a row
 can prove the apply touches only its own; with C<limit>, GitHub's twenty push
 hooks per repository is lowered so a row can meet the refusal. Returns the hooks
@@ -1548,12 +1548,12 @@ which is the non-admin case.
 C<admin_by_token>, a hash of token to true or false, answers for a named
 token by itself, whatever C<admin> says, in the repository's
 C<permissions.admin> and at every setting that needs admin. A row with two
-tokens of different rights uses it (D191); a token it does not name is
+tokens of different rights uses it; a token it does not name is
 answered for by C<admin>.
 
 =head2 gh_host($gh, $host, %opts)
 
-Declares what one host answers as (D119). A host answers as C<github> unless a
+Declares what one host answers as. A host answers as C<github> unless a
 row says otherwise: C<kind =E<gt> 'enterprise'> adds
 C<X-GitHub-Enterprise-Version>, from C<version> (default C<3.14.0>), beside
 GitHub's headers; C<'other'> answers a C<404> page without them; and
@@ -1947,7 +1947,7 @@ and passing C<undef> writes no floor.
 
 C<secrets_provider.url> is written beside the block, as
 C<$REPOSITORY_VAULT_URL>, unless the body names a C<secrets_provider> of
-its own, since a repository with a pipeline names its vault (D174) and the
+its own, since a repository with a pipeline names its vault and the
 root is opened here with none.  C<repository_vault =E<gt> 0> leaves it out,
 for a row about a repository that names no vault.
 
@@ -1999,7 +1999,7 @@ It does not answer the C<pipeline:> key itself, so a caller puts the blocks
 beside whatever else its own pipeline block holds.
 
 The vault's block is its credential alone, C<auth> with a C<type> and a
-C<path> (D169, D173), so it nests one level where the other two are flat.
+C<path>, so it nests one level where the other two are flat.
 Where the vault is, is C<secrets_provider>'s to say, a top-level key and so
 no part of these blocks.
 
@@ -2334,7 +2334,7 @@ It writes five blocks beside the provider type, because the configuration
 schema requires all five of an automated provider and a repository missing any
 of them is refused when a C<Genesis::Top> loads it.  They are the clone
 credential under C<source_control.auth>, which takes C<auth_type> and
-C<auth_path> (D27, noted 2026-10-16), the committer identity under C<source_control.identity>, which
+C<auth_path>, the committer identity under C<source_control.identity>, which
 takes C<identity_name> and C<identity_email>, and the shuttle, the vault, and
 the locker, which come from C<automation_blocks>.
 
@@ -2369,7 +2369,7 @@ first, replacing what was there, so a row can build the shape with no provider
 key at all rather than editing one key of the file C<make_harness> left.
 
 A harness with no vault running has its root opened with none: one built
-with C<vault =E<gt> 0>, whose configuration names an address (D174) that no
+with C<vault =E<gt> 0>, whose configuration names an address that no
 row is to dial, and one whose vault nothing has started yet, whose
 configuration names a variable not yet set.  Such a root has its
 configuration read as it is opened, as a root that looks for its vault

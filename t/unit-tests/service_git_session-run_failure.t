@@ -1,5 +1,5 @@
 #!/usr/bin/env perl
-# Proves T115 and T118: a failed check ends the run and not just the
+# A failed check ends the run and not just the
 # environment, so abort resets every branch the session committed to, nothing
 # is published, the environments already walked record that nothing was
 # published and the rest that they were not attempted, the report names the
@@ -11,10 +11,10 @@
 # way to read the record is a commit that leaves the tip where it was, and the
 # row arms exactly that.
 #
-# The last row proves T119, which is the shape of the loss this whole file is
-# written for, in which a run reported its files and a commit while the branch
-# held neither.  It is the row that carries the claim, because it shows the
-# writer stopping before it can report a success it cannot show.
+# The last row proves the shape of the loss this whole file is written for,
+# in which a run reported its files and a commit while the branch held
+# neither.  It is the row that carries the claim, because it shows the writer
+# stopping before it can report a success it cannot show.
 use strict;
 use warnings;
 use utf8;
@@ -169,11 +169,12 @@ subtest 'the failure ends the run and every branch goes back to T' => sub {
 	assert_w_restored($w, 'the abort restores the working state');
 };
 
-# Proves the half of T115 that the tips cannot say.  The session resets every
-# branch it committed to, and it works most of that set out by comparing each
-# branch's tip against the tip it recorded at the switch, so a commit that
-# leaves the tip where it was is invisible to the comparison.  The writer says
-# so outright instead, and this row is where that record is read.
+# Proves the half of the reset that the tips cannot say.  The session resets
+# every branch it committed to, and it works most of that set out by
+# comparing each branch's tip against the tip it recorded at the switch, so a
+# commit that leaves the tip where it was is invisible to the comparison.
+# The writer says so outright instead, and this row is where that record is
+# read.
 subtest 'a commit that left the tip where it was is still reset' => sub {
 	plan tests => 5;
 
@@ -302,7 +303,7 @@ subtest 'a checkout_file that dies leaves the branch at T and clean' => sub {
 	ok($git->is_clean, 'the tree and the index are clean');
 };
 
-# Proves T119: we reproduce the shape the loss had, in which the writer
+# We reproduce the shape the loss had, in which the writer
 # reports the files and the commit while the branch holds neither, and the
 # next command throws the whole thing away while the success message is still
 # on screen.  With the check in place the writer stops before it can report a

@@ -1,6 +1,6 @@
 #!/usr/bin/env perl
-# Proves T373: pipeline-apply requires its deployment root committed, and only
-# its own (D112 and D113, both noted 2026-10-16).  An uncommitted change in the
+# Pipeline-apply requires its deployment root committed, and only
+# its own.  An uncommitted change in the
 # root is one problem in the apply's single refusal, beside control ahead of
 # the remote; an uncommitted change in another root of the same repository is
 # no problem of this apply's.

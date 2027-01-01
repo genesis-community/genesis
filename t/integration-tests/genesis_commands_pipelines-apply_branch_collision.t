@@ -1,11 +1,11 @@
 #!/usr/bin/env perl
-# Proves T428: a branch named for the environment alone, the per-environment
-# naming before D66, collides with the <env>/<type> branch the apply would
-# create, since git cannot hold both X and X/<type>.  The dry run and the
-# writing run both refuse before anything is written, naming the branch in
-# the way and how to rename it or delete it.  The dry run once said "would
-# create" for a branch git could not create, and the writing run died on
-# git's own "cannot lock ref".
+# A branch named for the environment alone, the per-environment naming
+# before branches were per deployment, collides with the <env>/<type> branch
+# the apply would create, since git cannot hold both X and X/<type>.  The dry
+# run and the writing run both refuse before anything is written, naming the
+# branch in the way and how to rename it or delete it.  The dry run once said
+# "would create" for a branch git could not create, and the writing run died
+# on git's own "cannot lock ref".
 use strict;
 use warnings;
 use utf8;

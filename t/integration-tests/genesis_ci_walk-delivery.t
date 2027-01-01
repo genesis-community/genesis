@@ -1,5 +1,5 @@
 #!/usr/bin/env perl
-# Proves T137, T138, and T176: three due commits arrive as three deliveries
+# Three due commits arrive as three deliveries
 # in control order, files that change together travel together, and the
 # snapshot invariant is asserted after every delivered commit.
 use strict;
@@ -115,7 +115,7 @@ subtest 'an environment that takes a pull request is delivered onto its own bran
 	# which is the per-environment key that says a delivery has to arrive as
 	# a proposal rather than as a push.  The GitHub double gives the run a
 	# token, because a run with a pull request environment and none refuses
-	# before it walks (D55, noted 2026-10-13), and this row is about the
+	# before it walks, and this row is about the
 	# delivery.
 	my $h = ready_harness(envs => ['qa'], mode => 'pr', github => 1,
 		kit => 'omega-v2.7.0');

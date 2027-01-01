@@ -163,8 +163,8 @@ sub _act {
 # in.
 #
 # An entry carrying a skip returns without delegating, so the step is reported
-# in the log and its write never lands.  T119 needs that shape, because a
-# death is not a silence and a fault cannot make one.
+# in the log and its write never lands.  The lost-write row needs that shape,
+# because a death is not a silence and a fault cannot make one.
 {
 	no strict 'refs';
 	for my $step (@STEPS) {

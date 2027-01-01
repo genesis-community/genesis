@@ -1,9 +1,8 @@
 #!/usr/bin/env perl
-# Proves D115's one refusal: every problem a run found is named in a single
-# refusal, its code is the highest-ranked problem's under D106 as noted on
-# 2026-10-07 (CONFIG, NOPERM, DATAERR, UNAVAILABLE, TEMPFAIL), a run with one
-# problem reads as that refusal read before, and a gate that left questions
-# unasked names them and why.
+# Every problem a run found is named in a single
+# refusal, its code is the highest-ranked problem's (CONFIG, NOPERM, DATAERR,
+# UNAVAILABLE, TEMPFAIL), a run with one problem reads as that refusal read
+# before, and a gate that left questions unasked names them and why.
 use strict;
 use warnings;
 use utf8;
@@ -195,8 +194,7 @@ subtest 'a preview assumes the branches the clone lacks are created' => sub {
 
 	# The clone has control alone, and R and T have qa/bosh and lab/bosh.  A
 	# run creates both before its stage; a preview creates neither and reads
-	# each at T, naming the creation in the conditional (D44, noted
-	# 2026-10-09).
+	# each at T, naming the creation in the conditional.
 	my $w      = moved_world();
 	my $before = refs_of($w->{l});
 
@@ -269,7 +267,7 @@ subtest "control's standing is read against the snapshot" => sub {
 		Stub::Top->new(control => 'nothing'), $w->{git}, tracking => $SNAP)];
 	is($nowhere->[0]{code}, CONFIG, 'a control nowhere at all is CONFIG');
 
-	# No command creates control (D65), so the refusal has to say how.  The
+	# No command creates control, so the refusal has to say how.  The
 	# branch the operator stands on carries the repository, since a command
 	# got far enough to ask, and the tree here stands on control, unborn.
 	my $said = $nowhere->[0]{text};
@@ -294,8 +292,8 @@ subtest 'a preview reads control on T where the clone has none' => sub {
 	plan tests => 1;
 
 	# A preview reads control's commits and stands on nothing, so a control
-	# the clone lacks is no problem for it; it reads control on T (D44, noted
-	# 2026-10-16, which withdrew the refusal noted 2026-10-09; T374).
+	# the clone lacks is no problem for it; it reads control on T rather than
+	# refusing.
 	my $w = moved_world();
 	$w->{run}->($w->{l}, 'checkout', '-q', '--detach');
 	$w->{run}->($w->{l}, 'branch', '-q', '-D', 'control');
@@ -345,7 +343,7 @@ subtest 'the applied record is asked for, and its absence named' => sub {
 		'with what it said');
 
 	# The reader's own error names its cause, and the problem takes its code
-	# from it (D163).  The plain die above names none.
+	# from it.  The plain die above names none.
 	require Genesis::Error;
 	local *Stub::Top::applied_record = sub {
 		die Genesis::Error->new(state => 'refused',

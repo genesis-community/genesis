@@ -1,5 +1,5 @@
 #!/usr/bin/env perl
-# Proves T325: new, pipeline-apply, propagate, deploy, walked as one journey,
+# New, pipeline-apply, propagate, deploy, walked as one journey,
 # with the awaiting pipeline-apply refusal standing before the apply and gone
 # after it.
 #
@@ -12,10 +12,10 @@
 # the operator back where it found them.
 #
 # There are twelve rows here where the test matrix asks for eleven.  The
-# extra one is the silence row after the final deploy.  T325 says that deploy
-# proceeds with no warning it should not have, and no row the matrix lists
-# reads what it said, so the matrix does not assert the half of T325 its own
-# prose names.
+# extra one is the silence row after the final deploy.  The journey says that
+# deploy proceeds with no warning it should not have, and no row the matrix
+# lists reads what it said, so the matrix does not assert the half of the
+# journey its own prose names.
 use strict;
 use warnings;
 use utf8;
@@ -91,7 +91,7 @@ EOS
 	is($exit, 0, 'the deploy proceeded')
 		or diag("what the deploy said:\n$err");
 
-	# The other half of T325, which is that the deploy proceeds with no
+	# The other half of the journey, which is that the deploy proceeds with no
 	# warning it should not have.  Two warnings a deploy of this shape can
 	# print are wrong here, and this row reads the sentence each of them
 	# opens with.  Nothing is due to the branch, because the propagate above

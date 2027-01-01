@@ -15,7 +15,7 @@ Harness::Contract - readers of a dry apply's pipeline, for the plumbing contract
 
 =head1 DESCRIPTION
 
-The plumbing contract (studio C<design/plumbing-contract.md>) says, row by
+The plumbing contract says, row by
 row, what the compiled Concourse pipeline must hold, and each stage's rows
 are asserted in their own C<t/integration-tests/genesis_ci_contract-*.t>.
 They all read the same thing, the pipeline C<genesis pipeline-apply
@@ -101,7 +101,7 @@ B<Examples:>
 
 =head2 branch_resource($p)
 
-The environment's branch resource, C<qa-branch> (contract a1), or C<undef>.
+The environment's branch resource, C<qa-branch>, or C<undef>.
 
 B<Errors:> none.
 

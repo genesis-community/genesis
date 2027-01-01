@@ -1,5 +1,5 @@
 #!perl
-# Proves T343: a provider owns its compiler, the compiler holds the
+# A provider owns its compiler, the compiler holds the
 # provider rather than a copy of its settings, and a provider with
 # nothing to emit answers with nothing rather than leaving an abstract
 # method unimplemented.
@@ -63,7 +63,7 @@ subtest 'the compiler holds the provider rather than a copy of it' => sub {
 
 	# The declaration comes through the held provider now, rather than
 	# through a forwarder that resolved the CLI class all over again.
-	# insecure, because team is required now and declares no default (D86).
+	# insecure, because team is required now and declares no default.
 	ok exists $compiler->provider_options_defaults->{insecure},
 		'the options chain reads the declaration through that provider';
 

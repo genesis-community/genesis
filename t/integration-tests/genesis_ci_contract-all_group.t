@@ -1,5 +1,5 @@
 #!/usr/bin/env perl
-# Proves T513 (D179): the all group.  With pipeline.provider.show_all_group
+# The all group.  With pipeline.provider.show_all_group
 # set, the Concourse pipeline carries an all group listing every job, after
 # every other group.  It is off unless asked for, so a pipeline applied before
 # the key existed compiles as it did.

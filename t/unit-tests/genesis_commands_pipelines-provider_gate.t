@@ -2,7 +2,7 @@
 use strict;
 use warnings;
 
-# Proves T170 and T171: the three behaviours of the propagate provider gate
+# The three behaviours of the propagate provider gate
 # that only appear at a controlling terminal.  The file keeps the propagate
 # run's name because these are the propagate run's rows; the gate itself is
 # Genesis::CI::Preflight::assert_provider_gate, which genesis <env> deploy
@@ -121,7 +121,7 @@ subtest 'a confirmation nobody answers times out' => sub {
 	plan tests => 3;
 
 	# The run holds the switch lock while it asks, so a prompt nobody
-	# answers gives up and lets go of the clone (D115, noted 2026-10-07).
+	# answers gives up and lets go of the clone.
 	no warnings 'redefine';
 	local *Genesis::CI::Preflight::in_controlling_terminal = sub {1};
 	local $ENV{GENESIS_PROMPT_TIMEOUT} = 1;
@@ -159,9 +159,9 @@ subtest '-y never answers the gate' => sub {
 	ok($result, 'and the answer that was given is the one that carries it');
 };
 
-# D115 collects the gate's non-interactive outcomes with every other problem
-# and asks the terminal only once every question has passed, so the gate's
-# two halves are asked apart.
+# The preflight collects the gate's non-interactive outcomes with every other
+# problem and asks the terminal only once every question has passed, so the
+# gate's two halves are asked apart.
 subtest 'the gate\'s refusals are answered as problems' => sub {
 	plan tests => 6;
 	no warnings 'redefine';

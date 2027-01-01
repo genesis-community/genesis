@@ -76,8 +76,8 @@ our @EXPORT = qw/
 
 # $REPOSITORY_VAULT_URL, $FIXTURE_VAULT_ENV - the vault a harness's repository names {{{
 #
-# A repository with a pipeline names its vault in secrets_provider (D174),
-# and its tasks are sent there (D169).
+# A repository with a pipeline names its vault in secrets_provider,
+# and its tasks are sent there.
 #
 # A harness built with no vault names $REPOSITORY_VAULT_URL, which nothing
 # ever dials.  One with a vault names the fixture's, whose port differs from
@@ -808,13 +808,13 @@ sub make_harness {
 		# or wants no section at all, says so.
 		pipeline  => defined $opts{pipeline} ? $opts{pipeline} : 1,
 		source_control => $opts{source_control},
-		# An automated pipeline's compile loads each environment with its kit
-		# (D22, noted 2026-10-19), so such a repository carries one unless a
+		# An automated pipeline's compile loads each environment with its kit,
+		#so such a repository carries one unless a
 		# row names its own or fixture_bosh brings one.
 		kit       => exists $opts{kit} ? $opts{kit}
 			: (($opts{provider} // 'manual') ne 'manual' && !$opts{bosh}) ? 'omega-v2.7.0' : undef,
 		# An automated pipeline's tasks run the root's own genesis, and its
-		# compile refuses a root without one (contract e7).
+		# compile refuses a root without one.
 		embed     => $opts{embed} // (($opts{provider} // 'manual') ne 'manual'),
 		# A chained harness names each environment's predecessor as its
 		# prior_env, so the topology has the edges an ancestor hold is
@@ -825,7 +825,7 @@ sub make_harness {
 		# An automatic harness writes manual: false on each environment
 		# file, so its deploys start when their branches move.  It is off
 		# by default, because an environment is manual unless its file
-		# says otherwise (D176), and it is for an automated provider alone,
+		# says otherwise, and it is for an automated provider alone,
 		# the key being refused under the manual one.
 		automatic => $opts{automatic} // 0,
 		# A fanned harness hangs every other environment off the one this
@@ -1066,7 +1066,7 @@ sub _seed_pipeline_section {
 	$config->set('pipeline.enabled' => (ref $want eq 'HASH') ? 1 : ($want ? 1 : 0));
 	$config->set('pipeline.provider.type' => $self->{provider});
 	unless ($self->{provider} eq 'manual') {
-		# The Concourse by url and team, never a fly target (D86).
+		# The Concourse by url and team, never a fly target.
 		$config->set('pipeline.provider.url'  => 'https://ci.harness.example');
 		$config->set('pipeline.provider.team' => 'main');
 		$config->set('pipeline.source_control.auth.type' => 'ssh');
@@ -1080,7 +1080,7 @@ sub _seed_pipeline_section {
 			$config->set("pipeline.$block.$_" => $keys{$_}) for sort keys %keys;
 		}
 	}
-	# A repository with a pipeline names its vault, under any provider (D174).
+	# A repository with a pipeline names its vault, under any provider.
 	$config->set('secrets_provider.url' => $self->repository_vault_url);
 
 	$config->set("pipeline.source_control.$_" => $sc{$_})
@@ -1132,7 +1132,7 @@ sub _install_kit {
 # Genesis::Top::embed writes the running genesis there for CI to call, and the
 # harness does as it does: a copy of the genesis under test, committed with
 # the deployment root, so an apply finds the Genesis running it embedded at
-# control and does not refuse (D189).  The copy is the script alone, with no
+# control and does not refuse.  The copy is the script alone, with no
 # library beside it, so nothing can run it from there.
 sub _embed_genesis {
 	my ($self, $root) = @_;
@@ -1390,7 +1390,7 @@ sub push_from {
 # }}}
 # _publish_control - push control from copy A where A stands on it {{{
 #
-# The pipeline's shape is read from control as R holds it (D112), so a
+# The pipeline's shape is read from control as R holds it, so a
 # configuration a builder commits on control is published there, or the
 # command under test reads the commit before it.  A builder standing
 # elsewhere, on a feature branch a row is building, publishes nothing, and a
@@ -1861,7 +1861,7 @@ sub hand_commit {
 # local_only_commit - a commit in copy A that is never pushed {{{
 #
 # The marker option takes a control sha to give the commit a marker subject
-# or 0 to give it none, because T92 and T93 need both kinds of local commit
+# or 0 to give it none, because the rows need both kinds of local commit
 # standing in front of a refresh.
 sub local_only_commit {
 	my ($self, $branch, %opts) = @_;
@@ -1923,9 +1923,9 @@ sub squash_merge {
 # }}}
 # unrelated_branch - a local branch of the slug's name sharing no history {{{
 #
-# T98 refuses on this shape, which is a branch of the right name whose
-# counterpart on R exists and shares no ancestor with it.  An orphan root
-# commit is the only way to build one.
+# The unrelated-history refusal fires on this shape, which is a branch of the
+# right name whose counterpart on R exists and shares no ancestor with it.  An
+# orphan root commit is the only way to build one.
 sub unrelated_branch {
 	my ($self, $env, %opts) = @_;
 	my $branch = $self->slug($env, %opts);
@@ -2031,9 +2031,10 @@ sub delete_local {
 # }}}
 # rewrite_control, rewrite_branch - force-push with one commit dropped {{{
 #
-# T135 and T292 read a control commit that a rewrite made unreachable, and
-# T245 wants the same thing done to a deployment branch, so the two share
-# one body.  The returned sha is the commit that is now unreachable.
+# The orphaned-marker rows read a control commit that a rewrite made
+# unreachable, and the --redeploy refusal wants the same thing done to a
+# deployment branch, so the two share one body.  The returned sha is the
+# commit that is now unreachable.
 sub rewrite_control {
 	my ($self, %opts) = @_;
 	return $self->rewrite_branch($self->{control}, %opts);
@@ -2071,9 +2072,9 @@ sub rewrite_branch {
 # }}}
 # amend_tip - amend a branch tip in place and force-push it {{{
 #
-# T85 needs the amend case, in which the subject a reader would walk is
-# replaced and the message it replaced is pushed down into the body, so a
-# marker that was in the subject is now in the body alone.
+# The marker reader's row needs the amend case, in which the subject a reader
+# would walk is replaced and the message it replaced is pushed down into the
+# body, so a marker that was in the subject is now in the body alone.
 sub amend_tip {
 	my ($self, $branch, %opts) = @_;
 	my $copy = $opts{copy} // 'b';
@@ -2139,9 +2140,9 @@ sub tag_branch {
 # }}}
 # local_branch_only - a deployment branch R has never had {{{
 #
-# T97 and the no-remote arm of T89 turn on a branch this clone made and never
-# published, which is a different shape from unrelated_branch, where R has the
-# branch and the two share no ancestor.
+# The local-only refusal and the no-remote state of the branch query turn on
+# a branch this clone made and never published, which is a different shape
+# from unrelated_branch, where R has the branch and the two share no ancestor.
 sub local_branch_only {
 	my ($self, $env, %opts) = @_;
 	# copy is not forwarded, because the helper's name says the branch is one
@@ -2154,9 +2155,9 @@ sub local_branch_only {
 # }}}
 # unset_control - a repository whose control branch exists nowhere {{{
 #
-# T100 needs control gone from R, from both copies' local refs, and from their
-# remote-tracking refs, because the refresh never prunes and a surviving
-# remote-tracking ref would re-create the local branch.
+# The control-nowhere refusal needs control gone from R, from both copies'
+# local refs, and from their remote-tracking refs, because the refresh never
+# prunes and a surviving remote-tracking ref would re-create the local branch.
 sub unset_control {
 	my ($self, %opts) = @_;
 	my $control = $self->{control};
@@ -2178,9 +2179,9 @@ sub unset_control {
 # }}}
 # set_remotes - shape a copy's remotes and its control upstream {{{
 #
-# T57 needs a repository whose remotes are dev and origin and whose control
-# branch has no upstream, which is what a site that clones from one remote and
-# pushes to another looks like.
+# The remote derivation needs a repository whose remotes are dev and origin
+# and whose control branch has no upstream, which is what a site that clones
+# from one remote and pushes to another looks like.
 #
 # Every remote is fetched as it goes in, so a row that reads a divergence
 # straight afterwards has the remote-tracking refs to read it from.  A row
@@ -2375,7 +2376,8 @@ sub move_on_r_at {
 # }}}
 # add_deployment_root - a second root sharing an environment name {{{
 #
-# The H32 shape: one repository, two deployment roots, one environment name.
+# The shape this builds: one repository, two deployment roots, one
+# environment name.
 # Each deployment root composes its own slug, so the two never share a
 # branch.
 #
@@ -2674,7 +2676,7 @@ sub fixture_vault {
 	my $target = helper::vault_start('genesis-propagation-harness');
 	$self->{vault_target} = $target;
 	$self->{vault_url}    = $helper::VAULT_URL{$target};
-	# What the repository's secrets_provider.url names (D174).  Every
+	# What the repository's secrets_provider.url names.  Every
 	# harness in a file shares the one vault, so it is set for the process.
 	$ENV{$FIXTURE_VAULT_ENV} = $self->{vault_url};
 
@@ -2682,7 +2684,7 @@ sub fixture_vault {
 		_real_safe(), 'rm', '-rf', $self->exodus_mount);
 
 	# The one secret the harness's own pipeline references, its clone key, at
-	# Concourse's team scope, so a real apply's secret check (D142) finds it as
+	# Concourse's team scope, so a real apply's secret check finds it as
 	# it would on a site that had set it.  forget_pipeline_secrets removes it.
 	# Concourse's prefix is a mount of its own in a real store, so it is one
 	# here; enabling it again is refused harmlessly.
@@ -2690,7 +2692,7 @@ sub fixture_vault {
 		_real_safe(), 'vault', 'secrets', 'enable', '-path=concourse', 'kv');
 	run({env => {SAFE_TARGET => $target}, passfail => 1, stderr => 0},
 		_real_safe(), 'set', $PIPELINE_SECRET, 'private_key=harness-clone-key');
-	# And the credential its tasks log in to the vault with (D173).
+	# And the credential its tasks log in to the vault with.
 	run({env => {SAFE_TARGET => $target}, passfail => 1, stderr => 0},
 		_real_safe(), 'set', $VAULT_CREDENTIAL,
 		'role_id=harness-role-id', 'secret_id=harness-secret-id');
@@ -2771,7 +2773,7 @@ sub _real_safe { return _real_tool('safe') }
 # }}}
 # forget_pipeline_secrets - remove the secret fixture_vault set for the pipeline {{{
 #
-# For a row that proves what the apply's secret check (D142) does when a
+# For a row that proves what the apply's secret check does when a
 # reference resolves nowhere.  The next harness's fixture_vault sets it again.
 sub forget_pipeline_secrets {
 	my ($self) = @_;
@@ -2959,7 +2961,7 @@ sub certify {
 		'action'             => 'deploy',
 		'result'             => $opts{result} // 'success',
 		# A deploy writes exodus's dated from its started, which is how the
-		# last deploy's record is known (D231).
+		# last deploy's record is known.
 		'started'            => $at,
 		'completed'          => $at,
 		'genesis_version'    => '3.2.0',
@@ -3050,7 +3052,7 @@ sub fixture_director {
 # report an ordinary failure.  A hook is run through a pipe instead, where the
 # handler bin/genesis installs does fire.  The blueprint is the hook this
 # builder already owns, and it runs after the gate has switched and before any
-# deployment begins, which is the window T232 is about.
+# deployment begins, which is the window an interrupted deploy is tested in.
 #
 # The signal goes to the genesis process rather than to this one, because the
 # session and its handler live there.  A shell may stand between the two, so
@@ -3457,7 +3459,7 @@ sub break_vault_writes {
 #
 # The read is refused, as a vault refuses a token with no access, unless the
 # options say {as => 'outage'}, which answers as a sealed vault does.  A
-# reader tells the two apart and exits differently for each (D163), so a row
+# reader tells the two apart and exits differently for each, so a row
 # about the cause names it.  One call arms one cause for all of its paths,
 # and replaces whatever an earlier call armed.
 sub break_vault_reads {
@@ -3549,7 +3551,7 @@ sub proposed_for {
 # }}}
 # vault_read_log - every vault path the last run read, in order {{{
 #
-# T326 asserts that a predecessor's record is read exactly once, and only the
+# A row asserts that a predecessor's record is read exactly once, and only the
 # wrapper on the path can see the reads a child process makes, so the log is a
 # file the wrapper appends to and this reads.  run_genesis empties it as each
 # run starts, which is what makes the answer the last run's reads rather than
@@ -3584,7 +3586,7 @@ sub bosh_answer {
 # }}}
 # bosh_runs - every call the harness director answered, in order {{{
 #
-# T246 asserts the argument list `bosh deploy` was given, which no answer of
+# A row asserts the argument list `bosh deploy` was given, which no answer of
 # the double carries and no marker line can show, so fixture_bosh's double
 # writes each call down and this reads them back.  command names the
 # subcommand a row is asking about, and a row that names none is handed every
@@ -3899,10 +3901,10 @@ sub snapshot_w {
 }
 
 # }}}
-# assert_w_restored - I1, read through {{{
+# assert_w_restored - the working state is restored, read through {{{
 #
 # Compares all five parts against the snapshot and names every one that
-# differs.  It runs on success and on failure alike, because I1 promises
+# differs.  It runs on success and on failure alike, because the promise is
 # restoration on every exit path and an assertion that only runs when the
 # command succeeded proves nothing about the paths that matter.
 our $BUILDER;
@@ -3936,7 +3938,7 @@ sub assert_w_restored {
 }
 
 # }}}
-# assert_snapshot_invariant - I7, read through {{{
+# assert_snapshot_invariant - reported success is verified, read through {{{
 #
 # The check is two comparisons and not one.  The source tree at the delivered
 # control commit carries every environment's files, so no whole-tree
@@ -4103,7 +4105,7 @@ sub _run_env {
 	my %env = (
 		GENESIS_TOPDIR => $helper::TOPDIR,
 		SAFE_TARGET    => $self->{vault_target},
-		# What the repository's secrets_provider.url names (D174).
+		# What the repository's secrets_provider.url names.
 		$FIXTURE_VAULT_ENV => $self->{vault_url},
 	);
 	$env{GENESIS_PIPELINE_TASK} = $opts{pipeline_task} if $opts{pipeline_task};
@@ -4290,9 +4292,9 @@ sub fail_on {
 #
 # The armed call returns without delegating, so the write is reported in the
 # step log and never reaches the repository.  fail_on cannot make that shape,
-# because a death is not a silence, and T119 needs the silence.  The return
-# option says what the skipped call answers, for a step whose caller weighs
-# the answer rather than trusting the absence of a death.
+# because a death is not a silence, and the lost-write row needs the silence.
+# The return option says what the skipped call answers, for a step whose
+# caller weighs the answer rather than trusting the absence of a death.
 sub skip_on {
 	my ($git, $step, $n, %opts) = @_;
 	my $file = $ENV{GENESIS_HARNESS_GIT_PLAN}
@@ -4676,7 +4678,7 @@ sub gh_protection {
 }
 
 # }}}
-# gh_hooks - the repository's webhooks, and a row's own additions to them (D145) {{{
+# gh_hooks - the repository's webhooks, and a row's own additions to them {{{
 #
 # With add, a hook another tool or another root keeps is laid down first, so a
 # row can prove the apply touches only its own; with limit, GitHub's twenty push
@@ -4703,7 +4705,7 @@ sub gh_hooks {
 #
 # The repository exists and takes the token's pushes unless a row says it is
 # missing, which answers 404 with GitHub's headers, or that push is refused,
-# which answers it with permissions.push false (T366), or that the token is
+# which answers it with permissions.push false, or that the token is
 # unauthorized, which answers 401 as GitHub does a token it does not accept.
 sub gh_repository {
 	my ($gh, %opts) = @_;
@@ -4719,7 +4721,7 @@ sub gh_repository {
 #
 # A host answers as github unless a row says otherwise: enterprise carries
 # X-GitHub-Enterprise-Version beside GitHub's headers, other answers a page
-# without them, and silent does not connect (D119).  github.com is the host a
+# without them, and silent does not connect.  github.com is the host a
 # request to api.github.com goes to.
 sub gh_host {
 	my ($gh, $host, %opts) = @_;
@@ -4741,7 +4743,7 @@ sub gh_host {
 # one shot: run_genesis consumes the flag, so the command after it carries the
 # token again and the fixture curl stays where it is.
 # only => 'pulls' fails the pull request and review calls alone, so a row
-# can reach the review reader past the repository question (T366).
+# can reach the review reader past the repository question.
 sub gh_unreachable {
 	my ($gh, %opts) = @_;
 	my $self = $gh->{harness};
@@ -5174,7 +5176,7 @@ sub load_with {
 		? $opts{minimum_version}
 		: $DEFAULT_MINIMUM_VERSION;
 
-	# The repository names its vault, as one with a pipeline has to (D174),
+	# The repository names its vault, as one with a pipeline has to,
 	# unless the body names its own or the row is about a repository that
 	# names none.  The root is opened below with no vault, so the address is
 	# the one nothing dials, whatever vault the harness has.
@@ -5249,7 +5251,7 @@ sub compilable_pipeline {
 # The provider is concourse because the shuttle is only required where a
 # provider is automated, and a row about the shuttle is not a row about
 # which automation is in force.  Its url and team come with it, those being
-# keys Concourse requires of its own block (D86), so a row about the shuttle
+# keys Concourse requires of its own block, so a row about the shuttle
 # is not refused for something the provider above it is missing.
 sub shuttle {
 	my ($backend, @lines) = @_;
@@ -5296,7 +5298,7 @@ sub _automation_preamble {
 # indented to sit under a `pipeline:` key, without that key, so a caller puts
 # them beside whatever else its own pipeline block holds.
 #
-# The vault's block is its credential and nothing else (D169, D173), so the
+# The vault's block is its credential and nothing else, so the
 # block nests one level, and both forms follow it: the line form indents
 # the nested keys, and automation_block_keys gives each value under its
 # dotted key for a caller that sets them one at a time.  The secret the
@@ -5305,7 +5307,7 @@ sub _automation_preamble {
 #
 # Where the vault is, is the repository's to say, through secrets_provider,
 # which is a top-level key and so no part of these blocks.  Every builder
-# writes it beside them, as repository_vault_url answers it (D174).
+# writes it beside them, as repository_vault_url answers it.
 sub automation_blocks {
 	return (
 		shuttle => {backend => 's3', bucket => 'pipes'},
@@ -5757,8 +5759,8 @@ sub _stage_env_file {
 	return $path;
 }
 
-# T204 refuses on a staged index and T205 ignores an unstaged edit, and both
-# refusals name the file, so each helper hands its path back rather than
+# One row refuses on a staged index and another ignores an unstaged edit, and
+# both refusals name the file, so each helper hands its path back rather than
 # leaving the row to repeat the literal.
 sub stage_unrelated {
 	my ($self, $path, %opts) = @_;
@@ -5937,7 +5939,7 @@ sub automated {
 				$keys{$key}, commit => 0);
 		}
 	}
-	# A repository with a pipeline names its vault (D174).
+	# A repository with a pipeline names its vault.
 	$path = $h->set_repo_config('secrets_provider.url', $h->repository_vault_url, commit => 0);
 
 	# One commit for the whole shape, because the keys are all one file and a
@@ -5964,7 +5966,7 @@ sub top_for {
 	my $root = $opts{root} // $h->{root};
 	_write_whole_config($h, $opts{config}, root => $root) if $opts{config};
 	# A harness with no vault running opens its root with none: one built
-	# without, whose repository names an address no row is to dial (D174),
+	# without, whose repository names an address no row is to dial,
 	# and one whose vault nothing has started yet, whose repository names a
 	# variable not yet set.
 	my $vaultless = $h->{vault_off} || !$h->{vault_target};
@@ -5996,7 +5998,7 @@ sub _write_whole_config {
 	delete $whole{minimum_version} unless defined $whole{minimum_version}
 		&& length $whole{minimum_version};
 
-	# A configuration with a pipeline names its vault (D174), as the one
+	# A configuration with a pipeline names its vault, as the one
 	# make_harness left did, unless the row names a secrets_provider key of
 	# its own, one set to undef included, which writes none.
 	if (grep {/^secrets_provider(\.|$)/} keys %whole) {

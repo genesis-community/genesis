@@ -1,5 +1,5 @@
 #!/usr/bin/env perl
-# Proves T431 (D61, noted 2026-10-28): a commit split from its fix is never a
+# A commit split from its fix is never a
 # blocker.  A commit whose set cannot be read, its environment naming a kit
 # the commit does not yet carry, rides with the next commit that routes, and
 # only a newest due commit that cannot be read fails the environment.
@@ -28,8 +28,8 @@ sub env_file {
 }
 
 # A repository whose qa names compiled/0.0.1, carried, with qa/bosh already
-# delivered to, since a first delivery is a squash that reads no history
-# (D125); then the commit that bumps qa to compiled/0.0.2 without its archive.
+# delivered to, since a first delivery is a squash that reads no history;
+#then the commit that bumps qa to compiled/0.0.2 without its archive.
 sub broken_bump {
 	# A dev kit as well, so the commit that introduced qa.yml, on the dev
 	# kit, is readable and the bump is the only commit that is not.

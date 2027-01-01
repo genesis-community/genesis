@@ -14,7 +14,7 @@ use_ok 'Service::Vault';
 
 $ENV{GENESIS_OUTPUT_COLUMNS} = 80;
 
-# has answers yes, no, or raises (D155, T484).
+# has answers yes, no, or raises.
 #
 # What it must never do is answer no for a check that did not finish, since a
 # caller acts on no: it reports nothing to remove, or writes what it takes to

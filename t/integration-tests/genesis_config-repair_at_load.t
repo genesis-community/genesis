@@ -1,5 +1,5 @@
 #!perl
-# Proves T363 through the command an operator types: a configuration every
+# Proves through the command an operator types that a configuration every
 # other command refuses at load, because it carries the rc builds' ci: block,
 # is repaired by genesis config --unset, and once the repair is committed the
 # next command loads it.
@@ -41,7 +41,7 @@ subtest 'genesis config --unset repairs what the load refuses' => sub {
 			# so the origin URL carries no GitHub owner/repo pair and the
 			# source-control block cannot derive one.
 			'  source_control:', '    repository: genesis/bosh-deployments',
-			# A repository with a pipeline names its vault (D174).
+			# A repository with a pipeline names its vault.
 			'secrets_provider:', '  url: ' . $h->repository_vault_url, ''),
 	});
 

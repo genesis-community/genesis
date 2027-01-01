@@ -1,5 +1,5 @@
 #!perl
-# Proves T477 (D147): genesis.pipeline.track_bosh_configs on an OCFP
+# Genesis.pipeline.track_bosh_configs on an OCFP
 # environment, one whose merged kit.features include ocfp with
 # genesis.manage-cloud-configs not false, is refused at load naming the key,
 # the environment and the file that sets it, since its deploy generates and

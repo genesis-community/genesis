@@ -1,8 +1,9 @@
 #!/usr/bin/env perl
-# Proves T346: pipeline-apply runs only with control checked out and in step
+# Pipeline-apply runs only with control checked out and in step
 # with the remote.  Off control it refuses naming the branch it found and
-# control, ahead or behind it refuses in D30's words, and each refusal writes
-# nothing; in step it applies and records the commit the remote holds (D113).
+# control, ahead or behind it refuses as out of sync with the remote, and
+# each refusal writes nothing; in step it applies and records the commit the
+# remote holds.
 use strict;
 use warnings;
 use utf8;
@@ -62,7 +63,7 @@ subtest 'control ahead of the remote is refused as unpushed' => sub {
 
 	is($exit, Genesis::Exit::DATAERR, 'the apply refuses at DATAERR');
 	like($said, qr{is ahead of origin/control by 1 commit, which is unpublished},
-		"in D30's words for ahead");
+		"in the sync rule's words for ahead");
 	is(remote_refs($h), $before, 'no branch was created or pushed');
 	no_secret($h->applied_path, 'and no applied record was written');
 };
@@ -83,7 +84,7 @@ subtest 'control behind the remote is refused as stale' => sub {
 
 	is($exit, Genesis::Exit::DATAERR, 'the apply refuses at DATAERR');
 	like($said, qr{is behind origin/control by 1 commit, so it is stale},
-		"in D30's words for behind");
+		"in the sync rule's words for behind");
 	is(remote_refs($h), $before, 'no branch was created or pushed');
 	no_secret($h->applied_path, 'and no applied record was written');
 };

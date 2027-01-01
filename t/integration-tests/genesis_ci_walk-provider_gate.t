@@ -1,5 +1,5 @@
 #!/usr/bin/env perl
-# Proves T156, T169, T170, T171, and T179: the disowned pipeline's refusal
+# The disowned pipeline's refusal
 # and the behaviours of the propagate provider gate that a spawned command
 # can show.  The three that turn on a controlling terminal are proved in
 # t/unit-tests/genesis_commands_pipelines-provider_gate.t, because the suite

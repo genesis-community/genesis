@@ -1,6 +1,6 @@
 #!/usr/bin/env perl
-# Proves T496: the vault readers, the strict has, the write and the clear
-# answer alike on a KV version 1 mount and a KV version 2 mount (D166).
+# The vault readers, the strict has, the write and the clear
+# answer alike on a KV version 1 mount and a KV version 2 mount.
 #
 # The suite's vault mounts secret/ as version 2, so nothing else in it meets
 # version 1, which many long-lived vaults still are.  The two differ exactly
@@ -14,9 +14,9 @@
 # newest version is destroyed.  Every absence reads as the reader's own word
 # for absent, and the word does not depend on the mount.
 #
-# A read the vault refuses is the other half of D155 and is not here: it
-# needs a token with a policy, and the rows that give safe's refusal to each
-# reader are in the unit tier, against a stand-in safe.
+# A read the vault refuses, the outcome beside a value and an absence, is not
+# here: it needs a token with a policy, and the rows that give safe's refusal
+# to each reader are in the unit tier, against a stand-in safe.
 use strict;
 use warnings;
 use utf8;

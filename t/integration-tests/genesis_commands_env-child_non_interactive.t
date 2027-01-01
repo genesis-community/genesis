@@ -5,8 +5,8 @@ use utf8;
 
 # The child has no terminal, so nothing stops a deploy to ask a
 # propagation question and the publish never shows its confirmation.
-# Proves the half of T251 and T331 a whole run can show; the terminal
-# half is in t/unit-tests/genesis_commands_env-child_stdin.t.
+# This is the half a whole run can show; the terminal half is in
+# t/unit-tests/genesis_commands_env-child_stdin.t.
 #
 # The fixture stands a director, a bosh, and a kit up before the branches
 # are cut.  A harness that stands none of them up deploys nothing, and a

@@ -1,8 +1,8 @@
 #!/usr/bin/env perl
-# Proves T55, an environment read without a deployment behind it, T56, an
-# inherited pipeline key found through the merged read, which the load and
-# the topology share now the compiler's leaf-only reader is gone, and T312,
-# the same merged read from whichever branch the checkout stands on.
+# Proves an environment read without a deployment behind it, an inherited
+# pipeline key found through the merged read, which the load and the
+# topology share now the compiler's leaf-only reader is gone, and the same
+# merged read from whichever branch the checkout stands on.
 use strict;
 use warnings;
 use utf8;
@@ -92,7 +92,7 @@ subtest 'the merged read finds an inherited key the leaf lacks' => sub {
 			=> "---\ngenesis:\n  env: acme-vsphere-west-1-lab\n"});
 	my $top = Genesis::Top->new($h->a, no_vault => 1);
 
-	# The compiler's leaf-only reader, the hazard's shape, is gone (D117):
+	# The compiler's leaf-only reader, the hazard's shape, is gone:
 	# the topology and the load read the same merged hierarchy, so the
 	# load-time read answers what lookup answers.
 	is_deeply($top->_merged_env_params($LEAF)->{genesis}{pipeline}{track_additional_files},

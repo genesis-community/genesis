@@ -1,5 +1,5 @@
 #!/usr/bin/env perl
-# Proves T511 (D178): genesis propagate and genesis pipeline-status, run by
+# Genesis propagate and genesis pipeline-status, run by
 # hand, act on GitHub with the token the repository's configuration names,
 # read from the provider's secrets store where Concourse reads it.
 #
@@ -53,8 +53,8 @@ sub due_to_prod {
 sub tokens { my %seen = map {(($_->{token} // '(none)') => 1)} gh_calls($_[0]->{gh}); sort keys %seen }
 
 # Under an automated provider a writing propagate by hand passes the provider
-# gate only when forced at a terminal, which a spawned command has none of
-# (T170).  A preview passes the gate and reads the review state with the same
+# gate only when forced at a terminal, which a spawned command has none of.
+#A preview passes the gate and reads the review state with the same
 # token, so the rows that weigh whose token is used are previews.
 subtest 'propagate with no token in the shell uses the one the store holds' => sub {
 	plan tests => 6;
@@ -84,7 +84,7 @@ subtest "propagate takes the store's token over the shell's" => sub {
 		"and the run says it set the shell's aside");
 };
 
-# The gate's refusal and this one are said as one (D115), and the code is
+# The gate's refusal and this one are said as one, and the code is
 # the first's.
 subtest 'a writing propagate with no token anywhere says why the store gave none' => sub {
 	plan tests => 4;

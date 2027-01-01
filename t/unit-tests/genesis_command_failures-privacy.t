@@ -39,8 +39,8 @@ $ENV{FAKE_VALUE} = $marker;
 
 sub vault { bless({url => 'https://10.0.0.5', name => 'fake'}, 'Service::Vault') }
 
-# The listing is handed no secret, so its error output is declared reveal
-# (D198).  The message keeps to the exit code and the kind, and what safe
+# The listing is handed no secret, so its error output is declared reveal.
+#The message keeps to the exit code and the kind, and what safe
 # said is the error's detail, logged as any entry is.
 subtest 'listing vault auth methods' => sub {
 	my $error;

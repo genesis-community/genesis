@@ -1,6 +1,6 @@
 #!/usr/bin/env perl
 # pending-changes compares the branch with the last deploy that exodus's base
-# data names (D231), wherever that deploy's files are: its record, the
+# data names, wherever that deploy's files are: its record, the
 # .genesis/manifests copies from the working tree or control, or exodus's own
 # manifest.  An environment last deployed under the repository store is not
 # a first deploy, and a deployed side with no redacted copy is masked where

@@ -1,6 +1,6 @@
 #!/usr/bin/env perl
-# Proves T377: a deploy under a pipeline says where the local control stands
-# against T, and deploys as it would in sync (D112, noted 2026-10-16).  It
+# A deploy under a pipeline says where the local control stands
+# against T, and deploys as it would in sync.  It
 # delivers from <env>/<type>, so control's position changes nothing it
 # deploys, and a warning rather than a refusal is the whole of the answer.
 # Under a pipeline that is off, no such warning prints.

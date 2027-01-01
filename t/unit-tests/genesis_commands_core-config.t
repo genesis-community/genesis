@@ -98,7 +98,7 @@ subtest 'config resolves a dotted path' => sub {
 	is($out, "manual\n", "walks into nested keys");
 };
 
-subtest 'config prints a boolean as the file writes it (T368)' => sub {
+subtest 'config prints a boolean as the file writes it' => sub {
 	plan tests => 2;
 
 	# A boolean is held as an object, and the read sent every reference to
@@ -177,7 +177,7 @@ subtest 'config --set persists a value' => sub {
 		"writes the new value to .genesis/config");
 };
 
-# T509: updater_version says which Genesis last wrote the file, and genesis
+# Updater_version says which Genesis last wrote the file, and genesis
 # config wrote it without saying so.  The stamp was each writer's own to
 # remember, and this one never did, so a repository edited through it for
 # months still named the build that last changed its kit provider or vault.
@@ -230,7 +230,7 @@ subtest 'a config write records the Genesis that made it' => sub {
 subtest 'config --set version writes the number, as Genesis does' => sub {
 	plan tests => 1;
 
-	# T396: the schema types the version as the literal "3", so the text the
+	# The schema types the version as the literal "3", so the text the
 	# command line gave was written quoted, the one quoted scalar in the file.
 	my $dir = config_repo('config-set-version');
 	pushd $dir;
@@ -267,7 +267,7 @@ subtest 'config --set refuses a value the schema rejects' => sub {
 subtest 'a save refused by a load check says nothing was written' => sub {
 	plan tests => 6;
 
-	# T403: the load's own checks named the file on disk as the bad one, and
+	# The load's own checks named the file on disk as the bad one, and
 	# never said the save wrote nothing, so a refused run read as a file the
 	# operator had to repair by hand.
 	# The gate's case needs an environment the manual provider refuses; the
@@ -402,7 +402,7 @@ subtest 'config will not read more than one key' => sub {
 subtest 'config --set key=value is refused, naming the two-argument form' => sub {
 	plan tests => 6;
 
-	# T391: --set takes the key and the value as two arguments, so key=value
+	# --set takes the key and the value as two arguments, so key=value
 	# took the next argument as its value, and was refused as a read and a
 	# write in one run, or died on a key holding '='.
 	my $dir = config_repo('config-set-equals');
@@ -638,7 +638,7 @@ subtest "a provider's requirements wait for the section to be turned on" => sub 
 	plan tests => 4;
 
 	# The repository names Concourse and gives it no url, which that
-	# provider cannot run without (D86, noted 2026-10-15).  Nobody has turned
+	# provider cannot run without.  Nobody has turned
 	# the pipeline on, so the requirement has nothing to be about yet, and an
 	# operator building a provider block a key at a time is not refused for
 	# a key the block does not carry so far.
@@ -982,7 +982,7 @@ subtest 'a run whose result the load would refuse writes nothing' => sub {
 	is($code, Genesis::Exit::CONFIG,
 		"the run is refused at the configuration exit code");
 	like($err, qr/ci: is no longer read/,
-		"naming the key the result still carries, as retired (T404)");
+		"naming the key the result still carries, as retired");
 	like($err, qr/configuration this run would write/,
 		"as a problem with what the run would write, which has not been written");
 	# The file is named as Genesis names any path to an operator, from where
@@ -1013,7 +1013,7 @@ subtest 'config --set and --unset of a refused file are judged on the result' =>
 
 # A Concourse pipeline with every key an enabled one needs except what a row
 # leaves out, written with the pipeline off so that a row turns it on.  It
-# names the Concourse by url and team, and no operator's fly target (D86).
+# names the Concourse by url and team, and no operator's fly target.
 sub concourse_full_repo {
 	my ($name, %opts) = @_;
 	my $dir = config_repo($name, enabled => 0);
@@ -1052,7 +1052,7 @@ CFG
 	return $dir;
 }
 
-subtest 'Concourse is named by its url and team, with no target (T369)' => sub {
+subtest 'Concourse is named by its url and team, with no target' => sub {
 	plan tests => 2;
 
 	my $dir = concourse_full_repo('config-concourse-url-team');
@@ -1067,7 +1067,7 @@ subtest 'Concourse is named by its url and team, with no target (T369)' => sub {
 	is($load, 0, 'and the next command loads it');
 };
 
-subtest 'Concourse without a url is refused by the schema (T369)' => sub {
+subtest 'Concourse without a url is refused by the schema' => sub {
 	plan tests => 2;
 
 	my $dir = concourse_full_repo('config-concourse-no-url', no_url => 1);
@@ -1082,8 +1082,8 @@ subtest 'Concourse without a url is refused by the schema (T369)' => sub {
 };
 
 # The block declares no target, so the set is refused as one of any key it
-# does not declare, with no sentence of its own (T369, D185).
-subtest 'a committed fly target is refused by name (T369)' => sub {
+# does not declare, with no sentence of its own.
+subtest 'a committed fly target is refused by name' => sub {
 	plan tests => 4;
 
 	my $dir = concourse_full_repo('config-concourse-target');
@@ -1104,7 +1104,7 @@ subtest 'a committed fly target is refused by name (T369)' => sub {
 # beside it.  The load injects a v3-shaped pipeline default so the rest of
 # Genesis sees a uniform shape, and that injected key is one the version 2
 # schema never declares.  It names its vault, as init leaves a repository
-# it was given one for, so a row that turns its pipeline on has one (D174).
+# it was given one for, so a row that turns its pipeline on has one.
 sub v2_repo {
 	my ($name) = @_;
 
@@ -1340,7 +1340,7 @@ subtest 'config refuses a repository that does not parse' => sub {
 	plan tests => 3;
 
 	# Syntax needs only the value, so it is judged on the write as at the
-	# load (T365), whatever the clone's remotes are.
+	# load, whatever the clone's remotes are.
 	my $dir = config_repo('config-set-unparseable-repository');
 	my $before = slurp("$dir/.genesis/config");
 	pushd $dir;
@@ -1357,7 +1357,7 @@ subtest 'config refuses a repository that does not parse' => sub {
 subtest 'config refuses a retired key in the load\'s own words' => sub {
 	plan tests => 3;
 
-	# ci, the one key of this file still marked retired (D185).
+	# ci, the one key of this file still marked retired.
 	my $dir = config_repo('config-set-retired-ci');
 	my $before = slurp("$dir/.genesis/config");
 	pushd $dir;
@@ -1407,8 +1407,8 @@ subtest 'a deployment root outside its repository exits 1' => sub {
 		'and names the root, the repository, and the branch');
 };
 
-# T515 (D181): --globals, or -G, reads the user-level file, ~/.genesis/config,
-# in place of the repository's.  The name was the help's until D180 freed it.
+# --globals, or -G, reads the user-level file, ~/.genesis/config, in place
+# of the repository's.  The name was the help's until it was freed for this.
 
 # The user-level file as Genesis::Init reads it, since the command asks the
 # object Init made and a row that rewrites the file has to make it again.
@@ -1542,7 +1542,7 @@ subtest 'config --globals writes nothing for a value the schema refuses' => sub 
 
 # The file is the user's own, written by hand and often commented.  A write
 # through Genesis::Config->save would replace it whole, comments gone, so a
-# file that is there is changed where it stands (D182).
+# file that is there is changed where it stands.
 subtest 'config --globals changes a file kept by hand where it stands' => sub {
 	plan tests => 6;
 

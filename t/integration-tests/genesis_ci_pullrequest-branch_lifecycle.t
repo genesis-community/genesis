@@ -1,7 +1,7 @@
 #!/usr/bin/env perl
-# Proves T267 and T333: nothing due leaves the pull request branch standing on
+# Nothing due leaves the pull request branch standing on
 # R and locally, deletes the proposed record alone, and pushes nothing, so the
-# next delivery rebuilds the branch in place (D111); and a local branch R no
+# next delivery rebuilds the branch in place; and a local branch R no
 # longer carries is deleted rather than pushed from, so the next cycle opens
 # cleanly.
 #

@@ -1,5 +1,5 @@
 #!/usr/bin/env perl
-# Proves T418's refusal rows (D120, noted 2026-11-02): a command that finds no
+# A command that finds no
 # deployment root, in a git work tree, says where the roots are and what to
 # do, the same words whatever the command.
 #

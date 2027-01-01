@@ -105,7 +105,7 @@ subtest 'remote_branch_exists - false when ls-remote returns empty' => sub {
 		'empty ls-remote output => false';
 };
 
-# Which remote is the source-control block's answer (D29), so a caller that
+# Which remote is the source-control block's answer, so a caller that
 # names none is a defect rather than a remote to guess at.
 subtest 'remote_branch_exists - a caller that names no remote is refused' => sub {
 	plan tests => 2;

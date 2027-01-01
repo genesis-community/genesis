@@ -1,7 +1,7 @@
 #!/usr/bin/env perl
-# Proves T522's logger half: a message logged as a paragraph stands apart
+# A message logged as a paragraph stands apart
 # from what is around it on the terminal, by one blank line before and one
-# after, and two of them in a row share the one between (D186).
+# after, and two of them in a row share the one between.
 use strict;
 use warnings;
 

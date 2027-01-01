@@ -9,15 +9,14 @@
 # redacts where all three hold:
 #
 #   - it runs in a pipeline's task;
-#   - the manifest it deploys, or the last one deployed, is not entombed
-#     (D233).  Entombment is what puts a manifest's secrets in the director's
+#   - the manifest it deploys, or the last one deployed, is not entombed.
+#Entombment is what puts a manifest's secrets in the director's
 #     CredHub and leaves references in their place, so the diff of two
 #     entombed manifests, or of vaultified ones that are entombed as well, is
 #     left in the clear.  bosh's diff shows both sides, so one side holding
 #     values is enough to redact it: an unredacted manifest, one that is
 #     vaultified and not entombed, or a last deploy whose type is not known;
-#   - pipeline.unredacted is not true, which the task carries as CI_NO_REDACT
-#     (plumbing contract f9).
+#   - pipeline.unredacted is not true, which the task carries as CI_NO_REDACT.
 #
 # The manifest's type is the environment's to say, so until it is loaded the
 # answer in a task is undecided, and is asked again with the type.
@@ -92,7 +91,7 @@ subtest 'a pipeline task, by the manifest it deploys' => sub {
 	}
 
 	# bosh's diff shows the deployed manifest and the new one, so both have
-	# to be entombed for it to hold no value (D233).
+	# to be entombed for it to hold no value.
 	my @sides = (
 		# last deployed,        being deployed,        redacts, why
 		['entombed',            'entombed',            0, 'both entombed'],

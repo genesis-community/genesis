@@ -1,7 +1,7 @@
 #!perl
-# Proves T365 through the commands an operator types: a pipeline can be
+# Proves through the commands an operator types that a pipeline can be
 # enabled and rehearsed before its remote exists, and only the commands
-# that act on the remote refuse for want of one (D118, noted 2026-10-15).
+# that act on the remote refuse for want of one.
 use strict;
 use warnings;
 use utf8;
@@ -31,7 +31,7 @@ sub pipeline_config {
 		($opts{repository}
 			? ('  source_control:', "    repository: $opts{repository}")
 			: ()),
-		# A repository with a pipeline names its vault (D174), as the one
+		# A repository with a pipeline names its vault, as the one
 		# make_harness left did.
 		'secrets_provider:', '  url: ' . $h->repository_vault_url,
 		'');
@@ -101,7 +101,7 @@ subtest 'a new repository can be rehearsed straight after init' => sub {
 	my %env = (GENESIS_TOPDIR => $helper::TOPDIR, NOCOLOR => 1);
 	my $genesis = "$helper::TOPDIR/bin/genesis";
 
-	# With a vault, since a repository with a pipeline names one (D174).
+	# With a vault, since a repository with a pipeline names one.
 	my $vault = helper::vault_start();
 	my (undef, $rc) = run({dir => $parent, env => \%env, stderr => 0, passfail => 0},
 		$genesis, 'init', '--with-ci', '--vault', $vault, 'rehearsal');

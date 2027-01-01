@@ -232,7 +232,7 @@ B<Examples:>
 
 How long a prompt asked while a run holds the switch lock waits for an answer,
 in seconds: ten minutes, which C<GENESIS_PROMPT_TIMEOUT> overrides with a whole
-number of seconds (D115, noted 2026-10-07 and 2026-10-13). A caller sets
+number of seconds. A caller sets
 C<$Genesis::UI::PROMPT_TIMEOUT> to it with C<local> around its own prompt, and
 the read then gives up once the time passes, so a terminal nobody is at cannot
 hold the clone. L</prompt_for_boolean> and L</prompt_for_line> answer C<undef>

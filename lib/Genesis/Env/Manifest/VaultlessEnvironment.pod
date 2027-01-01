@@ -19,7 +19,7 @@ initiation file and no conclusion, adaptively, as
 L<Genesis::Env::Manifest::PartialEnvironment> does, but with vault made
 unreachable to the merge.
 
-It is the read the pipeline's shape is taken from (D117). Every spruce
+It is the read the pipeline's shape is taken from. Every spruce
 operator the environment's own files can resolve is resolved: C<grab>,
 C<concat>, C<||> defaults, and the merge operators. A C<(( vault ))> fails
 at spruce's vault client, because the merge runs with no vault address, no

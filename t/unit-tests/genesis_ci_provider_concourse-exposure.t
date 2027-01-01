@@ -3,8 +3,8 @@
 # assembles one declares what it may expose.  fly's listings and its own
 # answers are handed no secret and are revealed.  Pipeline content is
 # concealed: what set-pipeline's dry run and get-pipeline print, and what
-# fly says when it fails a command it was handed the pipeline file for
-# (D198).  Each row runs a method against a stand-in fly and checks the
+# fly says when it fails a command it was handed the pipeline file for.
+#Each row runs a method against a stand-in fly and checks the
 # command fly was given and whether the trace holds what it printed.
 use strict;
 use warnings;

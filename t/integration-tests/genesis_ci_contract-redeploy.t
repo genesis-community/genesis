@@ -1,9 +1,7 @@
 #!/usr/bin/env perl
-# Proves T437: the pipeline `genesis pipeline-apply --dry-run` prints holds
-# the redeploy job pulled forward from Stage 6 as a manual one (contract b3,
-# 2026-10-28), with c11, d3, d4, e3, g1, g2 and g9, and T438, its request
-# queue and the hand-back (a7, c7, d5; D212, D213).  Its other triggers stay
-# at Stage 6 (Q44).  Each row names the contract row it asserts.
+# The pipeline `genesis pipeline-apply --dry-run` prints holds the redeploy
+# job as a manual one, with its request queue and the hand-back.  Its other
+# triggers are left for later.
 use strict;
 use warnings;
 use utf8;
@@ -35,45 +33,45 @@ subtest 'the redeploy job, manual' => sub {
 	ok($p, 'the dry apply prints a pipeline') or return diag($why);
 
 	my $rj = pipeline_job($p, "redeploy-$ENV_NAME");
-	ok($rj, "b3: a redeploy-$ENV_NAME job")
+	ok($rj, "a redeploy-$ENV_NAME job")
 		or return diag(join(', ', map {$_->{name}} @{$p->{jobs} || []}));
-	is($rj->{serial}, 1, 'b3: serial');
-	is_deeply($rj->{serial_groups}, [$DN], 'g9: in the deploy\'s serial group <dn>');
+	is($rj->{serial}, 1, 'serial');
+	is_deeply($rj->{serial_groups}, [$DN], 'in the deploy\'s serial group <dn>');
 
 	my ($group) = grep {grep {$_ eq "deploy-$ENV_NAME"} @{$_->{jobs} || []}} @{$p->{groups} || []};
 	ok($group && grep({$_ eq "redeploy-$ENV_NAME"} @{$group->{jobs}}),
-		'b3: in the deployment group beside the deploy');
+		'in the deployment group beside the deploy');
 
 	my ($bget) = grep {($_->{get} // '') eq "$ENV_NAME-branch"} plan_steps($rj);
-	ok($bget && !$bget->{trigger}, 'c11: it gets the branch, which never triggers it');
+	ok($bget && !$bget->{trigger}, 'it gets the branch, which never triggers it');
 
 	my $task = task_step($rj) || {};
 	my $run  = $task->{config}{run} || {};
 	is_deeply($run->{args}, [$ENV_NAME, 'deploy', '--redeploy', '-SFy'],
-		'e3: it runs <env> deploy --redeploy -SFy');
-	is($run->{dir}, "$ENV_NAME-branch/$ROOT", 'e3: in the deployment root');
-	is($run->{path}, '.genesis/bin/genesis', "e3: with the root's own genesis");
+		'it runs <env> deploy --redeploy -SFy');
+	is($run->{dir}, "$ENV_NAME-branch/$ROOT", 'in the deployment root');
+	is($run->{path}, '.genesis/bin/genesis', "with the root's own genesis");
 	is($task->{config}{image_resource}{source}{repository}, 'genesiscommunity/concourse',
-		'e3: on the task image');
-	is(($task->{config}{params} || {})->{GENESIS_PIPELINE_TASK}, 1, 'f1: as a pipeline task');
+		'on the task image');
+	is(($task->{config}{params} || {})->{GENESIS_PIPELINE_TASK}, 1, 'as a pipeline task');
 
 	my $plan = $rj->{plan}[0] || {};
 	my @do   = plan_steps($plan->{do} || []);
 	is_deeply([lock_steps(\@do, 'lock')],
 		['mgmt-bosh-lock:dont-upgrade-bosh-on-me', "$DN-lock:i-need-to-deploy-myself"],
-		"g1, g2: the director's lock, then its own");
+		"the director's lock, then its own");
 	is_deeply([lock_steps([plan_steps($plan->{ensure} || {})], 'unlock')],
 		["$DN-lock:i-need-to-deploy-myself", 'mgmt-bosh-lock:dont-upgrade-bosh-on-me'],
-		'g1, g2: released in reverse');
+		'released in reverse');
 	is_deeply([map {$_->{params}{locked_by}} grep {$_->{put}} @do], [$DN, $DN],
-		'g1, g2: locked by <dn>');
+		'locked by <dn>');
 
 	is(scalar(grep {($_->{put} // '') eq "${DN}_redeployed"} plan_steps($plan->{on_success} || {})), 1,
-		'd3: it puts <dn>_redeployed on success (D127)');
+		'it puts <dn>_redeployed on success');
 	ok(!grep({($_->{put} // '') eq "${DN}_deployed"} plan_steps($rj)),
-		'D127: and never <dn>_deployed, which only the deploy writes');
+		'and never <dn>_deployed, which only the deploy writes');
 	ok(!grep({($_->{put} // '') =~ /run_propagate/} plan_steps($rj)),
-		'd4: and never run_propagate');
+		'and never run_propagate');
 
 	my %names = map {($_->{name} => 1)} @{$p->{resources} || []};
 	ok(!grep({$names{$_}} "$ENV_NAME-changes", 'git', "$ENV_NAME-redeploy-cron"),
@@ -82,7 +80,7 @@ subtest 'the redeploy job, manual' => sub {
 		'and not its ci-pipeline-deploy');
 };
 
-# Proves T438: the request queue the redeploy runs on.
+# The request queue the redeploy runs on.
 subtest 'the redeploy request queue' => sub {
 	my $h = contract_harness();
 	my ($p, $why) = dry_pipeline($h);
@@ -91,16 +89,16 @@ subtest 'the redeploy request queue' => sub {
 	my $Q   = "redeploy_$DN";
 	my $run = pipeline_resource($p, $Q) || {};
 	my $ran = pipeline_resource($p, "${DN}_redeployed") || {};
-	is($run->{type}, 'shuttle', 'a7: a shuttle resource redeploy_<dn> (D127)');
-	is($run->{source}{path}, "$DN/redeploy", 'a7: on the path <dn>/redeploy');
-	is($run->{source}{seed_version}, 1, 'a7: with seed_version');
+	is($run->{type}, 'shuttle', 'a shuttle resource redeploy_<dn>');
+	is($run->{source}{path}, "$DN/redeploy", 'on the path <dn>/redeploy');
+	is($run->{source}{seed_version}, 1, 'with seed_version');
 	is_deeply({%{$run->{source} || {}}, path => undef}, {%{$ran->{source} || {}}, path => undef},
-		'a7: on the same source as the events');
+		'on the same source as the events');
 
 	my $rj   = pipeline_job($p, "redeploy-$ENV_NAME") || {};
 	my $plan = $rj->{plan}[0] || {};
 	my @triggers = grep {$_->{get} && $_->{trigger}} plan_steps($plan->{do} || []);
-	is_deeply([map {$_->{get}} @triggers], [$Q], 'c7: the queue is its one trigger');
+	is_deeply([map {$_->{get}} @triggers], [$Q], 'the queue is its one trigger');
 
 	# A hand-back names the queue by resource, since Concourse refuses a job
 	# with two steps of one name.
@@ -116,15 +114,15 @@ subtest 'the redeploy request queue' => sub {
 	my @names = map {$_->{get}} grep {$_->{get}} plan_steps($rj);
 	my %seen;
 	is_deeply([grep {$seen{$_}++ == 1} @names], [], 'no two gets in the job share a name');
-	is_deeply($back{on_success}, [{return => 1}], 'd5: handed back on success with return');
-	is_deeply($back{on_failure}, [{return => 1, fail => 1}], 'd5: and on failure with return and fail');
-	is_deeply($back{on_error}, [{return => 1, fail => 1}], 'd5: and on error the same');
+	is_deeply($back{on_success}, [{return => 1}], 'handed back on success with return');
+	is_deeply($back{on_failure}, [{return => 1, fail => 1}], 'and on failure with return and fail');
+	is_deeply($back{on_error}, [{return => 1, fail => 1}], 'and on error the same');
 	# An aborted redeploy answers too, or its requester waits with no end.
-	is_deeply($back{on_abort}, [{return => 1, fail => 1}], 'd5: and on abort the same (D212)');
+	is_deeply($back{on_abort}, [{return => 1, fail => 1}], 'and on abort the same');
 	ok(!grep({($_->{put} // '') eq $Q} map {plan_steps($_)} @{$p->{jobs} || []}),
-		'd5: and nothing ever puts it');
+		'and nothing ever puts it');
 	is(scalar(grep {my $j = $_; grep {($_->{resource} // $_->{get} // '') eq $Q} plan_steps($j)} @{$p->{jobs} || []}), 1,
-		'a7: and only the redeploy job reads it');
+		'and only the redeploy job reads it');
 
 	# Concourse picks a version for each get on its own, a hook's included.
 	# One that took the latest would answer another request than the one the
@@ -132,14 +130,14 @@ subtest 'the redeploy request queue' => sub {
 	my @of_queue = grep {$_->{get} && ($_->{resource} // $_->{get}) eq $Q} plan_steps($rj);
 	is(scalar(@of_queue), 5, 'the job gets its queue five times: the trigger and four hand-backs');
 	is_deeply([map {$_->{get}} grep {($_->{version} // '') ne 'every'} @of_queue], [],
-		'c7, d5: each of them takes every request in turn (D213)');
+		'each of them takes every request in turn');
 	is_deeply([map {$_->{get}} grep {$_->{get} && defined($_->{version}) && ($_->{resource} // $_->{get}) ne $Q}
 			map {plan_steps($_)} @{$p->{jobs} || []}], [],
-		'D213: and no other get in the pipeline names a version');
+		'and no other get in the pipeline names a version');
 };
 
-# The abort hand-back beside the abort's notification, where there is one
-# (D212); the subtest above has no Slack, so there it stands alone.
+# The abort hand-back beside the abort's notification, where there is one;
+# the subtest above has no Slack, so there it stands alone.
 subtest 'the abort hand-back beside a notification' => sub {
 	my $h = contract_harness(config => {'pipeline.notifications.slack.webhook' => 'slack:webhook'});
 	my ($p, $why) = dry_pipeline($h);

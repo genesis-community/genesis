@@ -1,5 +1,5 @@
 #!perl
-# Proves T25 and T41: pipeline.name is the provider's label alone, is not
+# Pipeline.name is the provider's label alone, is not
 # checked as a git ref component and composes no branch, and the two keys
 # that change how a deployment progresses are repository-wide and refused
 # per environment.

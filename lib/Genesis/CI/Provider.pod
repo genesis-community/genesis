@@ -242,10 +242,10 @@ B<Examples:>
 =head2 provider_env_options_schema()
 
 The keys an environment may write under C<genesis.pipeline.provider> for this
-provider, read from the merged environment (D79, D139). The default declares
+provider, read from the merged environment. The default declares
 none, so a provider that offers nothing per environment writes nothing, and a
 key written under it is refused as unknown, as a repository-wide provider key
-is under a provider that does not declare it (D100).
+is under a provider that does not declare it.
 
 B<Returns:> a hash reference of key name to its declaration; empty by default.
 

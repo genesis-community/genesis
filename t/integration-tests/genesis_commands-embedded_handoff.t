@@ -1,6 +1,6 @@
 #!/usr/bin/env perl
 # A deployed-state command is run by the Genesis embedded on the deployment
-# branch (D206).
+# branch.
 #
 # The running Genesis answers for control's configuration.  What a deployment
 # branch carries was delivered there by whatever Genesis was current then,

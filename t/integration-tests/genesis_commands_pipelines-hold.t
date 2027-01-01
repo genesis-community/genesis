@@ -1,9 +1,9 @@
 #!/usr/bin/env perl
-# Proves T298, that `genesis prod pipeline-hold "<reason>"` writes the record
-# with its four fields and refuses without a reason; T301, that a standing hold
-# stops delivery in both modes while the branch stays deployable and --dry-run
-# still shows what waits; and T302, that the held environment records held,
-# needs clearing with the reason and the right detail line.
+# Proves that `genesis prod pipeline-hold "<reason>"` writes the record with
+# its four fields and refuses without a reason; that a standing hold stops
+# delivery in both modes while the branch stays deployable and --dry-run still
+# shows what waits; and that the held environment records held, needs
+# clearing with the reason and the right detail line.
 use strict;
 use warnings;
 use utf8;

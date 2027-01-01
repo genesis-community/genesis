@@ -1138,7 +1138,7 @@ EOF
 		"the sibling is still in what would be persisted");
 };
 
-subtest 'an unknown key lists the expected keys sorted (T383)' => sub {
+subtest 'an unknown key lists the expected keys sorted' => sub {
 	my $path = "$tmp/unknown-sorted.yml";
 	put_file($path, "---\nzeta: 1\nblock:\n  bogus: 1\n");
 	my $schema = {
@@ -1155,9 +1155,9 @@ subtest 'an unknown key lists the expected keys sorted (T383)' => sub {
 	like($nested, qr/expected one of ash, oak, yew$/, 'and a block\'s keys, sorted');
 };
 
-# Proves T521: a schema can mark a key retired, whichever keys are retired
-# at the time (D185).  The schema is this row's own for that reason.
-subtest 'a key marked retired is refused in its own words and never offered (T521)' => sub {
+# A schema can mark a key retired, whichever keys are retired
+# at the time.  The schema is this row's own for that reason.
+subtest 'a key marked retired is refused in its own words and never offered' => sub {
 	plan tests => 4;
 
 	my $schema = {
@@ -1183,7 +1183,7 @@ subtest 'a key marked retired is refused in its own words and never offered (T52
 		"nor among a block's");
 };
 
-subtest 'a scalar where a hash belongs names the keys the hash takes (T400)' => sub {
+subtest 'a scalar where a hash belongs names the keys the hash takes' => sub {
 	my $path = "$tmp/expected-hash.yml";
 	put_file($path, "---\nblock: a-string\n");
 	my $schema = {block => {type => 'hash', schema => {
@@ -1332,7 +1332,7 @@ EOF
 	is($c->get('deployment_type'), 'test-kit', "as are unrelated keys");
 };
 
-subtest 'a key with several types takes what any one takes, and refuses the rest (T367)' => sub {
+subtest 'a key with several types takes what any one takes, and refuses the rest' => sub {
 	plan tests => 6;
 
 	# creator_version's own declaration, which the load judges every file by.

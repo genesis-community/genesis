@@ -87,7 +87,7 @@ subtest 'the commit axis takes its words from the enum' => sub {
 	};
 
 	# A delivered commit prints no word, its environment's line already
-	# saying so (D126), but the enum still decides that it is known.
+	# saying so, but the enum still decides that it is known.
 	my ($out, $died) =
 		rendered(a_record(pending => [{%$commit, outcome => 'delivered'}]));
 	is($died, undef, 'a commit the enum knows renders');

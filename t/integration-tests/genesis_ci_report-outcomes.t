@@ -1,5 +1,5 @@
 #!/usr/bin/env perl
-# Proves T152, T173, T174, and T175: the four held qualifiers in their exact
+# The four held qualifiers in their exact
 # forms, one outcome per environment in scope, one line per routed control
 # commit, and overwrote-hand-edit per file.
 use strict;
@@ -110,7 +110,7 @@ subtest 'four routed commits, four lines, delivered or held' => sub {
 
 	my (undef, $err) = run_genesis($h, {answers => ['y']}, 'propagate');
 
-	# A delivered commit prints no word of its own (D126): its line ends at
+	# A delivered commit prints no word of its own: its line ends at
 	# its quoted subject, where a held one goes on to say held.
 	like($err, qr/^\s*control\@\Q@{[substr($due[0], 0, 7)]}\E "[^"]*"\s*$/m,
 		'the first is delivered');

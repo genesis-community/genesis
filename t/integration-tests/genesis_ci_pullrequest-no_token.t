@@ -1,10 +1,9 @@
 #!/usr/bin/env perl
-# Proves T361: a writing run with no GITHUB_AUTH_TOKEN and an environment that
+# A writing run with no GITHUB_AUTH_TOKEN and an environment that
 # delivers into a pull request refuses as a whole at CONFIG before anything is
 # written, naming the variable and the environment, moving nothing, writing no
 # record and calling no API; a run with no such environment needs no token;
-# and a preview with no token still runs and says a real run would refuse
-# (D55, noted 2026-10-13).
+# and a preview with no token still runs and says a real run would refuse.
 use strict;
 use warnings;
 use utf8;

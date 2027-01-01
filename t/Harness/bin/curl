@@ -58,7 +58,7 @@ while (@argv) {
 }
 
 # The token a call carried is the one it sent, since one run can hold two
-# clients with a token each (D191), and where it sent none, the one in its
+# clients with a token each, and where it sent none, the one in its
 # environment, which is what a row asking whether a run was given a token
 # is asking about.
 my $caller = $sent // $ENV{GITHUB_AUTH_TOKEN};
@@ -85,7 +85,7 @@ if ($unreachable && ($unreachable eq '1' || ($url // '') =~ m{/\Q$unreachable\E(
 	exit 6;
 }
 
-# The host a request went to, read the way D119 reads it: github.com's API is
+# The host a request went to, read the way Genesis reads it: github.com's API is
 # api.github.com, and every other host's is the host itself.  A host the state
 # names no kind for answers as GitHub, so a row that never declares one meets
 # the double it always has.
@@ -212,7 +212,7 @@ if ($kind eq 'other') {
 	}
 } elsif ($url =~ m{/repos/[^/]+/[^/]+/issues/(\d+)/comments$} && $method eq 'POST') {
 	# A comment on a pull request's conversation, kept by number so a row can
-	# read back what was said (D153).
+	# read back what was said.
 	my $number = $1;
 	my $sent = {};
 	eval {$sent = $json->decode($body // '{}'); 1} or $sent = {};
@@ -224,7 +224,7 @@ if ($kind eq 'other') {
 	$status = 201;
 	$answer = {id => scalar @{$state->{comments}{$number}}};
 } elsif ($url =~ m{/repos/[^/]+/[^/]+/hooks(?:/(\d+))?$}) {
-	# A repository's webhooks (D145), a setting like the rulesets, so a token
+	# A repository's webhooks, a setting like the rulesets, so a token
 	# that may not administer the repository is refused here too.  GitHub
 	# allows twenty hooks per event, and hook_limit lowers that for a row.
 	my $id = $1;
@@ -297,7 +297,7 @@ if ($kind eq 'other') {
 			$answer = {message => 'Not Found'};
 		}
 	} elsif ($method eq 'DELETE' && defined $id) {
-		# Removing one, as the orphan cleanup does (D153).
+		# Removing one, as the orphan cleanup does.
 		$state->{rulesets} = [grep {$_->{id} != $id} @{$state->{rulesets} || []}];
 		seek($state_fh, 0, 0);
 		truncate($state_fh, 0);
@@ -368,7 +368,7 @@ if ($kind eq 'other') {
 	}
 } elsif ($url =~ m{/repos/([^/]+)/([^/?]+)(?:\?|$)} && $method eq 'GET') {
 	# The repository itself, which exists and takes our pushes unless a row
-	# says otherwise through gh_repository (T366).
+	# says otherwise through gh_repository.
 	my $repo = $state->{repository} || {};
 	if ($repo->{unauthorized}) {
 		# What GitHub answers a token it does not accept: expired, or revoked.
@@ -389,7 +389,7 @@ if ($kind eq 'other') {
 }
 
 # GitHub's headers go on every answer, a 404 included, as they do on the real
-# API, and an enterprise host carries its version beside them (D119).
+# API, and an enterprise host carries its version beside them.
 my $line = sprintf("HTTP/1.1 %d %s\r\n", $status, $REASON{$status} // 'OK')
 	. "X-GitHub-Request-Id: HARNESS:$$\r\n"
 	. "X-GitHub-Media-Type: github.v3; format=json\r\n"

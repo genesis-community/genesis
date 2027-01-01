@@ -105,7 +105,7 @@ sub validate {
 					push @yml_errors, "expects 'services' to be an array";
 				} else {
 					# An entry is a name, or a map of a feature to the service
-					# or services it provides (D234).
+					# or services it provides.
 					my $name = sub {defined($_[0]) && !ref($_[0]) && length($_[0])};
 					my $n = 0;
 					for my $entry (@{$meta->{services}}) {

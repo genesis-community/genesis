@@ -130,7 +130,7 @@ sub fly {
 	my $target   = delete $opts{target};
 	my $insecure = exists $opts{insecure} ? delete $opts{insecure} : $self->{insecure};
 
-	# Resolving is judging (D86): the first fly that needs a target finds it.
+	# Resolving is judging: the first fly that needs a target finds it.
 	$target //= $self->resolve_target if ref($self) && !$UNTARGETED{$args[0] // ''};
 	return run({%opts}, '"$@"',
 		$self->fly_command,
@@ -142,7 +142,7 @@ sub fly {
 # }}}
 # The fly commands Genesis runs, each declaring what it may expose.  fly's
 # own answers and its listings are handed no secret.  Pipeline content is
-# concealed (D198): what a dry run of set-pipeline and get-pipeline print,
+# concealed: what a dry run of set-pipeline and get-pipeline print,
 # and what fly says on failing a command it was handed the pipeline file
 # for.  $at is the caller's target options, as fly() takes them.
 #
@@ -496,7 +496,7 @@ EOF
 # provider_options_schema - schema for pipeline.provider: when type=concourse {{{
 sub provider_options_schema {
 	return {
-		# No target: each operator resolves their own fly target (D86).
+		# No target: each operator resolves their own fly target.
 		url      =>{type => 'string',  required => \&_pipeline_enabled, description => 'Concourse API URL, used by fly login'},
 		team     => {type => 'string',  required => \&_pipeline_enabled, description => 'Concourse team name'},
 		insecure => {type => 'boolean', default => Genesis::Config::FALSE, description => 'Skip TLS certificate verification'},
@@ -525,7 +525,7 @@ sub provider_options_schema {
 
 		pipeline_state_after_apply => {type => 'enum', values => [qw/paused unpaused unchanged/], default => 'unchanged',
 			description => 'The pause state pipeline-apply leaves the pipeline in'},
-		# How the git resources learn a branch moved (D143).
+		# How the git resources learn a branch moved.
 		git => {
 			type        => 'hash',
 			description => 'How the pipeline\'s git resources learn a branch moved',
@@ -538,7 +538,7 @@ sub provider_options_schema {
 					description => "Every deployment branch's polling interval (Concourse's default, 1m, where unset)"},
 			},
 		},
-		# No default, so an absent block is told from an empty one (D141).
+		# No default, so an absent block is told from an empty one.
 		secrets_store   => {
 			type        => 'hash',
 			description => 'The store Concourse resolves the pipeline\'s ((...)) references from',
@@ -557,7 +557,7 @@ sub provider_options_schema {
 # }}}
 # capabilities - Concourse can do all but multi-file output {{{
 #
-# provider_env_options_schema - the worker tag an environment may name (D139) {{{
+# provider_env_options_schema - the worker tag an environment may name {{{
 sub provider_env_options_schema {
 	return {
 		tag => {type => 'any', check => \&_worker_tag_rule,
@@ -600,7 +600,7 @@ sub _pipeline_enabled {
 }
 
 # }}}
-# request_branch_checks - ask Concourse to check the resources of branches just pushed (D144) {{{
+# request_branch_checks - ask Concourse to check the resources of branches just pushed {{{
 sub request_branch_checks {
 	my ($class, @resources) = @_;
 	my %ci = map {($_ => $ENV{"GENESIS_CONCOURSE_$_"})} qw/URL TEAM PIPELINE WEBHOOK_TOKEN/;
@@ -671,7 +671,7 @@ sub team {
 # config - returns hash for .genesis/config ci.provider section {{{
 sub config {
 	my ($self) = @_;
-	# The target is this operator's, so it is never written (D86).
+	# The target is this operator's, so it is never written.
 	my %cfg = (type => 'concourse');
 	$cfg{url}      = $self->{url}      if defined $self->{url};
 	$cfg{team}     = $self->{team}     if defined $self->{team};

@@ -25,7 +25,7 @@ sub config {
 		@{get_options()}{qw/set set-from-file unset/};
 	my $writing = ($pairs || $from_files || $removals) ? 1 : 0;
 
-	# The user-level file, which needs no repository to stand in (D181).
+	# The user-level file, which needs no repository to stand in.
 	my $globals = get_options->{globals} ? 1 : 0;
 	my $top     = $globals ? undef : Genesis::Top->new('.', no_vault => 1, repair_config => 1);
 	my $reading = $globals ? $Genesis::RC : $top->config;
@@ -95,7 +95,7 @@ sub config {
 			$config->validate(Genesis::global_config_schema());
 			if ($config->exists) {
 				# The file is its owner's, comments and all, so it is changed
-				# where it stands and never replaced (D182).
+				# where it stands and never replaced.
 				bail(
 					{exitcode => CONFIG},
 					"Could not make that change to #C{%s} without rewriting the ".

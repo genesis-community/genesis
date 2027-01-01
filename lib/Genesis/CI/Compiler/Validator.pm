@@ -613,7 +613,7 @@ sub _validate_integrations_section {
 		$self->_error("'integrations.vault' is required (set ci.integrations.vault or ci.vault)");
 	} elsif (!$integrations->{vault}{url}) {
 		# The url is the repository's vault's, which pipeline.vault no
-		# longer names for itself (D169).
+		# longer names for itself.
 		$self->_error("the pipeline's tasks have no vault to log in to: ".
 			"the repository names none.  Set secrets_provider.url in .genesis/config");
 	}
@@ -719,8 +719,8 @@ a pipeline carrying warnings still compiles and can still be applied.
 
 =head2 The embedded genesis
 
-Every emitted task runs the deployment root's own C<.genesis/bin/genesis>
-(plumbing contract e7), so where the validator holds a C<Genesis::Top>, a
+Every emitted task runs the deployment root's own C<.genesis/bin/genesis>,
+so where the validator holds a C<Genesis::Top>, a
 .genesis/config pipeline whose root has no executable there is an error,
 naming C<genesis embed>.  The legacy format is not checked.
 

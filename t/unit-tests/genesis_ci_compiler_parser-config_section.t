@@ -43,14 +43,14 @@ use_ok 'Genesis::CI::Compiler::Parser';
 	sub config { $_[0]->{config} }
 	# The section as control holds it, which for this stand-in is its own.
 	sub pipeline_section { $_[0]->{config}->get('pipeline') }
-	# The vault block as its owner resolves it (D169).  This stand-in has
+	# The vault block as its owner resolves it.  This stand-in has
 	# no secrets_provider to read into it, so it is the block as written.
 	sub pipeline_vault { ($_[0]->pipeline_section || {})->{vault} }
-	# The identity as its owner resolves it (D172), which for this stand-in
+	# The identity as its owner resolves it, which for this stand-in
 	# is the one written.
 	sub pipeline_identity { (($_[0]->pipeline_section || {})->{source_control} || {})->{identity} }
-	# The repository as its owner derives it where the section writes none
-	# (D118).  This stand-in has no clone to derive one from, so it names one.
+	# The repository as its owner derives it where the section writes none.
+	#This stand-in has no clone to derive one from, so it names one.
 	sub source_control_identity { {host => 'github.com', owner => 'acme', repo => 'stand-in'} }
 	sub pipeline_unredacted { (($_[0]->pipeline_section || {})->{unredacted}) ? 1 : 0 }
 	sub type   { $_[0]->{type} }

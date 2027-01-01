@@ -14,7 +14,7 @@ my @AUTH_KEYS = qw/access_key_id secret_access_key/;
 #
 # The region and the endpoint live here rather than on the block, because
 # S3 is the backend that reads them.  auth is this backend's credential: a
-# path, or each of its keys where it is held (D171).
+# path, or each of its keys where it is held.
 sub options_schema {
 	return {
 		bucket    => {type => 'string', required => 1, description => 'The bucket the resources live in'},
@@ -28,7 +28,7 @@ sub options_schema {
 }
 
 # }}}
-# auth_components - where each key of the credential is held, as a vault reference (D171) {{{
+# auth_components - where each key of the credential is held, as a vault reference {{{
 sub auth_components {
 	my ($class, $auth) = @_;
 	return {} unless defined $auth && (ref($auth) eq 'HASH' || (!ref($auth) && length $auth));

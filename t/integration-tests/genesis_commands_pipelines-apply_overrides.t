@@ -1,5 +1,5 @@
 #!/usr/bin/env perl
-# Proves T465: an operator's own pipeline fragment, .genesis/pipeline-overrides-
+# An operator's own pipeline fragment, .genesis/pipeline-overrides-
 # concourse.yml, reaches the pipeline pipeline-apply sets.  The override adds a
 # job and patches a generated resource by name, spruce merging lists of named
 # maps by name; the dry apply prints both, fly would accept the result, and
@@ -74,7 +74,7 @@ subtest 'the real apply hands fly the merged pipeline' => sub {
 		"echo \"\$*\" >> '$log'",
 		'case "$*" in *--version*) echo 7.11.0; exit 0;; esac',
 		'case "$*" in *--dry-run*) echo "jobs:"; echo "  job operator-smoke has been added:"; exit 0;; esac',
-		'case "$*" in *"pipelines --json"*) echo "[]"; exit 0;; esac', # none held yet (D184)
+		'case "$*" in *"pipelines --json"*) echo "[]"; exit 0;; esac', # none held yet
 		'case "$*" in *set-pipeline*)',
 		'  while [ $# -gt 0 ]; do [ "$1" = "-c" ] && cp "$2" '."'$kept'".'; shift; done;;',
 		'esac',

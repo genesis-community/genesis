@@ -226,7 +226,7 @@ sub attach {
 				);
 				@targets = Service::Vault->find(%filter);
 			} else {
-				# A vault this machine cannot reach (D163, D175).
+				# A vault this machine cannot reach.
 				bail {exitcode => Genesis::Exit::UNAVAILABLE},
 						 "Safe target for #M{%s} not found.  Please run\n\n".
 						 "  #G{safe target <name> \"%s\"%s}\n\n".

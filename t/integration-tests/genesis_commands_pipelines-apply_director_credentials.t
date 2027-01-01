@@ -1,5 +1,5 @@
 #!/usr/bin/env perl
-# Proves T479 (D149): pipeline-apply copies each tracked director's
+# Pipeline-apply copies each tracked director's
 # credentials from its exodus record into the secrets store, at the pipeline
 # scope, as url, ca_cert, client and client_secret.  It writes only on a
 # difference, never prints a value, writes the pipeline-scope copy even where
@@ -37,7 +37,7 @@ mkfile_or_fail("$ENV{HOME}/bin/fly", 0755, join("\n",
 	"echo \"\$*\" >> '$LOG'",
 	'case "$*" in *--version*) echo 7.11.0; exit 0;; esac',
 	'case "$*" in *--dry-run*) echo "jobs:"; exit 0;; esac',
-	'case "$*" in *"pipelines --json"*) echo "[]"; exit 0;; esac', # none held yet (D184)
+	'case "$*" in *"pipelines --json"*) echo "[]"; exit 0;; esac', # none held yet
 	'exit 0', ''));
 
 my %RECORD = (url => 'https://10.0.0.6:25555', ca_cert => 'harness-director-ca',

@@ -1,5 +1,5 @@
 #!/usr/bin/env perl
-# Proves T286 and T289: the held qualifiers in the exact form the propagation
+# The held qualifiers in the exact form the propagation
 # run's report prints them, a standing hold answering ahead of a never-applied
 # environment, and the overlap reason carrying the ancestor's own state in the
 # same words genesis propagate --dry-run prints.

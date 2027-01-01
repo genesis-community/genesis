@@ -1,8 +1,8 @@
 #!perl
-# Proves T9 and T10: the declared git floor is 2.34.1, Genesis refuses a git
-# below it naming what it found and what it needs, the refusal exits 86, and
-# the declaration is one list that every command reads rather than a floor
-# each command carries for itself.
+# Proves that the declared git floor is 2.34.1, Genesis refuses a git below
+# it naming what it found and what it needs, the refusal exits 86, and the
+# declaration is one list that every command reads rather than a floor each
+# command carries for itself.
 use strict;
 use warnings;
 use utf8;

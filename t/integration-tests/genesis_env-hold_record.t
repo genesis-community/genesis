@@ -1,8 +1,7 @@
 #!/usr/bin/env perl
-# Proves T305, that the hold record's `at` is a value in EXODUS_TIME_FORMAT
-# while no component of its path is a timestamp, and T306, that the record at
-# the sibling path survives the rewrite a successful deploy makes under
-# <exodus_base>.
+# Proves that the hold record's `at` is a value in EXODUS_TIME_FORMAT while
+# no component of its path is a timestamp, and that the record at the sibling
+# path survives the rewrite a successful deploy makes under <exodus_base>.
 use strict;
 use warnings;
 use utf8;
@@ -131,9 +130,9 @@ subtest 'the hold survives the deploy rewrite of the deployment data' => sub {
 	# This row guards a property that already held before the writers landed.
 	# The rewrite update_deployment_exodus makes removes the base blob with a
 	# delete that is not recursive, so a key under <exodus_base>/hold was
-	# always out of its reach, and the strategy calls T306 a gap in the
-	# coverage rather than a defect in the code.  The row says what the
-	# sibling path must go on meaning now that something writes to it.
+	# always out of its reach, and this is a gap in the coverage rather than
+	# a defect in the code.  The row says what the sibling path must go on
+	# meaning now that something writes to it.
 	plan tests => 7;
 
 	# The deploy is the real one, taken to success, because the rewrite this
@@ -166,7 +165,7 @@ subtest 'the hold survives the deploy rewrite of the deployment data' => sub {
 		'the sibling record survived the rewrite of the deployment data');
 
 	# Read back through a run rather than through the reader alone, which is
-	# the half of T306 that says the record still holds the next run.  A
+	# the half that says the record still holds the next run.  A
 	# record left readable to safe but broken for the walk would pass the row
 	# above and fail this one.
 	due_commit($h, 'prod',

@@ -1,5 +1,5 @@
 #!perl
-# Proves T13, T14, and T310: the override file sits beside .genesis/config
+# The override file sits beside .genesis/config
 # and is named for the configured provider, nothing reads .genesis/ci/,
 # --platform is refused as an unknown option, a provider that emits
 # several files takes the per-file form under output_layout: multiple, a

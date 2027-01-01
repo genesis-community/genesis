@@ -1,20 +1,18 @@
 #!/usr/bin/env perl
-# Proves T140, T141, T142, T143, and T321: a second run writes nothing, a
-# later run releases a hold by itself, the hand run covers the abnormal cases,
-# two copies produce the same trees and the same markers, and two overlapping
-# runs read only durable state.
+# A second run writes nothing, a later run releases a hold by itself, the
+# hand run covers the abnormal cases, two copies produce the same trees and
+# the same markers, and two overlapping runs read only durable state.
 #
-# It proves T144 as D109 rules it and D163 refines it.  A whole-run input the
-# vault answers an error for refuses the run at the code that error's cause
-# earns, NOPERM for the refusal here, naming the path and what the vault
-# said, and a repository with no vault to read says that rather than failing
-# inside Perl; break_vault_reads makes the vault refuse the read.  An applied
-# record that is absent refuses the run and a dry run at CONFIG, before any
-# environment is walked, naming genesis pipeline-apply, while pipeline-status
-# renders every environment not-propagated.  T144's contrast, an environment
-# the stored applied record does not know, is not here: the walk decides that
-# from an empty git.control_commit rather than from the pipeline subpath D103
-# names, and that gap is its own item.
+# A whole-run input the vault answers an error for refuses the run at the
+# code that error's cause earns, NOPERM for the refusal here, naming the path
+# and what the vault said, and a repository with no vault to read says that
+# rather than failing inside Perl; break_vault_reads makes the vault refuse
+# the read.  An applied record that is absent refuses the run and a dry run
+# at CONFIG, before any environment is walked, naming genesis pipeline-apply,
+# while pipeline-status renders every environment not-propagated.  The
+# contrast, an environment the stored applied record does not know, is not
+# here: the walk decides that from an empty git.control_commit rather than
+# from the applied record's pipeline subpath, and that gap is its own item.
 #
 # Genesis accounts for itself on standard error, which is where info writes,
 # so every report a row reads comes out of the second value run_genesis
@@ -211,8 +209,8 @@ subtest 'an applied record the vault errors on refuses the run' => sub {
 	# Four rows, and one for the run's own restoration assertion.
 	plan tests => 5;
 
-	# T144's error half.  The vault answers the read at the applied record's
-	# path with an error rather than with nothing, which is neither of D109's
+	# The error half.  The vault answers the read at the applied record's
+	# path with an error rather than with nothing, which is neither of the
 	# two absences, so the run refuses naming the path and what the vault
 	# said, where a reader that took the error for an absence would go on to
 	# read the pipeline as never applied.
@@ -226,7 +224,7 @@ subtest 'an applied record the vault errors on refuses the run' => sub {
 
 	my (undef, $err, $exit) = run_genesis($h, {answers => ['y']}, 'propagate');
 	my $said = unfolded($err);
-	# D163 refines D109 here: the vault refused, and a refusal exits NOPERM.
+	# The vault refused, and a refusal exits NOPERM.
 	is($exit, Genesis::Exit::NOPERM, 'the run refuses as the vault refusing the read');
 	like($said, qr/\Q@{[$h->applied_path]}\E/, 'naming the path it could not read');
 	like($said, qr/permission denied/, 'and what the vault answered');
@@ -238,7 +236,7 @@ subtest 'a repository whose vault this machine cannot find says so' => sub {
 	# Three rows, and one for the run's own restoration assertion.
 	plan tests => 4;
 
-	# A repository with a pipeline names its vault (D174), so the case this
+	# A repository with a pipeline names its vault, so the case this
 	# row stood for, one that named none and read safe's current target, is
 	# refused at load and cannot reach a run.  What is left of it is a
 	# machine with no safe target for the vault the repository names.  The
@@ -250,7 +248,7 @@ subtest 'a repository whose vault this machine cannot find says so' => sub {
 
 	my (undef, $err, $exit) = run_genesis($h, {answers => ['y']}, 'propagate');
 	my $said = unfolded($err);
-	# D175: a vault this machine cannot reach, as D163 codes one.
+	# A vault this machine cannot reach.
 	is($exit, Genesis::Exit::UNAVAILABLE, 'the run refuses as a vault it cannot reach');
 	like($said, qr/Safe target for \Q$url\E not found/,
 		'naming the vault it has no target for') or diag($said);
@@ -261,7 +259,7 @@ subtest 'a pipeline never applied refuses the run and not the report' => sub {
 	# Eleven rows, and one for each of the three runs' restoration assertions.
 	plan tests => 14;
 
-	# T144's absent half, as D109 rules it.  With no applied record there is
+	# The absent half.  With no applied record there is
 	# nothing to route from, so the run refuses before it walks, naming
 	# genesis pipeline-apply as the remedy, and a dry run refuses the same
 	# way.  pipeline-status only reads, so it renders the state instead.
@@ -284,7 +282,7 @@ subtest 'a pipeline never applied refuses the run and not the report' => sub {
 	# Read off the raw stream, because a line's start is what marks an
 	# environment's outcome and unfolding joins the lines.
 	unlike($err, qr/^\s*(?:lab|qa): /m, 'before any environment is walked');
-	# The refusal comes before anything moves (D115), so the clone's branch
+	# The refusal comes before anything moves, so the clone's branch
 	# is read against where it stood before the run, not against R.
 	is(ref_in($h->r, "refs/heads/$slug"), $on_r, 'and nothing reaches R');
 	is(ref_in($h->a, "refs/heads/$slug"), $in_a,
@@ -305,13 +303,13 @@ subtest 'a pipeline never applied refuses the run and not the report' => sub {
 };
 
 subtest 'moving the pipeline mount after an apply reads as never applied' => sub {
-	# T351's move.  Four rows, and one for each run's own restoration
+	# The mount move.  Four rows, and one for each run's own restoration
 	# assertion.
 	plan tests => 6;
 
 	# The record stays where the apply wrote it, and the pipeline's mount now
 	# names somewhere else, so the pipeline reads as never applied and the
-	# run refuses under D109.  A move is the key and the environments' own
+	# run refuses.  A move is the key and the environments' own
 	# mount together, since the load refuses an environment left off the key.
 	# The apply then writes the record at the new mount, and once lab's
 	# deployment record stands there too the run proceeds.
@@ -386,7 +384,7 @@ subtest 'two overlapping runs read only durable state' => sub {
 
 	my (undef, $c_err) =
 		run_genesis_in($h, $copy, {answers => ['y']}, 'propagate');
-	# A delivered commit's line ends at its quoted subject (D126).
+	# A delivered commit's line ends at its quoted subject.
 	like($c_err, qr/^\s*control\@\Q@{[substr($due, 0, 7)]}\E "[^"]*"\s*$/m,
 		'the second copy computed the same delivery');
 	is(harness_marker($h, $h->slug('qa')), $due,

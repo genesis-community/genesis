@@ -1,6 +1,6 @@
 #!perl
-# Proves T379: the compile emits each credential component as the reference it
-# resolves to (D27, noted 2026-10-16).  `path` gives every component under its
+# The compile emits each credential component as the reference it
+# resolves to.  `path` gives every component under its
 # own name, and a component given as <path>:<key> replaces that one default.
 # The compile is the apply's dry run with --output-dir, over the working tree.
 use strict;
@@ -53,7 +53,7 @@ subtest 'approle from a path, with one component given on its own' => sub {
 	like($yml, qr{VAULT_SECRET_ID: "?\(\(secret/shared/x\.sid\)\)}, 'secret_id from its own reference');
 	like($yml, qr{private_key: "?\(\(secret/ci/git\.private_key\)\)}, 'the ssh key from its path');
 	# The committer is the configured source_control.identity, which the
-	# compiler once ignored for a default of its own (T380).
+	# compiler once ignored for a default of its own.
 	like($yml, qr{GIT_AUTHOR_NAME: "?Genesis CI}, 'and tasks commit as the configured identity');
 };
 

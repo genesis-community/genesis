@@ -1,9 +1,9 @@
 #!/usr/bin/env perl
-# Proves the reading behind D217: Genesis::Env::requires_pull_request answers
-# whether deliveries to an environment arrive as pull requests, and answers
-# as the pipeline's topology does for the same value.  The integration rows
-# pass a YAML true and the string 'true' alone, so the ways of saying no are
-# pinned here.
+# Proves the reading behind the CODEOWNERS delivery.
+# Genesis::Env::requires_pull_request answers whether deliveries to an
+# environment arrive as pull requests, and answers as the pipeline's topology
+# does for the same value.  The integration rows pass a YAML true and the
+# string 'true' alone, so the ways of saying no are pinned here.
 use strict;
 use warnings;
 use utf8;

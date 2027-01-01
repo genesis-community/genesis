@@ -1,5 +1,5 @@
 #!/usr/bin/env perl
-# Proves T113 and T114: the index check fails and makes no commit when a
+# The index check fails and makes no commit when a
 # staged file no longer matches the source, and the ls-files check fails and
 # makes no commit when the branch keeps a path the set does not hold, while
 # the mirror removes a leftover init and a path that left the set.

@@ -22,7 +22,7 @@ Service::Github::Host - whether a host speaks GitHub's API, from its own answers
 =head1 DESCRIPTION
 
 A repository's host is judged GitHub by the headers on the answers to the
-pipeline's own API calls, and never by its name (D119, noted 2026-10-13).
+pipeline's own API calls, and never by its name.
 Nothing is asked only to find out, so a run whose home starts empty, as a CI
 container's does on every job, pays no call for the question.
 

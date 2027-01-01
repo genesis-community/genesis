@@ -1,5 +1,5 @@
 #!/usr/bin/env perl
-# Proves T277 and T283: both axes are reported at once, and the drifted cell
+# Both axes are reported at once, and the drifted cell
 # names every file that differs from the branch's snapshot along with the
 # hand commit that changed them.
 #
@@ -40,8 +40,8 @@ subtest 'two undeployed markers and a hand commit read on both axes' => sub {
 	fixture_vault($h);
 	init_branch($h, 'lab');
 
-	# One certified commit and two delivered above it, which is T277's
-	# branch: two markers the environment has not deployed.
+	# One certified commit and two delivered above it, which is the branch
+	# the row needs: two markers the environment has not deployed.
 	my $c1 = commit_on_control($h, files => {'ops/shared.yml' => "---\none\n"}, push => 1);
 	deliver($h, 'lab', control => $c1);
 	certify($h, 'lab', control_commit => $c1);
@@ -82,7 +82,7 @@ subtest 'two undeployed markers and a hand commit read on both axes' => sub {
 	my $line = env_line($tree, 'lab');
 	# Two guards.  The renderer that printed one folded string per row went
 	# with the old command, so no tree today can carry one axis and lose the
-	# other.  They stand because T277's whole claim is about the pair, and an
+	# other.  They stand because the row's whole claim is about the pair, and an
 	# edit that let either word displace the other would break here and
 	# nowhere else.
 	#
@@ -130,10 +130,9 @@ subtest 'the drifted cell names every file that differs' => sub {
 
 	my ($tree) = run_genesis($h, 'pipeline-status');
 	# Half novel and half a guard.  The two files joined into one bracket is
-	# T283's own claim and nothing else asserts it, while the wording round
+	# the row's own claim and nothing else asserts it, while the wording round
 	# them, which reads differs: hand commit, came in with the snapshot flag
-	# and is green on arrival.  T281 and the design's canonical sample both
-	# quote that wording.
+	# and is green on arrival.  The row layout's test quotes that wording.
 	like(env_line($tree, 'lab'),
 		qr/drifted \[ops\/extra\.yml, ops\/shared\.yml differs: hand commit\]/,
 		'the tree lists both files in the one bracket');

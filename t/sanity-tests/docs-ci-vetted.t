@@ -1,10 +1,10 @@
 #!perl
 #
-# Proves T295: the configuration reference names the refusal of
+# The configuration reference names the refusal of
 # genesis.pipeline.manual under a provider whose optional_git_triggers
 # capability is false, and the pages under docs/ci no longer present the
 # superseded configuration and command surface as the one an operator meets.
-# Proves T359: the reference documents the repository, the match, and the
+# The reference documents the repository, the match, and the
 # pin where an operator would look for them.
 #
 use strict;
@@ -154,7 +154,7 @@ subtest 'the prose these pages are held to' => sub {
 };
 
 # The pin lives in a file nobody commits, so an operator who has not met the
-# refusal finds it here or nowhere (D118).
+# refusal finds it here or nowhere.
 subtest 'the reference documents the repository, the match and the pin' => sub {
 	plan tests => 9;
 

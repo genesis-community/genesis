@@ -1,5 +1,5 @@
 #!/usr/bin/env perl
-# The forced write onto a local branch, which I2 admits for the pre-flight's
+# The forced write onto a local branch, which is allowed for the pre-flight's
 # reset of a marker-only commit and for the session's abort and for nothing
 # else.  It moves a branch the working tree is not standing on, and it
 # refuses the branch the tree is standing on, because git's own `branch -f`
@@ -41,8 +41,8 @@ subtest 'it forces a branch the tree is not standing on' => sub {
 	isnt(ref_in($h->a, "refs/heads/$slug"), $tracking,
 		'the branch starts somewhere the tracking ref is not');
 
-	# Inside a session, because the writer is behind the session's door
-	# (D46, noted 2026-10-15), and what this row weighs is the write itself.
+	# Inside a session, because the writer is behind the session's door,
+	#and what this row weighs is the write itself.
 	my $git = $h->git('a');
 	my $session = $git->session(control => $h->control, remote => 'origin');
 	$session->begin;

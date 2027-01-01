@@ -1,5 +1,5 @@
 #!perl
-# Proves T473's load half (D143): pipeline.provider.git is the Concourse
+# Pipeline.provider.git is the Concourse
 # provider's, so the manual provider refuses it as any provider key, and its
 # keys are declared under Concourse.
 use strict;

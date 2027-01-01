@@ -1,5 +1,5 @@
 #!/usr/bin/env perl
-# Proves T154, T164, T167, and T177: a broken environment ends itself and
+# A broken environment ends itself and
 # the run walks on, every environment in scope still ends with an outcome,
 # a partial delivery is reset to T, and a blueprint error records failed.
 use strict;

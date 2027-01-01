@@ -1,6 +1,6 @@
 #!/usr/bin/env perl
-# Proves T421: `genesis <env> pending-changes` answers what deploying the
-# environment's branch would change, and changes nothing (D123).  It lists the
+# Proves that `genesis <env> pending-changes` answers what deploying the
+# environment's branch would change, and changes nothing.  It lists the
 # commits since the deployed one, propagated or manual, diffs the manifest
 # against the director and the exodus copy, lists the director configs that
 # moved since the deployment last ran, and the releases and stemcells the
@@ -111,15 +111,15 @@ sub pending_harness {
 my @WRITES = qw/deploy upload-release upload-stemcell update-config update-cloud-config
 	update-runtime-config update-cpi-config delete-config/;
 
-subtest 'T421: what deploying the branch would change, read-only' => sub {
+subtest 'what deploying the branch would change, read-only' => sub {
 	my ($h, $c) = pending_harness();
 	my $before = snapshot_w($h);
 	my ($out, $err, $exit) = run_genesis($h, {restore => 0}, 'qa', 'pending-changes');
 	my $all = "$out$err";
 	is($exit, 0, 'it succeeds with changes pending') or diag($all);
 
-	# The order D123's note of 2026-10-29 lays out; the four sections were
-	# all there was before it.
+	# The order the report now lays out; the four sections were all there
+	# was before it.
 	# Headings are matched as whole lines, since the summary's own words
 	# ("2 BOSH configs") would otherwise be found first.
 	my @order = map {index($all, $_)} ('Summary:', "\nFiles changed since", "\nCommits, oldest first\n",
@@ -155,7 +155,7 @@ subtest 'T421: what deploying the branch would change, read-only' => sub {
 	assert_w_restored($before, 'the working state as it was');
 };
 
-subtest 'T421: a changed vault value shows as its entombed reference changing' => sub {
+subtest 'a changed vault value shows as its entombed reference changing' => sub {
 	my ($h) = pending_harness();
 	my $rotated = 'rotated-and-never-in-clear';
 	$h->_write_record('secret/harness/pending', password => $rotated);
@@ -167,7 +167,7 @@ subtest 'T421: a changed vault value shows as its entombed reference changing' =
 	unlike($all, qr/\Q$SECRET\E|\Q$rotated\E/, 'neither value in clear');
 };
 
-subtest 'T421: a director that differs from exodus is drift' => sub {
+subtest 'a director that differs from exodus is drift' => sub {
 	my ($h) = pending_harness(director_manifest =>
 		deployed_manifest('a-version-deployed-by-hand', $SECRET));
 	my ($out, $err, $exit) = run_genesis($h, 'qa', 'pending-changes');
@@ -176,11 +176,11 @@ subtest 'T421: a director that differs from exodus is drift' => sub {
 	unlike("$out$err", qr/\Q$SECRET\E/, 'still never in clear');
 };
 
-# Proves T447: under redaction a config diff shows the paths it changes and
+# Under redaction a config diff shows the paths it changes and
 # never their values, since the director returns a config as uploaded; with
 # --no-redact both values show.  The director's config moved since the
 # deployment last ran, a password in clear changing with it.
-subtest 'T447: a config diff is masked under redaction' => sub {
+subtest 'a config diff is masked under redaction' => sub {
 	my ($h) = pending_harness();
 	bosh_answer($h, '/configs?latest=true' =>
 		'[{"id":"2","type":"cloud","name":"default","content":"azs: [{name: z1}]\nvm_types: [{name: small, cloud_properties: {password: the-new-config-secret}}]\n"}]');
@@ -244,15 +244,15 @@ subtest 'a deployed manifest that was not entombed shows none of its vault value
 		'every changed value is masked, and the report says why');
 };
 
-subtest 'T421: an environment never deployed says so' => sub {
+subtest 'an environment never deployed says so' => sub {
 	my ($h) = pending_harness(never_deployed => 1);
 	my ($out, $err, $exit) = run_genesis($h, 'qa', 'pending-changes');
 	is($exit, 0, 'it succeeds') or diag("$out$err");
 	my $all = "$out$err";
 	like($all, qr/never been deployed/, 'it says so');
 	like($all, qr/manual commit .*\n.*"a hand edit on the branch"/, 'and lists the branch');
-	# The seed is the range's base since D123's note of 2026-10-29, which
-	# withdrew its label: never listed, and named by the stat's heading.
+	# The seed is the range's base and carries no label: never listed, and
+	# named by the stat's heading.
 	like($all, qr/Files changed since the branch was cut/, "the apply's seed commit as the base");
 	unlike($all, qr/Initialize \S+ branch \[ci skip\]/, 'and never listed');
 	like($all, qr/first deploy.*\n(?:.*\n)*?.*the-coming-version/,

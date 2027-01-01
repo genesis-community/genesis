@@ -1,5 +1,5 @@
 #!perl
-# Proves T39 and T40: a provider declares its six capabilities, Concourse
+# A provider declares its six capabilities, Concourse
 # declares the first five true and multi_file_output false, a capability
 # that is false refuses the key it gates, naming both the key and the
 # capability, and the layout key is declared by the provider that can emit
@@ -248,7 +248,7 @@ subtest 'the gated key is read out of the merged hierarchy' => sub {
 
 	throws_ok {load_with($h, automated_config($no_triggers))}
 		qr/genesis\.pipeline\.manual\s+in\s+ocfp-qa\s+\(set\s+in\s+ocfp\.yml\):\s+the\s+\Q$no_triggers\E\s+provider/s,
-		'the leaf inherits the key, and the refusal names the leaf and the file that sets it (T405)';
+		'the leaf inherits the key, and the refusal names the leaf and the file that sets it';
 };
 
 subtest 'a capability that is true admits the key it gates' => sub {

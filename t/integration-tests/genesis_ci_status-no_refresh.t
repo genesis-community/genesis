@@ -1,5 +1,5 @@
 #!/usr/bin/env perl
-# Proves T284: --no-refresh writes nothing, fetches nothing through the gate
+# Proves that --no-refresh writes nothing, fetches nothing through the gate
 # either, marks every cell that rests on the remote-tracking refs, prints a
 # stale header, and is declared at the registration the gate reads.
 #
@@ -157,8 +157,8 @@ subtest 'the option and the declaration reach no other command' => sub {
 	my @declaring = grep {
 		defined command_properties($_)->{refresh}
 	} Genesis::Commands::commands();
-	# pipeline-diff joined them as a preview of the working tree (T376), and
-	# pipeline-graph as describe's other reading (T392).
+	# pipeline-diff joined them as a preview of the working tree, and
+	# pipeline-graph as describe's other reading.
 	is_deeply([sort @declaring],
 		['pipeline-describe', 'pipeline-diff', 'pipeline-graph', 'pipeline-status'],
 		'and the four reading commands are the only ones declaring a refresh');

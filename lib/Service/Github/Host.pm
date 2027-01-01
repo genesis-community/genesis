@@ -2,8 +2,8 @@ package Service::Github::Host;
 use strict;
 use warnings;
 
-# Whether a host speaks GitHub's API, judged from its own answers (D119, noted
-# 2026-10-13).  Nothing is asked to find out: the first real call's headers
+# Whether a host speaks GitHub's API, judged from its own answers.
+#   Nothing is asked to find out: the first real call's headers
 # say it, so a run whose home starts empty pays no call for the question.
 # github.com is known, and every other host is called at its /api/v3 and
 # remembered in ~/.genesis/cache/github-hosts.yml with the kind and version

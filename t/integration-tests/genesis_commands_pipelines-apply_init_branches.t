@@ -1,5 +1,5 @@
 #!/usr/bin/env perl
-# Proves T122 and T129: the apply creates each missing deployment branch as an
+# The apply creates each missing deployment branch as an
 # orphan root commit adding one init file under the [ci skip] subject, names it
 # from the deployment slug, and leaves the operator's working state alone.
 use strict;
@@ -98,10 +98,11 @@ subtest 'a committed remote name is refused before anything is cut' => sub {
 	# Three rows, and one for the run's own restoration assertion.
 	plan tests => 4;
 
-	# The configuration still names its remote, which D118 retired, so the
-	# load refuses it for every command, and the apply never reaches the
-	# stage that cuts a branch.  A clone with no remote that names the
-	# repository is refused too, under T357, where the remote is first used.
+	# The configuration still names its remote, which is no longer
+	# committed, so the load refuses it for every command, and the apply never
+	# reaches the stage that cuts a branch.  A clone with no remote that names
+	# the repository is refused too, where the remote is first used, as
+	# genesis_ci_source_control-configured_remote.t shows.
 	my $h = make_harness(envs => ['qa'], source_control => {remote => 'origin'});
 
 	my ($out, $err, $exit) = run_genesis($h, 'pipeline-apply');

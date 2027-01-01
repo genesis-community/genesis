@@ -1,10 +1,9 @@
 #!perl
-# Proves T371: the previews, pipeline-describe, pipeline-graph and
+# The previews, pipeline-describe, pipeline-graph and
 # pipeline-apply --dry-run, read their deployment root's working tree and name
-# every gap between it and control on T, in D44's "This preview assumes"
-# shape (D112, noted 2026-10-16).  The harness's root is bosh/, and a second
-# directory, vault/, stands beside it so a change there can be shown not to
-# reach the banner.
+# every gap between it and control on T, in the "This preview assumes"
+# banner.  The harness's root is bosh/, and a second directory, vault/,
+# stands beside it so a change there can be shown not to reach the banner.
 use strict;
 use warnings;
 use utf8;
@@ -33,7 +32,7 @@ sub harness {
 	return $h;
 }
 
-# Every preview prints what it shows (T375), so the run's own restoration
+# Every preview prints what it shows, so the run's own restoration
 # assertion is the proof it wrote nothing in the tree.
 sub preview {
 	my ($h, @argv) = @_;

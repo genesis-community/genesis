@@ -264,7 +264,7 @@ sub define_command { # {{{
 		# remote, rather than on control or a permitted feature branch.
 		control_only       => 0,
 		# A command that reads the working tree rather than control: 1, or
-		# the option that makes it so, such as 'dry-run' (D112).
+		# the option that makes it so, such as 'dry-run'.
 		preview            => 0,
 	};
 
@@ -596,7 +596,7 @@ sub prepare_command { # {{{
 	return 1;
 } # }}}
 
-# _carry_pipeline_override - put --disable-pipeline where every Genesis of the run reads it (D207) {{{
+# _carry_pipeline_override - put --disable-pipeline where every Genesis of the run reads it {{{
 sub _carry_pipeline_override {
 	my $props = $COMMAND && $PROPS{$COMMAND} ? $PROPS{$COMMAND} : {};
 	return delete $ENV{GENESIS_DISABLE_PIPELINE} if $props->{pipeline_as_configured};
@@ -604,7 +604,7 @@ sub _carry_pipeline_override {
 	return;
 } # }}}
 
-# _warn_pipeline_disabled - say, once and at length, what a run with the pipeline off does (D207) {{{
+# _warn_pipeline_disabled - say, once and at length, what a run with the pipeline off does {{{
 sub _warn_pipeline_disabled {
 	require Genesis::Top;
 	return unless Genesis::Top->pipeline_disabled_by_request;
@@ -809,8 +809,8 @@ sub branch_carries_repository {
 			$read;
 		};
 
-		# A deployment branch's configuration is its own Genesis's to judge
-		# (D206).  Where a deployed-state command starts on one that this
+		# A deployment branch's configuration is its own Genesis's to judge.
+		#Where a deployed-state command starts on one that this
 		# Genesis would refuse, the tree is read to find the way and not
 		# judged.  Any other tree that does not load, control's above all,
 		# is left for the command to refuse as it always has.
@@ -821,7 +821,7 @@ sub branch_carries_repository {
 		return @{$CONTEXT{$dir}};
 	}
 
-	# _unjudged_deployment_tree - the tree in front of the command, unjudged, where it is a deployment branch (D206)
+	# _unjudged_deployment_tree - the tree in front of the command, unjudged, where it is a deployment branch
 	sub _unjudged_deployment_tree {
 		my $top = eval { Genesis::Top->new('.', no_vault => 1, repair_config => 1) }
 			or return undef;
@@ -880,7 +880,7 @@ sub _gate_pipeline_on_legacy_ci_yml {
 # A deployed-state command declares its default target at its registration,
 # and the two flags select the deployed commit where the default does not.
 # Both flags refuse when the pipeline is not enabled, because the session that
-# makes a detached checkout safe opens only under a pipeline, which is H38.
+# makes a detached checkout safe opens only under a pipeline.
 #
 # The name and the root come in rather than an environment object, because the
 # gate asks this of every classified command and genesis new names an
@@ -961,12 +961,12 @@ sub deployed_target {
 	require Genesis::Top;
 	require Genesis::Env;
 	# Read to find the record, and judged as the gate's own read of the
-	# tree was: not at all where that is a deployment branch (D206).
+	# tree was: not at all where that is a deployment branch.
 	my $env = Genesis::Env->bare($name,
 		Genesis::Top->new($top->path, repair_config => $top->config_unjudged));
 
 	# A flagged run stands only on a recorded commit on the deployment
-	# branch (D128); a default run takes the tip, since it deploys nothing.
+	# branch; a default run takes the tip, since it deploys nothing.
 	my $branch = $top->branch_for($name);
 	my $where  = $env->exodus_base . '/deployments';
 
@@ -1083,7 +1083,7 @@ sub _gate_branch_class {
 
 	# Every way out of here but the deployed-state one reads no deployment
 	# branch, so the two options that say whose Genesis and whose
-	# configuration to read there have nothing to act on (D206).
+	# configuration to read there have nothing to act on.
 	my $fn = sub { _refuse_branch_overrides(); $body->() };
 
 	my $class = command_properties()->{branch_class};
@@ -1095,13 +1095,14 @@ sub _gate_branch_class {
 
 	# A Genesis started by the command that stands on a branch, a hook's
 	# callback or the copy a command was handed to, stands where that command
-	# does: it opens no session and makes no switch (D206, D211).
+	# does: it opens no session and makes no switch.
 	return $body->() if length($ENV{GENESIS_BRANCH_SESSION_HELD} // '');
 
 	# Only meaningful when the command has a repository to read a Top from.
 	return $fn->() unless has_scope('repo', 'env');
 
-	# One root and one handle for both arms: two handles key two sessions (I9).
+	# One root and one handle for both arms: two handles key two sessions,
+	# and one working tree holds one session at a time.
 	my ($top, $git) = _gate_context();
 	return $fn->() unless $top && $git;
 
@@ -1127,14 +1128,14 @@ sub _gate_branch_class {
 		if defined($target) || $class eq DEPLOYED_STATE;
 
 	if ($class eq PRE_DEPLOY) {
-		# The registration's refresh mode, never a list of names here (D115).
+		# The registration's refresh mode, never a list of names here.
 		my $mode    = command_properties()->{refresh} // '';
 		my $network = $mode eq 'never' ? 0
 		            : $mode eq 'optional' && get_options()->{'no-refresh'} ? 0
 		            : 1;
 		my $refresh = $mode eq 'optional' ? 0 : $network;
 
-		# A dry run needs no remote (D118): it says what is missing, and reads
+		# A dry run needs no remote: it says what is missing, and reads
 		# control as this clone holds it.
 		if ($network && get_options()->{'dry-run'}
 				&& defined(my $problem = $top->source_control_problem)) {
@@ -1192,8 +1193,9 @@ sub _gate_deployed_state {
 	# asserts no cleanliness.  A session exists to leave a branch and come
 	# back, and there is nothing here to leave.  That is what lets an
 	# operator edit a file on the deployment branch and deploy it in place,
-	# which is the qualifier I3 carries and the one thing they need in order
-	# to test a change before committing it.
+	# which is the one thing they need in order to test a change before
+	# committing it, and why only a command that will switch demands a
+	# clean tree.
 	#
 	# It says so, as the two arms below do, because this is the arm an
 	# operator is likeliest to be in without having meant to be: standing on
@@ -1214,8 +1216,8 @@ sub _gate_deployed_state {
 	# no answer to that, because the tip of the branch is where they are
 	# standing while the deployed commit is what they asked for.  So the arm
 	# is for the runs that mean the tip, which is every run that resolved no
-	# target, and a plain deploy is one of them, which is what leaves I3's
-	# edit in place deployable from the branch itself.
+	# target, and a plain deploy is one of them, which is what leaves an
+	# uncommitted edit deployable in place from the branch itself.
 	if (!defined($opts{target}) && ($git->current_branch // '') eq $branch) {
 		info(
 			"Already standing on #C{%s}, so no branch change is made and this ".
@@ -1367,7 +1369,7 @@ sub _gate_deployed_state {
 	return wantarray ? @result : $result[0];
 } # }}}
 
-# _refuse_branch_overrides - refuse the two branch options where no deployment branch is read (D206) {{{
+# _refuse_branch_overrides - refuse the two branch options where no deployment branch is read {{{
 # _standing_on - run a command's body with its branch named to what it starts {{{
 sub _standing_on {
 	my ($branch, $run) = @_;
@@ -1385,7 +1387,7 @@ sub _refuse_branch_overrides {
 		$COMMAND, @given > 1 ? 'They apply' : 'It applies');
 } # }}}
 
-# _run_on_branch - run a deployed-state command with the Genesis its branch embeds (D206) {{{
+# _run_on_branch - run a deployed-state command with the Genesis its branch embeds {{{
 sub _run_on_branch {
 	my ($top, $git, $fn, $branch) = @_;
 	my ($embed_from, $config_from) = @{get_options()}{+BRANCH_OVERRIDES};
@@ -2512,7 +2514,7 @@ sub check_embedded_genesis { # {{{
 	return if $Genesis::RC->get('embedded_genesis','ignore') eq 'ignore';
 	return unless has_scope qw(repo env);
 
-	# Read for the path alone; the tree may be a deployment branch (D206).
+	# Read for the path alone; the tree may be a deployment branch.
 	require Genesis::Top;
 	my $top = Genesis::Top->new('.', no_vault => 1, repair_config => 1);
 	my $embedded_genesis = $top->path('.genesis/bin/genesis');

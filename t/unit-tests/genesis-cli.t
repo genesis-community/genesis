@@ -86,7 +86,7 @@ subtest 'every alias is a name a command line can use' => sub {
 		'and it is pipeline-apply');
 };
 
-# Proves T323: one sweep reads the whole flag-carrying surface, so each
+# One sweep reads the whole flag-carrying surface, so each
 # command asserts the options its registration declares and the class
 # marker it carries, and the retired seeding command is absent.
 subtest 'the flag-carrying pipeline surface' => sub {
@@ -109,13 +109,13 @@ subtest 'the flag-carrying pipeline surface' => sub {
 		# repository it was asked to read.  Their flags are not swept: the
 		# bosh command passes its options through to the bosh cli, so the
 		# set it declares is not the set it accepts.
-		# T421: a read of what the branch would deploy, which moves no ref
-		# and takes the deploy's redaction switch (D123).
+		# A read of what the branch would deploy, which moves no ref
+		# and takes the deploy's redaction switch.
 		'pending-changes' => {
 			class   => Genesis::Commands::DEPLOYED_STATE,
 			options => [qw/redact!/],
 			absent  => [qw/dry-run|n yes|y force/],
-			# A pipeline command (D230), so the legacy ci.yml gate, which
+			# A pipeline command, so the legacy ci.yml gate, which
 			# keys on the group, refuses it as it does the others.
 			group   => Genesis::Commands::PIPELINE,
 		},
@@ -132,7 +132,7 @@ subtest 'the flag-carrying pipeline surface' => sub {
 		'create' => {
 			class   => Genesis::Commands::PRE_DEPLOY,
 			# manual is negatable: an environment is manual unless told
-			# otherwise (D176), so --no-manual is the half that says something.
+			# otherwise, so --no-manual is the half that says something.
 			options => [qw/prior-env=s require-pr manual! no-commit reason=s/],
 			# Green on arrival, and a guard rather than a proof: a step that
 			# gave genesis new a flag to skip the control refresh would put
@@ -144,8 +144,8 @@ subtest 'the flag-carrying pipeline surface' => sub {
 		# three of its flags are retired, and -y has a new meaning, so an
 		# option or an argument that came back would be a decision reversed
 		# and not a flag added.  The four keys below are read only where a
-		# command declares them.  summary-file was added by D132, for the
-		# pipeline's pull request message.
+		# command declares them.  summary-file was added for the pipeline's
+		# pull request message.
 		'propagate' => {
 			class        => Genesis::Commands::PRE_DEPLOY,
 			options      => [qw/dry-run|n yes|y force summary-file=s/],
@@ -170,8 +170,8 @@ subtest 'the flag-carrying pipeline surface' => sub {
 			control_only => 1,
 			arguments    => [],
 		},
-		# The v2 commands outside the pipeline- family are retired stubs
-		# (D151): no options and no arguments of their own, and a refusal
+		# The v2 commands outside the pipeline- family are retired stubs:
+		#no options and no arguments of their own, and a refusal
 		# naming the 3.2 command that replaced each.
 		'repipe' => {
 			options => [],
@@ -190,8 +190,7 @@ subtest 'the flag-carrying pipeline surface' => sub {
 		},
 		# The previews take --from, the one way to read the pipeline's shape
 		# at a commit rather than the working tree, and only they take it, so
-		# a shape read off a branch never reaches a command that acts (D112,
-		# noted 2026-10-16).
+		# a shape read off a branch never reaches a command that acts.
 		'pipeline-describe' => {
 			class   => Genesis::Commands::PRE_DEPLOY,
 			options => [qw/from=s/],
@@ -266,8 +265,8 @@ subtest 'the flag-carrying pipeline surface' => sub {
 				? "$cmd brings its deployment branch forward"
 				: "$cmd moves no ref of its own");
 
-		# The apply alone runs only on control (D113, T346); every other
-		# pre-deploy command in the sweep keeps D81's feature branches.
+		# The apply alone runs only on control; every other
+		# pre-deploy command in the sweep still runs on feature branches.
 		is(command_properties($cmd)->{control_only} ? 1 : 0,
 			$surface{$cmd}{control_only} // 0,
 			$surface{$cmd}{control_only}
@@ -312,7 +311,7 @@ subtest 'the flag-carrying pipeline surface' => sub {
 		'the retired seeding command is absent from the flag-carrying set');
 };
 
-# D230: pending-changes is listed with the pipeline commands and env-shell
+# Pending-changes is listed with the pipeline commands and env-shell
 # with the development tools.  A command's group also names the module its
 # handler is found in, so a move that left the handler to the group would
 # send each to a module that has no such function.

@@ -1,5 +1,5 @@
 #!/usr/bin/env perl
-# Proves T574's terminal rule (D237): before a deploy fixes any secret, it
+# Before a deploy fixes any secret, it
 # refuses what fixing cannot supply.  A missing reference that no known
 # secret writes is refused at a terminal and off one, since nothing defines
 # it and so no one can be asked for it; a missing user-provided secret is

@@ -65,10 +65,11 @@ environment one run and nothing else, and no push's result withholds another's.
 The branches after a refused one go out regardless of where the refusal fell.
 
 A push the remote refused is that environment's outcome and not a warning
-printed beside a success. The record reads C<publish rejected> in the bare
-word I8 fixes, with the moved ref standing beside it in the detail, because
-the run's exit status and the report both match the whole of the outcome field
-against seven words and a phrase written into it would match none of them.
+printed beside a success. The record reads C<publish rejected> as a bare
+outcome word, with the moved ref standing beside it in the detail, because the
+run's exit status and the report both match the whole of the outcome field
+against the seven outcome words and a phrase written into it would match none
+of them.
 
 The ref named in that detail is the one git printed in its own porcelain line,
 rather than one composed here out of the branch the push asked for. Where a
@@ -80,7 +81,7 @@ so the run ends with no local commit nobody else can see. It is the same reset
 the abort runs over every branch a session committed to, so the two cannot
 come to disagree about what putting a branch back means.
 
-The commit axis of I8 is written here too. Every commit an environment
+The report's commit axis is written here too. Every commit an environment
 actually got onto the remote reads C<delivered>, and the commits of an
 environment that was refused are left null, because they are delivered in no
 sense the word carries.
@@ -243,7 +244,7 @@ pipeline job and a propagate child print the same delta an operator would have
 seen. C<yes> suppresses the ask and nothing else, and it is read before the
 terminal is consulted at all, so a flag that answers the question cannot also
 decide whether the question's subject is printed. A pipeline task, one with
-C<GENESIS_PIPELINE_TASK> set, is never asked either (contract e5): Concourse
+C<GENESIS_PIPELINE_TASK> set, is never asked either: Concourse
 gives a task a pseudo-terminal, so the terminal test alone would ask a
 question nobody is there to answer, and the run would hang until it gave up.
 
@@ -254,8 +255,8 @@ its whole history rather than a range, because that is what the push carries.
 Under a branch that has a range to read, each commit the push would send is
 printed oldest first, a delivery as C<control@E<lt>shaE<gt> "E<lt>subjectE<gt>">
 from the marker it carries and any other commit by its own sha and subject,
-and beneath each its files as C<A>, C<M> and C<D> lines, which is the report
-I8 defines and what D83 has the confirmation show before it asks (T436).
+and beneath each its files as C<A>, C<M> and C<D> lines, which is what
+the confirmation shows before it asks.
 Nothing is printed per commit under a new branch, whose history is as long as
 the repository's.
 
@@ -287,7 +288,7 @@ B<Returns:> 1 to publish, and 0 where the operator declined or nobody answered
 within L<Genesis::UI/prompt_timeout>. The run holds the switch lock while it
 asks, so a confirmation nobody answers gives up, warns that nothing is
 published and that the run puts back what it wrote and lets go of the clone,
-and answers as a no (D115, noted 2026-10-13).
+and answers as a no.
 
 B<Errors:> None of its own. The delta reader and the prompt raise as they do
 for every other caller, and a prompt that reaches the end of standard input
@@ -333,7 +334,7 @@ The remote, by name, which names the remote-tracking ref the range starts at.
 
 =item C<$spec>
 
-One ref spec, carrying C<branch>. The run never removes a branch (D111), so
+One ref spec, carrying C<branch>. The run never removes a branch, so
 every spec is a range.
 
 =back
@@ -381,7 +382,7 @@ B<Examples:>
     my $entries = Genesis::CI::Publish::_delta_entries($git, "$tracking..$local");
 
 Each commit in a range, oldest first, with its files, for the confirmation's
-showing (T436).  A delivery's subject is its marker, so it is labelled by the
+showing.  A delivery's subject is its marker, so it is labelled by the
 control commit the marker names and that commit's subject, as the report
 labels it; a commit with no marker, or one whose control commit this clone
 cannot read, by its own short sha and subject.  Its files are read with
@@ -418,8 +419,8 @@ rather than about a tracking ref nobody has refreshed since the run began.
 
 Control C<behind>, a teammate having only moved it on, leaves that commit on
 R, and the run pushes no control, so it lets the push go out and says that
-control moved on during the run and that the next run delivers it (D30, noted
-2026-10-30). This holds at a terminal as in a pipeline task.
+control moved on during the run and that the next run delivers it.
+ This holds at a terminal as in a pipeline task.
 
 Each of the other five states the query answers with earns a refusal of its
 own, as does control having gone from both sides, because the step that repairs one
@@ -521,7 +522,7 @@ state, and a run that stops before its first push must not leave one behind.
 Both such runs come through here, which are the one a moved control refuses and
 the one the operator declined, and the set is the session's own, which is the
 set an abort resets, so those two and the abort put back exactly the same work.
-Control is not in it, because I2 keeps committed work on control whole.
+Control is not in it, because committed work on control is never discarded.
 
 A deployment branch the remote has never had is refused in the pre-flight, so
 every one of those goes back to C<T>. A pull request branch may be one this
@@ -640,7 +641,7 @@ B<Examples:>
 
     Genesis::CI::Publish::_mark_delivered($record);
 
-Writes the commit axis of I8 for an environment that published.
+Writes the report's commit axis for an environment that published.
 
 The report's per-commit word defaults to C<delivered>, and the publish is what
 the enum names as the writer of it, so the word is written here for every

@@ -1,7 +1,7 @@
 #!/usr/bin/env perl
-# Proves T46, one builder composing the deployment slug with the names
-# that render from it, and T48, two deployment roots sharing an
-# environment name composing their own branches, which is the H32 shape.
+# Proves one builder composing the deployment slug with the names that
+# render from it, and two deployment roots sharing an environment name
+# composing their own branches rather than sharing one.
 use strict;
 use warnings;
 use utf8;

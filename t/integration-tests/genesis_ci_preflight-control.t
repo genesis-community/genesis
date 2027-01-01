@@ -1,5 +1,5 @@
 #!/usr/bin/env perl
-# Proves T90, T91, T99, T100, and T105: control is created from the remote
+# Control is created from the remote
 # where only the remote has it, refused where it exists nowhere, and checked
 # in both directions where both have it.
 #
@@ -108,7 +108,7 @@ subtest 'control on the remote alone is reported, not created' => sub {
 
 	my (undef, $err, $exit) = run_genesis($h, 'pipeline-status');
 
-	# A status creates no branch (D115, noted 2026-10-11): it reports control
+	# A status creates no branch: it reports control
 	# as R has it and leaves the clone without a local ref.
 	is($exit, 0, 'the command carries on normally');
 	is(ref_in($h->a, "refs/heads/@{[$h->control]}"), undef,
@@ -204,7 +204,7 @@ subtest 'a repository with no remote never reaches the control check' => sub {
 	init_branch($h, 'qa');
 
 	# Every remote goes.  The first use of the remote refuses, where the
-	# source control's remote is resolved (D118, noted 2026-10-15), and the
+	# source control's remote is resolved, and the
 	# refresh asks for it before the control check, so no command reaches
 	# the control check at all.  That is why the check composes its own remedy without a command
 	# where it has no remote to name: the words that stand in for a remote are

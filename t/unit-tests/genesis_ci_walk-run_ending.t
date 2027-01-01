@@ -1,11 +1,11 @@
 #!/usr/bin/env perl
-# Proves T165 and T166 at the sub that decides them.  Both run-ending classes
+# Proves the two run-ending classes at the sub that decides them.  Both
 # leave walk_one for the run to end on, and everything else is confined to
 # the environment that raised it.  The two run-ending rows are what cover the
 # two names is_run_fatal accepts, and the third row is the contrast that
 # stops the other two passing because walk_one re-raised everything.  Also
-# T116's no-write half for a failed environment: a call that writes nothing,
-# as a dry run's, records the failure and puts no branch back.
+# the dry run's no-write half for a failed environment: a call that writes
+# nothing, as a dry run's, records the failure and puts no branch back.
 use strict;
 use warnings;
 use utf8;
@@ -195,7 +195,7 @@ subtest 'a call that writes nothing puts nothing back' => sub {
 	# A dry run hands its session over and writes nothing, so a failure is
 	# recorded as a writing run records it and no branch is put back: the
 	# preview has no partial delivery to remove, and a reset to T would be
-	# the very move it only assumes (D96, noted 2026-10-09; D44).
+	# the very move it only assumes.
 	my $session = Recording::Session->new(switched => ['pr/qa/bosh']);
 	my $record  = a_record(pr => {branch => 'pr/qa/bosh'});
 	raised_by(session => $session, record => $record, writes => 0,

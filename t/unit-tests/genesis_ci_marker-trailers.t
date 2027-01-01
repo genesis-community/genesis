@@ -1,5 +1,5 @@
 #!/usr/bin/env perl
-# Proves T80, the trailer reader: the gate's reason, the release's sha, and
+# Proves the trailer reader: the gate's reason, the release's sha, and
 # nothing at all for a commit that carries neither.
 use strict;
 use warnings;

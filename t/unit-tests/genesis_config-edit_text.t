@@ -1,5 +1,5 @@
 #!perl
-# Proves T516 (D182): Genesis::Config::edit_yaml_text changes one key of a
+# Proves that Genesis::Config::edit_yaml_text changes one key of a
 # YAML file by editing its lines, so every line it does not touch, and so
 # every comment, blank line and the order of the keys, is as the owner left
 # it.  It is not a YAML parser and is not trusted as one: a shape it cannot

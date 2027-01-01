@@ -1,6 +1,6 @@
 #!perl
-# Proves T376: pipeline-diff is a preview like the others (D112, noted
-# 2026-10-16).  It compares through spruce diff, so a live pipeline that
+# Pipeline-diff is a preview like the others.
+#   It compares through spruce diff, so a live pipeline that
 # differs from the compiled one only in key order reports no differences and
 # one that differs in a value names that value's path, and --from compiles a
 # ref's tree under its banner.  Its branch class is pinned in genesis-cli.t.
@@ -25,7 +25,7 @@ $ENV{NOCOLOR} = 1;
 # a stub fly answers get-pipeline with whatever live.yml holds.  It validates
 # a pipeline unless invalid.txt holds Concourse's errors, and answers
 # set-pipeline --dry-run with dry-run.txt, or, where there is none, as a fly
-# too old to know the flag, which is the spruce fallback (T376, T439).
+# too old to know the flag, which is the spruce fallback.
 my $live    = "$ENV{HOME}/live.yml";
 my $dry     = "$ENV{HOME}/dry-run.txt";
 my $invalid = "$ENV{HOME}/invalid.txt";

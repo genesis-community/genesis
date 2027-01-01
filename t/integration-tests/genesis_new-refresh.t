@@ -1,5 +1,5 @@
 #!/usr/bin/env perl
-# Proves T199 and T200: genesis new refreshes control into T before its
+# Genesis new refreshes control into T before its
 # ancestry check, refreshes no deployment branch, fails at pre-flight
 # naming the network when the remote is unreachable, and leaves every
 # deployment branch's tip exactly where it was.

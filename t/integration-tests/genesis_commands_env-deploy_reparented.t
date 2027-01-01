@@ -1,11 +1,11 @@
 #!/usr/bin/env perl
-# Proves T345's deploy half: a re-parented environment is checked against its
+# A re-parented environment is checked against its
 # current predecessor.  prod follows lab on control at c1, where every
 # environment is delivered and certified and qa and prod both track a shared
 # ops file; control's c7 re-parents prod onto qa and changes that file, and qa
 # has not certified c7, so the commit is in qa's undeployed set, prod has not
 # received it, and prod.yml on prod/bosh still names lab.  The deploy reads
-# the shape from control (D112), so its prior-env check reads qa's record and
+# the shape from control, so its prior-env check reads qa's record and
 # never lab's, its due-commits warning leaves out c7, which qa holds, and the
 # environment file on the branch is left exactly as delivered, the branch
 # being the authority for content and not for shape.

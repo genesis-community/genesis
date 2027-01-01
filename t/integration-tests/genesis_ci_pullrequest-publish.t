@@ -1,23 +1,23 @@
 #!/usr/bin/env perl
-# Proves T266 and T183: the pull request branch is pushed against the tip the
-# run read before it rebuilt the branch, a branch somebody moved on R since
-# then has that one push rejected while every other branch publishes, and a
-# branch the remote has never had is pushed against the empty object name.
+# The pull request branch is pushed against the tip the run read before it
+# rebuilt the branch, a branch somebody moved on R since then has that one
+# push rejected while every other branch publishes, and a branch the remote
+# has never had is pushed against the empty object name.
 #
 # Both rows below propagate twice over a branch R already carries, which is
 # the rewrite the expected tip exists to permit, and neither of them could
 # reach its own subject if that second push were refused as a
-# non-fast-forward.  That is the condition T261's second half stands on rather
-# than the clause itself, which is asserted in
+# non-fast-forward.  That is the condition the title's supersedes clause
+# stands on rather than the clause itself, which is asserted in
 # genesis_ci_pullrequest-title.t, so no row here reads a marker, a title, or a
 # supersedes list.
 #
-# T273's first half rides with T183 in the leases the second row reads off the
-# publish, because a lease is what forces a push and _push_one refuses one on
-# every class but the pull request branch.  Its other half, that control and
-# the deployment branches take no forced refspec, is struck, because that same
-# refusal makes such a row green on arrival against any implementation it
-# could name.
+# That the pull request branch alone is pushed with a forced refspec rides in
+# the leases the second row reads off the publish, because a lease is what
+# forces a push and _push_one refuses one on every class but the pull request
+# branch.  The other half, that control and the deployment branches take no
+# forced refspec, is not asserted, because that same refusal makes such a row
+# green on arrival against any implementation it could name.
 use strict;
 use warnings;
 use utf8;
@@ -67,8 +67,8 @@ subtest 'a branch moved on R has its own push rejected' => sub {
 	# Copy B moves the pull request branch on R after the run's refresh,
 	# which is the window the expected tip exists to close: armed for the
 	# run's first commit, after its snapshot of R and before its push.  The
-	# lease is the snapshot's value (T462), so a move made before the run
-	# would be read, reported as discarded, and overwritten, as D51 intends.
+	# lease is the snapshot's value, so a move made before the run would be
+	# read, reported as discarded, and overwritten, as intended.
 	my $read  = remote_sha($h, $pr);
 	my $moved = move_on_r_at($h, $pr, at => 'commit', nth => 1);
 

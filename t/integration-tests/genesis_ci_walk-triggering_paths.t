@@ -1,5 +1,5 @@
 #!/usr/bin/env perl
-# Proves T160, T161, and T162: the triggering and non-triggering split, the
+# The triggering and non-triggering split, the
 # overlap that ignores non-triggering paths, the embedded genesis as the
 # eighth kind, and the set read from the delivered commit's own tree.
 use strict;

@@ -68,7 +68,7 @@ subtest 'a leftover ci directory is ignored and never named' => sub {
 	# Two negatives alone would be satisfied by a run that failed early or
 	# printed nothing at all, so the positives come first and say the run
 	# read .genesis/config.  The section there is switched off, and a preview
-	# reports that rather than compiling it (T350, D112 noted 2026-10-16).
+	# reports that rather than compiling it.
 	is($exit, 0, 'the run reported rather than refused');
 	like($said, qr/pipeline is disabled in the working tree/i,
 		'having read .genesis/config, which is the one source it has');

@@ -1,7 +1,6 @@
 #!/usr/bin/env perl
-# Proves the carrier half of T493: an error that reads as its message and
-# still says what kind of failure it was and which exit code that earns
-# (D163, D168).
+# An error that reads as its message and
+# still says what kind of failure it was and which exit code that earns.
 #
 # bail dies with a plain string inside an eval, so the code it was given
 # never reached the caller that caught it.  This class is what it dies with

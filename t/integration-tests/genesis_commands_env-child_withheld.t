@@ -1,5 +1,5 @@
 #!/usr/bin/env perl
-# Proves T252, T256, and T253: what withholds the propagate child, and what
+# What withholds the propagate child, and what
 # catches up afterwards.
 #
 # The flag withholds the child and nothing else.  The gate the hand-off is

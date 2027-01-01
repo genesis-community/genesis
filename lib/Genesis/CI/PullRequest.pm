@@ -56,7 +56,7 @@ sub align_with_remote {
 # this environment's propagation set.  The pull request body is this body
 # verbatim, so the commit and the pull request can never disagree.
 #
-# The sha is abbreviated, which is the form T259 reads off the subject and the
+# The sha is abbreviated, which is the form its test reads off the subject and the
 # form every other builder in the tree hands the marker.  Nothing downstream
 # loses by it: Marker::in_text parses four to forty hex digits, so the marker
 # is still machine-read, and a reader that wants the whole sha resolves the
@@ -88,7 +88,7 @@ sub aggregate_message {
 	);
 
 	# A first delivery is the files that apply to the environment, as
-	# control holds them at one commit (D125).  The body says that and names
+	# control holds them at one commit.  The body says that and names
 	# the commit, and the reviewer reads the whole set in the diff against
 	# init.  carried_commits reads this sentence back.
 	if ($newest->{squashed}) {
@@ -425,9 +425,9 @@ sub expected_tip {
 # discard_report - the commits on the branch this run did not write {{{
 #
 # The branch is derived state, reproducible from the deployment branch and the
-# due commits, so the rebuild is right.  I4 still forbids resolving a
-# divergence silently, so what the rebuild is about to destroy is counted and
-# its authors named first.
+# due commits, so the rebuild is right.  A divergence is still never resolved
+# silently, so what the rebuild is about to destroy is counted and its authors
+# named first.
 #
 # A commit this run's own kind wrote carries a marker naming a control commit,
 # so anything above the deployment branch without one was pushed by hand.  The
@@ -646,8 +646,8 @@ sub deliver {
 		: expected_tip($git, $pr->{branch});
 
 	# Nothing is due, because the walk found a marker at or past the commit
-	# the proposed record names, so the record goes and the branch stands
-	# (D111).  The run never deletes a branch it is not recreating: the next
+	# the proposed record names, so the record goes and the branch stands.
+	#The run never deletes a branch it is not recreating: the next
 	# delivery rebuilds this one in place under its lease whether it stands
 	# or not, so removing it bought nothing but a second kind of push.
 	#
@@ -698,7 +698,7 @@ sub deliver {
 	align_with_remote($git, $pr->{branch});
 
 	# Read what we are about to destroy before we destroy it, because the
-	# rebuild is right and silence about it is not (I4).
+	# rebuild is right and silence about a divergence is not.
 	if (my $discarded = discard_report($git, $pr->{branch}, $record->{branch})) {
 		$pr->{discarded} = $discarded;
 		note_detail($record, discard_line($pr->{branch}, $discarded));
@@ -800,7 +800,7 @@ sub deliver {
 	$record->{overwrote}  = $written->{overwrote};
 
 	# GitHub reads a pull request's code owners from the branch it is against,
-	# so it is that branch that is asked, as it stands before this lands (D217).
+	# so it is that branch that is asked, as it stands before this lands.
 	require Genesis::Top;
 	($pr->{code_owners}) = Genesis::Top->codeowners_at($git, $record->{branch});
 
@@ -856,8 +856,8 @@ sub client_for_run {
 	# Without a token the review state cannot be read, and what a reviewer
 	# decided is what decides whether a pull request branch is rebuilt or
 	# frozen, so a writing run refuses rather than guess, at CONFIG because
-	# no retry sets a token (D55, noted 2026-10-13).  A preview writes
-	# nothing and runs on, saying what a real run would do (D44).  Only an
+	# no retry sets a token.  A preview writes
+	# nothing and runs on, saying what a real run would do.  Only an
 	# environment that delivers into a pull request asks for the review, so
 	# a run whose clients are wanted for proposed records alone is not
 	# refused for them.
@@ -865,7 +865,7 @@ sub client_for_run {
 		my @delivering = map {$_->{env} // ()} grep {$_->{pr}} @$records;
 		return undef unless grep {$_->{pr}} @$records;
 		my $named = @delivering ? join(', ', map {"#C{$_}"} @delivering) : 'this run';
-		# Why the store gave none either, where the run asked it (D178).
+		# Why the store gave none either, where the run asked it.
 		my $unstored = $top->pipeline_github_token->{why} // '';
 		if ($opts{dry_run}) {
 			warning(
@@ -916,7 +916,7 @@ sub client_for_run {
 	#
 	# A host that answered twice and neither time as GitHub is refused at its
 	# own code, through the same closure, because a reader below would refuse
-	# it at UNAVAILABLE as an API that went quiet (D119, noted 2026-10-13).
+	# it at UNAVAILABLE as an API that went quiet.
 	my ($who, $why) = $github->get_authorized_user;
 	if (Service::Github::Host::refused($why)) {
 		_refuse_foreign_host($why, %opts);
@@ -1032,7 +1032,7 @@ sub refuse_unreadable {
 	my ($env, $why, %opts) = @_;
 
 	# A host that does not answer as GitHub is no API that went quiet, and it
-	# keeps its own code and words (D119, noted 2026-10-13).
+	# keeps its own code and words.
 	if (Service::Github::Host::refused($why)) {
 		_refuse_foreign_host($why, %opts);
 		return;
@@ -1054,7 +1054,7 @@ sub refuse_unreadable {
 #
 # The caller's closure is handed the host beside the code, because a report
 # that softens every refusal into one sentence has to tell this CONFIG from the
-# token's (D119, noted 2026-10-13).  bail is handed the code alone, since its
+# token's.  bail is handed the code alone, since its
 # options go on to the logger.
 sub _refuse_foreign_host {
 	my ($refusal, %opts) = @_;

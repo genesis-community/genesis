@@ -1,5 +1,5 @@
 #!/usr/bin/env perl
-# Proves T271: a rebase merge lands the aggregate with its marker intact, and
+# A rebase merge lands the aggregate with its marker intact, and
 # where the site could not apply the setting a squash-merged tip takes its
 # marker from the pull request's title or body and the run reports the
 # recovery.  The last subtest is the drifted marker, which is why the marker

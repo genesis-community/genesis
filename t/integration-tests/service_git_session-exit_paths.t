@@ -1,5 +1,5 @@
 #!/usr/bin/env perl
-# Proves T59: the session restores on every other exit path too, which is
+# The session restores on every other exit path too, which is
 # bail, a die inside a hook, and a signal, as far as Perl allows.
 use strict;
 use warnings;

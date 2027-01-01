@@ -1378,7 +1378,7 @@ subtest 'a successful terminate stops when the exodus secret cannot be read' => 
 		qr{Could\s+not\s+read\s+/?\Q$root\E\s+from\s+vault.*permission\s+denied;\s+HTTP\s+status\s+403\)}s,
 		'the refused read is raised, naming the exodus path';
 	# The read comes after the termination, so the stop says what was done
-	# and what was not (D156, T486)
+	# and what was not
 	my $said = $@ =~ s/\s+/ /gr;
 	like($said, qr/The termination of lab-mgmt went through, but its exodus record .* was not updated/,
 		'it says the termination went through and the record was not updated');
@@ -1405,7 +1405,7 @@ subtest 'a successful deploy stops when the exodus secret cannot be read, and sa
 	local $SIG{__DIE__} = 'DEFAULT';
 
 	# The BOSH deploy has succeeded by the time exodus is read, so "nothing
-	# was done" would be false (D156, T486).
+	# was done" would be false.
 	my $calls = workdir('exodus-deploy-calls').'/calls';
 	local $ENV{PATH} = fake_safe_path(join("\n",
 		"echo \"\$*\" >> '$calls'",

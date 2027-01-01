@@ -60,12 +60,12 @@ EOF
 			print $fh "    url: https://ci.example.com\n";
 			print $fh "    team: main\n";
 			# An automated provider does the work unattended, so the
-			# skeleton carries the four blocks the schema requires of it (T385).
+			# skeleton carries the four blocks the schema requires of it.
 			print $fh "$_\n" for automation_block_lines(),
 				'  source_control:', '    repository: acme/test-kit-deployments',
 				'    auth:', '      type: ssh', '      path: secret/ci/git',
 				'    identity:', '      name: Genesis CI', '      email: ci@example.com',
-				# A repository with a pipeline names its vault (D174).
+				# A repository with a pipeline names its vault.
 				'secrets_provider:', '  url: https://vault.example.com';
 		}
 		close $fh;
@@ -145,7 +145,7 @@ subtest 'v3 config + legacy ci.yml + ci already configured -> flag is 0, warning
 };
 
 subtest 'the stale ci.yml warning is given once a run' => sub {
-	# T397: each Top a run opened warned of its own, so one command said it
+	# Each Top a run opened warned of its own, so one command said it
 	# twice.
 	my $tmp = make_repo(name => 'v3-ci-warned-once', version => 3,
 		v3_ci_configured => 1,

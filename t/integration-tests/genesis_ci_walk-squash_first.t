@@ -1,5 +1,5 @@
 #!/usr/bin/env perl
-# Proves T432 (D125): the first delivery to a branch with no marker is one
+# The first delivery to a branch with no marker is one
 # squash at the control tip, which reads no set but the tip's, and a branch
 # that carries a marker is walked from it one commit at a time as before.
 use strict;

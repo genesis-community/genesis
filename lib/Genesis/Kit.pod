@@ -1187,7 +1187,7 @@ B<Examples:>
   my @with    = $kit->services('openbao');
 
 Returns the services this kit provides, as declared in its C<kit.yml>
-metadata under the C<services> key, with the given features on (D234).
+metadata under the C<services> key, with the given features on.
 
 An entry of C<services> is a name, which is provided always, or a map from a
 feature to a service or a list of services, which are provided where that
@@ -1228,7 +1228,7 @@ Returns a true value if this kit provides the named service.
 A kit that declares C<services> in its C<kit.yml> is taken at its word. A
 service declared by name is answered at once. One declared only under a
 feature is provided where that feature is on, and the features are asked for
-only then, so a kit that declares names alone never has them resolved (D234).
+only then, so a kit that declares names alone never has them resolved.
 
 If the kit declares no services, it falls back to backward-compatible
 heuristics: for C<'vault'>, checks whether the kit name equals C<'vault'>;

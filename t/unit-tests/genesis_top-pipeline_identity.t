@@ -1,7 +1,7 @@
 #!perl
-# Proves T503: pipeline.source_control.identity is optional, and a pipeline
+# Pipeline.source_control.identity is optional, and a pipeline
 # task given no name or email commits as Concourse Bot <concourse@pipeline>,
-# which is what a v2 pipeline committed as (D172).
+# which is what a v2 pipeline committed as.
 #
 # The block and both of its keys were required under an automated provider.
 # The emitter already fell back to those two values wherever one was

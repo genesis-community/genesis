@@ -1,5 +1,5 @@
 #!/usr/bin/env perl
-# Proves T52: the staleness query reads the applied commit, a path diff
+# The staleness query reads the applied commit, a path diff
 # over the pipeline-defining paths, and each environment's compiled set
 # against its last-read set, and no second copy of it exists.
 use strict;

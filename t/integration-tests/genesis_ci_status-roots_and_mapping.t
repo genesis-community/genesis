@@ -1,5 +1,5 @@
 #!/usr/bin/env perl
-# Proves T337 and T338: two deployment roots sharing an environment name are
+# Two deployment roots sharing an environment name are
 # reported separately, each with its own label, branch, and reading, and every
 # line of the mapping table has a fixture giving the reading, the routing
 # result, and the divergence state that line names.
@@ -128,7 +128,7 @@ subtest 'every line of the mapping table has its reading' => sub {
 				files => {'env.yml' => ghost_env_file('env')}, push => 1);
 			fixture_applied($h, control => $c);
 		 # No reading, because a row that did not load was never read and
-		 # error is not a reading (D94, T278).
+		 # error is not a reading.
 		 }, reading => undef, routing => qr/load error/,
 		    divergence => 'in-sync'},
 

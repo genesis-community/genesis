@@ -1,8 +1,8 @@
 #!/usr/bin/env perl
-# Proves T214, the three branch states and the one ref move; T216, the two
-# refusals in the deploy's wording; T217, the awaiting pipeline-apply refusal
-# at DATAERR under both providers; and T329, the divergence refusal printing
-# before the prior-env one.
+# Proves the three branch states and the one ref move; the two refusals in
+# the deploy's wording; the awaiting pipeline-apply refusal at DATAERR under
+# both providers; and the divergence refusal printing before the prior-env
+# one.
 #
 # Two subtests are about a branch with no repository on it, which answer alike
 # from the local ref and are not alike at all.  The fourth is an environment

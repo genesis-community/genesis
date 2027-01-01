@@ -1,5 +1,5 @@
 #!/usr/bin/env perl
-# Proves T92, T93, T94, T106, and T107: a marker-only local commit is reset
+# A marker-only local commit is reset
 # to the tracking ref before the first write and reported as an event, a
 # hand commit refuses the whole run by name, and no flag adopts the remote.
 #
@@ -76,7 +76,7 @@ subtest 'a dry run reports the reset and moves nothing' => sub {
 	plan tests => 4;
 
 	my $h  = make_harness(envs => ['qa']);
-	# A pipeline never applied refuses the run (D109), so this one stands applied.
+	# A pipeline never applied refuses the run, so this one stands applied.
 	fixture_applied($h, control => $h->git('a')->sha($h->control));
 	my $qa = $h->slug('qa');
 

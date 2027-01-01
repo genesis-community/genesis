@@ -2,7 +2,8 @@ package Service::Git::Session;
 
 # The branch session: one object owns "leave the current branch, do work,
 # come back", and nothing outside it switches branches.  It belongs to one
-# Service::Git handle and so to one working tree, which is what keys I9.
+# Service::Git handle and so to one working tree, and a working tree holds
+# one session at a time.
 
 use strict;
 use warnings;
@@ -26,9 +27,9 @@ sub run {
 
 # new - build a session on one handle, without opening it {{{
 #
-# The control option is the branch abort never resets, which is I2 as the
-# reset rule now stands.  The session is told the name rather than reading it,
-# so building one costs no read of the repository's configuration.
+# The control option is the branch abort never resets, because committed work
+# on control is never discarded.  The session is told the name rather than
+# reading it, so building one costs no read of the repository's configuration.
 sub new {
 	my ($class, $git, %opts) = @_;
 	bail("A branch session needs a Service::Git handle") unless $git;
@@ -56,14 +57,15 @@ sub new {
 #
 # A caller that writes already holds the session, and reaching git
 # through it keeps that caller from building a second handle for the same
-# working tree, which would key a second session and break I9.
+# working tree, which would key a second session on a working tree that may
+# hold only one.
 sub git { $_[0]->{git} }
 
 # }}}
 # remote - the remote the caller named, which the session resets against {{{
 #
 # Service::Git cannot read the configuration that says which remote it is, so
-# the caller that can names it when it builds the session (D29).
+# the caller that can names it when it builds the session.
 sub remote { $_[0]->{remote} }
 
 # }}}
@@ -132,8 +134,8 @@ sub modified_paths_of {
 # set the abort resets back to T, and a branch the writer recorded outright
 # joins it, because a commit can leave a tip where it was.
 #
-# Control is filtered out of both halves.  I2 keeps committed work on control
-# whole, so control is never in the set the abort resets, however it got
+# Control is filtered out of both halves.  Committed work on control is never
+# discarded, so control is never in the set the abort resets, however it got
 # there.
 sub committed_branches {
 	my ($self) = @_;
@@ -162,7 +164,7 @@ sub begin {
 	my ($self) = @_;
 	my $git = $self->{git};
 
-	# I9: within one working tree sessions are sequential and never nested.
+	# Within one working tree sessions are sequential and never nested.
 	# A command that needs control after a deployment branch finishes the
 	# first session before it begins the second.
 	bail(
@@ -281,7 +283,7 @@ sub switch {
 	$self->_verify_reachable($target, $opts{record}) unless $is_branch;
 
 	# The lock is handed the directory this switch was called in, because a
-	# refusal is an exit and I1 has an exit stand where its call came from.
+	# refusal is an exit and every exit stands where its call came from.
 	my $cwd = getcwd();
 
 	# What we owe the caller afterwards is the directory begin recorded, and
@@ -320,12 +322,12 @@ sub switch {
 # }}}
 # finish - re-read, restore, verify, and release {{{
 #
-# Re-reads the branch and the cleanliness rather than assuming them, which is
-# the restore clause of I7.  A tracked modification here is a defect and not a
-# by-product, because the deploy writes no git and the exodus store's own
-# cleanup hands the tree back as it found it, so what is left is a kit hook
-# that wrote into the repository or a deploy that died before cleaning up.  It
-# takes the abort path, which names the files.
+# Re-reads the branch and the cleanliness rather than assuming them, so a
+# restore is verified and not taken on trust.  A tracked modification here is
+# a defect and not a by-product, because the deploy writes no git and the
+# exodus store's own cleanup hands the tree back as it found it, so what is
+# left is a kit hook that wrote into the repository or a deploy that died
+# before cleaning up.  It takes the abort path, which names the files.
 sub finish {
 	my ($self) = @_;
 	my $git = $self->{git};
@@ -378,9 +380,9 @@ sub finish_if_clean {
 # never touched, because committed work on control in L is never discarded.  A
 # branch this run itself created is put back by being deleted, which is what
 # derived state is owed.  The discard reaches the index as well as the tree,
-# which is H1, and it names the modified files before it throws them away so
-# the evidence reaches the operator.  Nothing here removes an untracked file,
-# so an operator's scratch file survives.
+# so nothing the writer staged survives, and it names the modified files
+# before it throws them away so the evidence reaches the operator.  Nothing
+# here removes an untracked file, so an operator's scratch file survives.
 sub abort {
 	my ($self, $error, %opts) = @_;
 	my $git = $self->{git};
@@ -489,7 +491,7 @@ sub abort {
 		$error, $git->root, $self->_standing_on
 	) if $discard_error;
 
-	# H2: a restore that fails is loud.  We are on the wrong branch, and
+	# A restore that fails is loud.  We are on the wrong branch, and
 	# nothing a retry does moves us, so the operator is told all three
 	# facts at once rather than discovering them one command later.
 	bail(
@@ -518,15 +520,14 @@ sub abort {
 # that environment's branch to T so that nothing of a partial delivery
 # survives, and the run then walks on to the next environment, which is why
 # this is not abort.  Abort ends the session and the run with it, and every
-# environment below the broken one would go unattempted, which is the very
-# shape H3 names.
+# environment below the broken one would go unattempted and unreported.
 #
 # It reaches what abort reaches for one branch and nothing else.  The tree
 # and the index go first, because a delivery that died between the checkout
 # and the commit leaves both holding the source, and a later switch would
 # fail over them.  Control is never reset here, for the reason
 # committed_branches filters it out of abort's set: committed work on
-# control in L is never discarded, which is I2.
+# control in L is never discarded.
 #
 # The branch leaves this session's own record of what it moved, because the
 # branch is back where the remote has it and an abort later in the run would
@@ -585,8 +586,8 @@ sub discard {
 # run may end in.  Both go through the same reset, so the two cannot come to
 # disagree about what putting a branch back means.
 #
-# Control never reaches it.  I2 keeps committed work on control whole, and the
-# abort's own set filters that name out, so a caller asking for it here is
+# Control never reaches it.  Committed work on control is never discarded, and
+# the abort's own set filters that name out, so a caller asking for it here is
 # asking for the one branch no session resets.
 sub reset_branch {
 	my ($self, $branch) = @_;
@@ -621,7 +622,7 @@ sub restore_branch {
 		# branch, and set_branch_ref refuses that case by name.
 		#
 		# The writers go through the door, because an abort has closed the
-		# session by the time it puts a branch back (D46, noted 2026-10-15).
+		# session by the time it puts a branch back.
 		my $found = $self->{switched}{$branch};
 		if (defined $found) {
 			$self->_through_the_door(sub {
@@ -695,10 +696,10 @@ sub switched_to {
 #
 # The single writer.  A delivery is a mirror and not an overlay, so the
 # postcondition is that the branch's tree equals the propagation set as it
-# stood at the delivered control commit, which is I7 stated as this method's
-# contract.  The changed and deleted lists a caller passes are the diff it has
-# already computed, and they are there to skip blobs the delivery cannot have
-# moved and to name files in the run's report.  They never decide what is
+# stood at the delivered control commit, and that is this method's contract.
+# The changed and deleted lists a caller passes are the diff it has already
+# computed, and they are there to skip blobs the delivery cannot have moved
+# and to name files in the run's report.  They never decide what is
 # delivered, and changed is read only to keep the paths the delivery was asked
 # to move out of overwrote.
 sub apply_files {
@@ -810,7 +811,7 @@ sub apply_files {
 	# alone, so it cannot say this for a config change a commit carried.
 	# A branch with no marker yet has only that list to go on.
 	# A preview commits no marker, so after its first delivery the caller
-	# names the control commit the one before would have marked (T434).
+	# names the control commit the one before would have marked.
 	my @overwrote;
 	my $left = $opts{left} // Genesis::CI::Marker::newest($git, $base // 'HEAD');
 	if (defined $left) {
@@ -1007,7 +1008,7 @@ sub _record_commit {
 # door is open for exactly as long as one of the verbs is running, and it
 # closes again however that verb ends, because the flag is localised
 # rather than set and cleared.  The three forced writers take the same door,
-# and an active session opens it for them too (D46, noted 2026-10-15), so a
+# and an active session opens it for them too, so a
 # verb that runs after the session has closed, as the abort's restore does,
 # opens it here.
 sub _through_the_door {
@@ -1194,7 +1195,7 @@ sub _register_net {
 # }}}
 # take_lock - the switch lock, before anything has begun {{{
 #
-# D115 takes the lock first, before it reads R or asks anything, and switches
+# The preflight takes the lock first, before it reads R or asks anything, and switches
 # only once every question has passed, so the lock is taken here without a
 # switch, and the switch that follows finds it held and takes nothing more.
 # The lock file is Genesis's own, so taking it changes nothing the operator
@@ -1266,8 +1267,8 @@ sub _take_lock {
 		$command = 'an unknown command'
 			unless defined $command && $command =~ /\S/;
 
-		# I1 promises the directory we exit in is the one we came in on,
-		# and a refusal is an exit, so we stand back where switch found us
+		# Every exit leaves us in the directory we came in on, and a
+		# refusal is an exit, so we stand back where switch found us
 		# before we say anything.
 		chdir($restore) if defined $restore && -d $restore;
 

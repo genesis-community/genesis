@@ -1,5 +1,5 @@
 #!/usr/bin/env perl
-# Proves T151 and T153: a hold record stops delivery in both modes while the
+# A hold record stops delivery in both modes while the
 # branch stays deployable, --dry-run still lists what waits, and the hold
 # outranks idempotent with the three detail wordings.
 use strict;

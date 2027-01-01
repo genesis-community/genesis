@@ -67,7 +67,7 @@ is reported as a warning saying the report assumes it.
 
 One thing a check found, with the code its refusal carries. A check that
 answers rather than refuses hands back problems, and the run refuses once with
-every one of them through L</refuse_once(%opts)> (D115). The text is the
+every one of them through L</refuse_once(%opts)>. The text is the
 paragraph the check's own refusal said, without the "Refusing to ..." frame
 or the outcome, so a run with one problem reads as it did before.
 
@@ -99,7 +99,7 @@ B<Examples:>
     my $code = Genesis::CI::Preflight::exit_code_for(@problems);
 
 The code a refusal naming these problems exits with: the highest-ranked
-problem's, in the order D106 gives as noted on 2026-10-07, C<CONFIG>,
+problem's, in this order: C<CONFIG>,
 C<NOPERM>, C<DATAERR>, C<UNAVAILABLE>, C<TEMPFAIL>. A person must fix or
 configure before a retry helps, which outranks a fault the next run clears,
 and a permission is a person's decision too, ranked just below the
@@ -133,7 +133,7 @@ The highest ranked of these exit codes, in the order
 L</exit_code_for(@problems)> ranks problems by. It is that order by itself,
 for a caller that holds codes and no problems: a propagate run choosing its
 exit from its failed environments, and C<pipeline-status> choosing its exit
-from its rows (D163).
+from its rows.
 
 B<Parameters:>
 
@@ -166,7 +166,7 @@ B<Examples:>
         problems => \@problems);
 
 One refusal naming every problem the run found, so an operator meets them all
-at once rather than fixing one only to meet the next (D115). It is framed as
+at once rather than fixing one only to meet the next. It is framed as
 the stage's refusals always were: "Refusing to E<lt>actionE<gt>.", each
 problem's paragraph in the order found, then the outcome. A gate that ended
 the questions early says which it left unasked and why, rather than guessing at
@@ -221,10 +221,10 @@ B<Examples:>
 
     my ($applied, @problems) = Genesis::CI::Preflight::applied_record_problems($top);
 
-The applied record, read from the vault, and why the run cannot have it (D109):
+The applied record, read from the vault, and why the run cannot have it:
 no record at all, which means the pipeline was never applied or the mount
 holding it is gone, at C<CONFIG>; and a read that failed, which is not taken
-for a record that is not there, at the code the reader's error names (D163):
+for a record that is not there, at the code the reader's error names:
 C<NOPERM> for a refusal, C<UNAVAILABLE> for an outage, C<DATAERR> for a
 record that is not an applied record, and C<UNAVAILABLE> for a failure that
 names none. The reader's message goes into the problem as it was written,
@@ -259,11 +259,11 @@ B<Examples:>
 
 The GitHub client the run needs and what its pull request environments' review
 states are, read through L<Genesis::CI::PullRequest/state_for_scope($top [, %opts])> as the run
-reads them, with its refusals answered as problems rather than raised (D55):
+reads them, with its refusals answered as problems rather than raised:
 no C<owner/repo> to open pull requests against and a token naming no user, at
 C<CONFIG>, and a review state the API would not give, at C<UNAVAILABLE>. The
 first problem ends the reads, because an API that refused one environment will
-not answer the rest (D115, noted 2026-10-07). A run with no token is warned and
+not answer the rest. A run with no token is warned and
 carries on, as before; that is no problem.
 
 B<Parameters:>
@@ -300,11 +300,11 @@ B<Examples:>
         $github, token => 'the token at #C{/concourse/main/gh:pipeline_admin}');
 
 The repository as its host answers for it, asked before anything is written
-by the runs that already call the host (D118, noted 2026-10-15): a
+by the runs that already call the host: a
 C<pipeline-apply> with a token that is not a dry run, before any branch is
 cut, and a C<propagate> with a pull request environment and a token, before
 the review states are read, which it leaves unasked when it finds a problem.
-It is one call, L<Service::Github/repository>, answered as problems in D115's
+It is one call, L<Service::Github/repository>, answered as problems in the preflight's
 form rather than raised. A run that does not already call the host never asks,
 so no run needs a token it did not need before.
 
@@ -360,7 +360,7 @@ At C<UNAVAILABLE>: a host that could not be reached.
 =back
 
 B<Errors:> None of its own; a host that does not answer as GitHub is refused
-by the host judgement (D119).
+by the host judgement.
 
 B<Examples:>
 
@@ -381,7 +381,7 @@ Every pull request branch's collision, for every environment that delivers by
 pull request, in the topology's order, each answered as a C<CONFIG> problem
 through L<Genesis::Top/pr_branch_problems>. Every collision
 is named, so an operator who changes the prefix is not told about a second one
-by the next run (D115).
+by the next run.
 
 B<Parameters:>
 
@@ -410,8 +410,8 @@ B<Examples:>
 
 The deployment root's own uncommitted changes, for a command that reads
 commits without switching branches: C<pipeline-apply>, which acts on their
-sync, and C<genesis propagate --dry-run>, which walks control's commits (D112,
-D113 and D30, noted 2026-10-16).  Only the root's paths are asked about, so
+sync, and C<genesis propagate --dry-run>, which walks control's commits.
+  Only the root's paths are asked about, so
 another root of the same repository never stands in the way; untracked files
 are not changes.  A command that switches branches asks
 L</repository_problems($git)> instead, because a switch needs the whole tree
@@ -452,8 +452,7 @@ L<Service::Git/preflight_problems> answers, a repository with no commits and
 a process with no committer identity, and a working tree with uncommitted
 changes at C<DATAERR>, listing every changed path in the words the session's
 C<begin> refuses with. Untracked files are not changes. None of them leaves
-another question without valid input, so the run collects them with the rest
-(D115, noted 2026-10-07).
+another question without valid input, so the run collects them with the rest.
 
 On an unborn HEAD the working tree is not asked about: with no commit to
 compare against, every file the index holds reads as a change, and the
@@ -533,7 +532,7 @@ The branch to walk, named as git names it.
 
 =item C<tracking>
 
-Optional. A view of R excluded beside the tracking refs, such as D115's
+Optional. A view of R excluded beside the tracking refs, such as the preflight's
 snapshot, so a commit R holds that the tracking ref has not yet seen is not
 taken for one only this clone has.
 
@@ -662,7 +661,7 @@ it.  The remote-only refusal is the one that says the refresh should have
 written the local ref and did not, which is what a working tree standing on an
 unborn control does to it, so it asks for the ref to be written rather than
 reading a staleness out of two counts that are both zero.  The remote every
-refusal names is L<Genesis::Top/source_control_remote> (D29), which a
+refusal names is L<Genesis::Top/source_control_remote>, which a
 pipeline repository always resolves, since the load refuses one that cannot
 derive it.  No refusal writes anything, and no path here moves control.
 
@@ -695,7 +694,7 @@ B<Examples:>
       stood_on => 'main');
 
 The refusal for a control branch that exists nowhere, with how to make one.
-No command creates control (D65), because it holds the repository itself,
+No command creates control, because it holds the repository itself,
 so the refusal has to say how the operator does. Every caller words the
 state through here, so it has one refusal.
 
@@ -775,8 +774,8 @@ B<Examples:>
       creates_local => 1);
 
 The questions L</require_control($top, $git, %opts)> asks, each answered as a
-problem in the words its refusal had, the frame left to the one refusal
-(D115): control nowhere at all at C<CONFIG>, and local only, missing locally,
+problem in the words its refusal had, the frame left to the one refusal:
+control nowhere at all at C<CONFIG>, and local only, missing locally,
 ahead, behind or diverged at C<DATAERR>. Control's divergence is a gate,
 because every question that reads control is left without a control anyone
 can trust while it stands.
@@ -788,7 +787,7 @@ B<Parameters:>
 =item C<tracking>
 
 Optional. The view of R control is measured against, as for
-L<Service::Git/resolve_branch>, which D115's run gives as its snapshot.
+L<Service::Git/resolve_branch>, which the preflight gives as its snapshot.
 
 =item C<creates_local>
 
@@ -800,13 +799,13 @@ is still answered, because no run writes the branch the tree stands on.
 
 Optional. True for a preview, which reads control's commits and stands on
 nothing, so a control the clone lacks is no problem for it: it reads control
-on T (D44, noted 2026-10-16, withdrawing the refusal noted 2026-10-09).
+on T.
 
 =item C<permit_behind>
 
 Optional. True for a run in a pipeline task, whose control trails R by
 Concourse's check rather than by anyone's intent, so C<behind> is no problem
-for it: the run takes R's tip instead (D30, noted 2026-10-30). C<diverged>
+for it: the run takes R's tip instead. C<diverged>
 is refused with it set as without it.
 
 =item C<permit_ahead>, C<unverifiable>
@@ -929,7 +928,7 @@ B<Examples:>
     my @problems = Genesis::CI::Preflight::disowned_problems($top, $applied);
 
 The refusal L</assert_not_disowned($top, %opts)> raises, answered as a
-problem in its words with the frame left to the caller, so D115's run collects
+problem in its words with the frame left to the caller, so the preflight collects
 it with the rest. Inside the pipeline's own job, where C<GENESIS_PIPELINE_TASK>
 is set, it carries the job's words; otherwise the words for a run by hand.
 C<assert_not_disowned> refuses with this same text, so both read as one.
@@ -969,8 +968,8 @@ B<Examples:>
 
     my @problems = Genesis::CI::Preflight::pipeline_problems($top, $applied);
 
-A pipeline the shape says is not enabled, answered for C<genesis propagate>
-(D64, noted 2026-10-10). Where an applied record stands it is the disowned
+A pipeline the shape says is not enabled, answered for C<genesis propagate>.
+Where an applied record stands it is the disowned
 pipeline, through L</disowned_problems($top, $applied, %opts)>. Where none
 does, the problem names the key, since there is no pipeline to propagate
 through and the remedy is to enable it, push it, and apply it.
@@ -1010,11 +1009,11 @@ B<Examples:>
     Genesis::CI::Preflight::assert_pipeline_enabled($top, nothing_to => 'hold');
 
 Refuses a pipeline that is not enabled, for C<genesis pipeline-hold> and
-C<genesis pipeline-release> in both their forms (D64, noted 2026-10-13). A hold
+C<genesis pipeline-release> in both their forms. A hold
 only stops a propagation, and a pipeline that is not enabled has none to stop,
 so the hold is refused as C<genesis propagate> is, and the release is refused
 too, for consistency. Whether it is enabled is read from the shape, control at
-T, where both commands read the rest of the pipeline under D112. The caller
+T, where both commands read the rest of the pipeline. The caller
 asks L</assert_not_disowned($top, %opts)> first, so a disabled pipeline with an
 applied record keeps the disowned refusal, and this answers only the one that
 was never applied.
@@ -1067,7 +1066,7 @@ A pipeline job, which Genesis recognises by C<GENESIS_PIPELINE_TASK> in the
 environment, skips the gate, and a repository under the manual provider never
 meets it, the operator there being the pipeline.
 
-It is the two halves D115 asks apart, joined: it refuses with the first
+It is the two halves the preflight asks apart, joined: it refuses with the first
 problem L</provider_gate_problems($top, $opts, %how)> answers, followed by
 the outcome, and otherwise asks L</confirm_provider_gate($top, $opts, %how)>.
 The deploy calls it whole; the propagate run asks the halves apart, so the
@@ -1152,7 +1151,7 @@ B<Examples:>
   my @problems = Genesis::CI::Preflight::provider_gate_problems($top, $opts);
 
 The gate's refusals that need no terminal, answered as problems in the words
-they had, with the outcome left to the one refusal that frames them (D115):
+they had, with the outcome left to the one refusal that frames them:
 no C<--force>, and C<--force> with no terminal to acknowledge at, each at
 C<NOPERM>. A dry run is warned and passes, and a manual provider or a pipeline
 job owns nothing to gate.
@@ -1175,7 +1174,7 @@ B<Examples:>
 
   Genesis::CI::Preflight::confirm_provider_gate($top, $opts, %how);
 
-The acknowledgement at a terminal, which D115 asks once every other question
+The acknowledgement at a terminal, which the preflight asks once every other question
 has passed, so nobody confirms a run that then refuses. It warns what the
 pipeline owns, then asks the yes-or-no question, or the typed phrase where
 C<acknowledge> names one. It assumes
@@ -1199,7 +1198,7 @@ C<Genesis::Exit::ABORTED>, where the operator declines.
 C<"Nobody answered within ..., so the run stops and lets go of this clone.">,
 followed by the outcome, at C<Genesis::Exit::ABORTED>, where nobody answers
 either prompt within L<Genesis::UI/prompt_timeout>, since the run holds the
-switch lock while it asks (D115, noted 2026-10-07).
+switch lock while it asks.
 
 =back
 
@@ -1283,7 +1282,7 @@ The third move is the creation a run makes before the stage begins.  A branch
 R has and this clone lacks reaches the stage only under C<dry_run> or
 C<read_only>, since a run has created it by then, and it is read at its
 tracking ref, as the created branch would stand, with C<assumed_move> set to
-C<create> (D44, noted 2026-10-09).  Under either, each event line is in the
+C<create>.  Under either, each event line is in the
 conditional, "would reset", "would fast-forward", "would create", because
 nothing moved.
 
@@ -1466,7 +1465,7 @@ B<Examples:>
       $top, $git, envs => \@envs, tracking => 'refs/genesis/preflight/origin');
 
 What L</initial_state($top, $git, %opts)> asks of every deployment branch,
-read against the view of R the caller names, which D115's run gives as its
+read against the view of R the caller names, which the preflight gives as its
 snapshot, and answered as problems at C<DATAERR>, one per paragraph of the
 refusal the stage would have raised: the branches R never had, then the ones
 sharing no ancestor with R's, then the ones carrying a commit no marker
@@ -1543,7 +1542,7 @@ The remote whose tracking ref the branch is compared against.
 =item C<tracking>
 
 Optional. The ref prefix the remote's copy is read under in place of
-C<refs/remotes/E<lt>remoteE<gt>>, such as D115's snapshot.
+C<refs/remotes/E<lt>remoteE<gt>>, such as the preflight's snapshot.
 
 =back
 
@@ -1597,10 +1596,10 @@ L</require_control($top, $git, %opts)> frames and refuses with and
 L</control_problems($top, $git, %opts)> hands back.
 
 Where the remote has control and this clone does not, a run that creates the
-local branch from what it read of R (C<creates_local>, as D115's does) has
+local branch from what it read of R (C<creates_local>, as the preflight's does) has
 nothing to say, unless the tree stands on control unborn, which no run writes.
 A preview reads control on T and stands on nothing, so it has nothing to say
-either (D44, noted 2026-10-16). Otherwise the refresh is what writes the local
+either. Otherwise the refresh is what writes the local
 ref, so something stopped it, usually a working tree standing on an unborn
 control, and the problem says the creation did not happen rather than reading
 staleness out of two counts that are both zero.

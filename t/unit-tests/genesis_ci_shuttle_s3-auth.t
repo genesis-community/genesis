@@ -1,6 +1,6 @@
 #!perl
-# Proves T502: pipeline.shuttle.auth is a credential like the others, a
-# path or each key on its own (D171).
+# Pipeline.shuttle.auth is a credential like the others, a
+# path or each key on its own.
 #
 # It took one path, and the S3 backend read access_key_id and
 # secret_access_key from it under exactly those names, so credentials stored

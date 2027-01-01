@@ -60,7 +60,7 @@ unit-tests/genesis_command_line-privacy.t    # operator arguments stay out of lo
 unit-tests/genesis_cli-args_privacy.t        # arguments show by place, not spelling; parse errors stay out
 unit-tests/genesis-endpoint_privacy.t        # URL userinfo stays out of logs
 unit-tests/genesis_commands-private_output.t  # requested credentials skip log files
-unit-tests/genesis_env-requires_pull_request.t # an environment's require_pr is read as the topology reads it, each way of saying no included (D217)
+unit-tests/genesis_env-requires_pull_request.t # an environment's require_pr is read as the topology reads it, each way of saying no included
 unit-tests/genesis_env-create_env_diff_privacy.t # create-env diffs list schema paths and positions only
 unit-tests/genesis_env-deploy_log_privacy.t  # saved deploy output omits diffs; open tasks keep the cache
 unit-tests/genesis_env-prune_failure_privacy.t  # a failed prune of an archived manifest quotes no spruce output
@@ -111,7 +111,7 @@ unit-tests/genesis_top-set_vault_object.t   # set_vault refuses a non-remote vau
 unit-tests/genesis_commands_env-create_vault.t # genesis new picks and records its vault
 # Kit module tests (POD-driven)
 unit-tests/genesis_kit-core.t            # Genesis::Kit base class
-unit-tests/genesis_kit-services_by_feature.t  # a kit's services, by name and by feature, as the environment answers (D234)
+unit-tests/genesis_kit-services_by_feature.t  # a kit's services, by name and by feature, as the environment answers
 unit-tests/genesis_kit-lexicon.t  # a kit's lexicon key registers the articles of its own words; a bad entry is left out and said at debug
 unit-tests/genesis_kit_compiled-core.t   # Genesis::Kit::Compiled
 unit-tests/genesis_kit_dev-core.t        # Genesis::Kit::Dev
@@ -132,8 +132,8 @@ unit-tests/genesis_env-deployment_cache.t
 unit-tests/genesis_env-deployment.t
 unit-tests/genesis_env-deploy_to_bosh.t  # bosh deploy flags; a dry run adds -n
 unit-tests/genesis_env-create_env_state_recovery.t  # create-env state recovered from a failed deploy
-unit-tests/genesis_env-last_deploy.t  # which deploy was last, by exodus's dated and manifest_sha1 (D231)
-unit-tests/genesis_env-last_deployed_manifest_source.t  # a create-env deploy's previous files from the last deploy, and its refusal (D231)
+unit-tests/genesis_env-last_deploy.t  # which deploy was last, by exodus's dated and manifest_sha1
+unit-tests/genesis_env-last_deployed_manifest_source.t  # a create-env deploy's previous files from the last deploy, and its refusal
 unit-tests/genesis_env-last_manifest_integrity.t  # create-env manifest checked against the exodus sha1
 unit-tests/genesis_env-manifest_helpers.t
 # Genesis::Env method coverage
@@ -141,7 +141,7 @@ unit-tests/genesis_env-lookups.t         # lookup() and lookup_unevaled() varian
 unit-tests/genesis_env-relations.t       # relate() and relate_by_name() environment relationships
 unit-tests/genesis_env-ocfp.t            # is_ocfp(), ocfp_type(), ocfp_env() OCFP configuration
 unit-tests/genesis_env-bare.t            # Genesis::Env->bare: the merged read for a genesis.pipeline key
-unit-tests/genesis_env-ci_vault.t        # ci_vault and the CI paths, from the secrets store or the environment's vault (D141)
+unit-tests/genesis_env-ci_vault.t        # ci_vault and the CI paths, from the secrets store or the environment's vault
 unit-tests/genesis_env-operator_call_form.t # an operator written (( op(args) )) is refused before any merge
 unit-tests/genesis_env-bosh.t            # _parse_bosh_env(), is_bosh_director(), bosh_env(), bosh_alias()
 unit-tests/genesis_env-exodus.t          # Path construction: secrets/exodus/ci/ocfp_config mount/slug/base
@@ -196,7 +196,7 @@ unit-tests/genesis_ui-list_and_validation.t
 unit-tests/kit-archive-validation.t
 unit-tests/ocfp-show-network.t
 unit-tests/genesis_config-core.t
-unit-tests/genesis_config-edit_text.t            # T516: edit_yaml_text sets and unsets keys by line, keeping every other line, and declines what it cannot edit (D182)
+unit-tests/genesis_config-edit_text.t            # edit_yaml_text sets and unsets keys by line, keeping every other line, and declines what it cannot edit
 unit-tests/genesis_config-document_marker.t     # save writes one --- even when spruce (graft) emits its own
 unit-tests/genesis_config-log_lifespan_schema.t     # global config schema accepts Genesis::Log lifespan grammar
 unit-tests/genesis_config-validate_subtree.t     # a schema applied to one block, filling its defaults where every reader looks
@@ -209,17 +209,17 @@ unit-tests/genesis_commands_env-deploy_target_line.t # the deploy banner names t
 unit-tests/genesis_commands-secrets_engine.t  # vault-or-openbao prereq, gated on the safe version
 unit-tests/genesis_commands-check_version.t  # version comparison, including builds reporting no ordinal
 unit-tests/genesis_exit-codes.t  # Genesis::Exit holds the named codes, and nothing spends one as a literal
-unit-tests/genesis_error.t       # T493: a raised error reads as its text and keeps its state and its exit code
-unit-tests/genesis-bail_raised.t # T493: bail raises that error in an eval, and a re-raise exits the code the first raise set
+unit-tests/genesis_error.t       # a raised error reads as its text and keeps its state and its exit code
+unit-tests/genesis-bail_raised.t # bail raises that error in an eval, and a re-raise exits the code the first raise set
 unit-tests/genesis_error-detail.t # a failed command's words travel as the error's detail: console, never the message or a log
-unit-tests/service_vault-read_failure_states.t # T493: a failed vault read is raised in the state that names its cause
-unit-tests/genesis_commands_env-deploy_reading.t # T493: the deploy's pre-flight asks a failed read why, and keeps its state and code
-unit-tests/genesis_ci_walk-unreadable_exit_code.t # T493: the walk records the code a failed read earns beside its reason
+unit-tests/service_vault-read_failure_states.t # a failed vault read is raised in the state that names its cause
+unit-tests/genesis_commands_env-deploy_reading.t # the deploy's pre-flight asks a failed read why, and keeps its state and code
+unit-tests/genesis_ci_walk-unreadable_exit_code.t # the walk records the code a failed read earns beside its reason
 unit-tests/genesis_env-credhub_dependency_read.t # Genesis's own lookup of where CredHub is counts as no dependency read, however the director is named
-unit-tests/genesis_top-pipeline_vault.t # T500, T504: pipeline.vault holds auth alone, which is required; where the vault is, is the repository's to say
-unit-tests/genesis_top-pipeline_identity.t # T503: the committer identity is optional, and defaults to what v2 committed as
-unit-tests/genesis_top-pipeline_shared_path.t # T501: Concourse's shared path defaults to shared, under the store's prefix
-unit-tests/genesis_ci_shuttle_s3-auth.t # T502: pipeline.shuttle.auth is a path, or each key where it is held
+unit-tests/genesis_top-pipeline_vault.t # pipeline.vault holds auth alone, which is required; where the vault is, is the repository's to say
+unit-tests/genesis_top-pipeline_identity.t # the committer identity is optional, and defaults to what v2 committed as
+unit-tests/genesis_top-pipeline_shared_path.t # Concourse's shared path defaults to shared, under the store's prefix
+unit-tests/genesis_ci_shuttle_s3-auth.t # pipeline.shuttle.auth is a path, or each key where it is held
 unit-tests/genesis_commands-git_forms.t  # the two git forms the declared floor puts off limits stay out of the tree
 unit-tests/pack-arguments.t                   # pack's argument validation and usage text
 unit-tests/genesis-cli.t                              # bin/genesis loads; cross-command definition sanity
@@ -257,11 +257,11 @@ unit-tests/genesis_hook_cloudconfig-resources.t # Resource (vm/disk type) handli
 unit-tests/genesis_ci_provider_registry-core.t            # the one provider registry and its enum
 unit-tests/genesis_ci_provider-package_paths.t            # every package derives its path, and the registry derives one too
 unit-tests/genesis_ci_provider-compiler_accessor.t        # a provider hands out its compiler, which holds the provider
-unit-tests/genesis_ci_provider_compiler-secret_ref.t      # T497: <path>:<key> becomes ((path.key)); a ((...)) value passes through (D167)
+unit-tests/genesis_ci_provider_compiler-secret_ref.t      # <path>:<key> becomes ((path.key)); a ((...)) value passes through
 unit-tests/genesis_ci_provider-yaml_serializer.t          # the hand-written YAML reads back as the structure it was written from
 unit-tests/genesis_ci_compiler-refusal_codes.t            # every refusal over an operator's own configuration exits at the configuration code
 unit-tests/genesis_ci_pipeline_descriptor-auto-update.t   # auto-update pipeline descriptor
-unit-tests/genesis_ci_pipeline_descriptor-bosh-configs.t  # a director's config checks and the job that hears them (D146)
+unit-tests/genesis_ci_pipeline_descriptor-bosh-configs.t  # a director's config checks and the job that hears them
 unit-tests/genesis_ci_pipeline_descriptor-deploy_task.t   # plain-CLI deploy task + env branch
 unit-tests/genesis_ci_pipeline_descriptor-notifications.t # notifications descriptor
 unit-tests/genesis_ci_pipeline_descriptor-task-library.t  # shared task-library descriptor
@@ -384,12 +384,12 @@ unit-tests/genesis_commands_env-child_stdin.t  # what the /dev/null redirect doe
 unit-tests/genesis_commands_env-check_stemcells.t  # deploy stemcell gate: fix, advise, or stop
 unit-tests/genesis_commands_env-refuse_unfixable_secrets.t  # an unknown or invalid secret path is refused at a terminal and off one; a user-provided secret only off one
 unit-tests/genesis_env_pendingchanges-masking.t           # each side of a manifest diff masked from its own redacted copy; every changed value where a side has none
-unit-tests/genesis_env_pendingchanges-last_deploy.t       # the deployed side from the last deploy exodus names, wherever its files are (D231)
+unit-tests/genesis_env_pendingchanges-last_deploy.t       # the deployed side from the last deploy exodus names, wherever its files are
 unit-tests/genesis_env_pendingchanges-artifact_context.t  # a record's YAML artifact is one value in list context; the BOSH variables comparison runs
 unit-tests/genesis_commands_repo-init.t        # repo-init CLI (registration + option parsing; validate + execute in integration-tests/)
 unit-tests/genesis_commands_check-embedded-genesis_version.t  # embedded version read from packed $VERSION line; legacy form still accepted
-unit-tests/genesis_top-same_genesis.t                         # whether an embedded Genesis is the one running: label, commit and stamp, else SHA-1 (D206)
-unit-tests/genesis_top-pipeline_disabled.t                    # asked for off, the pipeline reads as off, its section is not judged, and nothing is written (D207)
+unit-tests/genesis_top-same_genesis.t                         # whether an embedded Genesis is the one running: label, commit and stamp, else SHA-1
+unit-tests/genesis_top-pipeline_disabled.t                    # asked for off, the pipeline reads as off, its section is not judged, and nothing is written
 unit-tests/genesis_commands_repo-init_no_commit_identity.t  # --no-commit needs no git identity; committing still does
 unit-tests/genesis_commands_repo-secrets_provider.t  # secrets-provider reads in repair mode, so a file the load refuses still answers
 unit-tests/genesis_commands_repo_ci-core.t     # repo CI commands
@@ -452,9 +452,9 @@ unit-tests/genesis_top-pipeline.t            # Top::pipeline()
 unit-tests/genesis_top-pipeline_section.t    # the pipeline section of the v3 .genesis/config schema
 unit-tests/genesis_top-pipeline_source_control.t  # the source-control block, its tiers, and its derivations
 unit-tests/genesis_top-pipeline_env_keys.t   # the genesis.pipeline block of an environment file, read merged
-unit-tests/genesis_top-pipeline_worker_tag.t # genesis.pipeline.provider.tag is a tag or a list, the provider's, and tagged is retired (D139)
-unit-tests/genesis_top-pipeline_git_checks.t # pipeline.provider.git's webhooks and check intervals at load (D143)
-unit-tests/genesis_top-pipeline_bosh_configs.t # track_bosh_configs on an OCFP environment is refused, naming its file (D147)
+unit-tests/genesis_top-pipeline_worker_tag.t # genesis.pipeline.provider.tag is a tag or a list, the provider's, and tagged is retired
+unit-tests/genesis_top-pipeline_git_checks.t # pipeline.provider.git's webhooks and check intervals at load
+unit-tests/genesis_top-pipeline_bosh_configs.t # track_bosh_configs on an OCFP environment is refused, naming its file
 unit-tests/genesis_top-merged_env_params.t   # the load-time merge is spruce's, so append and prune apply across the hierarchy
 unit-tests/genesis_top-pipeline_blocks.t     # the shuttle, vault, locker and notification blocks of the pipeline section
 unit-tests/genesis_top-embedded_genesis.t    # the embedded Genesis told apart from the one running: same, another build, another version, none
@@ -475,7 +475,7 @@ unit-tests/genesis_top-deployment_slug.t     # one builder for the deployment sl
 unit-tests/genesis_top-pr_branch.t           # the pull request branch, composed in one place and refused when it collides
 unit-tests/genesis_top-pipeline_records.t    # the pipeline's own record and each environment's, with two paths and two owners
 unit-tests/genesis_top-pipeline_staleness.t  # the one staleness comparison, reading the applied commit, the path diff, and each compiled set
-unit-tests/genesis_top-control_manifest_copies.t  # .genesis/manifests copies read from control as committed (D231)
+unit-tests/genesis_top-control_manifest_copies.t  # .genesis/manifests copies read from control as committed
 unit-tests/genesis_top-shape_from_control.t  # the pipeline's shape read from control as R holds it, once per command
 unit-tests/genesis_commands_dev-pipeline_compile.t  # dev-pipeline-compile stage renderer
 unit-tests/service_git-ci_credentials.t      # git credentials supplied via CI env vars
@@ -484,7 +484,7 @@ unit-tests/genesis_commands_pipelines-warnings.t  # every warning the pipeline c
 unit-tests/genesis_commands_pipelines-config_gate.t  # the manual provider's skip, and the leftover ci directory that is ignored
 unit-tests/genesis_commands_pipelines-provider_gate.t  # the propagate provider gate's ask, its yes, its no, and the -y that never answers it
 unit-tests/genesis_commands_pipelines-hold_surface.t  # the two hold commands register in the pipeline group as pre-deploy, take its disowned refusal, and leave one renderer of the held qualifier
-unit-tests/genesis_commands_pipelines-apply_secret_writes.t  # T487: the apply writes no webhook token or director credentials over one it could not read
+unit-tests/genesis_commands_pipelines-apply_secret_writes.t  # the apply writes no webhook token or director credentials over one it could not read
 unit-tests/genesis_top-config_v1_to_v2_upgrade.t  # v1 -> v2 deployment-repo config auto-upgrade path
 unit-tests/genesis_top-v1_upgrade_preview.t      # a preview refuses to run the v1 upgrade, which writes
 unit-tests/genesis_top-config_writers.t           # a writer saves only what the load accepts, judged on the result
@@ -526,9 +526,9 @@ integration-tests/genesis_commands-pipeline_ci_yml_gate.t     # pipeline command
 integration-tests/genesis_pipeline_config-validation_at_load.t # every command meets the same pipeline refusal at load
 integration-tests/genesis_pipeline_config-repository_where_judged.t # a pipeline is rehearsed before its remote exists
 integration-tests/genesis_config-repair_at_load.t             # genesis config repairs what every other command refuses at load
-integration-tests/genesis_commands-help_flags.t               # T514: -h is counted, -hh adds the global options, --help-globals shows them alone, --globals is free (D180)
+integration-tests/genesis_commands-help_flags.t               # -h is counted, -hh adds the global options, --help-globals shows them alone, --globals is free
 integration-tests/genesis_commands-version_no_vault.t        # version and -v read the repository's floor and never dial the vault
-integration-tests/genesis_commands-secrets_subcommands.t      # genesis <env> secrets <subcommand>: the subcommand, the new name and the old name are one command; alone it lists (D220)
+integration-tests/genesis_commands-secrets_subcommands.t      # genesis <env> secrets <subcommand>: the subcommand, the new name and the old name are one command; alone it lists
 integration-tests/genesis_exit-command_codes.t               # usage exits 2, prerequisites exit 86, no invented codes
 integration-tests/genesis_commands-git_floor.t                # the declared git floor is 2.34.1, for every command
 integration-tests/genesis_commands_pipelines-refresh_flags.t   # the refresh is unconditional and only pipeline-status opts out
@@ -539,8 +539,8 @@ integration-tests/genesis_commands_pipelines-apply_records.t # the apply records
 integration-tests/genesis_commands_pipelines-apply_on_control.t # the apply runs only on control, in step with the remote
 integration-tests/genesis_ci_provider-fly_floor.t           # a provider answers for its own toolchain, and the declared fly floor is enforced once
 integration-tests/genesis_commands_pipelines-apply_discovery.t # the apply computes each environment's dependency set, marks an unrenderable one incomplete, and records both beside its exodus record
-integration-tests/genesis_ci_delivery-codeowners.t          # a deployment branch that requires a pull request carries the repository's CODEOWNERS, and the apply requires its owners' review (D217, D218)
-integration-tests/genesis_commands_pipelines-commit.t       # pipeline-commit commits a change, pushes it to control-pr/<summary> and opens a pull request against control (D214 to D216)
+integration-tests/genesis_ci_delivery-codeowners.t          # a deployment branch that requires a pull request carries the repository's CODEOWNERS, and the apply requires its owners' review
+integration-tests/genesis_commands_pipelines-commit.t       # pipeline-commit commits a change, pushes it to control-pr/<summary> and opens a pull request against control
 integration-tests/genesis_commands_pipelines-apply_protection.t # the apply asks the repository to block force pushes, require linear history, and merge a deployment branch by rebase alone
 integration-tests/genesis_commands_pipelines-apply_orphaned_marker.t # a rewrite of control that drops a commit orphans every marker and every certified commit that named it
 integration-tests/genesis_commands_pipelines-apply_creation_only.t # branch creation belongs to the apply alone, so pipeline-prepare is gone and genesis new cuts no branch
@@ -578,7 +578,7 @@ integration-tests/genesis_ci_walk-hold_record.t               # a hold record st
 integration-tests/genesis_ci_walk-env_failures.t              # one environment's failure ends that environment, and the run walks on
 integration-tests/genesis_ci_walk-run_failures.t              # a writer failure and an unreachable remote each end the whole run
 integration-tests/genesis_ci_walk-durable_state.t             # the run is a function of durable state alone, whoever runs it and however often
-integration-tests/genesis_ci_walk-unreadable_record.t         # T489: one environment's unreadable record fails it, holds what is below it, and no other
+integration-tests/genesis_ci_walk-unreadable_record.t         # one environment's unreadable record fails it, holds what is below it, and no other
 integration-tests/genesis_ci_walk-two_roots.t                 # two roots sharing an environment name walk their own branches and land apart
 integration-tests/genesis_ci_walk-exit_codes.t                # the status says which stage the run ended in
 integration-tests/genesis_ci_walk-preview.t                   # the withdrawn flags are refused, and the preview names each commit, its files, and its verdict
@@ -593,8 +593,8 @@ integration-tests/genesis_ci_status-record.t                  # one canonical re
 integration-tests/genesis_ci_status-reads.t                   # status reads R once into T, creates no branch, and leaves T alone while a propagate runs
 integration-tests/genesis_ci_status-rendering.t               # detail in brackets, each component in its own colour, and the row in the worst one
 integration-tests/genesis_ci_status-roots_and_mapping.t       # each root reports its own branch and reading, and every line of the mapping table has a fixture
-integration-tests/genesis_ci_status-unreadable_record.t       # T490: a record the vault refuses keeps its row with the reason, and the report exits NOPERM
-integration-tests/genesis_ci-read_failure_exit_codes.t        # T493: propagate and pipeline-status exit by cause on an outage and an invalid record, and a run exits its worst
+integration-tests/genesis_ci_status-unreadable_record.t       # a record the vault refuses keeps its row with the reason, and the report exits NOPERM
+integration-tests/genesis_ci-read_failure_exit_codes.t        # propagate and pipeline-status exit by cause on an outage and an invalid record, and a run exits its worst
 integration-tests/genesis_ci_report-outcomes.t                # one outcome per environment, one line per routed commit, and the overwritten file
 integration-tests/genesis_ci_report-preview_warnings.t        # the preview warns where its answer rests on a push or a reset it did not make
 integration-tests/genesis_ci_report-totals.t                  # the totals line counts the commits the run published, and no others
@@ -640,51 +640,51 @@ integration-tests/genesis_commands_pipelines-concourse_gate.t # diff, jobs, paus
 integration-tests/genesis_commands_pipelines-diff.t           # pipeline-diff previews the tree, compares as data, and takes --from
 integration-tests/genesis_commands_pipelines-no_pipeline.t    # a preview with no pipeline section says so before it compiles
 integration-tests/genesis_commands_pipelines-preview_no_vault.t # describe and graph read no vault, so one out of reach stops neither
-integration-tests/genesis_commands_pipelines-no_director.t      # T495: apply, propagate and status finish with no director to reach, and never call bosh
+integration-tests/genesis_commands_pipelines-no_director.t      # apply, propagate and status finish with no director to reach, and never call bosh
 integration-tests/genesis_ci_compiler-credential_refs.t       # the compile emits each credential component as its resolved reference
 integration-tests/genesis_ci_contract-stage1.t                # the dry apply's pipeline holds the plumbing contract's Stage 1 rows
 integration-tests/genesis_ci_contract-stage2.t                # and its control resource and one propagate job, Stage 2's
 integration-tests/genesis_ci_contract-stage3.t                # and each deploy's two lock pools, Stage 3's
 integration-tests/genesis_ci_contract-stage4.t                # and each deployment's _ran event on the shuttle, Stage 4's
 integration-tests/genesis_ci_contract-redeploy.t              # and the redeploy job, pulled forward from Stage 6 as a manual one
-integration-tests/genesis_ci_contract-notifications.t         # and a manual environment's notify job and every deploy's Slack messages (D122)
+integration-tests/genesis_ci_contract-notifications.t         # and a manual environment's notify job and every deploy's Slack messages
 integration-tests/genesis_ci_contract-pr_token.t              # propagate carries GITHUB_AUTH_TOKEN where an environment delivers by pull request, from api_token or the https password, and ssh alone refuses (f8)
-integration-tests/genesis_ci_contract-derived_repository.t   # T517: with no repository key the git resources clone the repository the remote names, on its host, or the compile is refused (D118)
-integration-tests/genesis_ci_contract-all_group.t           # T513: pipeline.provider.show_all_group adds a last group listing every job, off by default (D179)
+integration-tests/genesis_ci_contract-derived_repository.t   # with no repository key the git resources clone the repository the remote names, on its host, or the compile is refused
+integration-tests/genesis_ci_contract-all_group.t           # pipeline.provider.show_all_group adds a last group listing every job, off by default
 integration-tests/genesis_ci_contract-redeploy_block.t      # pipeline.redeploy: enabled emits the redeploy job, queue and event or none, refusing a redeploy_cron beside false; style grouped lists them apart (b9)
-integration-tests/genesis_ci_contract-registry.t              # every default image is pulled through pipeline.registry, with its credentials under its host (D137)
-integration-tests/genesis_ci_contract-public.t                # every job's public is pipeline.provider.public, false unless set (D138, b4)
-integration-tests/genesis_ci_contract-worker_tag.t            # an environment's worker tag lands on the steps that reach its network alone (D139, b5)
-integration-tests/genesis_ci_contract-group_commits.t         # group_commits false is refused (D140)
-integration-tests/genesis_ci_contract-git_checks.t            # webhook_token and the check intervals on control and each branch (D143)
-integration-tests/genesis_ci_contract-bosh_configs.t          # a director's configs are checked once per type and notify, with its published credentials (D146, D148)
-integration-tests/genesis_ci_propagate-check_requests.t       # propagate asks Concourse to check each branch it pushed (D144)
-integration-tests/genesis_commands_pipelines-apply_secrets.t  # the apply checks every reference where Concourse reads it, refusing one found nowhere (D142)
-integration-tests/genesis_commands_pipelines-apply_webhook.t  # the apply owns the webhook token and the GitHub hook (D145)
-integration-tests/genesis_commands_pipelines-apply_api_token.t # T510: with no GITHUB_AUTH_TOKEN the apply uses the token api_token names, from the store (D177)
-integration-tests/genesis_commands_pipelines-hand_run_api_token.t # T511: propagate and pipeline-status by hand use the token the configuration names (D178)
-integration-tests/genesis_commands_pipelines-apply_admin_token.t # with two tokens to hand, the apply's admin calls are made by one that has admin (D191)
+integration-tests/genesis_ci_contract-registry.t              # every default image is pulled through pipeline.registry, with its credentials under its host
+integration-tests/genesis_ci_contract-public.t                # every job's public is pipeline.provider.public, false unless set
+integration-tests/genesis_ci_contract-worker_tag.t            # an environment's worker tag lands on the steps that reach its network alone
+integration-tests/genesis_ci_contract-group_commits.t         # group_commits false is refused
+integration-tests/genesis_ci_contract-git_checks.t            # webhook_token and the check intervals on control and each branch
+integration-tests/genesis_ci_contract-bosh_configs.t          # a director's configs are checked once per type and notify, with its published credentials
+integration-tests/genesis_ci_propagate-check_requests.t       # propagate asks Concourse to check each branch it pushed
+integration-tests/genesis_commands_pipelines-apply_secrets.t  # the apply checks every reference where Concourse reads it, refusing one found nowhere
+integration-tests/genesis_commands_pipelines-apply_webhook.t  # the apply owns the webhook token and the GitHub hook
+integration-tests/genesis_commands_pipelines-apply_api_token.t # with no GITHUB_AUTH_TOKEN the apply uses the token api_token names, from the store
+integration-tests/genesis_commands_pipelines-hand_run_api_token.t # propagate and pipeline-status by hand use the token the configuration names
+integration-tests/genesis_commands_pipelines-apply_admin_token.t # with two tokens to hand, the apply's admin calls are made by one that has admin
 integration-tests/genesis_commands_pipelines-apply_named.t # a pipeline named otherwise than its type: the heading names it, and the token, the hook and fly use the name
 integration-tests/genesis_commands_pipelines-apply_sections.t # the apply's branches and its branch protection each open with a heading of their own
-integration-tests/genesis_commands_pipelines-apply_director_credentials.t # the apply copies each tracked director's credentials from exodus to the pipeline scope (D149)
-integration-tests/genesis_commands_pipelines-apply_orphans.t   # the apply reports orphaned environments and removes their traces on request (D153)
-integration-tests/genesis_top-no_root.t                         # a command with no deployment root says where the roots are: control's from a rootless branch, this branch's, or the one it sits inside (D120)
+integration-tests/genesis_commands_pipelines-apply_director_credentials.t # the apply copies each tracked director's credentials from exodus to the pipeline scope
+integration-tests/genesis_commands_pipelines-apply_orphans.t   # the apply reports orphaned environments and removes their traces on request
+integration-tests/genesis_top-no_root.t                         # a command with no deployment root says where the roots are: control's from a rootless branch, this branch's, or the one it sits inside
 integration-tests/genesis_ci_rehearsal-flow.t                 # a change flows through that pipeline, under a stand-in scheduler with the locks simulated
 integration-tests/genesis_ci_compiler-schema_contract.t       # the compiler reads nothing the schema does not declare
 integration-tests/genesis_ci_compiler-declared_blocks.t       # every declared block the compiler uses reaches it
 integration-tests/branch_class-pre_deploy_refusal.t           # a pre-deploy command refuses off a deployment, pull request, or artifacts branch
 integration-tests/branch_class-deployed_state.t               # a deployed-state command reads the environment's own branch
-integration-tests/genesis_commands-embedded_handoff.t         # a deployed-state command is run by the Genesis embedded on its branch, which judges that branch's config (D206)
-integration-tests/genesis_commands-disable_pipeline.t         # --disable-pipeline has one run act as though there were no pipeline, and says so once (D207)
+integration-tests/genesis_commands-embedded_handoff.t         # a deployed-state command is run by the Genesis embedded on its branch, which judges that branch's config
+integration-tests/genesis_commands-disable_pipeline.t         # --disable-pipeline has one run act as though there were no pipeline, and says so once
 integration-tests/genesis_new-no_session.t                    # genesis new opens no session, takes no switch lock, and restores no branch
 integration-tests/genesis_new-closing_advice.t                # genesis new names <env>/<type> under manual, and the pipeline under an automated provider
-integration-tests/genesis_new-manual_default.t                # T508: genesis new writes manual only where it has something to say, and never under the manual provider
+integration-tests/genesis_new-manual_default.t                # genesis new writes manual only where it has something to say, and never under the manual provider
 integration-tests/genesis_new-preflight.t                     # genesis new and a branch session run one pre-flight, so a broken repository reads the same way for both
 integration-tests/genesis_new-refresh.t                       # genesis new refreshes control alone and touches no deployment branch
 integration-tests/genesis_new-index_check.t                   # genesis new refuses a staged index, ignores an unstaged edit, and skips both under --no-commit
 integration-tests/branch_class-feature_branch.t               # a feature branch is permitted only when it descends from control and is named for no environment
 integration-tests/service_vault-operations.t  # Service::Vault real vault operations
-integration-tests/service_vault-kv_versions.t  # T496: every reader, has, the write and the clear answer alike on KV v1 and v2
+integration-tests/service_vault-kv_versions.t  # every reader, has, the write and the clear answer alike on KV v1 and v2
 integration-tests/service_bosh-director-network_lock.t  # network claims lock on real kv v1 and kv v2 mounts
 integration-tests/service_vault_local-concurrent_create.t  # Concurrent local vaults share one .saferc
 # Genesis::Env integration tests - require vault/BOSH mocks
@@ -700,16 +700,16 @@ integration-tests/genesis_commands_env-deploy_prior_env.t  # the predecessor's r
 integration-tests/genesis_commands_env-deploy_reparented.t  # a re-parented environment is checked against control's predecessor
 integration-tests/genesis_commands_env-deploy_provider_gate.t  # an automated provider's pipeline owns the deploy, and --force is the only way past
 integration-tests/genesis_commands_env-deploy_stale_pipeline.t  # the stale-pipeline warning names the changed environments and the apply
-integration-tests/genesis_commands_env-deploy_unreadable_record.t  # T485: a deploy stops on a pre-flight record it cannot read, and goes on where it is absent
-integration-tests/genesis_commands_env-read_only_unreadable_record.t  # T490: a read-only command fails on a record it cannot read, and shows no default for it
-integration-tests/genesis_commands_env-read_failure_exit_codes.t      # T493: deploy, pending-changes and rotate-secrets exit by cause on an outage and an invalid record
+integration-tests/genesis_commands_env-deploy_unreadable_record.t  # a deploy stops on a pre-flight record it cannot read, and goes on where it is absent
+integration-tests/genesis_commands_env-read_only_unreadable_record.t  # a read-only command fails on a record it cannot read, and shows no default for it
+integration-tests/genesis_commands_env-read_failure_exit_codes.t      # deploy, pending-changes and rotate-secrets exit by cause on an outage and an invalid record
 integration-tests/genesis_commands_env-deploy_due_commits.t  # the due-commits warning, its silence, the proposed record, and the warning order
 integration-tests/genesis_commands_env-deploy_drifted.t  # the drifted warning names the files and deploys anyway, over the two-hash record
 integration-tests/genesis_commands_env-deploy_exodus_record.t  # the dependency set a deploy records, the two timestamp forms, and a failed record write
 integration-tests/genesis_commands_env-deploy_finish.t  # a kit hook that dirties the repository aborts at finish and exits non-zero
 integration-tests/genesis_commands_env-deploy_journey.t  # new, pipeline-apply, propagate, and deploy walked as one journey
 integration-tests/genesis_commands_env-post_deploy_child.t  # the propagate child after a manual deploy
-integration-tests/genesis_commands_env-hook_callback.t  # a command a kit's hook calls back with stands where the deploy running the hook stands (D211)
+integration-tests/genesis_commands_env-hook_callback.t  # a command a kit's hook calls back with stands where the deploy running the hook stands
 integration-tests/genesis_commands_env-child_non_interactive.t  # the child has no terminal, so nothing asks it
 integration-tests/genesis_commands_env-child_withheld.t  # what withholds the propagate child, and what catches up
 integration-tests/genesis_commands_env-deployed_commit.t  # both deployed-commit flags share one sentence and refuse where no pipeline is enabled
@@ -719,7 +719,7 @@ integration-tests/genesis_commands_env-redeploy.t  # --redeploy deploys the reco
 integration-tests/genesis_commands_env-fix_or_block.t  # -F generates what Genesis can and refuses a missing user-provided secret, or an unknown or invalid path, first; the preview names each and blocks at CONFIG; a failed preview still writes why
 integration-tests/genesis_commands_env-pending_changes_layout.t  # pending-changes reads top to bottom: framed summary and verdicts, files and commits since the deployed commit or the seed, like runs folded, the rule, the summary file
 integration-tests/genesis_commands_env-redeploy_on_branch.t  # the two flags stand only on a recorded commit on the deployment branch; no record, or a commit off it held or not, is refused
-integration-tests/genesis_commands_env-pending_changes.t  # pending-changes says what a deploy of the branch would change, and changes nothing (D123)
+integration-tests/genesis_commands_env-pending_changes.t  # pending-changes says what a deploy of the branch would change, and changes nothing
 integration-tests/genesis_commands_env-secrets_certified.t  # a rotation against the tip says the version it served is not the certified one
 integration-tests/genesis_commands_repo-init.t   # repo-init validate + execute against real workdirs (fs, git, tarball, symlink)
 #integration-tests/genesis_env-terminate.t   # Replaced by genesis_env-terminate_workflow.t

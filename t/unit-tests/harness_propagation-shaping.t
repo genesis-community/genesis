@@ -1,5 +1,5 @@
 #!/usr/bin/env perl
-# Proves the setup half of T57, T85, T97, and T100: the harness can amend a
+# The harness can amend a
 # tip, make a branch R never had, take the control branch away entirely,
 # rename the remotes, cut a branch no delivery made, write one config key,
 # and arm a push to R for the middle of the next run.
@@ -399,7 +399,7 @@ subtest 'params is written as a top-level block' => sub {
 		'and params reads back as the hash it was given');
 };
 
-# Proves the setup half of T118: a delivery can be left carrying a path that
+# A delivery can be left carrying a path that
 # has since fallen out of the tracked set.
 subtest 'a delivery whose tracked set has since shrunk' => sub {
 	plan tests => 3;
@@ -469,7 +469,7 @@ subtest 'a tracked list at the old spelling narrows nothing' => sub {
 		'and so is the one it leaves out, because nothing narrowed the kind');
 };
 
-# Proves the setup half of T204 and T205: a file can be put in copy A's index
+# A file can be put in copy A's index
 # or edited in its working tree with its path handed back.
 subtest 'a staged path and an edited path each hand their path back' => sub {
 	plan tests => 4;

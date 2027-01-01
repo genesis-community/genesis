@@ -1,5 +1,5 @@
 #!/usr/bin/env perl
-# Proves T190: a run in which every branch landed exits 0 and a run in which
+# A run in which every branch landed exits 0 and a run in which
 # one branch was rejected exits TEMPFAIL, so a partial publish is
 # distinguishable from a clean one by the status alone.
 use strict;

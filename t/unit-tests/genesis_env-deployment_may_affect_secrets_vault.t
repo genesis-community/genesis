@@ -120,7 +120,7 @@ is gate_for(
 
 # A kit may write a static IP as a BOSH variable, as the bosh kit writes its
 # director's, ((internal_ip)).  The gate compared the vault's address with
-# that text, so a director hosting its own vault was never matched (D235).
+# that text, so a director hosting its own vault was never matched.
 my $director = [{name => 'bosh', instances => 1, networks => [{name => 'default', static_ips => ['((internal_ip))']}]}];
 my @self_hosted = (vault => {url => 'https://10.0.0.6:8200', status_out => "https://10.0.0.6:8200 is unsealed\n"});
 

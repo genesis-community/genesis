@@ -88,7 +88,7 @@ subtest 'a control carrying unpushed commits is pushed' => sub {
 		'and the step that repairs it is a push');
 };
 
-subtest 'a control that is only behind lets the push go out (D30, 2026-10-30)' => sub {
+subtest 'a control that is only behind lets the push go out' => sub {
 	plan tests => 1;
 	# The commit the run propagated from is still on R's control, and the run
 	# pushes no control, so a teammate moving it on conflicts with nothing.

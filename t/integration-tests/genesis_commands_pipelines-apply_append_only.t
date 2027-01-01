@@ -1,5 +1,5 @@
 #!/usr/bin/env perl
-# Proves T121: every update the apply makes to a deployment branch on R is
+# Every update the apply makes to a deployment branch on R is
 # append-only, so the previous tip is still an ancestor of the new tip after a
 # second run, and Genesis refuses to push a tip that would rewrite history.
 use strict;

@@ -1,8 +1,8 @@
 #!/usr/bin/env perl
-# Proves T208, the warning naming both due commits and its silence when
-# nothing is due; the non-terminal half of T209; T218, the proposed record read
-# with no GitHub client built; and the ordering half of T215, that the
-# stale-pipeline warning prints ahead of this one.
+# Proves the warning naming both due commits and its silence when nothing is
+# due; the non-terminal half of the due-commits prompt; the proposed record
+# read with no GitHub client built; and that the stale-pipeline warning
+# prints ahead of this one.
 #
 # The prompt's own rows are in
 # t/unit-tests/genesis_commands_env-deploy_due_prompt.t, the suite being

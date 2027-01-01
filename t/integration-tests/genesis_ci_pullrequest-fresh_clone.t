@@ -1,5 +1,5 @@
 #!/usr/bin/env perl
-# Proves T462: a clone that has never tracked the pull request branch, which
+# A clone that has never tracked the pull request branch, which
 # is every pipeline task's, rebuilds the branch R carries, leased against the
 # value the run's snapshot read from R, and not against the tracking ref the
 # clone lacks.  After a merge the branch is recreated and a new pull request

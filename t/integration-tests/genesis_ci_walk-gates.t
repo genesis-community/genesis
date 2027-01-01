@@ -1,5 +1,5 @@
 #!/usr/bin/env perl
-# Proves T148, T149, and T150: a gate travels with its predecessors and ends
+# A gate travels with its predecessors and ends
 # the delivery, certification at or past it releases it, and a revert or a
 # Genesis-Release-Stage trailer releases it with no deploy.
 use strict;

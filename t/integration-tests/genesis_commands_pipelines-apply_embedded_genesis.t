@@ -1,7 +1,7 @@
 #!/usr/bin/env perl
-# Proves T523: a real pipeline-apply under Concourse refuses a control whose
+# A real pipeline-apply under Concourse refuses a control whose
 # embedded Genesis is not the one running the apply, before it writes
-# anything, and --embed-mismatch-ok has it go on (D189).  Every task of the
+# anything, and --embed-mismatch-ok has it go on.  Every task of the
 # pipeline runs .genesis/bin/genesis from its branch, so the two differing
 # means a pipeline compiled by one Genesis and run by another.
 use strict;

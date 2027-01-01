@@ -1,12 +1,12 @@
 #!/usr/bin/env perl
-# Proves T19 through whole commands: a host is judged GitHub by its answers and
+# A host is judged GitHub by its answers and
 # not its name, asking costs no call of its own, github.com is called at
 # api.github.com and never cached, an enterprise repository's calls go to its
 # own host's /api/v3 and the host is cached, a host that answers but not as
 # GitHub is retried once and refused at CONFIG by pipeline-apply and by a
 # propagate that opens a pull request, the manual provider loads and reports
 # on such a repository without calling it, and a host that does not answer is
-# refused at UNAVAILABLE without a retry (D119, noted 2026-10-13).
+# refused at UNAVAILABLE without a retry.
 #
 # The judgement of one answer, the retry that passes, a 410, and GitHub's own
 # 404 are proved at the unit level, in t/unit-tests/service_github-host.t.

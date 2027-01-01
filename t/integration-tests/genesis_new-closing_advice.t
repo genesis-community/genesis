@@ -1,5 +1,5 @@
 #!/usr/bin/env perl
-# Proves T394: genesis new closes, under a pipeline, with advice that names
+# Genesis new closes, under a pipeline, with advice that names
 # the deployment branch pipeline-apply creates, <env>/<type>, and how the
 # environment is deployed under the provider.  It used to say
 # `git checkout '<env>'` and `genesis deploy` whatever the provider.

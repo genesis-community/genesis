@@ -1,5 +1,5 @@
 #!/usr/bin/env perl
-# Proves T470 (D140; contract b7): group_commits: false asks for a deploy of
+# Group_commits: false asks for a deploy of
 # each commit in turn, which the compiler does not emit, so it is refused at
 # load rather than accepted and silently meaning true.  true, or the key
 # absent, prints a pipeline whose deploy takes the tip, no get carrying a
@@ -38,7 +38,7 @@ for my $case (['true', {'pipeline.provider.group_commits' => 'true'}], ['absent'
 		ok($p, 'the dry apply prints a pipeline') or return diag($why);
 		my @gets = grep {$_->{get}} plan_steps(pipeline_job($p, "deploy-$ENV_NAME"));
 		ok(@gets, 'the deploy has gets');
-		ok(!exists $_->{version}, "b7: the get of $_->{get} carries no version") for @gets;
+		ok(!exists $_->{version}, "the get of $_->{get} carries no version") for @gets;
 	};
 }
 

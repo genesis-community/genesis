@@ -1,6 +1,6 @@
 #!/usr/bin/env perl
-# Proves T522's last part: every warning the pipeline commands print goes
-# out as a paragraph, through the one sub that asks for that (D186).  A
+# Every warning the pipeline commands print goes
+# out as a paragraph, through the one sub that asks for that.  A
 # warning written straight to the logger would sit hard against the report's
 # lines again, so the source is what is read.
 use strict;

@@ -1,5 +1,5 @@
 #!/usr/bin/env perl
-# Proves T247: a secrets command that rotates against the branch tip while the
+# A secrets command that rotates against the branch tip while the
 # certified commit is older warns that the version it served is not the
 # certified one and names the risk of a redeploy.
 #
@@ -110,7 +110,7 @@ subtest 'rotating against the tip says which version it served' => sub {
 
 # The warning rests on the deployment history, and a command that changes
 # secrets stops on a read it cannot make, the ones that only feed a warning
-# included (D156).  The history is read before the rotation and not after
+# included.  The history is read before the rotation and not after
 # it, so the stop comes while nothing has been changed and can say so.
 #
 # What the rows catch: a reader that takes the refusal for no record, which
@@ -147,7 +147,7 @@ subtest 'a rotation stops before it changes anything when the history cannot be 
 	my ($out, $err, $exit) = run_genesis($h, 'qa', 'rotate-secrets', '-y');
 	my $said = ($out.$err) =~ s/\s+/ /gr;
 
-	# The harness's broken read is a refusal, which exits NOPERM (D163).
+	# The harness's broken read is a refusal, which exits NOPERM.
 	is($exit, Genesis::Exit::NOPERM, 'the rotation stops, as on a refusal')
 		or diag("what it said:\n$out$err");
 	like($said, qr/Could not read \/?\Q@{[$path =~ s{^\/}{}r]}\E/, 'naming the path it could not read');

@@ -1,5 +1,5 @@
 #!/usr/bin/env perl
-# Proves T139, T155, T163, T168, and T178: an ancestor's undeployed set
+# An ancestor's undeployed set
 # holds a commit and everything after it, an ancestor that has certified
 # nothing holds everything below it, the three hold reasons read in the
 # exact forms Publish and outcomes fixes, and the words entry point appear
@@ -89,7 +89,7 @@ subtest 'a hold stops the delivery and holds everything after it' => sub {
 	unlike("$out$err", qr/entry point/i, 'the retired term appears nowhere');
 };
 
-# T461: the undeployed set is what changed after the certified commit, not
+# The undeployed set is what changed after the certified commit, not
 # what differs between the two trees.  A proof of concept held lab behind mgmt
 # for good once mgmt deployed past two embeds, each changing the binary.
 subtest 'an ancestor certified past the commit releases it' => sub {
@@ -149,8 +149,8 @@ subtest 'a held pull request environment reads held and not idempotent' => sub {
 	# report's own settling reads, which takes the qualifier with it.
 	#
 	# The GitHub double gives the run a token, because a run with a pull
-	# request environment and none refuses before it walks (D55, noted
-	# 2026-10-13), and this row is about the walk.
+	# request environment and none refuses before it walks,
+	#  and this row is about the walk.
 	my $h = chained_harness(certified => ['qa'], github => 1);
 
 	my $due = commit_on_control($h,

@@ -1,11 +1,11 @@
 #!/usr/bin/env perl
-# Proves T76: the session's verbs are the only branch changers left, so
+# The session's verbs are the only branch changers left, so
 # track_branch and Service::Git's own restore_branch have no callers, DESTROY
 # restores nothing, and checkout is reached through the session alone.  The
 # session's own restore_branch is a verb of the session and is allowed.  The
 # three writers that force a ref, delete one, or discard a tree refuse at
 # SOFTWARE outside a session verb or a begun, unfinished session, and are
-# called only where D46 admits them (D46, noted 2026-10-15).
+# called only where they are admitted.
 use strict;
 use warnings;
 use utf8;
@@ -41,7 +41,7 @@ subtest 'track_branch is gone and nothing asks for it' => sub {
 	my $git_pm = get_file('lib/Service/Git.pm');
 	unlike($git_pm, qr/_track_branch/, 'the tracking field is gone');
 	unlike($git_pm, qr/_original_branch/,
-		'and so is the field H16 says one caller stamped for everybody');
+		'and so is the field one caller stamped for everybody');
 
 	my @callers = grep {get_file($_) =~ /track_branch/} sources();
 	is_deeply(\@callers, [], 'and nothing under lib/ or bin/ asks for it');
@@ -142,7 +142,7 @@ subtest 'nothing outside the session checks a branch out' => sub {
 };
 
 # The three writers that force a ref, delete one, or discard a tree are behind
-# the session's door too (D46, noted 2026-10-15).  Each is asked with its
+# the session's door too.  Each is asked with its
 # refusal captured, because inside an eval bail dies with a wrapped sentence
 # and the exit code it named is only in the arguments it was handed.
 sub writer_refusals {
@@ -225,11 +225,11 @@ subtest 'inside a begun session the writers go through' => sub {
 	is($git->sha($qa), $was, 'putting the branch back where the remote has it');
 };
 
-subtest 'the writers are called only where D46 admits them' => sub {
+subtest 'the writers are called only where they are admitted' => sub {
 	plan tests => 2;
 
 	# The session's own files are set aside by sources(), and the three
-	# callers D46 admits inside an open session are pinned by file and count,
+	# callers admitted inside an open session are pinned by file and count,
 	# so a new caller, or a second call inside an admitted file, turns this
 	# red rather than joining the allowance unseen.
 	my %calls;
@@ -262,7 +262,7 @@ subtest 'the propagate run drives a session end to end' => sub {
 	# branch, and an environment that has none is reported as awaiting
 	# genesis pipeline-apply and delivered nothing.
 	my $h  = make_harness(envs => ['qa'], kit => 'omega-v2.7.0');
-	# A pipeline never applied refuses the run (D109), so this one stands applied.
+	# A pipeline never applied refuses the run, so this one stands applied.
 	fixture_applied($h, control => $h->git('a')->sha($h->control));
 	my $qa = $h->slug('qa');
 	Harness::Propagation::run(

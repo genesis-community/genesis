@@ -1,6 +1,6 @@
 #!perl
-# Proves T372: control's tree is judged by the load's checks wherever it is
-# read (D112, noted 2026-10-16).  Control on T holds an rc-era `ci:` block and
+# Control's tree is judged by the load's checks wherever it is
+# read.  Control on T holds an rc-era `ci:` block and
 # no `pipeline:` section, and the working tree holds the fix, uncommitted,
 # which is the state a repository is in part way through its migration.  The
 # previews read the fix and name control's failures in their banner; the
@@ -52,7 +52,7 @@ subtest 'the previews read the fix and name what control fails' => sub {
 		like(unfolded($out, $err), qr/\bqa\b/, "and shows the working tree's pipeline");
 		like($said, qr/Control at \Q$short\E fails the configuration checks, so this preview does not read it/,
 			'naming control and its commit in the banner');
-		like($said, qr/\bci: is no longer read/, 'and the failure, ci retired (T404)');
+		like($said, qr/\bci: is no longer read/, 'and the failure, ci retired');
 		unlike($err, $MOJIBAKE, 'in a list whose bullets are not encoded twice');
 	}
 };
@@ -69,7 +69,7 @@ subtest 'the commands that act refuse, naming control' => sub {
 			'naming control and its commit');
 		like($said, qr{\borigin/control at \Q$short\E\b},
 			'by the ref it was read from');
-		like($said, qr/\bci: is no longer read/, 'and the failure, ci retired (T404)');
+		like($said, qr/\bci: is no longer read/, 'and the failure, ci retired');
 		unlike($err, $MOJIBAKE, 'in a list whose bullets are not encoded twice');
 
 		# The fix is in the working tree, uncommitted, and the refusal says so

@@ -1,24 +1,23 @@
 #!/usr/bin/env perl
-# Proves T268: commits on the pull request branch that the run did not write
-# are reported by count and author before the rebuild discards them, and the
-# report appears beside that environment's outcome rather than as one of its
-# own.
+# Commits on the pull request branch that the run did not write are reported
+# by count and author before the rebuild discards them, and the report
+# appears beside that environment's outcome rather than as one of its own.
 #
 # The branch is derived state, so the rebuild itself is right and already
-# happens.  What the row adds is the sentence.  I4 forbids resolving a
-# divergence silently, and before this row the two hand pushes went under the
+# happens.  What the row adds is the sentence.  A divergence is never
+# resolved silently, and before this row the two hand pushes went under the
 # reset with nothing said about either of them.
 #
 # Both due commits are laid through due_commit, which writes the environment
 # file at the deployment root, because that file is the only thing a commit
 # can touch that routes to this environment at all.
 #
-# The two rows below it prove T270 and T276, which are the other side of the
-# same rebuild: what a run does when the branch it would build is the branch
-# that is already there.  The answer is the marker walk on both branches and a
-# comparison of the two trees, so a squash, an amended subject, and a
-# coincidental short hash in somebody else's subject each get the answer the
-# tip's subject could not give.
+# The two rows below it are the other side of the same rebuild: what a run
+# does when the branch it would build is the branch that is already there.
+# The answer is the marker walk on both branches and a comparison of the two
+# trees, so a squash, an amended subject, and a coincidental short hash in
+# somebody else's subject each get the answer the tip's subject could not
+# give.
 use strict;
 use warnings;
 use utf8;
@@ -86,7 +85,7 @@ subtest 'the rebuild reports what it discards' => sub {
 	refresh($h, 'a', $pr);
 	my @files = $git->ls_tree("origin/$pr", '.');
 
-	# A guard, for the reason the exit row above gives.  It is also T276's
+	# A guard, for the reason the exit row above gives.  It is also the
 	# hand-edit shape: an edited pull request branch is discarded and rebuilt,
 	# never read as settled, which the outcome above says by reading
 	# propagated.
@@ -114,7 +113,7 @@ subtest 'the rebuild reports what it discards' => sub {
 };
 
 
-# Proves T270: a repeated run with nothing changed pushes nothing and touches
+# A repeated run with nothing changed pushes nothing and touches
 # no pull request.  Its second fixture, a tip subject edited by hand that
 # still reads its marker from the body, is the reader's alone and is proved
 # with the reader in genesis_ci_marker-newest.t.
@@ -158,7 +157,7 @@ subtest 'a repeated run is idempotent by marker and tree' => sub {
 	cmp_ok(scalar @calls, '>', $calls_before, 'though the state was read');
 };
 
-# Proves T276: the three shapes that broke idempotency by commit subject, each
+# The three shapes that broke idempotency by commit subject, each
 # answered by the marker walk.
 #
 # The first shape is the one that goes through settled.  The aggregate's own
@@ -272,7 +271,7 @@ subtest 'a refused publish keeps the discard sentence' => sub {
 		message => 'a teammate edits the proposal');
 
 	# The hand commit above is read at the refresh, so the rebuild reports
-	# discarding it and leases against it (T462).  What refuses the publish
+	# discarding it and leases against it.  What refuses the publish
 	# is a second move after the refresh, armed for the run's first commit,
 	# after the arm's read of the branch and before its push.
 	move_on_r_at($h, $pr, at => 'commit', nth => 1,

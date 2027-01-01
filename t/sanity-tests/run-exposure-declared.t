@@ -1,6 +1,6 @@
 #!perl
 #
-# Proves D205: every call under lib/ and bin/ that runs a command says what
+# Every call under lib/ and bin/ that runs a command says what
 # its output may expose.  The method that builds a command is the one that
 # knows what it prints, so the declaration is written there, as `output`,
 # `on_success` or `on_failure` in the options the call opens with.  A call

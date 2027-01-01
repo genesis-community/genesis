@@ -1,8 +1,8 @@
 #!/usr/bin/env perl
-# Proves T185's three terminal behaviours, which are that a terminal is shown
-# every environment's verified delta and then asked, that -y is shown the same
-# delta and never asked, and that a run with no controlling terminal writes the
-# delta to the log and goes on without asking.
+# Proves the publish's three terminal behaviours, which are that a terminal is
+# shown every environment's verified delta and then asked, that -y is shown
+# the same delta and never asked, and that a run with no controlling terminal
+# writes the delta to the log and goes on without asking.
 #
 # The sub is called directly rather than through a spawned run, because the
 # suite spawns its commands and a spawned command has no controlling terminal
@@ -105,7 +105,7 @@ subtest 'a confirmation nobody answers is a no' => sub {
 	plan tests => 3;
 
 	# The run holds the switch lock while it asks, so a confirmation nobody
-	# answers gives up, answers no, and says why (D115, noted 2026-10-13).
+	# answers gives up, answers no, and says why.
 	no warnings 'redefine';
 	local *Genesis::CI::Publish::in_controlling_terminal = sub {1};
 	local $ENV{GENESIS_PROMPT_TIMEOUT} = 1;
@@ -218,7 +218,7 @@ subtest 'a branch neither side holds is refused by name' => sub {
 		'the branch is named, and so is the mistake';
 };
 
-# Proves T436: what would be published is named down to the file, and named
+# What would be published is named down to the file, and named
 # before the ask.
 subtest 'the delta names each commit\'s files before the ask' => sub {
 	plan tests => 2;

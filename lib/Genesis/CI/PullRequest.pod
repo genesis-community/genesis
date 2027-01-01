@@ -115,7 +115,7 @@ stood at the delivered commit. The pull request carries that body verbatim,
 so the commit and the pull request can never disagree about what is being
 proposed.
 
-A first delivery (D125) is the files that apply to the environment, as
+A first delivery is the files that apply to the environment, as
 control holds them at one commit, and its newest entry carries C<squashed>.
 Its body says what it is and names that commit alone, C<First delivery: the N
 files that apply to E<lt>envE<gt>, as control holds them at:>, with no
@@ -682,8 +682,8 @@ request branch above C<$base> that carry no propagation marker, which are the
 ones this run did not write, or C<undef> when there are none.
 
 The branch is derived state, reproducible from the deployment branch and the
-due commits, so rebuilding it every run is right. I4 still forbids resolving a
-divergence silently, so the arm reads what the rebuild is about to destroy and
+due commits, so rebuilding it every run is right. A divergence is still never
+resolved silently, so the arm reads what the rebuild is about to destroy and
 names it before the reset takes it off.
 
 A commit a propagate run wrote carries a marker naming a control commit, so
@@ -985,7 +985,7 @@ again.
 An environment with nothing due answers C<idempotent> ahead of everything
 below, and its proposed record is deleted, because the walk found a marker at
 or past the commit it proposes. The pull request branch is left standing on
-R and in the clone (D111): the run never deletes a branch it is not
+R and in the clone: the run never deletes a branch it is not
 recreating, and the next delivery rebuilds this one in place under its lease
 whether it stands or not. A preview deletes nothing.
 
@@ -1080,8 +1080,8 @@ again, and C<dry_run> says this is a preview, which reads everything a run
 reads and writes none of it. C<remote_tip>, where given, is the pull
 request branch's tip on R as the run's snapshot read it, undefined where R
 held none, and it is what the rebuild's push is leased against in place of
-L</expected_tip($git, $pr_branch)>'s tracking ref, which a pipeline task's clone never has
-(T462); without it, the tracking ref is read as before.
+L</expected_tip($git, $pr_branch)>'s tracking ref, which a pipeline task's clone never has;
+without it, the tracking ref is read as before.
 
 =back
 
@@ -1091,8 +1091,8 @@ itself, which is a freeze and a preview.
 
 Where an aggregate was written, the pull request object also gains
 C<code_owners>: the path of the C<CODEOWNERS> file the deployment branch
-holds as it stands before this delivery lands, or nothing where it holds none
-(D217).  GitHub reads a pull request's code owners from the branch it is
+holds as it stands before this delivery lands, or nothing where it holds none.
+GitHub reads a pull request's code owners from the branch it is
 against, so that branch is the one asked, and a delivery that itself brings
 the file to the branch answers nothing.  The run's summary for Slack reads it
 to say that a code owner must review.
@@ -1163,9 +1163,9 @@ so only an answered call is refused here.
 A writing run given no token, with an environment that delivers into a pull
 request, is refused at C<CONFIG>, naming the variable and those environments,
 because what a reviewer decided is what decides whether a pull request branch
-is rebuilt or frozen, and no retry sets a token (D55, noted 2026-10-13). A
+is rebuilt or frozen, and no retry sets a token. A
 preview writes nothing and runs on, so under C<dry_run> it warns instead that
-a real run would refuse (D44). A run whose environments want the client for
+a real run would refuse. A run whose environments want the client for
 proposed records alone is answered C<undef> and not refused.
 
 B<Parameters:>
@@ -1199,14 +1199,14 @@ B<Errors:> Refuses with C<CONFIG> where an environment would deliver into a
 pull request and C<pipeline.source_control.repository> is neither set nor
 derivable from a git remote, naming the key to write. Refuses with C<CONFIG>
 where a writing run has no C<GITHUB_AUTH_TOKEN> and an environment would
-deliver into a pull request, naming the variable and the environments (D55,
-noted 2026-10-13), and why the provider's store gave no token either, where
-L<Genesis::Top/pipeline_github_token> has a reason (D178). Refuses with C<CONFIG>
+deliver into a pull request, naming the variable and the environments,
+ and why the provider's store gave no token either, where
+L<Genesis::Top/pipeline_github_token> has a reason. Refuses with C<CONFIG>
 again where the authentication call is answered and the answer names no user,
 because what the operator has to change is the token they set. Refuses with
 C<CONFIG> a third time where the repository's host answered the
 authentication call twice and neither time as GitHub, in
-L<Service::Github::Host/refuse>'s words (D119, noted 2026-10-13). Every
+L<Service::Github::Host/refuse>'s words. Every
 refusal goes through C<refuse> where the caller gave one. An authentication
 call that is not answered raises nothing here.
 
@@ -1356,7 +1356,7 @@ B<Errors:> The refusal itself, at C<UNAVAILABLE>. A C<$why> that is
 L<Service::Github::Host>'s refusal, a host that answered twice and neither
 time as GitHub, keeps its own code, C<CONFIG>, and its own words, because what
 the operator has to change is the repository's host or the provider and not
-the state of an API (D119, noted 2026-10-13).
+the state of an API.
 
 B<Examples:>
 
@@ -1580,7 +1580,7 @@ C<env> is the L<Genesis::Env> whose proposed record is written.
 B<Returns:> The record's own C<pr>, now carrying the number and the url the
 API answered with, and C<synced>, C<opened> where it had no number before the
 call and C<updated> where it had, which with the C<commits> the arm counted is
-what C<propagate --summary-file> lists (D132); or C<undef> where the
+what C<propagate --summary-file> lists; or C<undef> where the
 environment has no pull request object or the arm did not rebuild its branch.
 
 B<Errors:> Whatever L<Service::Github> raises on the create or the update, and
@@ -1602,8 +1602,8 @@ B<Examples:>
     _refuse_foreign_host($@, %opts) if Service::Github::Host::refused($@);
 
 Refuses a host that answered twice and neither time as GitHub, in
-L<Service::Github::Host/refuse>'s words and at its code, C<CONFIG> (D119,
-noted 2026-10-13). L</client_for_run($top [, %opts])> and
+L<Service::Github::Host/refuse>'s words and at its code, C<CONFIG>.
+ L</client_for_run($top [, %opts])> and
 L</refuse_unreadable($env, $why, %opts)> both route it here.
 
 A caller's C<refuse> closure is handed C<{exitcode =E<gt> CONFIG, host =E<gt>

@@ -1,5 +1,5 @@
 #!/usr/bin/env perl
-# Proves T274: a run whose environments need no API builds no client and makes
+# A run whose environments need no API builds no client and makes
 # no call, a run with one such environment builds exactly one for the whole
 # run, and the proposed record is written on open, replaced on supersede, and
 # deleted on merge.
@@ -125,7 +125,7 @@ subtest 'the record is written, replaced, and deleted' => sub {
 	is(proposed_for($h, 'prod'), undef,
 		'and deleted when the walk finds it merged');
 	ok($git->branch_exists($pr),
-		'while the branch stands, since the run deletes no branch (D111)');
+		'while the branch stands, since the run deletes no branch');
 };
 
 done_testing;

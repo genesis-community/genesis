@@ -1,5 +1,5 @@
 #!/usr/bin/env perl
-# Proves T386: the commands that work a live Concourse pipeline refuse what is
+# The commands that work a live Concourse pipeline refuse what is
 # not one before they compile.  pipeline-diff, pipeline-jobs, pipeline-pause
 # and pipeline-resume compiled for Concourse whatever the configuration said,
 # which put a manual, disabled or cyclic pipeline in front of the compiler's

@@ -1,5 +1,5 @@
 #!/usr/bin/env perl
-# Proves D214, D215 and D216: `genesis pipeline-commit` sends a change to
+# Proves that `genesis pipeline-commit` sends a change to
 # control for review in one command.  It commits on the branch the operator
 # stands on, pushes that to control-pr/<dashed-summary>, and opens a pull
 # request against control, with the operator's own token where they have one.
@@ -276,7 +276,7 @@ subtest 'it refuses, having written nothing, where the change could not be revie
 	$untouched->($h, $was, 'nothing changed');
 };
 
-subtest 'run again while its pull request is open, it refuses (D216)' => sub {
+subtest 'run again while its pull request is open, it refuses' => sub {
 	my ($h, $gh) = edited();
 	my ($out, $err, $exit) = commit($h, '-m', $SUMMARY, '-y');
 	is($exit, 0, 'the first run exits 0') or diag("$out\n$err");

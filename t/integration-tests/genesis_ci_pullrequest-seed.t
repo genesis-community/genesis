@@ -1,5 +1,5 @@
 #!/usr/bin/env perl
-# Proves T272 and T332: a new environment's first pull request carries
+# A new environment's first pull request carries
 # everything due from E onward as one aggregate whose first delivered commit
 # deletes init, and an environment with no branch anywhere is held awaiting
 # pipeline-apply with nothing created for it.  The last row is the one that
@@ -70,7 +70,7 @@ subtest 'the first pull request is the seed' => sub {
 	my ($body) = run({dir => $h->a}, 'git', 'log', '-1', '--format=%b',
 		"origin/$pr");
 	# A first delivery is one commit holding everything that applies to the
-	# environment, as control holds it at the newest due commit (D125).
+	# environment, as control holds it at the newest due commit.
 	like($body, qr/First delivery: the \d+ files that apply to \S+, as control holds them at:/,
 		'and says it is the first delivery, of the files that apply as control holds them there');
 	unlike($body, qr/Squashes|\b2 control commits/, 'with no count of the commits before it');

@@ -1,10 +1,10 @@
 #!/usr/bin/env perl
-# Proves T473's compile half (D143; contract a1, a5): pipeline.provider.git
-# says how the git resources learn a branch moved.  webhooks: true puts the
-# webhook token reference on control-branch and every deployment branch's
-# resource; control_check_every and check_every set each one's polling
-# interval apart; absent, no resource carries either, as today.  A value that
-# is not a Concourse duration nor never is refused at load naming the key.
+# pipeline.provider.git says how the git resources learn a branch moved.
+# webhooks: true puts the webhook token reference on control-branch and every
+# deployment branch's resource; control_check_every and check_every set each
+# one's polling interval apart; absent, no resource carries either, as today.
+# A value that is not a Concourse duration nor never is refused at load
+# naming the key.
 use strict;
 use warnings;
 use utf8;
@@ -34,7 +34,7 @@ subtest 'webhooks: true puts the token on every git resource' => sub {
 	my ($p, $why) = dry_pipeline(contract_harness(config => {'pipeline.provider.git.webhooks' => 'true'}));
 	ok($p, 'the dry apply prints a pipeline') or return diag($why);
 	for my $r (git_resources($p)) {
-		is($r->{webhook_token}, '((webhook.token))', "a1/a5: $r->{name} carries the token reference");
+		is($r->{webhook_token}, '((webhook.token))', "$r->{name} carries the token reference");
 	}
 };
 
@@ -45,8 +45,8 @@ subtest 'the intervals are set apart' => sub {
 	}));
 	ok($p, 'the dry apply prints a pipeline') or return diag($why);
 	my ($control, $branch) = git_resources($p);
-	is($control->{check_every}, '2m', 'a5: control-branch at control_check_every');
-	is($branch->{check_every},  '1h', 'a1: the deployment branch at check_every');
+	is($control->{check_every}, '2m', 'control-branch at control_check_every');
+	is($branch->{check_every},  '1h', 'the deployment branch at check_every');
 	ok(!exists $_->{webhook_token}, "and $_->{name} carries no token without webhooks") for ($control, $branch);
 };
 
@@ -59,13 +59,13 @@ subtest 'absent, no git resource carries either' => sub {
 	}
 };
 
-# T474's compile half (D144): the propagate task is handed what it needs to ask
+# The compile half: the propagate task is handed what it needs to ask
 # Concourse to check a branch it pushed, and only where webhooks are on.
 subtest 'webhooks: true hands propagate the check request' => sub {
 	my ($p, $why) = dry_pipeline(contract_harness(config => {'pipeline.provider.git.webhooks' => 'true'}));
 	ok($p, 'the dry apply prints a pipeline') or return diag($why);
 	my $params = task_step(pipeline_job($p, 'propagate'))->{config}{params} || {};
-	is($params->{GENESIS_CONCOURSE_URL},  'https://ci.harness.example', 'e4: the Concourse URL');
+	is($params->{GENESIS_CONCOURSE_URL},  'https://ci.harness.example', 'the Concourse URL');
 	is($params->{GENESIS_CONCOURSE_TEAM}, 'main', 'its team');
 	ok(length($params->{GENESIS_CONCOURSE_PIPELINE} // ''), 'the pipeline name');
 	is($params->{GENESIS_CONCOURSE_WEBHOOK_TOKEN}, '((webhook.token))', 'and the token reference');

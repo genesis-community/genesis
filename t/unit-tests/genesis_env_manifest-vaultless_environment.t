@@ -1,5 +1,5 @@
 #!/usr/bin/env perl
-# The vaultless_environment manifest is the shape's merge (D117): the
+# The vaultless_environment manifest is the shape's merge: the
 # environment's own files, merged adaptively with vault unreachable to it.
 # Every operator those files resolve is resolved, and a (( vault )) comes back
 # as its own text, in its place and in every value built from it, so a reader

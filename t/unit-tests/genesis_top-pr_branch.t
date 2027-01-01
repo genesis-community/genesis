@@ -1,7 +1,7 @@
 #!/usr/bin/env perl
-# Proves T47, the pull request branch refusing to collide with a
-# deployment branch, and T49, the branch name being composed in one place
-# with both baseline literals gone.
+# Proves the pull request branch refusing to collide with a deployment
+# branch, and the branch name being composed in one place with both
+# baseline literals gone.
 use strict;
 use warnings;
 use utf8;
@@ -80,8 +80,8 @@ subtest 'a prefix that collides is refused by name' => sub {
 			. join(', ', map {ref($_) ? ref($_) : $_} @{$raised[0] || []}));
 };
 
-# D115 collects every collision with every other problem, so the join is
-# asked for its problems as well as refused on them.
+# The preflight collects every collision with every other problem, so the
+# join is asked for its problems as well as refused on them.
 subtest 'a collision is answered as a problem' => sub {
 	plan tests => 4;
 

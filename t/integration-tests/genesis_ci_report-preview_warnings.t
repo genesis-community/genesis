@@ -1,5 +1,5 @@
 #!/usr/bin/env perl
-# Proves T182: a preview warns where its answer rests on something it did
+# A preview warns where its answer rests on something it did
 # not do.  One run stands on a control branch nobody has pushed, and the
 # preview says its result assumes that push.  The other stands on a
 # deployment branch carrying a marker-only local commit, and the preview

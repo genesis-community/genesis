@@ -90,7 +90,7 @@ sub fails_privately {
 
 # fails_revealed - run $code, which must fail a command handed no secret
 #
-# Its error output is declared reveal (D198): the message keeps to the exit
+# Its error output is declared reveal: the message keeps to the exit
 # code and the kind of failure, and what the command printed is the error's
 # detail, logged as any entry is.
 sub fails_revealed {

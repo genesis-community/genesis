@@ -1,6 +1,6 @@
 #!/usr/bin/env perl
 # The shape's merge never reaches vault, with a vault standing by that would
-# answer (T352, D117).  The secret is written to the harness's vault and the
+# answer.  The secret is written to the harness's vault and the
 # process carries that vault's address and token, so a merge that consulted
 # them would read the secret; the row first shows spruce reading it that way,
 # then that the shape's read refuses the key without ever holding the value.

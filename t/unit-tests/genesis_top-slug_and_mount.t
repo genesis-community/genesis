@@ -1,7 +1,7 @@
 #!perl
-# Proves T35 and T42: the deployment type and every environment name are
+# The deployment type and every environment name are
 # validated at load as git ref components, a failing value bails naming
-# the value and the branch it would have composed, and, for T351, a pipeline
+# the value and the branch it would have composed, and a pipeline
 # environment resolving an exodus mount other than pipeline.exodus_mount is
 # refused naming the environment, both mounts and the key, at
 # Genesis::Exit::CONFIG.
@@ -90,9 +90,10 @@ subtest 'a name no environment can carry is no environment' => sub {
 };
 
 subtest 'every pipeline environment resolves pipeline.exodus_mount' => sub {
-	# T351's load half.  Seven explicit rows and one for the run's own
-	# restoration assertion, because a command that refuses at configuration
-	# load has touched nothing and run_genesis says so for itself.
+	# The exodus mount's load half.  Seven explicit rows and one for the
+	# run's own restoration assertion, because a command that refuses at
+	# configuration load has touched nothing and run_genesis says so for
+	# itself.
 	plan tests => 8;
 
 	write_env_file($h, 'qa',

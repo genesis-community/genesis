@@ -721,7 +721,7 @@ EOF
         "validate() reports required_connectivity as invalid without the minimum version");
 };
 
-subtest 'validate() - services by name and by feature are accepted (D234)' => sub {
+subtest 'validate() - services by name and by feature are accepted' => sub {
     my ($kitdir, $cc) = init_kit_repo();
     put_file("$kitdir/kit.yml", <<'EOF');
 name:        test
@@ -742,7 +742,7 @@ EOF
     eq_or_diff($out, '', "validate() produces no output for them");
 };
 
-subtest 'validate() - a services entry of another shape is rejected (D234)' => sub {
+subtest 'validate() - a services entry of another shape is rejected' => sub {
     my ($kitdir, $cc) = init_kit_repo();
     put_file("$kitdir/kit.yml", <<'EOF');
 name:        test

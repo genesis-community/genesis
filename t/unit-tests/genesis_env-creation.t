@@ -224,7 +224,7 @@ subtest 'Genesis::Env->create() - smoke test for name validation' => sub {
 subtest 'Genesis::Env->create() - a failed new hook leaves no environment file' => sub {
 	plan tests => 4;
 
-	# T395: the new hook writes the file, so a hook that fails part way, such
+	# The new hook writes the file, so a hook that fails part way, such
 	# as one that prompts with no terminal, left it behind and a retry met
 	# "already exists".  The vault and the purge are stood in for, because
 	# the row is about the file the hook leaves.

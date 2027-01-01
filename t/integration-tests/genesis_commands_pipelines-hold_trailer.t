@@ -1,7 +1,7 @@
 #!/usr/bin/env perl
-# Proves T303, that a delivered commit carrying `Genesis-Stage: hold: <reason>`
+# Proves that a delivered commit carrying `Genesis-Stage: hold: <reason>`
 # makes the run write the hold record at delivery, so the deploy of that commit
-# finds the hold already standing; and T304, that in a run where R rejects one
+# finds the hold already standing; and that in a run where R rejects one
 # environment's push the hold is written for the environment whose push landed
 # and not for the one whose branch was reset to T.
 use strict;

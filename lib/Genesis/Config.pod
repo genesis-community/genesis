@@ -663,7 +663,7 @@ For C<type => 'semver'>: when true, C<undef> is accepted without error.
 
 When true, the key is declared only so a C<check> can refuse it, naming what
 replaced it, and it is left out of the keys an unknown key is told to choose
-from, by L</_offered> (T404).
+from, by L</_offered>.
 
 =item C<check>
 
@@ -833,7 +833,7 @@ C<< <path>: expected a hash, naming its <field>: one of <keys> >>, because
 there is no field to match against the map until there is a block holding
 one. A C<hash> written as anything else is refused the same way with the
 keys its schema declares, C<< <path>: expected a hash, with keys <keys> >>,
-so the operator reads the shape from the refusal (T400).
+so the operator reads the shape from the refusal.
 
 A value no entry in the map owns is refused in the words C<enum> uses,
 C<< <path>: unknown value: <value>; expected one of <keys> >>, with the
@@ -994,7 +994,7 @@ B<Examples:>
 
 Writes changes into the file as it stands, where L</save> would replace
 it, so every line the changes do not touch is kept: comments, blank lines
-and the order of the keys (D182). It is for a file somebody keeps by hand.
+and the order of the keys. It is for a file somebody keeps by hand.
 
 The text is changed by L</edit_yaml_text>, and B<what that wrote is
 checked, not trusted>: the result is parsed, and has to equal what the
@@ -1264,7 +1264,7 @@ B<Examples:>
 
 The keys an unknown key's refusal lists as "expected one of": the schema's
 keys, sorted, less every key declared C<retired>, so a typo is never told
-it could have meant a key no longer read (T404).
+it could have meant a key no longer read.
 
 B<Parameters:> A schema hash, its keys the declared keys.
 
@@ -1307,7 +1307,7 @@ valid string, and guessing at a boolean would discard what was typed.
 
 A digit literal the value spells, such as the version's C<"3">, becomes the
 number, which is how Genesis writes it, so C<--set version 3> is not the one
-quoted scalar in the file (T396).
+quoted scalar in the file.
 
 =item *
 

@@ -1,11 +1,12 @@
 #!/usr/bin/env perl
-# Proves D112's one reader, the half every other D112 row stands on: the
-# pipeline's shape (the environment files' genesis.pipeline blocks and the
-# pipeline keys that say what the pipeline is) is read from control as R holds
-# it, whatever branch the clone stands on and whatever the clone's own control
-# carries unpublished, while the keys that say where control is are read from
-# the tree in front of the command.  A second read at the same control commit
-# reuses the first, because the read writes a scratch tree out of git.
+# Proves the one reader of control, the half every other read of it stands
+# on: the pipeline's shape (the environment files' genesis.pipeline blocks
+# and the pipeline keys that say what the pipeline is) is read from control
+# as R holds it, whatever branch the clone stands on and whatever the clone's
+# own control carries unpublished, while the keys that say where control is
+# are read from the tree in front of the command.  A second read at the
+# same control commit reuses the first, because the read writes a scratch
+# tree out of git.
 use strict;
 use warnings;
 use utf8;
@@ -40,7 +41,7 @@ sub set_config_key {
 }
 
 # Every root here is opened with no vault.  The harness is built without
-# one, its repository names an address nothing is to dial (D174), and the
+# one, its repository names an address nothing is to dial, and the
 # shape is read from git alone.
 sub top_in {
 	my ($h) = @_;
@@ -205,7 +206,7 @@ subtest 'loading the configuration reads nothing of control' => sub {
 };
 
 subtest 'control is read once per command' => sub {
-	# D112 reads control as R holds it when the command starts, so a Top
+	# Control is read as R holds it when the command starts, so a Top
 	# resolves control's ref once and keeps what it found.  Every shape key a
 	# command asks after that is answered with no git process at all, where
 	# resolving the ref on every call cost four or five of them per call.
@@ -265,7 +266,7 @@ sub git_calls {
 
 subtest "control's tree is written from its blobs, byte for byte" => sub {
 	# The files are read out of the object database in one git process and
-	# written straight into the scratch tree (D117), with no archive written
+	# written straight into the scratch tree, with no archive written
 	# and no tar run over it, at the repository's root and under a deployment
 	# root alike, where the root's own prefix is taken off each path.
 	plan tests => 6;
@@ -314,7 +315,7 @@ subtest 'control is resolved in one git call, and a commit written out once' => 
 	plan tests => 3;
 
 	# Each Top is built, and its source control resolved, outside the count.
-	# The remote is resolved where it is first used (D118, noted 2026-10-15),
+	# The remote is resolved where it is first used,
 	# and resolving it is not the read this row measures.
 	my $h = three_stage();
 	my $one = top_in($h);

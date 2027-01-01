@@ -1,6 +1,6 @@
 #!/usr/bin/env perl
-# Whether the Genesis embedded on a branch is the Genesis that is running
-# (D206).  A deployed-state command is handed to the embedded copy unless it
+# Whether the Genesis embedded on a branch is the Genesis that is running.
+#A deployed-state command is handed to the embedded copy unless it
 # is the same one, so the answer has to be cheap and has to be right for two
 # builds that share a version label.
 #

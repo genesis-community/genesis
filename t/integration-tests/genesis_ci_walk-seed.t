@@ -1,7 +1,7 @@
 #!/usr/bin/env perl
-# Proves T145 and T146, as D125 revised them: an unseeded branch's due
-# commits run from E, its first delivery is one squash at the tip that deletes
-# init and carries a marker, and that squash is holdable like any commit.
+# Proves that an unseeded branch's due commits run from E, its first delivery
+# is one squash at the tip that deletes init and carries a marker, and that
+# squash is holdable like any commit.
 use strict;
 use warnings;
 use utf8;
@@ -69,7 +69,7 @@ subtest 'the walk starts at E and the first delivery deletes init' => sub {
 	my (undef, undef, $exit) = run_genesis($h, {answers => ['y']}, 'propagate');
 	is($exit, 0, 'the run succeeded');
 
-	# One delivery, a squash of E and the commit after it at the tip (D125).
+	# One delivery, a squash of E and the commit after it at the tip.
 	my ($log) = run({dir => $h->a}, 'git', 'log', '--format=%H',
 		'refs/remotes/origin/'.$h->slug('qa'));
 	my @commits = grep {/\S/} split /\n/, $log;

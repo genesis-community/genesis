@@ -1,5 +1,5 @@
 #!/usr/bin/env perl
-# Proves T123: under the manual provider the apply creates each missing init
+# Under the manual provider the apply creates each missing init
 # branch, applies the protection, writes the applied record, contacts no
 # Concourse target, and exits 0, and no environment carries a pipeline record
 # until it has run.  The dry run is the same command writing nothing.
@@ -76,7 +76,7 @@ subtest 'the dry run previews the whole command and writes nothing' => sub {
 
 	is_deeply(branches_on_r($h), [$h->control],
 		'no branch was created');
-	# The preview reads the standing rulesets (D124), so only a write counts.
+	# The preview reads the standing rulesets, so only a write counts.
 	ok(!(grep {($_->{url} // '') =~ m{/rulesets} && ($_->{method} // '') =~ /^(?:POST|PUT)$/}
 			gh_calls($gh)),
 		'no ruleset was sent');

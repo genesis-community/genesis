@@ -1,6 +1,6 @@
 #!/usr/bin/env perl
-# --disable-pipeline has one run act as though the repository had no pipeline
-# (D207): no branch is switched to, the pipeline section of .genesis/config
+# --disable-pipeline has one run act as though the repository had no pipeline:
+#no branch is switched to, the pipeline section of .genesis/config
 # is not read, nothing is recorded for the pipeline, and the run says all of
 # that once, at length.
 #

@@ -1,5 +1,5 @@
 #!perl
-# Proves T471 (D141): pipeline.provider.secrets_store names the store
+# Pipeline.provider.secrets_store names the store
 # Concourse resolves its references from.  Env::ci_vault attaches to that
 # store, else to the environment's own vault; ci_mount, ci_pipeline_base and
 # ci_base follow Concourse's lookup order under it, and the per-environment
@@ -56,8 +56,8 @@ subtest 'the store names the vault the CI paths are read from' => sub {
 	is $attached{namespace}, 'ops', 'in its namespace';
 	ok !exists $attached{alias}, 'and names no target, each operator resolving their own';
 
-	# D141's note: one store per pipeline, so the repository's vault and not
-	# an environment's own.
+	# One store per pipeline, so the repository's vault and not an
+	# environment's own.
 	my $plain = load_qa();
 	is $plain->ci_vault, $plain->top->vault, "without a block it is the repository's vault";
 	my $urlless = load_qa(store => ['secrets_store:', '  path_prefix: /ci']);

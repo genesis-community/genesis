@@ -1,5 +1,5 @@
 #!perl
-# Proves T43 and T16: the provider enum is built from the one registry, so
+# The provider enum is built from the one registry, so
 # the schema and the lookups cannot spell a provider two ways, and the
 # provider type defaults to manual, so enabling the section with no
 # provider key is a manual pipeline rather than no pipeline.

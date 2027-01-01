@@ -1,7 +1,7 @@
 #!perl
-# Proves T407: genesis secrets-provider reads the configuration in repair
-# mode, as genesis config does, so it answers on a file the load refuses
-# (runbook finding 32).  A change it would save is still judged on its
+# Genesis secrets-provider reads the configuration in repair
+# mode, as genesis config does, so it answers on a file the load refuses.
+# A change it would save is still judged on its
 # result, which names what the load would refuse.
 use strict;
 use warnings;

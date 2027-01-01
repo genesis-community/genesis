@@ -1,5 +1,5 @@
 #!/usr/bin/env perl
-# Proves the reproduction half of T135: a force push of control that drops a
+# A force push of control that drops a
 # commit leaves every marker and every certified commit naming an object no
 # fresh clone can fetch.
 #

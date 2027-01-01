@@ -182,7 +182,7 @@ subtest 'the pipeline itself paused' => sub {
 	like($said, $paused, 'it says the pipeline is paused') or diag($said);
 	like($said, qr/genesis pipeline-resume/, 'and what resumes it');
 	like($said, qr/$paused.*Environment\s+Job\s+Status/s, 'ahead of the table');
-	like($said, qr/Pipeline: bosh\s+\(target: \S+, paused\)/, 'and the header names the state (D232)') or diag($said);
+	like($said, qr/Pipeline: bosh\s+\(target: \S+, paused\)/, 'and the header names the state') or diag($said);
 	is(scalar(@$rows), 5, 'which lists every job as it does otherwise') or diag($said);
 
 	(undef, undef, $said) = listed('qa', '--deploy');
@@ -191,7 +191,7 @@ subtest 'the pipeline itself paused' => sub {
 	put_file($held, '[{"name":"bosh","paused":false,"team_name":"main"}]');
 	(undef, undef, $said) = listed();
 	unlike($said, $paused, 'nothing is said of a pipeline that is not paused');
-	like($said, qr/Pipeline: bosh\s+\(target: \S+, unpaused\)/, 'beyond the header saying it is unpaused (D232)') or diag($said);
+	like($said, qr/Pipeline: bosh\s+\(target: \S+, unpaused\)/, 'beyond the header saying it is unpaused') or diag($said);
 
 	put_file($held, '[{"name":"bosh","paused":true,"team_name":"elsewhere"},'.
 		'{"name":"bosh","paused":false,"team_name":"main"}]');
@@ -202,7 +202,7 @@ subtest 'the pipeline itself paused' => sub {
 	# fly answers, and holds no pipeline of this name.
 	put_file($held, '[{"name":"other","paused":true,"team_name":"main"}]');
 	(undef, undef, $said) = listed();
-	like($said, qr/\(target: \S+, pause state unknown\)/, 'a pipeline fly does not list is of unknown state (D232)') or diag($said);
+	like($said, qr/\(target: \S+, pause state unknown\)/, 'a pipeline fly does not list is of unknown state') or diag($said);
 	like($said, qr/Could not tell whether the pipeline is paused: .*lists no pipeline/s, 'and that is the reason given') or diag($said);
 
 	unlink $held;
@@ -210,7 +210,7 @@ subtest 'the pipeline itself paused' => sub {
 	is($exit, 0, 'where fly will not say, the listing still succeeds') or diag($said);
 	is(scalar(@$rows), 5, 'with every job') or diag($said);
 	unlike($said, $paused, 'and claims nothing of the pipeline');
-	like($said, qr/\(target: \S+, pause state unknown\)/, 'but says its state is unknown (D232)') or diag($said);
+	like($said, qr/\(target: \S+, pause state unknown\)/, 'but says its state is unknown') or diag($said);
 	like($said, qr/Could not tell whether the pipeline is paused: .*not authorized/s, 'with fly\'s reason') or diag($said);
 	like($said, qr/Could not tell.*Environment\s+Job\s+Status/s, 'ahead of the table');
 };

@@ -1,7 +1,7 @@
 #!/usr/bin/env perl
-# Proves T520: the pause state a real pipeline-apply leaves a Concourse
+# The pause state a real pipeline-apply leaves a Concourse
 # pipeline in is the one pipeline.provider.pipeline_state_after_apply names,
-# or --paused or --unpaused for the one run (D184).  A stub fly logs every
+# or --paused or --unpaused for the one run.  A stub fly logs every
 # call and answers `pipelines --json` with the state a row says Concourse
 # holds; the harness names its Concourse https://ci.harness.example, team
 # main, and its pipeline is bosh.

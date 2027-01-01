@@ -1,5 +1,5 @@
 #!/usr/bin/env perl
-# Proves T307, that `genesis pipeline-status` shows the needs-clearing phrase
+# Proves that `genesis pipeline-status` shows the needs-clearing phrase
 # with the reason, who set the hold as <user>@<hostname>, and when, and that
 # the deploy names the same hold with the same reason, so the run's report,
 # the status table, and the deploy tell one story.

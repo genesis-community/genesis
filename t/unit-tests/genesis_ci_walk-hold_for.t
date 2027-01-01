@@ -1,5 +1,5 @@
 #!/usr/bin/env perl
-# An ancestor's manual flag is the topology node's (D117), handed to hold_for
+# An ancestor's manual flag is the topology node's, handed to hold_for
 # beside the ancestor's name and certified record.  The walk reads no
 # pipeline key off the ancestor's environment, so the environment here dies
 # if anything asks it for one.

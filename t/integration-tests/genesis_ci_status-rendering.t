@@ -1,5 +1,5 @@
 #!/usr/bin/env perl
-# Proves T281: detail sits in square brackets after the word it qualifies,
+# Detail sits in square brackets after the word it qualifies,
 # each phrase component takes its own colour class, and the row's glyph and
 # name take the worst class present, which here is the red of drifted.
 #

@@ -1,6 +1,6 @@
 #!perl
 #
-# Proves T296: no file under bin/, lib/, docs/ci, or workplans/ uses the
+# No file under bin/, lib/, docs/ci, or workplans/ uses the
 # retired routing sense of "entry point", while the ordinary meaning of a
 # command's CLI entry is left untouched.
 #

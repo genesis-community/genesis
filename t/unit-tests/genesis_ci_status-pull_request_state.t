@@ -44,7 +44,7 @@ $ENV{NOCOLOR} = 1;
 	sub new { return bless {}, shift }
 	sub source_control_repository { return 'owner/repo' }
 	sub pipeline_github_token { return {} } # no store to read one from
-	# The client is built by Top for the repository's host (D119), and a row
+	# The client is built by Top for the repository's host, and a row
 	# that stands a client in replaces Service::Github::new, so this asks it.
 	sub github_client { return Service::Github->new(org => 'owner', host => 'github.com') }
 }
@@ -135,12 +135,12 @@ subtest 'a token GitHub names no owner for leaves the column unread' => sub {
 
 # A client whose host answered twice and neither time as GitHub, which is
 # refused at CONFIG like the token case but is the repository's host rather
-# than the token the operator set (D119, noted 2026-10-13).
+# than the token the operator set.
 {
 	package Foreign::Github;
 	sub new { return bless {}, shift }
 	sub base_url { return 'https://forge.example/api/v3' }
-	# As the lookup reports it (D229): no login, and the refusal as the why.
+	# As the lookup reports it: no login, and the refusal as the why.
 	sub get_authorized_user {
 		my $why = eval {Service::Github::Host::refuse('forge.example',
 			'https://forge.example/api/v3/user', '404 Not Found')} || $@;

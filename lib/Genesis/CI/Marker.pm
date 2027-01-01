@@ -85,8 +85,8 @@ sub build {
 # in_text - the control shas the markers in one commit message name {{{
 #
 # The one regex.  It anchors to the start of a line, so a subject that
-# mentions a short sha in passing can never match, which is the coincidental
-# half of H7, and it runs over a whole message rather than a subject, so a
+# mentions a short sha in passing can never match and suppress a real
+# propagation, and it runs over a whole message rather than a subject, so a
 # squash merge that pushed the marker into the body still answers.  One list
 # bullet may stand between the anchor and the prefix, because a squash that
 # collects several commit subjects writes each of them as a bulleted line and

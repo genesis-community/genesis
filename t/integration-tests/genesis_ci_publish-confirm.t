@@ -1,8 +1,9 @@
 #!/usr/bin/env perl
-# Proves the half of T185 that does not depend on a terminal, which is that the
-# showing is unconditional.  A run with no controlling terminal writes every
-# environment's verified delta to the log and publishes, and a run given -y
-# writes the same delta, because -y answers the ask and nothing else.
+# Proves the half of the publish confirmation that does not depend on a
+# terminal, which is that the showing is unconditional.  A run with no
+# controlling terminal writes every environment's verified delta to the log
+# and publishes, and a run given -y writes the same delta, because -y answers
+# the ask and nothing else.
 #
 # No row here asks for a terminal.  The suite spawns its commands and a spawned
 # command has no controlling terminal, so the three terminal behaviours are
@@ -77,7 +78,7 @@ subtest '-y is shown the same delta' => sub {
 	unlike($said, qr{Publish these branches\?}, 'and nothing was asked');
 };
 
-# Proves T436: the delta names each commit and its files before the push,
+# The delta names each commit and its files before the push,
 # and the report after it gives outcomes without naming them again.
 subtest 'the files are named once, before the push' => sub {
 	# Five rows, and one more for the run's own restoration assertion.

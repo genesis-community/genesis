@@ -175,8 +175,8 @@ subtest 'the concrete compiler takes the base constructor' => sub {
 	plan tests => 1;
 
 	# Its own new blessed ast, top, and provider_opts and dropped
-	# everything else, so a provider handed in would have vanished and
-	# T343 could not be written.
+	# everything else, so a provider handed in would have vanished and no
+	# row could show a compiler holding its provider.
 	my @found = files_naming_subs(\@COMPILER_FAMILY, 'new');
 	is_deeply(\@found, ['lib/Genesis/CI/ProviderCompiler.pm'],
 		'only the base defines a constructor')

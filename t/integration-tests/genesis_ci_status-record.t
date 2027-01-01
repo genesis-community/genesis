@@ -1,5 +1,5 @@
 #!/usr/bin/env perl
-# Proves T278, T279, T280, and T282: the reading enum with its error row, the
+# The reading enum with its error row, the
 # one canonical record --json emits, the tree that renders it in DAG order,
 # and the walk shared with the run so the two cannot disagree.
 use strict;
@@ -123,7 +123,7 @@ subtest 'the reading enum is the four, and error sits outside it' => sub {
 	my $broken = env_row($record, 'broken');
 	ok($broken->{error}, 'the failed row carries its error');
 	# No reading at all, because error is not a reading and a row that did
-	# not load was never read (D94).  The field is null, as error is null on
+	# not load was never read.  The field is null, as error is null on
 	# a row that loaded, so every row carries the same keys.
 	ok(exists $broken->{reading} && !defined $broken->{reading},
 		'and no reading at all')
@@ -222,7 +222,7 @@ subtest 'a repository with no pipeline still shows the header whole' => sub {
 		'and the header is built without a warning about an empty cell');
 };
 
-# T518: a branch that carries a delivery and has never been deployed is
+# A branch that carries a delivery and has never been deployed is
 # pending, which the status page says in so many words (unseeded to pending
 # when the first delivery lands).  It read not-propagated, the word for an
 # environment waiting on pipeline-apply, so a report said of an environment

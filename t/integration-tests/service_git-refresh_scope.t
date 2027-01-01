@@ -1,5 +1,5 @@
 #!/usr/bin/env perl
-# Proves T315 and T316: the refresh creates a local ref from the tracking
+# The refresh creates a local ref from the tracking
 # ref, skips no branch for being checked out, and never prunes.
 use strict;
 use warnings;

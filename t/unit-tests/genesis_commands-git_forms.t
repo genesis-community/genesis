@@ -1,5 +1,5 @@
 #!perl
-# Proves T11: the two git forms the declared floor puts off limits stay out of
+# The two git forms the declared floor puts off limits stay out of
 # the tree.  Both post-date 2.34.1, so either one would pass on a developer's
 # newer git and fail on the floor CI runs.
 use strict;
