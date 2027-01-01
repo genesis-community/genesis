@@ -268,4 +268,21 @@ subtest 'inherits base class functionality' => sub {
 	is($secret->get('size'), 2048, "get() works");
 };
 
+# ------------------------------------------------------------------------------
+# _import_from_credhub() refuses a value that is not a hash, naming the type
+# it got and never the value, since a plain string may be the private key.
+# ------------------------------------------------------------------------------
+
+subtest '_import_from_credhub - a value that is not a hash' => sub {
+	local $ENV{GENESIS_SKIP_SECRET_DEFINITION_VALIDATION} = 1;
+
+	my $secret = Genesis::Secret::SSH->new('path:key', size => 2048);
+	for (['a string', 'not-a-hash'], ['an array', []], ['nothing', undef]) {
+		my ($what, $value) = @$_;
+		my ($status, $msg) = $secret->_import_from_credhub($value);
+		is($status, 'error', "$what is refused");
+		is($msg, "expecting a hash, got $what", "$what is named by its type alone");
+	}
+};
+
 done_testing;

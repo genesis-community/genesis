@@ -683,11 +683,11 @@ subtest '_import_from_credhub - a value that is not a hash' => sub {
 	local $ENV{GENESIS_SKIP_SECRET_DEFINITION_VALIDATION} = 1;
 
 	my $secret = Genesis::Secret::X509->new('certs/server', names => ['server.example']);
-	for (['a string', 'not-a-hash', 'string'], ['an array', [], 'ARRAY'], ['nothing', undef, 'null']) {
-		my ($what, $value, $type) = @$_;
+	for (['a string', 'not-a-hash'], ['an array', []], ['nothing', undef]) {
+		my ($what, $value) = @$_;
 		my ($status, $msg) = $secret->_import_from_credhub($value);
 		is($status, 'error', "$what is refused");
-		is($msg, "expecting a hash, got a $type", "$what is named by its type alone");
+		is($msg, "expecting a hash, got $what", "$what is named by its type alone");
 	}
 };
 

@@ -4,7 +4,7 @@ use warnings;
 
 use base "Genesis::Secret";
 
-use Genesis qw(run bug debug);
+use Genesis qw(run bug debug with_article type_name);
 
 ### Construction arguments {{{
 # size:  <positive integer>
@@ -174,7 +174,8 @@ sub _get_safe_command_for_rotate {shift->__get_safe_command_for_generate('rotate
 sub _import_from_credhub {
 	my ($self,$value) = @_;
 
-	return ('error', 'expecting a hash, got a '.ref($value)//'string') if ref($value) ne 'HASH';
+	return ('error', 'expecting a hash, got '.with_article(type_name($value)))
+		if ref($value) ne 'HASH';
 	my @missing = grep {!exists($value->{$_})} qw/private_key public_key public_key_fingerprint/;
 	return ('error', "missing keys in credhub secret: ".join(", ", @missing))
 		if @missing;

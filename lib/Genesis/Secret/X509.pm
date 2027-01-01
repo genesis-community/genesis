@@ -4,7 +4,7 @@ use warnings;
 
 use base "Genesis::Secret";
 
-use Genesis qw/uniq run bug debug compare_arrays/;
+use Genesis qw/uniq run bug debug compare_arrays with_article type_name/;
 use Genesis::State qw/envset/;
 use Genesis::Term qw/checkbox/;
 use Time::Piece;
@@ -482,7 +482,7 @@ sub _import_from_credhub {
 	my ($self,$value) = @_;
 	# TODO: Do we need to check if the ca cert is the ca cert associated?
 	#
-	return ('error', 'expecting a hash, got a '.(ref($value) || (defined($value) ? 'string' : 'null')))
+	return ('error', 'expecting a hash, got '.with_article(type_name($value)))
 		if ref($value) ne 'HASH';
 	my @missing = grep {!exists($value->{$_})} qw/certificate private_key/;
 	return ('error', "missing keys in credhub secret: ".join(", ", @missing))
