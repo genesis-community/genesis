@@ -26,10 +26,21 @@ use FindBin;
 
 my $SCRIPT = "$FindBin::Bin/../../ci/scripts/release-notes";
 
-plan skip_all => 'the generator needs the YAML module' unless eval {require YAML; 1};
 plan skip_all => 'the generator needs git' unless system('git --version >/dev/null 2>&1') == 0;
 
 my $work = tempdir(CLEANUP => 1);
+
+# The pipeline's image has no YAML module, and the generator reads YAML only
+# for a kit's software versions, which this pipeline turns off.  Every run
+# here is made with a YAML that dies on loading, so a generator that loads
+# one it has no use for fails them all.
+my $NO_YAML = "$work/no-yaml";
+mkdir $NO_YAML or die $!;
+{
+	open my $fh, '>', "$NO_YAML/YAML.pm" or die $!;
+	print $fh q{die "the YAML module was loaded\n";}, "\n";
+	close $fh;
+}
 
 sub git {
 	my ($dir, @args) = @_;
@@ -67,7 +78,8 @@ sub notes_for {
 	commit($rc, @$_) for @history;
 
 	my $out = "$work/notes-$n.md";
-	local %ENV = (%ENV, GITHUB_ACCESS_TOKEN => 'unused', NO_RELEASE_VERSIONS => 1, NO_UPSTREAM_SYNC => 1);
+	local %ENV = (%ENV, GITHUB_ACCESS_TOKEN => 'unused', NO_RELEASE_VERSIONS => 1, NO_UPSTREAM_SYNC => 1,
+		PERL5LIB => $NO_YAML);
 	system("$^X '$SCRIPT' 2.0.0 '$rc' '$last' '$out' >/dev/null 2>&1") == 0
 		or die "the generator failed\n";
 	open my $fh, '<', $out or die $!;
