@@ -186,9 +186,11 @@ subtest 'fake_tty() - command wrapping' => sub {
 	} elsif ($^O eq 'linux') {
 		# Post-security-fix (0f7be5ff): Linux returns an arg list, matching
 		# darwin's shape.  script(1)'s -c argument holds the shell_quote'd
-		# subcommand; -qf and the output file are separate list elements.
+		# subcommand; the flags and the output file are separate list
+		# elements.  The e among the flags has script return the command's
+		# own exit code, which is how a failed command is told from a success.
 		is $cmd[0], 'script', 'Linux uses script command';
-		like join(' ', @cmd), qr/-qf/, 'Linux uses -qf flags';
+		like join(' ', @cmd), qr/-qef/, 'Linux uses -qef flags';
 		like join(' ', @cmd), qr{/tmp/output\.txt}, 'Linux includes output file';
 	}
 };

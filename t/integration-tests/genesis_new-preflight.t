@@ -57,9 +57,13 @@ my @cases = (
 		# Genesis::Top stops pre-checking is_inside_work_tree and swallowing
 		# git's dubious-ownership reason.  Whoever makes that change narrows
 		# this matcher with it.
+		#
+		# The refusal is wrapped to the terminal and names the repository's
+		# path, so the length of the temporary directory decides where its
+		# line breaks; the words are matched across whatever space that is.
 		name    => 'a working tree git refuses to touch',
 		kind    => 'safe_directory',
-		matches => qr/safe\.directory|is not a git checkout/i,
+		matches => qr/safe\.directory|is\s+not\s+a\s+git\s+checkout/i,
 	},
 );
 
