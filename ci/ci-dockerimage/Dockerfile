@@ -13,6 +13,7 @@ RUN apt-get update \
       libtest-output-perl \
       libtest-tcp-perl \
       libppi-perl \
+      libdatetime-perl \
       iputils-ping \
  && curl -Lo shellcheck.tar.xz "https://github.com/koalaman/shellcheck/releases/download/v0.7.2/shellcheck-v0.7.2.linux.x86_64.tar.xz" \
      && tar -xf shellcheck.tar.xz \
@@ -27,4 +28,5 @@ RUN apt-get update \
 # when a dependency is absent reports success on the run that most needs
 # to fail.  Checked here so a packaging change surfaces at image build
 # rather than as a confusing red suite.
-RUN perl -MPPI -e 'print "PPI ", PPI->VERSION, " loaded OK\n"'
+RUN perl -MPPI -e 'print "PPI ", PPI->VERSION, " loaded OK\n"' \
+ && perl -MDateTime -e 'print "DateTime ", DateTime->VERSION, " loaded OK\n"'

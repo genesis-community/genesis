@@ -49,6 +49,27 @@ RUN apt-get update \
     zlib1g-dev \
  && rm -rf /var/lib/apt/lists/*
 
+# graft stands in for spruce, which Genesis runs by that name: it merges the
+# same files several times faster.  The packaged spruce is kept, moved aside
+# as spruce-official, for a run that has to be proved against it; the
+# diversion keeps a later upgrade of the package there too.  Only the spruce
+# name is linked to graft, so jq stays the real one.  OpenBao sits beside
+# Vault as a secrets engine.  Neither graft nor OpenBao is in a package
+# repository, so each comes from its own release.
+ARG GRAFT_VERSION=1.49.3
+ARG OPENBAO_VERSION=2.7.4
+RUN curl -fsSLo /tmp/graft.deb "https://github.com/fivetwenty-io/graft/releases/download/v${GRAFT_VERSION}/graft_${GRAFT_VERSION}_linux_amd64.deb" \
+ && curl -fsSLo /tmp/openbao.deb "https://github.com/openbao/openbao/releases/download/v${OPENBAO_VERSION}/openbao_${OPENBAO_VERSION}_linux_amd64.deb" \
+ && dpkg -i /tmp/graft.deb /tmp/openbao.deb \
+ && rm -f /tmp/graft.deb /tmp/openbao.deb \
+ && dpkg-divert --local --rename --divert /usr/bin/spruce-official /usr/bin/spruce \
+ && graft install-aliases --dir /usr/bin spruce \
+ && graft -v | grep -F "${GRAFT_VERSION}" \
+ && spruce -v | grep -F "${GRAFT_VERSION}" \
+ && spruce-official -v | grep -i 'spruce' | grep -v -F "${GRAFT_VERSION}" \
+ && bao -v | grep -F "v${OPENBAO_VERSION}" \
+ && jq --version | grep -E '^jq-'
+
 ARG GENESIS_VERSION
 ARG GENESIS_OWNER=genesis-community
 

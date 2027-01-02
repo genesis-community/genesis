@@ -46,8 +46,24 @@ from `apt`:
 - `pivnet-cli`
 - `safe`
 - `sipcalc`
-- `spruce`
+- `spruce`, installed as `spruce-official` (see below)
 - `vault`
+
+From their own releases, at the versions the `GRAFT_VERSION` and
+`OPENBAO_VERSION` build arguments name:
+
+- `graft`, also linked as `spruce`, which is the name Genesis runs it
+  by. It merges the same files several times faster. `jq` is the real
+  one; only the `spruce` name is linked.
+- OpenBao (`bao`)
+
+The packaged spruce is still there, as `spruce-official`. To run
+Genesis against it, put a link named `spruce` to it ahead of
+`/usr/bin` on `PATH`:
+
+    mkdir -p /opt/spruce-official
+    ln -s /usr/bin/spruce-official /opt/spruce-official/spruce
+    PATH=/opt/spruce-official:$PATH genesis ...
 
 Plus build tooling (autoconf, build-essential, ruby/dev,
 libxml2/libxslt/libyaml dev libs) for kits and hooks that need
