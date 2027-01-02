@@ -8,8 +8,11 @@ jobs:
       - { get: git, trigger: true }
       - { get: git-ci,}
 
+    # The job is serial, so a test that never ends would hold every later
+    # build behind it until someone aborted it by hand.
     - task: test
       file: git-ci/ci/tasks/test.yml
+      timeout: 2h
 
     on_success:
       put: notify
