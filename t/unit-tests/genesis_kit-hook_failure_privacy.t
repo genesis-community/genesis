@@ -37,7 +37,11 @@ echo "password: $FAKE_HOOK_VALUE"
 case "${FAKE_HOOK_END:-}" in
 	fail)   exit 3 ;;
 	signal) kill -TERM $$ ;;
-	parent) kill -TERM $PPID; sleep 1; exit 0 ;;
+	# The shell Genesis ran the hook in, where there is one between them.
+	# A bash that runs one command may become it, and then the hook's
+	# parent is the test itself, which must not be the thing killed.
+	parent) [ "$PPID" = "$FAKE_TEST_PID" ] && kill -TERM $$
+	        kill -TERM $PPID; sleep 1; exit 0 ;;
 esac
 exit 0
 EOF_HOOK
@@ -65,6 +69,7 @@ sub run_fake_hook {
 		GENESIS_NO_MODULE_HOOKS => 1,
 		FAKE_HOOK_VALUE => $value,
 		FAKE_HOOK_END => $end,
+		FAKE_TEST_PID => $$,
 	);
 	my (@result, $error);
 	my ($log, $stderr, $stdout) = capture_trace {
