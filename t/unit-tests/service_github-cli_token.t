@@ -63,6 +63,10 @@ subtest 'where there is no gh, nothing is run' => sub {
 		local $ENV{PATH} = "$dir/empty";
 		is(Service::Github->cli_token('github.example.com'), undef, 'with no gh on the path there is no token');
 	}
+	# With this gh passed over, the search goes on along the path, and a host
+	# that has a gh of its own in /usr/bin would have it found and run.  The
+	# path is this test's directory alone while its gh is one to pass over.
+	local $ENV{PATH} = "$dir/bin";
 	chmod 0644, "$dir/bin/gh";
 	is(Service::Github->cli_token('github.example.com'), undef, 'a gh that cannot be executed is no gh');
 	unlink "$dir/bin/gh";
@@ -86,6 +90,9 @@ subtest 'whether there is a gh to ask' => sub {
 		local $ENV{PATH} = '';
 		is(Service::Github->cli_path, undef, 'and none on an empty path');
 	}
+	# As above: nothing beyond this test's directory, or the host's own gh
+	# is the answer.
+	local $ENV{PATH} = "$dir/bin";
 	chmod 0644, "$dir/bin/gh";
 	is(Service::Github->cli_path, undef, 'a gh that cannot be executed is no gh');
 	unlink "$dir/bin/gh";
