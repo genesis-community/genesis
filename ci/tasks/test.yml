@@ -21,6 +21,8 @@ params:
   # check that looks for them.  See t/sanity-tests/no-private-refs.t.
   GENESIS_PRIVATE_REF_PATTERNS: ((ci.private_ref_patterns))
 
+# The script comes from git-ci, as every other task's does.  The git input
+# passes over changes under ci/, so its copy of the script can be an old one.
 run:
-  path: "git/ci/scripts/test"
+  path: "git-ci/ci/scripts/test"
   args: []
