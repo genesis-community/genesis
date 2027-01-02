@@ -17,6 +17,18 @@ bail() {
 	exit 2
 }
 ######
+# The suite runs its own secrets engines from t/engines and never downloads
+# one, so a task that starts without them fails every test that needs a
+# vault.  They are fetched here, for this host, and checked against their
+# releases' sums.
+header "Installing the test secrets engines"
+pushd ${REPO_ROOT}
+	make install-secrets-engine ENGINE=vault VERSION=1.14.4
+	make install-secrets-engine ENGINE=vault VERSION=1.0.2
+	make install-secrets-engine ENGINE=bao   VERSION=2.7.0
+popd
+
+######
 header "Running tests"
 pushd ${REPO_ROOT}
 	make test
