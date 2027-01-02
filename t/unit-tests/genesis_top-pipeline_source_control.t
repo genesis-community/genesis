@@ -26,6 +26,11 @@ use_ok 'Genesis::Top';
 $ENV{GENESIS_OUTPUT_COLUMNS} = 80;
 $ENV{NOCOLOR} = 1;
 
+# Rows below point origin at real host names to prove how a remote is read,
+# and the harness publishes control after each commit.  Git is held to
+# local paths, so that push is refused on the spot and reaches no host.
+$ENV{GIT_ALLOW_PROTOCOL} = 'file';
+
 my $h = make_harness(envs => ['qa'], pipeline => 0, vault => 0);
 
 # The harness clones copy A from a bare repository at a filesystem path, so
