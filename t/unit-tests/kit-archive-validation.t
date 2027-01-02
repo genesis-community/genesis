@@ -74,7 +74,9 @@ subtest 'local_kits skips corrupt and surfaces the valid' => sub {
 
 	like $warn, qr{Skipping invalid kit archive .*broken-2\.0\.0\.tar\.gz},
 		'warning names the corrupt archive';
-	like $warn, qr{contains HTML instead of a gzip archive},
+	# The warning is wrapped to the terminal, and the archive's path, which
+	# is as long as the temporary directory's, decides where the line breaks.
+	like $warn, qr{contains HTML\s+instead of a gzip archive},
 		'warning identifies the HTML-as-archive cause';
 	cmp_deeply $result, {
 		alpha   => { '1.0.0' => ignore() },

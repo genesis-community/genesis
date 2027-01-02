@@ -22,6 +22,9 @@ sub with_fake_ps {
 	close($fh);
 	chmod(0755, "$dir/ps") or die "could not chmod fake ps: $!";
 	local $ENV{PATH} = "$dir:$ENV{PATH}";
+	# Where there is a /proc the table is read from it and ps is never run,
+	# so these rows, which are about reading ps, point it at no /proc at all.
+	local $Service::Vault::Local::PROC_ROOT = "$dir/no-proc";
 	return $code->();
 }
 

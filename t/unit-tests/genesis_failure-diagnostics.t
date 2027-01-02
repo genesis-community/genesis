@@ -471,7 +471,9 @@ subtest 'a failed merge names the checked paths spruce could not resolve' => sub
 	mkdir "$dir/spruce-bin";
 	# spruce json reads the source files to check the paths, so it is
 	# handed to the real spruce.
-	chomp(my $real = `command -v spruce`);
+	# Through a shell: command is a shell's own word, and only some systems
+	# also carry a program of that name for a bare backtick to find.
+	chomp(my $real = `sh -c 'command -v spruce'`);
 	put_file("$dir/spruce-bin/spruce", 0755, <<"EOS".<<'EOS');
 #!/bin/bash
 [[ \$1 == json ]] && exec '$real' "\$@"
