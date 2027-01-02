@@ -17,6 +17,25 @@ bail() {
 	exit 2
 }
 ######
+# The task starts as root, and the suite is written for an ordinary user:
+# several tests take a file's permissions away to make it unusable, which
+# root is not stopped by.  So the rest runs as one, in a home of its own.
+#
+# A test that reaches for a remote over ssh must fail at once rather than
+# wait on a question nobody is there to answer.
+if [[ "$(id -u)" == 0 && -z "${GENESIS_TEST_AS_ROOT:-}" ]] ; then
+	header "Handing over to an ordinary user"
+	id -u tester &>/dev/null || useradd --create-home --shell /bin/bash tester
+	chown -R tester: "${REPO_ROOT}" "${CI_ROOT}"
+	exec runuser -u tester -- env \
+		HOME=/home/tester \
+		GIT_TERMINAL_PROMPT=0 \
+		GIT_SSH_COMMAND='ssh -o BatchMode=yes -o ConnectTimeout=10' \
+		"$0" "$@"
+fi
+git config --global --add safe.directory '*'
+
+######
 # The suite runs its own secrets engines from t/engines and never downloads
 # one, so a task that starts without them fails every test that needs a
 # vault.  They are fetched here, for this host, and checked against their
